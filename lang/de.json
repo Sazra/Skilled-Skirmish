@@ -1695,6 +1695,46 @@
             "ElementalSpecializationsHint": "Einfache Magieschulen, deren Elementarladungen-Effekt (siehe unten) diese Fähigkeit verdoppelt. Frei editierbar - eine Änderung stellt das eintägige Ritual der Fähigkeit dar und wird nicht mechanisch erzwungen. Besitzt der Akteur diese Fähigkeit zweimal (zwei Talent-Items), gelten die Einträge beider Items zusammen (bis zu drei Spezialisierungen).",
             "AddElementalSpecialization": "Spezialisierung hinzufügen"
         },
+        "Mitigation": {
+            "Title": "Schadensminderung",
+            "Hint": "Mindert den Schaden eines Treffers, bevor Resistenz, Rüstung und Barriere greifen.",
+            "ModeLabel": "Art",
+            "Mode": {
+                "negate": "Komplett abwehren",
+                "flat": "Reduzieren (Betrag)",
+                "percent": "Reduzieren (Prozent)"
+            },
+            "Amount": "Betrag (Formel)",
+            "AmountHint": "Würfel und Formeln wie bei den Ladungen, z. B. 1d10 + @attributes.dex.mod + @skills.martialArts + L + @item.materialBonus. Bei „Prozent“ die Prozentzahl. @item.materialBonus ist der Materialbonus des gebundenen Items.",
+            "AmountPlaceholder": "z. B. 1d10 + @attributes.dex.mod + L",
+            "DamageTypes": "Schadensarten (nichts gewählt = alle)",
+            "DamageTypesHint": "Nur diese Schadensarten werden gemindert.",
+            "ItemTypeLabel": "Gebundenes Item",
+            "ItemTypeHint": "Die Minderung braucht ein ausgerüstetes Item dieser Art. Es liefert @item.materialBonus und verliert Haltbarkeit. Passen mehrere, wählt der Verteidiger.",
+            "ItemType": {
+                "none": "Keins",
+                "weapon": "Waffe",
+                "armor": "Rüstung / Schild"
+            },
+            "DurabilityLoss": "Haltbarkeitsverlust",
+            "DurabilityLossHint": "So viel Haltbarkeit verliert das Item pro Einsatz (nur mit aktiver Haltbarkeit).",
+            "WeaponTypes": "Waffentypen (nichts gewählt = alle)",
+            "ArmorTypes": "Rüstungstypen (nichts gewählt = alle)",
+            "TypesHint": "Nur ausgerüstete Items dieser Typen kommen infrage.",
+            "Properties": "Benötigte Eigenschaften",
+            "PropertiesHint": "Schlüssel von Waffen-/Rüstungseigenschaften, durch Komma getrennt. Das Item muss alle haben.",
+            "ZeroNote": "Hinweis bei 0 Schaden",
+            "ZeroNoteHint": "Dieser Text erscheint auf der Karte, wenn kein Schaden mehr übrig ist.",
+            "DialogTitle": "Schaden mindern ({defender})",
+            "Prompt": "{defender} wird von {attacker} getroffen ({damage} Schaden). Schaden mindern?",
+            "Option": "{name}{item}{cost}",
+            "None": "Nicht mindern",
+            "Used": "{name}: {defender} mindert den Schaden.",
+            "Reduced": "Schaden um {reduced} gemindert, {left} verbleiben.",
+            "Negated": "Der Schaden wird vollständig abgewehrt.",
+            "ReducedNpc": "Der Schaden wird gemindert.",
+            "NegatedNpc": "Der Schaden wird vollständig abgewehrt."
+        },
         "Ability": {
             "Choice": {
                 "Label": "Auswahl {used}/{count}",
@@ -1758,7 +1798,8 @@
                 "Effect": {
                     "none": "Keine",
                     "followUp": "Folgeangriffe",
-                    "forceHit": "Treffer erzwingen"
+                    "forceHit": "Treffer erzwingen",
+                    "mitigate": "Schaden mindern"
                 },
                 "Kinds": "Gilt für (nichts angehakt = alle Arten)",
                 "Kind": {

@@ -512,6 +512,23 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           none: 'SKSK.Ability.Reaction.Effect.none',
           followUp: 'SKSK.Ability.Reaction.Effect.followUp',
           forceHit: 'SKSK.Ability.Reaction.Effect.forceHit',
+          mitigate: 'SKSK.Ability.Reaction.Effect.mitigate',
+        },
+        // The setting of "mitigate" (data/mitigation.mjs, templates/item/parts/mitigation.hbs).
+        mitigation: {
+          mode: {
+            negate: 'SKSK.Mitigation.Mode.negate',
+            flat: 'SKSK.Mitigation.Mode.flat',
+            percent: 'SKSK.Mitigation.Mode.percent',
+          },
+          itemType: {
+            none: 'SKSK.Mitigation.ItemType.none',
+            weapon: 'SKSK.Mitigation.ItemType.weapon',
+            armor: 'SKSK.Mitigation.ItemType.armor',
+          },
+          damageTypes: CONFIG.SKSK.damageTypes,
+          weaponTypes: Object.fromEntries(Object.entries(CONFIG.SKSK.skills.weapons).map(([key, def]) => [key, def.label])),
+          armorTypes: CONFIG.SKSK.armorTypes,
         },
       };
       context.abilityRecoveryUnitChoices = {

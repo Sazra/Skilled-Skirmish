@@ -71,6 +71,9 @@
   </div>
 </div>
 {{/if}}
+{{#if (eq entry.reaction.effect "mitigate")}}
+{{> "systems/sksk/templates/item/parts/mitigation.hbs" prefix=(concat "system.abilities." index ".reaction.mitigation") mitigation=entry.reaction.mitigation choices=reactionChoices.mitigation}}
+{{/if}}
 {{/unless}}
 
 {{#if entry.chargesFormula}}

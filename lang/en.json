@@ -1695,6 +1695,46 @@
       "ElementalSpecializationsHint": "Simple magic schools whose Elemental Charge effect (see below) this ability doubles. Freely editable - changing it represents the ability's own one-day ritual and isn't mechanically enforced. If the actor owns this ability twice (two Talent Items), both items' entries apply together (up to three specializations).",
       "AddElementalSpecialization": "Add Specialization"
     },
+    "Mitigation": {
+      "Title": "Damage mitigation",
+      "Hint": "Reduces the damage of a hit before Resistance, armor and Barrier apply.",
+      "ModeLabel": "Kind",
+      "Mode": {
+        "negate": "Avert completely",
+        "flat": "Reduce (amount)",
+        "percent": "Reduce (percent)"
+      },
+      "Amount": "Amount (formula)",
+      "AmountHint": "Dice and formulas as for charges, e.g. 1d10 + @attributes.dex.mod + @skills.martialArts + L + @item.materialBonus. For \"percent\" the percentage. @item.materialBonus is the Material bonus of the bound item.",
+      "AmountPlaceholder": "e.g. 1d10 + @attributes.dex.mod + L",
+      "DamageTypes": "Damage types (none chosen = all)",
+      "DamageTypesHint": "Only these damage types are reduced.",
+      "ItemTypeLabel": "Bound item",
+      "ItemTypeHint": "The mitigation needs an equipped item of this kind. It supplies @item.materialBonus and loses durability. If several fit, the defender chooses.",
+      "ItemType": {
+        "none": "None",
+        "weapon": "Weapon",
+        "armor": "Armor / shield"
+      },
+      "DurabilityLoss": "Durability loss",
+      "DurabilityLossHint": "Durability the item loses per use (only with Durability enabled).",
+      "WeaponTypes": "Weapon types (none chosen = all)",
+      "ArmorTypes": "Armor types (none chosen = all)",
+      "TypesHint": "Only equipped items of these types qualify.",
+      "Properties": "Required properties",
+      "PropertiesHint": "Keys of weapon/armor properties, comma separated. The item needs all of them.",
+      "ZeroNote": "Note at 0 damage",
+      "ZeroNoteHint": "This text appears on the card when no damage is left.",
+      "DialogTitle": "Reduce damage ({defender})",
+      "Prompt": "{defender} is hit by {attacker} ({damage} damage). Reduce the damage?",
+      "Option": "{name}{item}{cost}",
+      "None": "Don't reduce",
+      "Used": "{name}: {defender} reduces the damage.",
+      "Reduced": "Damage reduced by {reduced}, {left} remain.",
+      "Negated": "The damage is averted completely.",
+      "ReducedNpc": "The damage is reduced.",
+      "NegatedNpc": "The damage is averted completely."
+    },
     "Ability": {
         "Choice": {
             "Label": "Choice {used}/{count}",
@@ -1758,7 +1798,8 @@
           "Effect": {
               "none": "None",
               "followUp": "Follow-up attacks",
-              "forceHit": "Force a hit"
+              "forceHit": "Force a hit",
+              "mitigate": "Reduce damage"
           },
           "Kinds": "Applies to (none checked = every kind)",
           "Kind": {

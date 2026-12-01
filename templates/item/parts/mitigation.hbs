@@ -1,0 +1,57 @@
+{{!--
+  The setting of a damage mitigation (data/mitigation.mjs, helpers/damageMitigation.mjs).
+  Context: prefix (the form name of the field, e.g. "system.abilities.0.reaction.mitigation"),
+  mitigation (its data), choices (the option lists, see item-sheet.mjs reactionChoices.mitigation).
+--}}
+<label class="resource-label" title="{{localize 'SKSK.Mitigation.Hint'}}">{{localize 'SKSK.Mitigation.Title'}}</label>
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Mitigation.ModeLabel'}}</label>
+    <select name="{{prefix}}.mode">
+      {{selectOptions choices.mode selected=mitigation.mode localize=true}}
+    </select>
+  </div>
+  {{#unless (eq mitigation.mode "negate")}}
+  <div class="grid-span-2">
+    <label class="resource-label" title="{{localize 'SKSK.Mitigation.AmountHint'}}">{{localize 'SKSK.Mitigation.Amount'}}</label>
+    <input type="text" name="{{prefix}}.amount" value="{{mitigation.amount}}" title="{{localize 'SKSK.Mitigation.AmountHint'}}"
+      placeholder="{{localize 'SKSK.Mitigation.AmountPlaceholder'}}" />
+  </div>
+  {{/unless}}
+</div>
+<label class="resource-label" title="{{localize 'SKSK.Mitigation.DamageTypesHint'}}">{{localize 'SKSK.Mitigation.DamageTypes'}}</label>
+<select name="{{prefix}}.damageTypes" multiple size="4">
+  {{selectOptions choices.damageTypes selected=mitigation.damageTypes localize=true}}
+</select>
+<div class="grid grid-2col">
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.Mitigation.ItemTypeHint'}}">{{localize 'SKSK.Mitigation.ItemTypeLabel'}}</label>
+    <select name="{{prefix}}.itemType">
+      {{selectOptions choices.itemType selected=mitigation.itemType localize=true}}
+    </select>
+  </div>
+  {{#unless (eq mitigation.itemType "none")}}
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.Mitigation.DurabilityLossHint'}}">{{localize 'SKSK.Mitigation.DurabilityLoss'}}</label>
+    <input type="text" name="{{prefix}}.durabilityLoss" value="{{mitigation.durabilityLoss}}" data-dtype="Number" />
+  </div>
+  {{/unless}}
+</div>
+{{#if (eq mitigation.itemType "weapon")}}
+<label class="resource-label" title="{{localize 'SKSK.Mitigation.TypesHint'}}">{{localize 'SKSK.Mitigation.WeaponTypes'}}</label>
+<select name="{{prefix}}.weaponTypes" multiple size="4">
+  {{selectOptions choices.weaponTypes selected=mitigation.weaponTypes localize=true}}
+</select>
+{{/if}}
+{{#if (eq mitigation.itemType "armor")}}
+<label class="resource-label" title="{{localize 'SKSK.Mitigation.TypesHint'}}">{{localize 'SKSK.Mitigation.ArmorTypes'}}</label>
+<select name="{{prefix}}.armorTypes" multiple size="4">
+  {{selectOptions choices.armorTypes selected=mitigation.armorTypes localize=true}}
+</select>
+{{/if}}
+{{#unless (eq mitigation.itemType "none")}}
+<label class="resource-label" title="{{localize 'SKSK.Mitigation.PropertiesHint'}}">{{localize 'SKSK.Mitigation.Properties'}}</label>
+<input type="text" name="{{prefix}}.properties" value="{{mitigation.properties}}" title="{{localize 'SKSK.Mitigation.PropertiesHint'}}" />
+{{/unless}}
+<label class="resource-label" title="{{localize 'SKSK.Mitigation.ZeroNoteHint'}}">{{localize 'SKSK.Mitigation.ZeroNote'}}</label>
+<input type="text" name="{{prefix}}.zeroNote" value="{{mitigation.zeroNote}}" title="{{localize 'SKSK.Mitigation.ZeroNoteHint'}}" />

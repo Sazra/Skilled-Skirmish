@@ -73,7 +73,7 @@ export function findTriggerAbilities(actor, trigger, kind) {
  * @param {import('./abilityCharges.mjs').AbilityDescriptor} ability
  * @return {string}
  */
-function describeCost(actor, ability) {
+export function describeCost(actor, ability) {
   const parts = [];
   if (ability.apCost > 0) parts.push(game.i18n.format('SKSK.AttackRoll.Trigger.CostAp', { n: ability.apCost }));
   if (ability.rpCost > 0) parts.push(game.i18n.format('SKSK.AttackRoll.Trigger.CostRp', { n: ability.rpCost }));

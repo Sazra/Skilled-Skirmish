@@ -16,6 +16,7 @@ import { applyWounds } from './wounds.mjs';
 import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getBarrierTotal, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
+import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mjs';
 
 /**
  * NPC-facing chat line per helpers/defense.mjs#applyElementalDefense
@@ -365,12 +366,35 @@ export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = 
  *   damage entries above, same as a real button click always has.
  * @param {number} [wounds=0]   Wounds the hit also inflicts (see
  *   renderApplyDamageButton's own wounds param).
- * @param {{noSpecials?: boolean}} [options]   noSpecials: skip the armor properties
- *   that hit back at the attacker (Stachlig, Reflektierend) - set for that
- *   retaliation damage itself.
+ * @param {{noSpecials?: boolean, noMitigation?: boolean, attackKind?: string}} [options]
+ *   noSpecials: skip the armor properties that hit back at the attacker
+ *   (Stachlig, Reflektierend) - set for that retaliation damage itself.
+ *   noMitigation: don't offer the defender's damage mitigation (retaliation,
+ *   manual damage that is no attack). attackKind: the kind of attack (see
+ *   helpers/abilityTriggers.mjs#ATTACK_KINDS) if the caller knows it, else it is
+ *   derived from the entries and killSkillKey (helpers/damageMitigation.mjs).
  * @return {Promise<{lines: string[]}>}
  */
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
+  // Damage mitigation (a "mitigate" ability of the defender): reduces the raw
+  // entries before durability, Resistance and Barrier. Damage averted
+  // completely also averts the wounds and the technique effect of that hit.
+  const mitigationLines = [];
+  if (!options.noMitigation) {
+    const mitigated = await offerDamageMitigation({
+      defender, attacker, entries, kind: options.attackKind ?? classifyDamageKind(entries, killSkillKey),
+    });
+    if (mitigated.lines.length) {
+      entries = mitigated.entries;
+      mitigationLines.push(...mitigated.lines);
+      if (mitigated.negatedAll) {
+        wounds = 0;
+        techniqueItemUuid = null;
+      }
+    }
+  }
+
+
   // A pure Barrier grant is not a hit - armor durability only suffers from damage.
   // Zerschmetternd (Shattering): such a weapon deals five times the durability
   // damage to the armor/shield of its target.
@@ -394,7 +418,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let barrierAbsorbed = 0;
   let healTotal = 0;
   let lifeDamage = 0;
-  const lines = [];
+  const lines = [...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
   // Weapon property notes (Riesenfäller, Abreißend) and the damage a
@@ -601,7 +625,7 @@ async function applyHitBackDamage(defender, attacker, entries, reflectEntries) {
   if (!hitBack.length) return chatLines;
   const merged = mergeDamageEntries(hitBack);
   if (attacker.isOwner) {
-    const result = await applyResolvedDamageEntries(attacker, defender, merged, null, null, 0, { noSpecials: true });
+    const result = await applyResolvedDamageEntries(attacker, defender, merged, null, null, 0, { noSpecials: true, noMitigation: true });
     chatLines.push(...result.lines);
   } else if (!requestGmAction('applyDamage', { defenderUuid: attacker.uuid, attackerUuid: defender.uuid, entries: merged, killSkillKey: null, techniqueItemUuid: null, noteHTML: '', wounds: 0 })) {
     chatLines.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply')}</div>`);
@@ -683,7 +707,7 @@ export async function rollAndApplyManualDamage(rawEntries) {
  * @return {Promise<ChatMessage>}
  */
 async function postManualDamageResult(defender, entries, rollLinesHTML) {
-  const { lines } = await applyResolvedDamageEntries(defender, null, entries, null);
+  const { lines } = await applyResolvedDamageEntries(defender, null, entries, null, null, 0, { noMitigation: true });
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor: defender }),
     flavor: game.i18n.format('SKSK.ManualDamage.ChatTitle', { defender: defender.name }),

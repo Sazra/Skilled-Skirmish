@@ -1,3 +1,5 @@
+import { buildMitigationField, MITIGATION_DEFAULTS } from "./mitigation.mjs";
+
 /**
  * The extra fields of a Class/Species/Talent ability of the type "once"
  * ("Aktiv (einmaliger Effekt)": a one-off activation like casting a spell, see
@@ -65,6 +67,8 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       followUpCount: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
       followUpFree: new fields.BooleanField({ initial: true }),
       followUpNoCrit: new fields.BooleanField({ initial: false }),
+      // mitigate: what is reduced and how (data/mitigation.mjs).
+      mitigation: buildMitigationField(fields, requiredInteger),
     }),
   };
 }
@@ -74,6 +78,7 @@ export const REACTION_DEFAULTS = Object.freeze({
   trigger: "none",
   kinds: Object.freeze({ martialArts: false, meleeWeapon: false, rangedWeapon: false, spell: false }),
   effect: "none", followUpCount: 1, followUpFree: true, followUpNoCrit: false,
+  mitigation: MITIGATION_DEFAULTS,
 });
 
 /**
