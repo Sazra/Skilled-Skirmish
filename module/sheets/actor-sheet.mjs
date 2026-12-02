@@ -1388,7 +1388,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
    */
   #clampStartValueInput(target) {
     if (this.actor.type !== 'character') return;
-    const match = target?.name?.match(/^system.attributes.(w+).rawValue$/);
+    const match = target?.name?.match(/^system\.attributes\.(\w+)\.rawValue$/);
     if (!match) return;
     const value = Number(target.value);
     if (!Number.isFinite(value)) return;
