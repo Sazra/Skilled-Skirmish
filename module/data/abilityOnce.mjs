@@ -1,4 +1,5 @@
 import { buildMitigationField, MITIGATION_DEFAULTS } from "./mitigation.mjs";
+import { buildConditionsField } from "./conditions.mjs";
 
 /**
  * The extra fields of a Class/Species/Talent ability of the type "once"
@@ -46,6 +47,8 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       clock: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
       carry: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
     })),
+    // Checks that must all hold for the ability to count (data/conditions.mjs).
+    conditions: buildConditionsField(fields),
     // Triggered use (see helpers/abilityTriggers.mjs): the ability offers its
     // effect at a fixed moment of combat, on top of its manual use.
     reaction: new fields.SchemaField({
@@ -98,5 +101,5 @@ export function buildTalentOnceAbilityFields(fields, requiredInteger) {
  * ability entries (a partial entry fails validation, see data/class.mjs).
  */
 export const ONCE_ABILITY_DEFAULTS = Object.freeze({
-  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], reaction: REACTION_DEFAULTS,
+  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], reaction: REACTION_DEFAULTS,
 });

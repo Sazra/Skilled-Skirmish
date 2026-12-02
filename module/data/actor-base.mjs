@@ -504,6 +504,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // helpers/actions.mjs's inline weapon-item/martial-arts damage bonus and
     // helpers/spells.mjs#computeDamageBonus.
     schema.weaponAttackBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Only for ranged weapon attacks (a Bow/Feuerwaffe, or any weapon used over
+    // more than melee distance) - see helpers/attackRolls.mjs#computeWeaponAttackBonus.
+    schema.weaponAttackBonusRanged = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.damageBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.spellAttackBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.spellDamageBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });

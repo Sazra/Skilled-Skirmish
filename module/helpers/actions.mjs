@@ -1,5 +1,6 @@
 import { getActorSkillLevel } from "./skills.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
+import { buildAttackContext } from './conditions.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from "./abilities.mjs";
 import { computeMovementSpeeds } from "./movement.mjs";
 import { canUseWeaponAttack, canMove, applyAdrenalinDamage, isActorsOwnTurn, isCombatActive } from "./statusEffects.mjs";
@@ -44,8 +45,19 @@ import { rollExtraDamage, consumeUsedEffects } from "./extraDamage.mjs";
  * @return {{flanking: boolean}}
  */
 function resolveAttackFlanking(actor) {
+  const defender = resolveAttackDefender(actor);
+  return defender ? checkFlanking(actor, defender) : { flanking: false };
+}
+
+/**
+ * The intended target of an about-to-be-rolled attack (see resolveAttackFlanking):
+ * null if there is none yet or it would be the attacker itself.
+ * @param {Actor} actor
+ * @return {Actor|null}
+ */
+function resolveAttackDefender(actor) {
   const defender = resolveClickDefender();
-  return defender && defender !== actor ? checkFlanking(actor, defender) : { flanking: false };
+  return defender && defender !== actor ? defender : null;
 }
 
 /**
@@ -286,9 +298,12 @@ export async function rollWeaponItem(item, options = {}) {
 
   // Triggered abilities (Schlaghagel: more attacks), not after a Technique or a follow-up.
   if (actor && rolls && !technique && !followUp) {
-    parts.push(renderTriggerButtons(actor, 'afterAttack', classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice }), {
+    const kind = classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice });
+    parts.push(renderTriggerButtons(actor, 'afterAttack', kind, {
       attack: 'weapon', itemUuid: item.uuid,
-    }));
+    }, buildAttackContext({
+      attacker: actor, kind, weapon: item, defender: resolveAttackDefender(actor), damageTypes: damageDice.map(die => die.damageType),
+    })));
   }
 
   // "Bis Nutzung": an effect this attack used (see helpers/extraDamage.mjs)
@@ -522,7 +537,9 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const title = followUp ? `${baseTitle} (${followUp})` : baseTitle;
   // Triggered abilities (Schlaghagel: more attacks), not after a Technique or a follow-up.
   const triggerHTML = !technique && !followUp
-    ? renderTriggerButtons(actor, 'afterAttack', 'martialArts', { attack: 'martialArts', index })
+    ? renderTriggerButtons(actor, 'afterAttack', 'martialArts', { attack: 'martialArts', index }, buildAttackContext({
+      attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: damageDice.map(die => die.damageType),
+    }))
     : '';
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor }),

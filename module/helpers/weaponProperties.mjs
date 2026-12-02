@@ -346,6 +346,18 @@ export function isHeldOneHanded(actor, system) {
 }
 
 /**
+ * Whether the weapon is held with both hands right now: it has the hand switch
+ * (Zweihändig/Flexibel) and is not effectively held one-handed. A weapon
+ * without the switch (including a Bow) never counts.
+ * @param {Actor|null} actor
+ * @param {object} system
+ * @return {boolean}
+ */
+export function isHeldTwoHanded(actor, system) {
+  return hasHandSwitch(system) && !isHeldOneHanded(actor, system);
+}
+
+/**
  * For a weapon with the Two-Handed/Flexible property: what a sheet/dialog needs
  * to show its one-handed/two-handed switch. Sets hasHandSwitch, heldOneHandedNow
  * and handSwitchTitle directly on the weapon (a throwaway context object).

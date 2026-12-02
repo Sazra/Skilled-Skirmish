@@ -8,7 +8,7 @@ import { computeEffectiveProperties } from "../helpers/properties.mjs";
 // Weapon types that use a second, separately-selected Ammunition Model
 // alongside their own Weapon Model - see schema.ammunitionModel and
 // prepareDerivedData below.
-const RANGED_WEAPON_TYPES = ["bow", "firearms"];
+export const RANGED_WEAPON_TYPES = ["bow", "firearms"];
 
 export default class SKSKWeapon extends SKSKItemBase {
 

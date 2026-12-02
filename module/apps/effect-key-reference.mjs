@@ -174,6 +174,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Tödliche Angriffe (Schalter)', key: 'system.damageRerollTwiceWeapon' },
           { label: 'Tödliche Magie (Schalter)', key: 'system.damageRerollTwiceSpell' },
           { label: 'Trefferbonus: alle Waffen (inkl. Kampfkunst)', key: 'system.weaponAttackBonusAll' },
+          { label: 'Trefferbonus: Fernkampfwaffen (Bogen, Feuerwaffen oder Angriff über Nahkampfdistanz)', key: 'system.weaponAttackBonusRanged' },
           { label: 'Schadensbonus: alle Waffen (inkl. Kampfkunst)', key: 'system.damageBonusAll' },
           { label: 'Trefferbonus: alle Zauber', key: 'system.spellAttackBonusAll' },
           { label: 'Schadensbonus: alle Zauber', key: 'system.spellDamageBonusAll' },

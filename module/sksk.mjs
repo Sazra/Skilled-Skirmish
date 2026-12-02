@@ -30,6 +30,7 @@ import {
 import { clampSingleAttributeSelection } from './helpers/models.mjs';
 import { registerCalendariaIntegration } from './helpers/calendarIntegration.mjs';
 import { isEffectOfUnchosenOption } from './helpers/abilityChoice.mjs';
+import { isEffectOfUnmetConditions } from './helpers/conditions.mjs';
 import { applyCustomActiveEffectChange, addPhaseSelectToActiveEffectChanges } from './helpers/effects.mjs';
 import { attachEffectKeyAutocomplete } from './helpers/effectKeyAutocomplete.mjs';
 import { attachEffectValueAutocomplete } from './helpers/effectValueAutocomplete.mjs';
@@ -81,7 +82,7 @@ Hooks.once('init', function () {
   if (suppressedDescriptor?.get) {
     Object.defineProperty(effectProto, 'isSuppressed', {
       configurable: true,
-      get() { return isEffectOfUnchosenOption(this) || suppressedDescriptor.get.call(this); },
+      get() { return isEffectOfUnchosenOption(this) || isEffectOfUnmetConditions(this) || suppressedDescriptor.get.call(this); },
     });
   }
 

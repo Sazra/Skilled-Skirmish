@@ -30,6 +30,7 @@ import { ensureLinkedSpellEffect, getSpellEffectTemplate } from '../helpers/spel
 import { SKSKSoulPathElementsDialog } from '../apps/soul-path-elements-dialog.mjs';
 import { getWorldDeities } from '../helpers/religion.mjs';
 import { checkOneHandedAllowed } from '../helpers/weaponProperties.mjs';
+import { getConditionChoices } from '../helpers/conditions.mjs';
 import { captureScrollPositions, restoreScrollPositions } from '../helpers/scrollPreservation.mjs';
 
 /**
@@ -76,6 +77,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       addStatusEffect: SKSKItemSheet.#addStatusEffect,
       addFoundryEffect: SKSKItemSheet.#addFoundryEffect,
       addAbilityChargeRecovery: SKSKItemSheet.#addAbilityChargeRecovery,
+      addAbilityCondition: SKSKItemSheet.#addAbilityCondition,
+      addTalentCondition: SKSKItemSheet.#addTalentCondition,
       addTalentChargeRecovery: SKSKItemSheet.#addTalentChargeRecovery,
       addVariant: SKSKItemSheet.#addVariant,
       addVariantCondition: SKSKItemSheet.#addVariantCondition,
@@ -500,6 +503,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         day: 'SKSK.Ability.Charges.Mode.day',
         time: 'SKSK.Ability.Charges.Mode.time',
       };
+      // The conditions of an ability (helpers/conditions.mjs).
+      context.conditionChoices = getConditionChoices();
       // "once" abilities: the triggered use (helpers/abilityTriggers.mjs).
       context.reactionChoices = {
         trigger: {
@@ -1248,6 +1253,16 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
     await this.#addArrayEntry('statusEffects', {
       statusId: '', stacks: 1, trigger: 'unconditional', savingThrowIndex: null,
     });
+  }
+
+  static async #addAbilityCondition(event, target) {
+    await this.#addNestedArrayEntry('abilities', Number(target.dataset.parentIndex), 'conditions', {
+      check: 'weaponCount', param: '', operator: 'eq', value: 1,
+    });
+  }
+
+  static async #addTalentCondition(event, target) {
+    await this.#addArrayEntry('abilityConditions', { check: 'weaponCount', param: '', operator: 'eq', value: 1 });
   }
 
   static async #addAbilityChargeRecovery(event, target) {

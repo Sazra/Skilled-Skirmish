@@ -17,6 +17,7 @@ import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { findTriggerAbilities, spendTriggerAbility, describeCost } from './abilityTriggers.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
+import { buildAttackContext } from './conditions.mjs';
 
 /** Entries that are no damage (a Barrier grant, restored Mana) are never reduced. */
 const isDamageEntry = entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore';
@@ -113,9 +114,9 @@ async function rollMitigationAmount(formula, actor, item) {
 }
 
 /** The options the defender can pick from: every ready "mitigate" ability with each of its items. */
-function collectOptions(defender, entries, kind, used) {
+function collectOptions(defender, entries, kind, used, attackContext) {
   const options = [];
-  for (const ability of findTriggerAbilities(defender, 'whenHit', kind)) {
+  for (const ability of findTriggerAbilities(defender, 'whenHit', kind, attackContext)) {
     if (ability.reaction.effect !== 'mitigate' || used.has(`${ability.item.uuid}#${ability.index}`)) continue;
     const mitigation = ability.reaction.mitigation;
     const types = mitigation.damageTypes ?? [];
@@ -144,9 +145,14 @@ export async function offerDamageMitigation({ defender, attacker, entries, kind 
   const used = new Set();
   const lines = [];
   let current = entries;
+  // What the conditions of the defender's abilities may look at: the incoming
+  // hit (its kind and damage types; the defender is the attack's target).
+  const attackContext = buildAttackContext({
+    attacker, kind, defender, hit: true, damageTypes: [...new Set(entries.filter(isDamageEntry).map(entry => entry.damageType))],
+  });
   // One ability after the other until the defender declines or nothing fits any more.
   for (;;) {
-    const options = collectOptions(defender, current, kind, used);
+    const options = collectOptions(defender, current, kind, used, attackContext);
     if (!options.length) break;
 
     const buttons = options.map(({ ability, item }, index) => {

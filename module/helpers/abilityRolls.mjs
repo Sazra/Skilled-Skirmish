@@ -7,6 +7,7 @@ import {
 } from './abilityCharges.mjs';
 import { ensureAbilitySpell } from './abilitySpell.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
+import { conditionsMetOrWarn } from './conditions.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -182,6 +183,7 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format('SKSK.Ability.Choice.NotChosen', { name: ability.name }));
   }
   const name = ability.name;
+  if (!conditionsMetOrWarn(actor, name, ability.conditions)) return;
 
   if (ability.roundsRemaining > 0) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name, rounds: ability.roundsRemaining }));
@@ -271,6 +273,7 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name, rounds: entry.roundsRemaining }));
   }
 
+  if (!conditionsMetOrWarn(actor, name, entry.conditions)) return;
   const lines = await payAbilityCost(actor, entry.apCost, entry.rpCost, entry.manaCost);
   if (lines === null) return;
 
@@ -315,6 +318,7 @@ export async function toggleTalentAbility(actor, item) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name: item.name, rounds: system.abilityRoundsRemaining }));
   }
 
+  if (!conditionsMetOrWarn(actor, item.name, system.abilityConditions)) return;
   const lines = await payAbilityCost(actor, system.abilityApCost, system.abilityRpCost, system.abilityManaCost);
   if (lines === null) return;
 

@@ -1,0 +1,327 @@
+/**
+ * Conditions of abilities (data/conditions.mjs): a list of checks, each
+ * comparing a value of the actor or of an attack with a number. An ability's
+ * conditions all have to hold (AND) for
+ *
+ * - the Active Effects of the ability (isEffectOfUnmetConditions - an effect
+ *   of an ability whose conditions fail is suppressed, like one of an unchosen
+ *   option),
+ * - its triggered use (helpers/abilityTriggers.mjs#findTriggerAbilities),
+ * - its manual use (helpers/abilityRolls.mjs).
+ *
+ * A check has a scope:
+ * - "actor": a state of the actor (equipment, level, resources, ...);
+ * - "attack": something about the attack at hand (its kind, the weapon, the
+ *   target, ...). Such a check is only judged where an attack is known (a
+ *   `ctx.attack`, see buildAttackContext); elsewhere - e.g. for the effects of
+ *   a passive ability - it is skipped (counts as met). Same for an attack
+ *   detail that is not known at that moment (a null value).
+ *
+ * To add a check, add an entry to CHECKS (and its label to lang
+ * "SKSK.Condition.Check.<key>").
+ */
+
+import { RANGED_WEAPON_TYPES } from '../data/weapon.mjs';
+import { getEffectiveProperty, hasEffectiveProperty, isHeldOneHanded, isHeldTwoHanded, getActorCreatureCategories } from './weaponProperties.mjs';
+import { getActorSkillLevel, getSkillBonusChoices } from './skills.mjs';
+import { getStatusStacks, getStatusEffectDefinitions, isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
+import { getResourceDefinitions, resourceRollKey } from './resourceDefinitions.mjs';
+import { getMaterials } from './materials.mjs';
+import { checkFlanking } from './flanking.mjs';
+
+/** The kinds of attack (same as helpers/abilityTriggers.mjs#ATTACK_KINDS). */
+const KINDS = ['martialArts', 'meleeWeapon', 'rangedWeapon', 'spell'];
+
+/** The Beidhändigkeit (ambidextrous) level a second weapon needs, by the highest attribute requirement it has. */
+const SECOND_WEAPON_TIERS = [{ max: 0, level: 1 }, { max: 13, level: 2 }, { max: 16, level: 3 }, { max: 20, level: 4 }];
+
+const equippedWeapons = actor => actor.items
+  .filter(item => item.type === 'weapon' && item.system.equipped)
+  .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+const equippedArmor = actor => actor.items.filter(item => item.type === 'armor' && item.system.equipped);
+const isRangedType = weapon => RANGED_WEAPON_TYPES.includes(weapon.system.weaponType);
+const percent = (value, max) => (max > 0 ? Math.round((value / max) * 100) : 0);
+
+/**
+ * The Beidhändigkeit level a weapon needs when it is the second weapon.
+ * @param {object} system   A Weapon's system data.
+ * @return {number}
+ */
+function requiredAmbidextrousLevel(system) {
+  const requirement = Math.max(0, ...['heavy', 'demanding', 'draining'].map(key => getEffectiveProperty(system, key)?.value ?? 0));
+  return SECOND_WEAPON_TIERS.find(tier => requirement <= tier.max)?.level ?? 99;
+}
+
+/**
+ * Whether a weapon is a second weapon of the actor: not the first of its
+ * equipped weapons (the first one, in item order, is the main weapon).
+ * @param {Actor} actor
+ * @param {Item} weapon
+ * @return {boolean}
+ */
+export function isSecondWeapon(actor, weapon) {
+  const list = equippedWeapons(actor);
+  const index = list.findIndex(item => item.id === weapon.id);
+  return index > 0;
+}
+
+/**
+ * @typedef {object} ConditionCheck
+ * @property {"equipment"|"creature"|"attack"} group   Where the check is listed.
+ * @property {"actor"|"attack"} scope
+ * @property {string|null} param   The kind of choice the check needs (a key of paramChoices), or null.
+ * @property {boolean} [bool]   A yes/no check (1/0).
+ * @property {function(Actor, string, object): (number|null)} value   The value to compare; null = not known here.
+ */
+
+/** @type {Object<string, ConditionCheck>} */
+export const CHECKS = {
+  // --- Equipment -----------------------------------------------------------
+  weaponCount: { group: 'equipment', scope: 'actor', param: null, value: actor => equippedWeapons(actor).length },
+  weaponTypeCount: {
+    group: 'equipment', scope: 'actor', param: 'weaponType',
+    value: (actor, param) => equippedWeapons(actor).filter(weapon => weapon.system.weaponType === param).length,
+  },
+  meleeWeaponCount: { group: 'equipment', scope: 'actor', param: null, value: actor => equippedWeapons(actor).filter(weapon => !isRangedType(weapon)).length },
+  rangedWeaponCount: { group: 'equipment', scope: 'actor', param: null, value: actor => equippedWeapons(actor).filter(isRangedType).length },
+  twoHandedCount: {
+    group: 'equipment', scope: 'actor', param: null,
+    value: actor => equippedWeapons(actor).filter(weapon => isHeldTwoHanded(actor, weapon.system)).length,
+  },
+  oneHandedCount: {
+    group: 'equipment', scope: 'actor', param: null,
+    value: actor => equippedWeapons(actor).filter(weapon => weapon.system.weaponType !== 'bow' && !isHeldTwoHanded(actor, weapon.system)).length,
+  },
+  weaponPropertyCount: {
+    group: 'equipment', scope: 'actor', param: 'property',
+    value: (actor, param) => equippedWeapons(actor).filter(weapon => hasEffectiveProperty(weapon.system, param)).length,
+  },
+  armorCount: {
+    group: 'equipment', scope: 'actor', param: 'armorType',
+    value: (actor, param) => equippedArmor(actor).filter(armor => armor.system.armorType === param).length,
+  },
+  armorPropertyCount: {
+    group: 'equipment', scope: 'actor', param: 'property',
+    value: (actor, param) => equippedArmor(actor).filter(armor => hasEffectiveProperty(armor.system, param)).length,
+  },
+  armorMaterialCount: {
+    group: 'equipment', scope: 'actor', param: 'material',
+    value: (actor, param) => equippedArmor(actor).filter(armor => armor.system.material === param).length,
+  },
+  secondWeaponUsable: {
+    group: 'equipment', scope: 'actor', param: null, bool: true,
+    value: (actor) => {
+      const seconds = equippedWeapons(actor).slice(1);
+      if (!seconds.length) return 0;
+      const level = getActorSkillLevel(actor, 'ambidextrous');
+      return seconds.every(weapon => level >= requiredAmbidextrousLevel(weapon.system)) ? 1 : 0;
+    },
+  },
+
+  // --- Creature ------------------------------------------------------------
+  level: { group: 'creature', scope: 'actor', param: null, value: actor => actor.system.resources?.level?.value ?? 1 },
+  lifePercent: { group: 'creature', scope: 'actor', param: null, value: actor => percent(actor.system.life?.value ?? 0, actor.system.life?.max ?? 0) },
+  manaPercent: { group: 'creature', scope: 'actor', param: null, value: actor => percent(actor.system.mana?.value ?? 0, actor.system.mana?.max ?? 0) },
+  barrier: { group: 'creature', scope: 'actor', param: null, value: actor => actor.system.barrier?.value ?? 0 },
+  negativeLife: { group: 'creature', scope: 'actor', param: null, bool: true, value: actor => ((actor.system.negativeLife?.value ?? 0) > 0 ? 1 : 0) },
+  status: { group: 'creature', scope: 'actor', param: 'status', value: (actor, param) => getStatusStacks(actor, param) },
+  resource: {
+    group: 'creature', scope: 'actor', param: 'resource',
+    value: (actor, param) => {
+      const definition = getResourceDefinitions().find(def => def.id === param);
+      return definition ? Number(actor.getRollData()[resourceRollKey(definition.abbreviation)]) || 0 : 0;
+    },
+  },
+  skillLevel: { group: 'creature', scope: 'actor', param: 'skill', value: (actor, param) => getActorSkillLevel(actor, param) },
+  attributeValue: { group: 'creature', scope: 'actor', param: 'attribute', value: (actor, param) => actor.system.attributes?.[param]?.value ?? 0 },
+  attributeMod: { group: 'creature', scope: 'actor', param: 'attribute', value: (actor, param) => actor.system.attributes?.[param]?.mod ?? 0 },
+  inCombat: { group: 'creature', scope: 'actor', param: null, bool: true, value: () => (isCombatActive() ? 1 : 0) },
+  ownTurn: { group: 'creature', scope: 'actor', param: null, bool: true, value: actor => (isCombatActive() && isActorsOwnTurn(actor) ? 1 : 0) },
+  summonCount: { group: 'creature', scope: 'actor', param: null, value: actor => (actor.system.summons ?? []).filter(summon => summon.summoned).length },
+  totemCount: { group: 'creature', scope: 'actor', param: null, value: actor => (actor.system.totems ?? []).filter(totem => totem.active).length },
+
+  // --- Attack (only where an attack is known) ------------------------------
+  attackKind: { group: 'attack', scope: 'attack', param: 'attackKind', bool: true, value: (actor, param, ctx) => (ctx.kind ? Number(ctx.kind === param) : null) },
+  attackWeaponType: {
+    group: 'attack', scope: 'attack', param: 'weaponType', bool: true,
+    value: (actor, param, ctx) => (ctx.weaponType ? Number(ctx.weaponType === param) : null),
+  },
+  attackTwoHanded: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.weapon ? Number(!!ctx.twoHanded) : null) },
+  attackSecondWeapon: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.weapon ? Number(!!ctx.secondWeapon) : null) },
+  targetCategory: {
+    group: 'attack', scope: 'attack', param: 'creatureCategory', bool: true,
+    value: (actor, param, ctx) => (ctx.defender ? Number(getActorCreatureCategories(ctx.defender).has(param)) : null),
+  },
+  targetStatus: { group: 'attack', scope: 'attack', param: 'status', value: (actor, param, ctx) => (ctx.defender ? getStatusStacks(ctx.defender, param) : null) },
+  targetMarked: {
+    group: 'attack', scope: 'attack', param: null, bool: true,
+    value: (actor, param, ctx) => (ctx.defender ? Number((ctx.defender.system.hitBonusAgainstAll ?? 0) > 0) : null),
+  },
+  targetFlanked: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.defender ? Number(!!ctx.flanked) : null) },
+  damageType: {
+    group: 'attack', scope: 'attack', param: 'damageType', bool: true,
+    value: (actor, param, ctx) => (ctx.damageTypes?.length ? Number(ctx.damageTypes.includes(param)) : null),
+  },
+  attackHit: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.hit === null || ctx.hit === undefined ? null : Number(!!ctx.hit)) },
+  attackCrit: {
+    group: 'attack', scope: 'attack', param: 'critKind', bool: true,
+    value: (actor, param, ctx) => (ctx.crit === undefined ? null : Number(ctx.crit === param)),
+  },
+  naturalRoll: { group: 'attack', scope: 'attack', param: null, value: (actor, param, ctx) => (Number.isFinite(ctx.natural) ? ctx.natural : null) },
+};
+
+const COMPARE = {
+  eq: (a, b) => a === b,
+  gt: (a, b) => a > b,
+  lt: (a, b) => a < b,
+  ge: (a, b) => a >= b,
+  le: (a, b) => a <= b,
+};
+
+/**
+ * Whether one condition holds. A check that cannot be judged here (an attack
+ * check without attack, an unknown check, a detail that is not known) counts as
+ * met.
+ * @param {Actor} actor
+ * @param {{check: string, param?: string, operator: string, value: number}} condition
+ * @param {{attack?: object}} [ctx]
+ * @return {boolean}
+ */
+export function evaluateCondition(actor, condition, ctx = {}) {
+  const check = CHECKS[condition.check];
+  if (!check) return true;
+  if (check.scope === 'attack' && !ctx.attack) return true;
+  const value = check.value(actor, condition.param ?? '', ctx.attack ?? {});
+  if (value === null || value === undefined) return true;
+  // A yes/no check is only ever compared for equality.
+  const compare = check.bool ? COMPARE.eq : (COMPARE[condition.operator] ?? COMPARE.eq);
+  return compare(value, Number(condition.value));
+}
+
+/**
+ * Whether all conditions hold (no conditions: yes).
+ * @param {Actor} actor
+ * @param {Array<{check: string, param?: string, operator: string, value: number}>} conditions
+ * @param {{attack?: object}} [ctx]   attack: see buildAttackContext.
+ * @return {boolean}
+ */
+export function evaluateConditions(actor, conditions, ctx = {}) {
+  if (!actor || !conditions?.length) return true;
+  return conditions.every(condition => evaluateCondition(actor, condition, ctx));
+}
+
+/**
+ * What a check about an attack looks at.
+ * @param {object} data
+ * @param {Actor} data.attacker
+ * @param {string} data.kind   One of the attack kinds.
+ * @param {Item|null} [data.weapon]   The weapon item (null for Martial Arts and spells).
+ * @param {Actor|null} [data.defender]
+ * @param {string[]} [data.damageTypes]
+ * @param {boolean|null} [data.hit]   null = not decided yet.
+ * @param {"success"|"failure"|null} [data.crit]   undefined = not known.
+ * @param {number|null} [data.natural]   The natural d20 of the attack roll, if known.
+ * @return {object}
+ */
+export function buildAttackContext({ attacker, kind, weapon = null, defender = null, damageTypes = [], hit = null, crit, natural = null }) {
+  let flanked = false;
+  try {
+    flanked = !!(attacker && defender && defender !== attacker && checkFlanking(attacker, defender).flanking);
+  } catch (error) {
+    flanked = false;
+  }
+  return {
+    kind,
+    weapon,
+    weaponType: weapon ? weapon.system.weaponType : (kind === 'martialArts' ? 'martialArts' : null),
+    twoHanded: weapon ? isHeldTwoHanded(attacker, weapon.system) : false,
+    secondWeapon: weapon && attacker ? isSecondWeapon(attacker, weapon) : false,
+    defender, flanked, damageTypes, hit, crit, natural,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Effects
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether the conditions of an ability hold for using it by hand; if not, a
+ * warning names the ability.
+ * @param {Actor} actor
+ * @param {string} name
+ * @param {Array} conditions
+ * @return {boolean}
+ */
+export function conditionsMetOrWarn(actor, name, conditions) {
+  if (evaluateConditions(actor, conditions)) return true;
+  ui.notifications.warn(game.i18n.format('SKSK.Condition.NotMet', { name }));
+  return false;
+}
+
+let evaluatingSuppression = false;
+
+/**
+ * Whether an Active Effect belongs to an ability whose conditions do not hold
+ * (so it is suppressed): an effect of a Class/Species ability (flag
+ * sksk.abilityIndex), or any effect of a Talent with conditions. Only the
+ * conditions that can be judged without an attack count. Never throws.
+ * @param {ActiveEffect} effect
+ * @return {boolean}
+ */
+export function isEffectOfUnmetConditions(effect) {
+  if (evaluatingSuppression) return false;
+  const item = effect.parent;
+  if (item?.documentName !== 'Item') return false;
+  const actor = item.parent;
+  if (actor?.documentName !== 'Actor') return false;
+  let conditions = null;
+  if (item.type === 'talent') {
+    conditions = item.system.abilityConditions;
+  } else if (item.type === 'class' || item.type === 'species') {
+    const index = effect.getFlag?.('sksk', 'abilityIndex');
+    if (Number.isInteger(index)) conditions = item.system.abilities?.[index]?.conditions;
+  }
+  if (!conditions?.length) return false;
+  evaluatingSuppression = true;
+  try {
+    return !evaluateConditions(actor, conditions);
+  } catch (error) {
+    return false;
+  } finally {
+    evaluatingSuppression = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Choices for the item sheet
+// ---------------------------------------------------------------------------
+
+/**
+ * The lists the condition rows of the item sheet choose from.
+ * @return {{checks: Array, operators: object, params: Object<string, object|Array>, paramOf: Object<string, string>, bool: Object<string, boolean>}}
+ */
+export function getConditionChoices() {
+  const groupKey = group => `SKSK.Condition.Group.${group}`;
+  const checks = Object.entries(CHECKS).map(([key, check]) => ({ value: key, label: `SKSK.Condition.Check.${key}`, group: groupKey(check.group) }));
+  const named = (list, nameOf) => Object.fromEntries(list.map(entry => [nameOf.id(entry), nameOf.name(entry)]));
+  return {
+    checks,
+    operators: { eq: '=', gt: '>', lt: '<', ge: '≥', le: '≤' },
+    params: {
+      weaponType: Object.fromEntries(Object.entries(CONFIG.SKSK.skills.weapons).map(([key, def]) => [key, def.label])),
+      armorType: CONFIG.SKSK.armorTypes,
+      property: Object.fromEntries(Object.entries(CONFIG.SKSK.modelProperties).map(([key, def]) => [key, def.label])),
+      material: Object.fromEntries(getMaterials().map(material => [material.name, material.name])),
+      status: named(getStatusEffectDefinitions(), { id: def => def.id, name: def => def.name }),
+      resource: named(getResourceDefinitions(), { id: def => def.id, name: def => def.name || def.abbreviation }),
+      skill: getSkillBonusChoices(),
+      attribute: CONFIG.SKSK.attributes,
+      creatureCategory: CONFIG.SKSK.creatureCategories,
+      damageType: CONFIG.SKSK.damageTypes,
+      attackKind: Object.fromEntries(KINDS.map(kind => [kind, `SKSK.Ability.Reaction.Kind.${kind}`])),
+      critKind: { success: 'SKSK.Condition.Crit.success', failure: 'SKSK.Condition.Crit.failure' },
+    },
+    paramOf: Object.fromEntries(Object.entries(CHECKS).filter(([, check]) => check.param).map(([key, check]) => [key, check.param])),
+    bool: Object.fromEntries(Object.entries(CHECKS).filter(([, check]) => check.bool).map(([key]) => [key, true])),
+  };
+}

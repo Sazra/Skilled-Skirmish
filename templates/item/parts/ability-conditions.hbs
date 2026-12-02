@@ -1,0 +1,60 @@
+{{!--
+  The conditions of an ability (data/conditions.mjs, helpers/conditions.mjs): a list of
+  checks that must all hold. Context: prefix (the form name of the array, e.g.
+  "system.abilities.0.conditions" or "system.abilityConditions"), conditions, choices
+  (helpers/conditions.mjs#getConditionChoices), talent (true for a Talent's own ability),
+  index (the ability's index, Class/Species), field (the array's field name for removing).
+--}}
+<label class="resource-label" title="{{localize 'SKSK.Condition.Hint'}}">
+  {{localize 'SKSK.Condition.Title'}}
+  {{#if talent}}
+  <a class="item-control item-create" data-action="addTalentCondition" title="{{localize 'SKSK.Condition.Add'}}"><i class="fas fa-plus"></i></a>
+  {{else}}
+  <a class="item-control item-create" data-action="addAbilityCondition" data-parent-index="{{index}}" title="{{localize 'SKSK.Condition.Add'}}"><i class="fas fa-plus"></i></a>
+  {{/if}}
+</label>
+{{#if conditions.length}}
+<ol class="items-list items-list-compact">
+  {{#each conditions as |cond ci|}}
+  <li class="item flexrow">
+    <div class="item-name">
+      <select name="{{../prefix}}.{{ci}}.check">
+        {{selectOptions ../choices.checks selected=cond.check localize=true}}
+      </select>
+    </div>
+    {{#if (lookup ../choices.paramOf cond.check)}}
+    <div class="item-name">
+      <select name="{{../prefix}}.{{ci}}.param">
+        {{selectOptions (lookup ../choices.params (lookup ../choices.paramOf cond.check)) selected=cond.param localize=true blank="—"}}
+      </select>
+    </div>
+    {{/if}}
+    {{#if (lookup ../choices.bool cond.check)}}
+    <div class="item-name">
+      <select name="{{../prefix}}.{{ci}}.value" data-dtype="Number">
+        <option value="1" {{#if (eq cond.value 1)}}selected{{/if}}>{{localize 'SKSK.Condition.Yes'}}</option>
+        <option value="0" {{#if (eq cond.value 0)}}selected{{/if}}>{{localize 'SKSK.Condition.No'}}</option>
+      </select>
+    </div>
+    {{else}}
+    <div class="item-name">
+      <select name="{{../prefix}}.{{ci}}.operator">
+        {{selectOptions ../choices.operators selected=cond.operator}}
+      </select>
+    </div>
+    <div class="item-name">
+      <input type="text" name="{{../prefix}}.{{ci}}.value" value="{{cond.value}}" data-dtype="Number" />
+    </div>
+    {{/if}}
+    <div class="item-controls">
+      {{#if ../talent}}
+      <a class="item-control item-delete" data-action="removeArrayEntry" data-field="abilityConditions" data-index="{{ci}}"><i class="fas fa-trash"></i></a>
+      {{else}}
+      <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"
+        data-parent-index="{{../index}}" data-field="conditions" data-index="{{ci}}"><i class="fas fa-trash"></i></a>
+      {{/if}}
+    </div>
+  </li>
+  {{/each}}
+</ol>
+{{/if}}

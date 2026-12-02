@@ -1,4 +1,5 @@
 import { getActorSkillLevel } from './skills.mjs';
+import { RANGED_WEAPON_TYPES } from '../data/weapon.mjs';
 import { computeDurabilityRatio } from './materials.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { getSpellSchool } from './spells.mjs';
@@ -24,6 +25,7 @@ import { renderAttributeRerollButton } from './attributeReroll.mjs';
 import { hasRollTwiceWeapon, hasRollTwiceSpell, rollPossiblyDoubledDamage } from './damageReroll.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abilityTriggers.mjs';
+import { buildAttackContext } from './conditions.mjs';
 import { readAbility } from './abilityCharges.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
 
@@ -317,8 +319,10 @@ export function computeWeaponAttackBonus(actor, weaponItem, { distant = false } 
   const lehrenBonus = unmet ? 0 : computeLehrenTargetBonus(actor, 'attackBonus', { skillKey: system.weaponType, kind: 'weapon' });
   const weaponTypeBonus = actor.system.weaponAttackBonus?.[system.weaponType] ?? 0;
   const allWeaponsBonus = actor.system.weaponAttackBonusAll ?? 0;
+  // Ranged attacks: a Bow/Feuerwaffe, or any weapon used over more than melee distance.
+  const rangedBonus = distant || RANGED_WEAPON_TYPES.includes(system.weaponType) ? (actor.system.weaponAttackBonusRanged ?? 0) : 0;
   const patronBonus = unmet ? 0 : computePatronRollBonus(actor, system.weaponType);
-  return (unmet ? 0 : skillLevel) + itemBonus + attributeBonus + lehrenBonus + weaponTypeBonus + patronBonus + allWeaponsBonus;
+  return (unmet ? 0 : skillLevel) + itemBonus + attributeBonus + lehrenBonus + weaponTypeBonus + patronBonus + allWeaponsBonus + rangedBonus;
 }
 
 /**
@@ -984,7 +988,9 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
   const forceHitHTML = !hit && button.dataset.comparisonType === 'armorClass'
     ? renderTriggerButtons(attacker, 'afterMiss', classifyAttack({ comparisonType: 'armorClass', killSkillKey, damageDice }), {
       mode: 'manual', defenderUuid: evalDefender?.uuid ?? null,
-    })
+    }, missAttackContext(attacker, evalDefender, {
+      mode, rollA, rollB, critA, critB, attackBonus: Number(button.dataset.attackBonus) || 0, comparisonType: 'armorClass', damageDice, killSkillKey,
+    }))
     : '';
 
   const content = `<div class="sksk-chat-card sksk-action-card">`
@@ -1255,7 +1261,31 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
  */
 function renderMissForceHit(attacker, result, args) {
   if (!attacker || result.hit !== false || args.autoHit || args.comparisonType !== 'armorClass' || !result.hitDefender) return '';
-  return renderTriggerButtons(attacker, 'afterMiss', classifyAttack(args), { mode: 'auto', defenderUuid: result.hitDefender.uuid, args });
+  return renderTriggerButtons(attacker, 'afterMiss', classifyAttack(args), { mode: 'auto', defenderUuid: result.hitDefender.uuid, args },
+    missAttackContext(attacker, result.hitDefender, args));
+}
+
+/**
+ * What the attack checks of an ability's conditions (helpers/conditions.mjs) see
+ * for an attack that missed: the weapon, the target, whether the attack roll
+ * that counted was critical and its natural d20.
+ * @param {Actor} attacker
+ * @param {Actor|null} defender
+ * @param {{mode: string, rollA: number, rollB: number, critA?: string|null, critB?: string|null, attackBonus?: number, comparisonType: string, damageDice: object[], killSkillKey?: string|null}} args
+ * @return {object}
+ */
+function missAttackContext(attacker, defender, args) {
+  const pickB = args.mode !== 'neutral' && (args.mode === 'advantage' ? args.rollB > args.rollA : args.rollB < args.rollA);
+  const total = pickB ? args.rollB : args.rollA;
+  const weaponUuid = args.damageDice.find(die => die.weaponUuid)?.weaponUuid;
+  let weapon = null;
+  try { weapon = weaponUuid ? fromUuidSync(weaponUuid) : null; } catch (error) { weapon = null; }
+  return buildAttackContext({
+    attacker, kind: classifyAttack(args), weapon, defender, hit: false,
+    damageTypes: args.damageDice.map(die => die.damageType),
+    crit: (pickB ? args.critB : args.critA) ?? null,
+    natural: total - (args.attackBonus ?? 0),
+  });
 }
 
 /**

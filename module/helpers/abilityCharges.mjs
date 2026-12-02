@@ -57,6 +57,7 @@ export function evaluateChargeFormula(formula, actor) {
  * @property {number} chargesUsed
  * @property {object[]} chargeRecovery
  * @property {object} reaction   The triggered use (data/abilityOnce.mjs#reaction, helpers/abilityTriggers.mjs).
+ * @property {object[]} conditions   Checks that must hold (data/conditions.mjs, helpers/conditions.mjs).
  */
 
 /**
@@ -75,6 +76,7 @@ export function readAbility(item, index = null) {
       effectSpellUuid: s.abilityEffectSpellUuid, chargesFormula: s.abilityChargesFormula,
       chargesUsed: s.abilityChargesUsed, chargeRecovery: foundry.utils.deepClone(s.abilityChargeRecovery ?? []),
       reaction: foundry.utils.deepClone(s.abilityReaction ?? REACTION_DEFAULTS),
+      conditions: foundry.utils.deepClone(s.abilityConditions ?? []),
     };
   }
   const entry = item.system.abilities?.[index];
@@ -86,6 +88,7 @@ export function readAbility(item, index = null) {
     effectSpellUuid: entry.effectSpellUuid, chargesFormula: entry.chargesFormula,
     chargesUsed: entry.chargesUsed, chargeRecovery: foundry.utils.deepClone(entry.chargeRecovery ?? []),
     reaction: foundry.utils.deepClone(entry.reaction ?? REACTION_DEFAULTS),
+    conditions: foundry.utils.deepClone(entry.conditions ?? []),
   };
 }
 

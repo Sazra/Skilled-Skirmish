@@ -17,6 +17,7 @@
 import { listOnceAbilities, getChargeState, changeCharges, startChargeClocks, updateAbility } from './abilityCharges.mjs';
 import { payAbilityCost } from './abilityRolls.mjs';
 import { isCombatActive } from './statusEffects.mjs';
+import { evaluateConditions } from './conditions.mjs';
 
 /** The kinds of attack a trigger can be limited to (data/abilityOnce.mjs#reaction.kinds). */
 export const ATTACK_KINDS = ['martialArts', 'meleeWeapon', 'rangedWeapon', 'spell'];
@@ -53,15 +54,18 @@ export function reactionMatchesKind(reaction, kind) {
  * @param {Actor|null} actor
  * @param {"afterAttack"|"afterMiss"|"whenHit"} trigger
  * @param {string} kind   One of ATTACK_KINDS.
+ * @param {object|null} [attackContext]   What the attack checks of the abilities'
+ *   conditions look at (helpers/conditions.mjs#buildAttackContext).
  * @return {import('./abilityCharges.mjs').AbilityDescriptor[]}
  */
-export function findTriggerAbilities(actor, trigger, kind) {
+export function findTriggerAbilities(actor, trigger, kind, attackContext = null) {
   if (!actor) return [];
   return listOnceAbilities(actor).filter((ability) => {
     const reaction = ability.reaction;
     if (reaction?.trigger !== trigger || !reaction.effect || reaction.effect === 'none') return false;
     if (!reactionMatchesKind(reaction, kind)) return false;
     if (ability.roundsRemaining > 0) return false;
+    if (!evaluateConditions(actor, ability.conditions, { attack: attackContext })) return false;
     const charges = getChargeState(actor, ability);
     return !charges.has || charges.current > 0;
   });
@@ -93,12 +97,13 @@ export function describeCost(actor, ability) {
  *   {attack: "martialArts", index} or {attack: "weapon", itemUuid}; for
  *   "forceHit" {mode: "auto"|"manual", defenderUuid, args?} (see
  *   attackRolls.mjs#renderMissForceHit).
+ * @param {object|null} [attackContext]   See findTriggerAbilities.
  * @return {string}
  */
-export function renderTriggerButtons(actor, trigger, kind, context) {
+export function renderTriggerButtons(actor, trigger, kind, context, attackContext = null) {
   if (!actor) return '';
   const effect = BUTTON_EFFECT[trigger];
-  return findTriggerAbilities(actor, trigger, kind)
+  return findTriggerAbilities(actor, trigger, kind, attackContext)
     .filter(ability => ability.reaction.effect === effect)
     .map((ability) => {
       const cost = describeCost(actor, ability);
