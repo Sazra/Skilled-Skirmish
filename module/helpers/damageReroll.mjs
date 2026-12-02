@@ -224,6 +224,8 @@ export function renderDamageRerollOnesIcon(actor, damageType, roll, blockId, pos
   if (!rule) return '';
   const low = collectLowDice(roll, rule.threshold);
   const lowDice = rule.count > 0 ? low.slice(0, rule.count) : low;
+  // Nothing to reroll in this roll: no icon.
+  if (!lowDice.length) return '';
   const payload = { damageType, rawRollTotal: roll.total, lowDice, blockId, postAdjust };
   const data = encodeURIComponent(JSON.stringify(payload));
   const tooltip = game.i18n.format('SKSK.DamageReroll.RerollLowTooltip', { threshold: rule.threshold, count: rule.count || '∞' });
