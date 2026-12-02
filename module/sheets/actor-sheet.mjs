@@ -11,6 +11,7 @@ import {
 import { rollSkillFromSheet } from '../helpers/skillRolls.mjs';
 import {
   getAttributePointButtons, addAttributePoint, resetAttributePoints, getTalentSlotSummary, clampStartValue,
+  getNpcPlanRows, setAttributePlanEntry,
 } from '../helpers/attributePoints.mjs';
 import { getAbilityStatus } from '../helpers/abilityList.mjs';
 import {
@@ -204,6 +205,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       editDurability: SKSKActorSheet.#editDurability,
       addAttributePoint: SKSKActorSheet.#addAttributePoint,
       resetAttributePoints: SKSKActorSheet.#resetAttributePoints,
+      clearAttributePlan: SKSKActorSheet.#clearAttributePlan,
       resetAttributeBonus: SKSKActorSheet.#resetAttributeBonus,
       resetAllAttributeBonuses: SKSKActorSheet.#resetAllAttributeBonuses,
       configureToken: SKSKActorSheet.#configureToken,
@@ -237,6 +239,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         // _prepareContext (same soulforce level 5 / soulPowerResourceEnabled
         // condition already used for the Soul Power resource itself).
         { id: "soulPath", label: "SKSK.SoulPath.TabLabel" },
+        // NPC + GM only: where an NPC's attribute points go (see helpers/attributePoints.mjs).
+        { id: "attributesPlan", label: "SKSK.AttributePoints.TabLabel" },
         { id: "gm", label: "SKSK.SheetLabels.GM" },
       ],
       initial: "general",
@@ -417,6 +421,10 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       template: "systems/sksk/templates/actor/parts/soul-path.hbs",
       scrollable: [""],
     },
+    attributesPlan: {
+      template: "systems/sksk/templates/actor/parts/attributes-plan.hbs",
+      scrollable: [""],
+    },
     gm: {
       template: "systems/sksk/templates/actor/parts/gm.hbs",
       scrollable: [""],
@@ -445,6 +453,11 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // players - not rendered into the DOM at all for non-GM users (see
     // also _prepareContext, which hides its tab-bar button).
     if (!game.user.isGM) delete parts.gm;
+    // The NPC attribute plan is for the GM and only NPCs have it.
+    if (!game.user.isGM || actorType !== 'npc') {
+      delete parts.attributesPlan;
+      if (this.tabGroups?.primary === 'attributesPlan') this.tabGroups.primary = this.constructor.TABS.primary.initial;
+    }
 
     // The Soul Path tab only exists once unlocked - same condition as the
     // Soul Power resource itself (see _prepareGeneral) - not rendered into
@@ -645,6 +658,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // The GM tab holds background information/switches irrelevant to
     // players - hidden from the tab bar entirely for non-GM users.
     if (!game.user.isGM) delete context.tabs.gm;
+    if (!game.user.isGM || actor.type !== 'npc') delete context.tabs.attributesPlan;
     // The Soul Path tab is hidden from the tab bar entirely until unlocked
     // - see #isSoulPathUnlocked.
     if (!this.#isSoulPathUnlocked) delete context.tabs.soulPath;
@@ -849,6 +863,16 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         pointShow: !!attributePointButtons[key]?.show, pointEnabled: !!attributePointButtons[key]?.enabled,
         pointOver: !!attributePointButtons[key]?.over, pointTooltip: attributePointButtons[key]?.tooltip ?? '',
       };
+    }
+
+    // NPC tab "Attribute": the planned points and the resulting values.
+    if (actor.type === 'npc') {
+      context.attributePlanRows = getNpcPlanRows(actor);
+      context.attributePlanChoices = CONFIG.SKSK.attributes;
+      context.attributePlanSummary = Object.keys(CONFIG.SKSK.attributes).map(key => ({
+        key, label: game.i18n.localize(CONFIG.SKSK.attributes[key]),
+        start: actor.system.attributes[key].rawValue, points: actor.system.attributes[key].levelPoints, value: actor.system.attributes[key].value,
+      }));
     }
 
     // Abilities tab / GM tab: the Talent slots and the attribute point pool.
@@ -1375,6 +1399,10 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
   /** @override */
   _onChangeForm(formConfig, event) {
     if (this.#onChooseAttributeBonus(event.target)) return;
+    if (event.target?.dataset?.planIndex !== undefined) {
+      setAttributePlanEntry(this.actor, Number(event.target.dataset.planIndex), event.target.value);
+      return;
+    }
     this.#clampStartValueInput(event.target);
     this.#normalizeResourceInput(event.target);
     this.#enforceElementExclusivity(event.target);
@@ -2410,6 +2438,11 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
   /** The "+" next to an attribute: put one level-up point into it. */
   static async #addAttributePoint(event, target) {
     await addAttributePoint(this.actor, target.dataset.attributeKey);
+  }
+
+  /** NPC tab: forget the whole plan of attribute points. */
+  static async #clearAttributePlan(event, target) {
+    await this.actor.update({ 'system.attributePlan': [] });
   }
 
   /** GM tab: take back the distributed level-up points (of one attribute, or all). */

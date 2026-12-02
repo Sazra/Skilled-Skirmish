@@ -649,6 +649,21 @@ body.theme-light .application.sksk.actor {
   cursor: not-allowed;
 }
 
+/* NPC tab "Attribute" (attributes-plan.hbs): points the level has not reached yet are dimmed,
+   points taken by a Talent slot are struck through. */
+.sksk .attribute-plan-locked {
+  opacity: 0.45;
+}
+
+.sksk .attribute-plan-talent {
+  opacity: 0.7;
+  text-decoration: line-through;
+}
+
+.sksk .attribute-plan-summary {
+  margin-bottom: 8px;
+}
+
 .sksk .talent-slot-summary {
   display: flex;
   flex-wrap: wrap;

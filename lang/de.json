@@ -1760,6 +1760,15 @@
             }
         },
         "AttributePoints": {
+            "TabLabel": "Attribute",
+            "NpcHint": "Hier legst du fest, wohin jeder Attributspunkt dieses NPCs geht. Ein Punkt zählt, sobald das Level ihn freischaltet; Talentslots, die das Level erreicht hat, nehmen Punkte weg (die letzten). So skaliert eine Vorlage mit dem Level.",
+            "PointNumber": "Punkt",
+            "UnlockLevel": "Ab Level",
+            "StatusColumn": "Status",
+            "Planned": "Geplant",
+            "Result": "Ergebnis",
+            "ClearPlan": "Plan leeren",
+            "Status": { "active": "zählt", "talent": "durch Talent belegt", "locked": "noch nicht freigeschaltet" },
             "Add": "Attributspunkt verteilen (verfügbar: {available})",
             "CapReached": "Obergrenze für Attributspunkte erreicht ({cap})",
             "OverMax": "zählt erst, wenn das Maximum ({max}) steigt",

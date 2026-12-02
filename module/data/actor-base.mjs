@@ -4,7 +4,7 @@ import {
   computeBaseAttributeBonus, computeSpecialAttributeBonus, computeModifierAttributeBonus,
 } from '../helpers/attributes.mjs';
 import { computeNpcAttributeThresholdBonuses } from '../helpers/attributeBonuses.mjs';
-import { computeAttributePool } from '../helpers/attributePoints.mjs';
+import { computeAttributePool, computeNpcAttributePlan } from '../helpers/attributePoints.mjs';
 import { computeMaxLife, computeMaxNegativeLife } from '../helpers/life.mjs';
 import { applyResourceDefinitions, getResourceDefinitions, resourceRollKey } from '../helpers/resourceDefinitions.mjs';
 import { computeMaxMana } from '../helpers/mana.mjs';
@@ -1147,6 +1147,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       talentCost: new fields.NumberField({ ...requiredInteger, initial: 0 }),
       available: new fields.NumberField({ ...requiredInteger, initial: 0 }),
     });
+    // An NPC's plan for its attribute points: one attribute key per point, in the order the
+    // points are unlocked (NPC tab "Attribute"). Applied up to the points its level has earned.
+    schema.attributePlan = new fields.ArrayField(new fields.StringField({ required: true, blank: true, initial: "" }));
     // Extra attribute points earned by level, from Active Effects (flat, added to floor(level / 2)).
     schema.attributePointsBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
 
@@ -1216,6 +1219,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     const npcAttributeBonuses = (this.parent?.type === 'npc')
       ? computeNpcAttributeThresholdBonuses(this.parent)
       : null;
+    // An NPC's planned attribute points (derived like its threshold bonuses, never stored in levelPoints).
+    const npcPlan = (this.parent?.type === 'npc') ? computeNpcAttributePlan(this.parent) : null;
 
     for (const key in this.attributes) {
       if (!this.attributes[key]) continue;
@@ -1243,6 +1248,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // helpers/attributes.mjs#computeModifierAttributeBonus.
       const modifierBonus = this.parent ? computeModifierAttributeBonus(this.parent, key) : 0;
 
+      if (npcPlan) attribute.levelPoints = npcPlan.points[key] ?? 0;
       attribute.totalUnclamped = attribute.rawValue + (attribute.levelPoints ?? 0) + (attribute.bonusPoints ?? 0) + dynamicBonus + baseBonus;
       attribute.distributionCap = this.parent ? computeAttributeDistributionCap(this.parent, key) : 25;
       attribute.baseValue = Math.min(attribute.totalUnclamped, attribute.max);
@@ -1260,6 +1266,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
 
     // A Character's pool of attribute points to distribute (helpers/attributePoints.mjs).
     if (this.parent?.type === 'character') Object.assign(this.attributePoints, computeAttributePool(this.parent));
+    else if (npcPlan) {
+      Object.assign(this.attributePoints, {
+        earned: npcPlan.earned, spent: npcPlan.assigned, talentCost: npcPlan.talentCost, available: npcPlan.available - npcPlan.assigned,
+      });
+    }
 
     // Depends on the Constitution modifier just computed above, so must
     // run after the attributes loop. Requires this.parent (the owning

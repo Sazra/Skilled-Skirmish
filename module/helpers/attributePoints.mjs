@@ -59,12 +59,12 @@ function computeTalentSlotRows(actor) {
 }
 
 /**
- * The points a character has earned by level (before anything is spent).
+ * The points earned by level (before anything is spent) - at the actor's own level, or at a given one.
  * @param {Actor} actor
+ * @param {number} [level]
  * @return {number}
  */
-export function getEarnedAttributePoints(actor) {
-  const level = actor.system.resources?.level?.value ?? 1;
+export function getEarnedAttributePoints(actor, level = actor.system.resources?.level?.value ?? 1) {
   const bonus = Number(actor.system.attributePointsBonus) || 0;
   return Math.max(0, Math.floor(Math.floor(level / 2) + bonus));
 }
@@ -84,6 +84,69 @@ export function computeAttributePool(actor) {
   // Until the legacy offset is set (a GM client does it once, see initializeAttributePoints) nothing is on offer.
   const available = system.attributePoints?.initialized ? earned - spent - talentCost + offset : 0;
   return { earned, spent, talentCost, available };
+}
+
+/** NPC tab: the table lists the points up to this level. */
+const MAX_PLAN_LEVEL = 30;
+
+/**
+ * An NPC's attribute points: it earns them by level like a Character, Talent slots that its level
+ * has reached take points away (the last ones), and the GM has planned where each point goes
+ * (system.attributePlan, one attribute key per point, in order). The points below the level (and
+ * not taken by talents) are what the NPC has - so a template scales with its level.
+ * @param {Actor} actor
+ * @return {{earned: number, talentCost: number, available: number, assigned: number, points: Object<string, number>}}
+ */
+export function computeNpcAttributePlan(actor) {
+  const earned = getEarnedAttributePoints(actor);
+  const talentCost = computeTalentSlotRows(actor).reduce((sum, row) => sum + row.filled, 0);
+  const available = Math.max(0, earned - talentCost);
+  const plan = actor.system.attributePlan ?? [];
+  const points = {};
+  let assigned = 0;
+  for (let i = 0; i < available; i++) {
+    const key = plan[i];
+    if (!key || !(key in CONFIG.SKSK.attributes)) continue;
+    points[key] = (points[key] ?? 0) + 1;
+    assigned++;
+  }
+  return { earned, talentCost, available, assigned, points };
+}
+
+/**
+ * The rows of the NPC tab: every point, the level it is unlocked at, where the GM put it and
+ * whether it counts now (active), is taken by a Talent slot (talent) or its level is not reached (locked).
+ * @param {Actor} actor
+ * @return {Array<{n: number, index: number, level: number, attribute: string, status: string}>}
+ */
+export function getNpcPlanRows(actor) {
+  const plan = actor.system.attributePlan ?? [];
+  const { earned, available } = computeNpcAttributePlan(actor);
+  const total = getEarnedAttributePoints(actor, MAX_PLAN_LEVEL);
+  const rows = [];
+  for (let n = 1; n <= total; n++) {
+    let level = 1;
+    while (level < MAX_PLAN_LEVEL && getEarnedAttributePoints(actor, level) < n) level++;
+    rows.push({
+      n, index: n - 1, level, attribute: plan[n - 1] ?? '',
+      status: n <= available ? 'active' : n <= earned ? 'talent' : 'locked',
+    });
+  }
+  return rows;
+}
+
+/**
+ * NPC tab: choose the attribute of one point.
+ * @param {Actor} actor
+ * @param {number} index
+ * @param {string} attributeKey   '' = not assigned
+ * @return {Promise<void>}
+ */
+export async function setAttributePlanEntry(actor, index, attributeKey) {
+  const plan = [...(actor.system.attributePlan ?? [])];
+  while (plan.length <= index) plan.push('');
+  plan[index] = attributeKey;
+  await actor.update({ 'system.attributePlan': plan });
 }
 
 /**

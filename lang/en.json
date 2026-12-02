@@ -1760,6 +1760,15 @@
       }
     },
     "AttributePoints": {
+        "TabLabel": "Attributes",
+        "NpcHint": "Set where each attribute point of this NPC goes. A point counts once the level unlocks it; Talent slots the level has reached take points away (the last ones). This way a template scales with its level.",
+        "PointNumber": "Point",
+        "UnlockLevel": "From level",
+        "StatusColumn": "Status",
+        "Planned": "Planned",
+        "Result": "Result",
+        "ClearPlan": "Clear plan",
+        "Status": { "active": "counts", "talent": "taken by a talent", "locked": "not unlocked yet" },
         "Add": "Distribute an attribute point (available: {available})",
         "CapReached": "Attribute point cap reached ({cap})",
         "OverMax": "does not count until the maximum ({max}) rises",

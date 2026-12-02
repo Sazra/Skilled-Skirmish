@@ -1,0 +1,47 @@
+<section class="tab {{tab.cssClass}}" data-group="primary" data-tab="attributesPlan">
+  <p class="hint">{{localize 'SKSK.AttributePoints.NpcHint'}}</p>
+
+  <ol class="items-list items-list-compact attribute-plan-summary">
+    <li class="item flexrow items-header">
+      <div class="item-name">{{localize 'SKSK.AttributePoints.Attribute'}}</div>
+      <div class="item-name">{{localize 'SKSK.AttributePoints.Start'}}</div>
+      <div class="item-name">{{localize 'SKSK.AttributePoints.Planned'}}</div>
+      <div class="item-name">{{localize 'SKSK.AttributePoints.Result'}}</div>
+    </li>
+    {{#each attributePlanSummary as |row|}}
+    <li class="item flexrow">
+      <div class="item-name">{{row.label}}</div>
+      <div class="item-name">{{row.start}}</div>
+      <div class="item-name">{{#if row.points}}+{{row.points}}{{else}}-{{/if}}</div>
+      <div class="item-name">{{row.value}}</div>
+    </li>
+    {{/each}}
+  </ol>
+
+  <ol class="items-list items-list-compact">
+    <li class="item flexrow items-header">
+      <div class="item-name">{{localize 'SKSK.AttributePoints.PointNumber'}}</div>
+      <div class="item-name">{{localize 'SKSK.AttributePoints.UnlockLevel'}}</div>
+      <div class="item-name">{{localize 'SKSK.AttributePoints.Attribute'}}</div>
+      <div class="item-name">{{localize 'SKSK.AttributePoints.StatusColumn'}}</div>
+      <div class="item-controls">
+        <a class="item-control" data-action="clearAttributePlan" title="{{localize 'SKSK.AttributePoints.ClearPlan'}}">
+          <i class="fas fa-undo"></i>
+        </a>
+      </div>
+    </li>
+    {{#each attributePlanRows as |row|}}
+    <li class="item flexrow attribute-plan-row attribute-plan-{{row.status}}">
+      <div class="item-name">{{row.n}}</div>
+      <div class="item-name">{{row.level}}</div>
+      <div class="item-name">
+        <select data-plan-index="{{row.index}}">
+          {{selectOptions ../attributePlanChoices selected=row.attribute localize=true blank="-"}}
+        </select>
+      </div>
+      <div class="item-name">{{localize (concat 'SKSK.AttributePoints.Status.' row.status)}}</div>
+      <div class="item-controls"></div>
+    </li>
+    {{/each}}
+  </ol>
+</section>
