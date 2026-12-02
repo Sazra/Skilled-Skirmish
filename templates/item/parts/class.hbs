@@ -104,7 +104,7 @@
         {{/if}}
         {{/if}}
         {{> "systems/sksk/templates/item/parts/ability-once.hbs" entry=entry index=index spellName=(lookup ../abilityEffectSpellNames index) recoveryModeChoices=../abilityRecoveryModeChoices recoveryUnitChoices=../abilityRecoveryUnitChoices reactionChoices=../reactionChoices hasActor=../item.actor statusLabel=(lookup ../abilityStatuses index) actionLabel=(lookup ../abilityActionLabels index) itemId=../item.id}}
-        {{> "systems/sksk/templates/item/parts/ability-conditions.hbs" prefix=(concat "system.abilities." index ".conditions") conditions=entry.conditions choices=../conditionChoices index=index}}
+        {{> "systems/sksk/templates/item/parts/ability-conditions.hbs" prefix=(concat "system.abilities." index ".conditions") conditions=entry.conditions choices=../conditionChoices index=index advantageName=(concat "system.abilities." index ".attackAdvantage") advantage=entry.attackAdvantage}}
 
         {{#if ../system.isFaithClass}}
         <label class="resource-label">{{localize 'SKSK.Class.PatronAbility'}}</label>
@@ -117,11 +117,23 @@
         <select name="system.abilities.{{index}}.damageRerollMode">
           {{selectOptions ../damageRerollModeChoices selected=entry.damageRerollMode localize=true}}
         </select>
-        {{#if (eq entry.damageRerollMode "rerollOnes")}}
+        {{#if (or (eq entry.damageRerollMode "rerollOnes") (eq entry.damageRerollMode "rerollLow"))}}
         <label class="resource-label">{{localize 'SKSK.DamageReroll.ElementLabel'}}</label>
         <select name="system.abilities.{{index}}.damageRerollElement">
           {{selectOptions ../damageRerollElementChoices selected=entry.damageRerollElement localize=true}}
         </select>
+        {{/if}}
+        {{#if (eq entry.damageRerollMode "rerollLow")}}
+        <div class="grid grid-2col">
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.DamageReroll.ThresholdLabel'}}</label>
+            <input type="text" name="system.abilities.{{index}}.damageRerollThreshold" value="{{entry.damageRerollThreshold}}" data-dtype="Number" />
+          </div>
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.DamageReroll.CountLabel'}}</label>
+            <input type="text" name="system.abilities.{{index}}.damageRerollCount" value="{{entry.damageRerollCount}}" data-dtype="Number" />
+          </div>
+        </div>
         {{/if}}
 
         <ol class="items-list ability-effects">

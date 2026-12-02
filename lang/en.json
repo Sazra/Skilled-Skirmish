@@ -788,11 +788,16 @@
       "NotOwner": "Only this actor's own owner can reroll this roll.",
       "NotEnabled": "Reroll for this element is not (or no longer) enabled.",
       "NoOnes": "No 1s on this damage roll to reroll.",
+      "RerollLowTooltip": "Reroll dice showing up to {threshold} (at most {count})",
+      "RerolledDiceNote": "Rerolled {count} dice - new damage: {amount}",
+      "ThresholdLabel": "Dice showing up to",
+      "CountLabel": "At most this many dice (0 = all)",
       "RerolledOnesNote": "Rerolled {count} 1s - new damage: {amount}",
       "Mode": {
         "None": "None",
         "RollTwiceWeapon": "Roll weapon/Martial Arts damage twice (Tödliche Angriffe)",
         "RollTwiceSpell": "Roll spell damage twice (Tödliche Magie)",
+        "RerollLow": "Reroll low dice (threshold, count)",
         "RerollOnes": "Reroll 1s on a damage roll of one element (Elementexperte)"
       },
       "ElementLabel": "Element",
@@ -1698,6 +1703,9 @@
     "Condition": {
       "Title": "Conditions",
       "Hint": "Every row must hold for the ability to count: its effects work, its trigger is offered and it can be used. Attack checks are only judged during an attack, otherwise they count as met.",
+      "AttackAdvantage": "Attack recommendation (while the conditions hold)",
+      "AttackAdvantageHint": "Recommends advantage or disadvantage for an attack while all conditions hold for that attack (e.g. advantage with the second weapon).",
+      "Advantage": { "none": "None", "advantage": "Advantage", "disadvantage": "Disadvantage" },
       "Add": "Add condition",
       "Yes": "Yes",
       "No": "No",

@@ -28,6 +28,7 @@ import { getStatusStacks, getStatusEffectDefinitions, isCombatActive, isActorsOw
 import { getResourceDefinitions, resourceRollKey } from './resourceDefinitions.mjs';
 import { getMaterials } from './materials.mjs';
 import { checkFlanking } from './flanking.mjs';
+import { isAbilityAvailable } from './abilityChoice.mjs';
 
 /** The kinds of attack (same as helpers/abilityTriggers.mjs#ATTACK_KINDS). */
 const KINDS = ['martialArts', 'meleeWeapon', 'rangedWeapon', 'spell'];
@@ -146,8 +147,9 @@ export const CHECKS = {
     group: 'attack', scope: 'attack', param: 'weaponType', bool: true,
     value: (actor, param, ctx) => (ctx.weaponType ? Number(ctx.weaponType === param) : null),
   },
-  attackTwoHanded: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.weapon ? Number(!!ctx.twoHanded) : null) },
-  attackSecondWeapon: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.weapon ? Number(!!ctx.secondWeapon) : null) },
+  // An attack without a weapon (Martial Arts, a spell) is not held two-handed / not with a second weapon.
+  attackTwoHanded: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.weaponKnown === false ? null : Number(!!(ctx.weapon && ctx.twoHanded))) },
+  attackSecondWeapon: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.weaponKnown === false ? null : Number(!!(ctx.weapon && ctx.secondWeapon))) },
   targetCategory: {
     group: 'attack', scope: 'attack', param: 'creatureCategory', bool: true,
     value: (actor, param, ctx) => (ctx.defender ? Number(getActorCreatureCategories(ctx.defender).has(param)) : null),
@@ -221,9 +223,10 @@ export function evaluateConditions(actor, conditions, ctx = {}) {
  * @param {boolean|null} [data.hit]   null = not decided yet.
  * @param {"success"|"failure"|null} [data.crit]   undefined = not known.
  * @param {number|null} [data.natural]   The natural d20 of the attack roll, if known.
+ * @param {boolean} [data.weaponKnown=true]   false if the weapon of the attack is not known here (an incoming attack).
  * @return {object}
  */
-export function buildAttackContext({ attacker, kind, weapon = null, defender = null, damageTypes = [], hit = null, crit, natural = null }) {
+export function buildAttackContext({ attacker, kind, weapon = null, defender = null, damageTypes = [], hit = null, crit, natural = null, weaponKnown = true }) {
   let flanked = false;
   try {
     flanked = !!(attacker && defender && defender !== attacker && checkFlanking(attacker, defender).flanking);
@@ -236,8 +239,62 @@ export function buildAttackContext({ attacker, kind, weapon = null, defender = n
     weaponType: weapon ? weapon.system.weaponType : (kind === 'martialArts' ? 'martialArts' : null),
     twoHanded: weapon ? isHeldTwoHanded(attacker, weapon.system) : false,
     secondWeapon: weapon && attacker ? isSecondWeapon(attacker, weapon) : false,
-    defender, flanked, damageTypes, hit, crit, natural,
+    defender, flanked, damageTypes, hit, crit, natural, weaponKnown,
   };
+}
+
+/**
+ * The kind of an attack, from what the attack resolution knows of it.
+ * @param {{comparisonType?: string, killSkillKey?: string|null, damageDice?: Array<{melee?: boolean}>}} attack
+ * @return {"martialArts"|"meleeWeapon"|"rangedWeapon"|"spell"}
+ */
+export function classifyAttack({ comparisonType = 'armorClass', killSkillKey = null, damageDice = [] } = {}) {
+  if (comparisonType === 'magicResistance') return 'spell';
+  if (killSkillKey === 'martialArts') return 'martialArts';
+  return damageDice.some(die => die.melee) ? 'meleeWeapon' : 'rangedWeapon';
+}
+
+/**
+ * The attack context (buildAttackContext) of an attack from what attack
+ * resolution carries: its comparison type, weapon skill and damage dice.
+ * @param {Actor} attacker
+ * @param {{comparisonType?: string, killSkillKey?: string|null, damageDice?: object[]}} attack
+ * @param {Actor|null} [defender]
+ * @return {object}
+ */
+export function attackContextOf(attacker, { comparisonType = 'armorClass', killSkillKey = null, damageDice = [] } = {}, defender = null) {
+  const weaponUuid = damageDice.find(die => die.weaponUuid)?.weaponUuid;
+  let weapon = null;
+  try { weapon = weaponUuid ? fromUuidSync(weaponUuid) : null; } catch (error) { weapon = null; }
+  return buildAttackContext({
+    attacker, kind: classifyAttack({ comparisonType, killSkillKey, damageDice }), weapon, defender,
+    damageTypes: damageDice.map(die => die.damageType),
+  });
+}
+
+/**
+ * The Vorteil/Nachteil an actor's abilities recommend for an attack: the sum of
+ * the "attackAdvantage" (+1/-1) of every available ability whose conditions
+ * hold for that attack (data/abilityOnce.mjs#attackAdvantage).
+ * @param {Actor|null} actor
+ * @param {object} attackContext   See buildAttackContext.
+ * @return {number}
+ */
+export function getAbilityAttackAdvantage(actor, attackContext) {
+  if (!actor) return 0;
+  let score = 0;
+  for (const item of actor.items) {
+    if (item.type === 'talent') {
+      const value = item.system.abilityAttackAdvantage ?? 0;
+      if (value && evaluateConditions(actor, item.system.abilityConditions, { attack: attackContext })) score += value;
+    } else if (item.type === 'class' || item.type === 'species') {
+      (item.system.abilities ?? []).forEach((entry, index) => {
+        if (!entry.attackAdvantage || !isAbilityAvailable(actor, item, index)) return;
+        if (evaluateConditions(actor, entry.conditions, { attack: attackContext })) score += entry.attackAdvantage;
+      });
+    }
+  }
+  return score;
 }
 
 // ---------------------------------------------------------------------------

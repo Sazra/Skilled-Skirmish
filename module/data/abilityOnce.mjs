@@ -49,6 +49,9 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
     })),
     // Checks that must all hold for the ability to count (data/conditions.mjs).
     conditions: buildConditionsField(fields),
+    // While the conditions hold for an attack: recommend Vorteil (1) or Nachteil (-1) for it
+    // (helpers/conditions.mjs#getAbilityAttackAdvantage, helpers/rollRecommendation.mjs).
+    attackAdvantage: new fields.NumberField({ ...requiredInteger, initial: 0, min: -1, max: 1 }),
     // Triggered use (see helpers/abilityTriggers.mjs): the ability offers its
     // effect at a fixed moment of combat, on top of its manual use.
     reaction: new fields.SchemaField({
@@ -101,5 +104,5 @@ export function buildTalentOnceAbilityFields(fields, requiredInteger) {
  * ability entries (a partial entry fails validation, see data/class.mjs).
  */
 export const ONCE_ABILITY_DEFAULTS = Object.freeze({
-  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], reaction: REACTION_DEFAULTS,
+  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attackAdvantage: 0, reaction: REACTION_DEFAULTS,
 });

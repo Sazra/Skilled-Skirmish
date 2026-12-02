@@ -22,7 +22,7 @@ import { computePatronRollBonus } from './religion.mjs';
 import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
 import { renderRerollButton, wrapRerollIcons } from './luck.mjs';
 import { renderAttributeRerollButton } from './attributeReroll.mjs';
-import { hasRollTwiceWeapon, hasRollTwiceSpell, rollPossiblyDoubledDamage } from './damageReroll.mjs';
+import { hasRollTwiceWeapon, hasRollTwiceSpell, rollPossiblyDoubledDamage, autoRerollDamage } from './damageReroll.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abilityTriggers.mjs';
 import { buildAttackContext } from './conditions.mjs';
@@ -574,7 +574,7 @@ export async function renderAttackPairHTML([rollA, rollB], comparisonType, actor
   // Berührung) are used up by this very roll, long before Evaluate is clicked.
   const suggestedMode = damageInfo.suggestedMode !== undefined
     ? damageInfo.suggestedMode
-    : (recommendAttackMode(actor, { comparisonType, killSkillKey, flanking, defender: singleTargetedActor(actor) }) ?? '');
+    : (recommendAttackMode(actor, { comparisonType, killSkillKey, flanking, damageDice, defender: singleTargetedActor(actor) }) ?? '');
   const rerollPayload = { blockId, bonus, comparisonType, damageDice, killSkillKey, flanking, label, attributeKeys, noFp, isArea, suggestedMode, noCrit };
   const attributeRerollHTML = renderAttributeRerollButton(actor, attributeKeys, 'attack', rerollPayload);
   const rerollHTML = renderRerollButton(actor, 'attack', rerollPayload);
@@ -932,6 +932,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     : recommendAttackMode(attacker, {
       comparisonType: button.dataset.comparisonType, killSkillKey: button.dataset.killSkill || null,
       flanking: button.dataset.flanking === 'true', defender,
+      damageDice: JSON.parse(decodeURIComponent(button.dataset.damageDice || '[]')),
     }));
   if (!mode) return;
 
@@ -1118,14 +1119,19 @@ export function greyOutManualEvalButtons(html) {
  * @return {Promise<string>}
  */
 export async function autoResolveAttackForTargets(rolls, comparisonType, attacker, options = {}) {
-  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, autoHit = false, noCrit = false } = options;
+  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, autoHit = false, noCrit = false, rerolls = [] } = options;
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
   const defenders = getOtherTargetedActors(attacker);
   if (!defenders.length) return '';
 
-  const mode = autoHit ? 'neutral' : await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, defender: defenders.length === 1 ? defenders[0] : null }));
+  const mode = autoHit ? 'neutral' : await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, damageDice, defender: defenders.length === 1 ? defenders[0] : null }));
   if (!mode) return '';
+
+  // The damage rerolls of the attacker's abilities (Zweihandwaffenkampf, Elementexperte):
+  // the damage is applied right below, so they happen now, once, for all targets. The
+  // caller shows them in its damage blocks (damageReroll.mjs#applyAutoRerollToBlock).
+  for (const spec of rerolls) await autoRerollDamage(attacker, spec);
 
   const critA = autoHit ? null : suppressCrit(getAttackCriticalType(rollA, attacker), noCrit);
   const critB = autoHit ? null : suppressCrit(getAttackCriticalType(rollB, attacker), noCrit);

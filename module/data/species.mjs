@@ -150,9 +150,11 @@ export default class SKSKSpecies extends SKSKItemBase {
       // other ability entry in this array. See helpers/damageReroll.mjs.
       damageRerollMode: new fields.StringField({
         required: true, blank: false, initial: "none",
-        choices: ["none", "rollTwiceWeapon", "rollTwiceSpell", "rerollOnes"],
+        choices: ["none", "rollTwiceWeapon", "rollTwiceSpell", "rerollOnes", "rerollLow"],
       }),
       damageRerollElement: new fields.StringField({ required: true, blank: true, initial: "" }),
+      damageRerollThreshold: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
+      damageRerollCount: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       // Only for type "once" (Aktiv, einmaliger Effekt): a one-off, spell-like
       // activation - linked Spell effect, charges and their recovery. See
       // data/abilityOnce.mjs and helpers/abilityRolls.mjs#useOnceAbility.

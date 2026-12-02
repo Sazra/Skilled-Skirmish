@@ -39,9 +39,10 @@ import { formatRollCardHeading } from './rollCard.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { wrapRerollIcons } from './luck.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
+import { buildAttackContext } from './conditions.mjs';
 import { isAreaSpell } from './reactions.mjs';
 import {
-  hasRollTwiceSpell, rollPossiblyDoubledDamage, renderDamageRerollOnesIcon, wrapDamageBlock,
+  hasRollTwiceSpell, rollPossiblyDoubledDamage, renderDamageRerollOnesIcon, wrapDamageBlock, applyAutoRerollToBlock,
 } from './damageReroll.mjs';
 
 // A Combat round is 6 seconds (see helpers/criticalRolls.mjs and the
@@ -540,7 +541,10 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   }
   const postAdjust = overchargeMultiplier ? { type: 'multiplier', value: overchargeMultiplier } : { type: 'delta', value: 0 };
   const blockId = foundry.utils.randomID();
-  const rerollOnesIcon = actor && !isBarrier && !isRestore ? renderDamageRerollOnesIcon(actor, damage.damageType, pickedRoll, blockId, postAdjust) : '';
+  const rerollContext = actor && !isBarrier && !isRestore ? buildAttackContext({
+    attacker: actor, kind: 'spell', damageTypes: [damage.damageType],
+  }) : null;
+  const rerollOnesIcon = rerollContext ? renderDamageRerollOnesIcon(actor, damage.damageType, pickedRoll, blockId, postAdjust, rerollContext) : '';
   const html = wrapDamageBlock(blockId,
     `<div class="sksk-roll-damage"><strong>${isBarrier || isRestore ? typeLabel : `${typeLabel} ${game.i18n.localize('SKSK.Spell.Roll.Damage')}`}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${rendered}${overchargeHTML}`
   );
@@ -557,7 +561,10 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
     return { html, entry: { damageType: 'barrier', amount, barrier } };
   }
   if (isRestore) return { html, entry: { damageType: 'manaRestore', amount } };
-  return { html, entry: { damageType: damage.damageType, amount, ...barrierFlag } };
+  const entry = { damageType: damage.damageType, amount, ...barrierFlag };
+  // What an auto-resolved attack needs for its automatic reroll (damageReroll.mjs#autoRerollDamage).
+  const reroll = { entry, damageType: damage.damageType, roll: pickedRoll, postAdjust, attackContext: rerollContext, blockId };
+  return { html, entry, reroll };
 }
 
 /**
@@ -743,7 +750,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       return { html: restoreRoll.html, entry: restoreRoll.entry, extras: [] };
     }
     const applyTech = technique && !techniqueDamageApplied;
-    const { html, entry } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null);
+    const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null);
     Object.assign(entry, reflectFlag);
     let fullHTML = html;
     if (applyTech) {
@@ -757,7 +764,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const extra = await rollExtraDamage(actor, { kind: 'spell', damageType: entry.damageType, school: extraSchool }, {
       entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag }, used: usedEffects,
     });
-    return { html: fullHTML + extra.html, entry, extras: extra.entries };
+    return { html: fullHTML + extra.html, entry, extras: extra.entries, reroll };
   };
 
   if (overchargeCount > 0) {
@@ -809,8 +816,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       if (system.metaAutoHit) {
         parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Metamagic.Hateful.AutoHit', { number: i })}</strong></div>`);
         const autoEntries = [];
+        const autoRerolls = [];
         for (const damage of attackDamages) {
-          const { html, entry, extras } = await rollDamageWithTechnique(damage);
+          const { html, entry, extras, reroll } = await rollDamageWithTechnique(damage);
+          if (reroll) autoRerolls.push({ ...reroll, partIndex: parts.length });
           parts.push(html);
           autoEntries.push(entry, ...extras);
         }
@@ -820,9 +829,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         if (actor) {
           const autoHTML = await autoResolveAttackForTargets(null, 'magicResistance', actor, {
             damageEntries: autoEntries, damageDice, killSkillKey: null, techniqueItemUuid: autoTechnique?.itemUuid ?? null,
-            isArea: isAreaSpell(system), autoHit: true,
+            isArea: isAreaSpell(system), autoHit: true, rerolls: autoRerolls,
           });
           if (autoHTML) {
+            for (const spec of autoRerolls) parts[spec.partIndex] = applyAutoRerollToBlock(parts[spec.partIndex], spec);
+            if (autoRerolls.some(spec => spec.noteHTML)) parts[autoButtonIndex] = renderApplyDamageButton(actor, autoEntries, null, autoTechnique, 'magicResistance');
             parts[autoButtonIndex] = greyOutManualEvalButtons(parts[autoButtonIndex]);
             parts.push(autoHTML);
           }
@@ -847,8 +858,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       parts.push(rendered);
 
       const damageEntries = [];
+      const attackRerolls = [];
       for (const damage of attackDamages) {
-        const { html, entry, extras } = await rollDamageWithTechnique(damage);
+        const { html, entry, extras, reroll } = await rollDamageWithTechnique(damage);
+        if (reroll) attackRerolls.push({ ...reroll, partIndex: parts.length });
         parts.push(html);
         damageEntries.push(entry, ...extras);
       }
@@ -867,10 +880,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       // this actually did something.
       if (actor) {
         const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'magicResistance', actor, {
-          damageEntries, damageDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system),
+          damageEntries, damageDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system), rerolls: attackRerolls,
         });
         if (autoResolveHTML) {
           parts[attackBlockIndex] = stripRerollButton(greyOutManualEvalButtons(parts[attackBlockIndex]));
+          for (const spec of attackRerolls) parts[spec.partIndex] = applyAutoRerollToBlock(parts[spec.partIndex], spec);
+          if (attackRerolls.some(spec => spec.noteHTML)) parts[applyButtonIndex] = renderApplyDamageButton(actor, damageEntries, null, techniqueEffect, 'magicResistance');
           parts[applyButtonIndex] = greyOutManualEvalButtons(parts[applyButtonIndex]);
           parts.push(autoResolveHTML);
         }

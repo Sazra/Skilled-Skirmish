@@ -1,3 +1,5 @@
+import { evaluateConditions } from './conditions.mjs';
+
 /**
  * Three related damage-reroll mechanics (Tödliche Angriffe/Tödliche Magie/
  * Elementexperte, from the design spreadsheet's Talente tab), each
@@ -91,16 +93,57 @@ export function getRerollOnesElements(actor) {
     if (enabled) elements.add(key);
   }
   for (const item of actor.items) {
-    if (item.type === 'talent' && item.system.damageRerollMode === 'rerollOnes' && item.system.damageRerollElement) {
+    if (item.type === 'talent' && item.system.damageRerollMode === 'rerollOnes' && item.system.damageRerollElement
+      && evaluateConditions(actor, item.system.abilityConditions)) {
       elements.add(item.system.damageRerollElement);
     }
     if (item.type === 'class' || item.type === 'species') {
       for (const ability of abilityEntriesOf(item)) {
-        if (ability.damageRerollMode === 'rerollOnes' && ability.damageRerollElement) elements.add(ability.damageRerollElement);
+        if (ability.damageRerollMode === 'rerollOnes' && ability.damageRerollElement && evaluateConditions(actor, ability.conditions)) {
+          elements.add(ability.damageRerollElement);
+        }
       }
     }
   }
   return elements;
+}
+
+/**
+ * The reroll a damage roll of this type may get: Elementexperte (every natural
+ * 1 of the elements it was taken for) and every "rerollLow" ability (dice up to
+ * a threshold, at most N of them, optionally only for one damage type), each
+ * only while its conditions hold - with the attack's own context for the attack
+ * checks. The strongest threshold wins; unlimited if any rule is.
+ * @param {Actor|null} actor
+ * @param {string} damageType
+ * @param {object|null} [attackContext]   helpers/conditions.mjs#buildAttackContext
+ * @return {{threshold: number, count: number}|null}   count 0 = every die up to the threshold; null = no reroll.
+ */
+export function getRerollRules(actor, damageType, attackContext = null) {
+  if (!actor) return null;
+  let threshold = 0;
+  let maxCount = 0;
+  let unlimited = false;
+  const add = (limit, count) => {
+    threshold = Math.max(threshold, limit);
+    if (count > 0) maxCount = Math.max(maxCount, count);
+    else unlimited = true;
+  };
+  if (getRerollOnesElements(actor).has(damageType)) add(1, 0);
+  const consider = (entry, conditions) => {
+    if (entry.damageRerollMode !== 'rerollLow') return;
+    if (entry.damageRerollElement && entry.damageRerollElement !== damageType) return;
+    if (!evaluateConditions(actor, conditions, { attack: attackContext })) return;
+    add(Math.max(1, entry.damageRerollThreshold ?? 1), entry.damageRerollCount ?? 0);
+  };
+  for (const item of actor.items) {
+    if (item.type === 'talent') consider(item.system, item.system.abilityConditions);
+    else if (item.type === 'class' || item.type === 'species') {
+      for (const ability of abilityEntriesOf(item)) consider(ability, ability.conditions);
+    }
+  }
+  if (!threshold) return null;
+  return { threshold, count: unlimited ? 0 : maxCount };
 }
 
 /**
@@ -136,38 +179,33 @@ export async function rollPossiblyDoubledDamage(formula, rollData, shouldDouble)
 }
 
 /**
- * How many natural 1s a just-evaluated Roll's own dice show, grouped by
- * die size - captured once at roll time and baked into the reroll-ones
- * icon's own payload (rather than re-inspecting the Roll object later),
- * since the actual rerolling only ever needs "how many dice of which
- * size", never the original Roll instance itself.
+ * The dice of a just-evaluated Roll that show at most the threshold (the ones a
+ * reroll may replace), lowest first.
  * @param {Roll} roll
- * @return {Object<string, number>}   Keyed by face count, as a string
- *   (JSON round-trips numeric keys as strings anyway).
+ * @param {number} threshold
+ * @return {Array<{faces: number, value: number}>}
  */
-function countNaturalOnesBySize(roll) {
-  const counts = {};
+function collectLowDice(roll, threshold) {
+  const low = [];
   for (const die of roll.dice) {
     for (const result of die.results) {
-      if (result.active && result.result === 1) counts[die.faces] = (counts[die.faces] ?? 0) + 1;
+      if (result.active && result.result <= threshold) low.push({ faces: die.faces, value: result.result });
     }
   }
-  return counts;
+  return low.sort((a, b) => a.value - b.value);
 }
 
 /**
- * Elementexperte's own small Reroll icon, rendered next to one specific
- * damage roll's own line (see helpers/actions.mjs#rollWeaponItem/
- * rollMartialArtsAttack, helpers/spell-rolls.mjs's own attack-triggered
- * damage loop) - '' unless damageType is one of actor's own
- * getRerollOnesElements. Free of charge; a re-check at click time (see
- * handleDamageRerollOnesFromChat) covers the switch having been turned
- * off since this was rendered.
+ * The small Reroll icon next to one specific damage roll's own line (see
+ * helpers/actions.mjs#rollWeaponItem/rollMartialArtsAttack, helpers/spell-rolls.mjs's
+ * own attack-triggered damage loop) - '' unless getRerollRules gives this damage
+ * roll a reroll. Free of charge; a re-check at click time (see
+ * handleDamageRerollOnesFromChat) covers the rule having gone since this was rendered.
  * @param {Actor|null} actor
  * @param {string} damageType
  * @param {Roll} roll   The already-evaluated RAW damage roll (before any
- *   post-processing) this icon belongs to - natural 1s are counted off
- *   this roll directly, never off whatever the caller derives from it.
+ *   post-processing) this icon belongs to - the dice are counted off this
+ *   roll directly, never off whatever the caller derives from it.
  * @param {string} blockId
  * @param {{type: "delta"|"multiplier", value: number}} [postAdjust]   How
  *   this damage's own final damageEntries amount was derived from roll.total
@@ -177,16 +215,71 @@ function countNaturalOnesBySize(roll) {
  *   floor(total * (1 + 0.5*count)) scaling (helpers/spell-rolls.mjs).
  *   Re-applied to the rerolled total the exact same way, so a multiplicative
  *   bonus doesn't get quietly flattened into an additive one on reroll.
+ * @param {object|null} [attackContext]   The attack's context for the conditions of the rules.
  * @return {string}
  */
-export function renderDamageRerollOnesIcon(actor, damageType, roll, blockId, postAdjust = { type: 'delta', value: 0 }) {
-  if (!actor || actor.type !== 'character' || !getRerollOnesElements(actor).has(damageType)) return '';
-  const payload = { damageType, rawRollTotal: roll.total, onesBySize: countNaturalOnesBySize(roll), blockId, postAdjust };
+export function renderDamageRerollOnesIcon(actor, damageType, roll, blockId, postAdjust = { type: 'delta', value: 0 }, attackContext = null) {
+  if (!actor || actor.type !== 'character') return '';
+  const rule = getRerollRules(actor, damageType, attackContext);
+  if (!rule) return '';
+  const low = collectLowDice(roll, rule.threshold);
+  const lowDice = rule.count > 0 ? low.slice(0, rule.count) : low;
+  const payload = { damageType, rawRollTotal: roll.total, lowDice, blockId, postAdjust };
   const data = encodeURIComponent(JSON.stringify(payload));
+  const tooltip = game.i18n.format('SKSK.DamageReroll.RerollLowTooltip', { threshold: rule.threshold, count: rule.count || '∞' });
   return `<a class="sksk-reroll-damage-ones" data-action="rerollDamageOnes" data-actor-uuid="${actor.uuid}"
-    data-payload="${data}" title="${game.i18n.localize('SKSK.DamageReroll.RerollOnesTooltip')}">
+    data-payload="${data}" title="${tooltip}">
     <i class="fas fa-arrows-rotate"></i>
   </a>`;
+}
+
+/**
+ * The automatic reroll of an auto-resolved attack (helpers/attackRolls.mjs#
+ * autoResolveAttackForTargets): the damage is applied right away, so the manual icon
+ * would come too late - the dice the rule allows are rerolled once, before it. Changes
+ * spec.entry.amount in place (keeping whatever else was added to it, e.g. a technique's
+ * bonus) and stores the note to show in spec.noteHTML.
+ * @param {Actor|null} actor
+ * @param {{entry: object, damageType: string, roll: Roll, postAdjust?: object, attackContext?: object|null, blockId: string}} spec
+ *   roll: the already-evaluated RAW damage roll (as for renderDamageRerollOnesIcon).
+ * @return {Promise<boolean>}   Whether dice were rerolled.
+ */
+export async function autoRerollDamage(actor, spec) {
+  if (!actor || actor.type !== 'character' || spec.noteHTML) return false;
+  const rule = getRerollRules(actor, spec.damageType, spec.attackContext ?? null);
+  if (!rule) return false;
+  const low = collectLowDice(spec.roll, rule.threshold);
+  const lowDice = rule.count > 0 ? low.slice(0, rule.count) : low;
+  if (!lowDice.length) return false;
+
+  const rerollRoll = await new Roll(lowDice.map(die => `1d${die.faces}`).join(' + '), actor.getRollData()).evaluate();
+  const oldRaw = spec.roll.total;
+  const newRaw = oldRaw - lowDice.reduce((sum, die) => sum + die.value, 0) + rerollRoll.total;
+  const adjust = raw => (spec.postAdjust?.type === 'multiplier' ? Math.floor(raw * spec.postAdjust.value) : raw + (spec.postAdjust?.value ?? 0));
+  spec.entry.amount = spec.entry.amount - adjust(oldRaw) + adjust(newRaw);
+  spec.noteHTML = `<div class="sksk-roll-line sksk-reroll-note">`
+    + game.i18n.format('SKSK.DamageReroll.RerolledDiceNote', { count: lowDice.length, amount: spec.entry.amount })
+    + `</div>${await rerollRoll.render()}`;
+  return true;
+}
+
+/**
+ * Shows an automatic reroll in its damage block (the HTML of wrapDamageBlock): the manual
+ * icon goes (one use per roll), the note and the new dice are appended. Unchanged HTML
+ * if nothing was rerolled.
+ * @param {string} html
+ * @param {{blockId: string, noteHTML?: string}} spec
+ * @return {string}
+ */
+export function applyAutoRerollToBlock(html, spec) {
+  if (!spec?.noteHTML) return html;
+  const marker = `<span class="sksk-damage-block-end" data-block-id="${spec.blockId}"></span>`;
+  const markerIndex = html.indexOf(marker);
+  if (markerIndex === -1) return html;
+  const block = html.slice(0, markerIndex)
+    .replace(/<a class="sksk-reroll-damage-ones"[\s\S]*?<\/a>/, '')
+    .replace(/<\/div>$/, `${spec.noteHTML}</div>`);
+  return block + html.slice(markerIndex);
 }
 
 /**
@@ -207,10 +300,11 @@ export function wrapDamageBlock(blockId, innerHTML) {
 }
 
 /**
- * Delegated click handler for Elementexperte's own Reroll-Ones icon (see
- * sksk.mjs) - permission/eligibility-checked fresh (never spends anything
- * - just a free, once-per-roll switch), rerolls exactly as many fresh dice
- * (of the same sizes) as the original roll showed natural 1s, and:
+ * Delegated click handler for the damage Reroll icon (see sksk.mjs) -
+ * permission/eligibility-checked fresh (never spends anything - just a free,
+ * once-per-roll switch), rerolls the dice the icon was rendered for (the
+ * natural 1s of Elementexperte, or the dice up to a "rerollLow" threshold -
+ * at most the rule's count) and:
  * 1. Appends a small note + the fresh dice's own render into this damage
  *    roll's own block, in place (no icon on the rebuilt block - one use
  *    per roll, unlike helpers/luck.mjs's own D20 Reroll).
@@ -229,16 +323,18 @@ export async function handleDamageRerollOnesFromChat(button) {
   if (!actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.DamageReroll.NotOwner'));
 
   const payload = JSON.parse(decodeURIComponent(button.dataset.payload || '{}'));
-  const { damageType, rawRollTotal, onesBySize, blockId, postAdjust } = payload;
-  if (!getRerollOnesElements(actor).has(damageType)) {
+  const { damageType, rawRollTotal, blockId, postAdjust } = payload;
+  // Older cards carry the count of natural 1s per die size instead.
+  const lowDice = payload.lowDice ?? Object.entries(payload.onesBySize ?? {}).flatMap(([size, count]) => Array.from({ length: count }, () => ({ faces: Number(size), value: 1 })));
+  if (!getRerollRules(actor, damageType)) {
     return ui.notifications.warn(game.i18n.localize('SKSK.DamageReroll.NotEnabled'));
   }
-  const totalOnes = Object.values(onesBySize ?? {}).reduce((sum, n) => sum + n, 0);
-  if (!totalOnes) return ui.notifications.warn(game.i18n.localize('SKSK.DamageReroll.NoOnes'));
+  if (!lowDice.length) return ui.notifications.warn(game.i18n.localize('SKSK.DamageReroll.NoOnes'));
 
-  const rerollFormula = Object.entries(onesBySize).map(([size, count]) => `${count}d${size}`).join(' + ');
+  const rerollFormula = lowDice.map(die => `1d${die.faces}`).join(' + ');
   const rerollRoll = await new Roll(rerollFormula, actor.getRollData()).evaluate();
-  const newRawTotal = rawRollTotal - totalOnes + rerollRoll.total;
+  const replaced = lowDice.reduce((sum, die) => sum + die.value, 0);
+  const newRawTotal = rawRollTotal - replaced + rerollRoll.total;
   const newEntryAmount = postAdjust?.type === 'multiplier'
     ? Math.floor(newRawTotal * postAdjust.value)
     : newRawTotal + (postAdjust?.value ?? 0);
@@ -258,7 +354,7 @@ export async function handleDamageRerollOnesFromChat(button) {
   const originalBlock = messageDoc.content.slice(blockStart, markerIndex);
   const strippedBlock = originalBlock.replace(/<a class="sksk-reroll-damage-ones"[\s\S]*?<\/a>/, '');
   const noteHTML = `<div class="sksk-roll-line sksk-reroll-note">`
-    + game.i18n.format('SKSK.DamageReroll.RerolledOnesNote', { count: totalOnes, amount: newEntryAmount })
+    + game.i18n.format('SKSK.DamageReroll.RerolledDiceNote', { count: lowDice.length, amount: newEntryAmount })
     + `</div>${await rerollRoll.render()}`;
   const newBlock = strippedBlock.replace(/<\/div>$/, `${noteHTML}</div>`);
 
@@ -279,5 +375,6 @@ export async function handleDamageRerollOnesFromChat(button) {
 
   const newContent = messageDoc.content.slice(0, blockStart) + newBlock + newRemainder;
   await messageDoc.update({ content: newContent });
-}import { isAbilityChosen } from './abilityChoice.mjs';
+}
+import { isAbilityChosen } from './abilityChoice.mjs';
 

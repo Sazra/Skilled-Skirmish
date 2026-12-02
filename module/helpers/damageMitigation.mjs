@@ -148,7 +148,7 @@ export async function offerDamageMitigation({ defender, attacker, entries, kind 
   // What the conditions of the defender's abilities may look at: the incoming
   // hit (its kind and damage types; the defender is the attack's target).
   const attackContext = buildAttackContext({
-    attacker, kind, defender, hit: true, damageTypes: [...new Set(entries.filter(isDamageEntry).map(entry => entry.damageType))],
+    attacker, kind, defender, hit: true, weaponKnown: false, damageTypes: [...new Set(entries.filter(isDamageEntry).map(entry => entry.damageType))],
   });
   // One ability after the other until the defender declines or nothing fits any more.
   for (;;) {

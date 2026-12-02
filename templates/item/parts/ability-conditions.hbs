@@ -58,3 +58,9 @@
   {{/each}}
 </ol>
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.Condition.AttackAdvantageHint'}}">{{localize 'SKSK.Condition.AttackAdvantage'}}</label>
+<select name="{{advantageName}}" data-dtype="Number">
+  <option value="0" {{#if (eq advantage 0)}}selected{{/if}}>{{localize 'SKSK.Condition.Advantage.none'}}</option>
+  <option value="1" {{#if (eq advantage 1)}}selected{{/if}}>{{localize 'SKSK.Condition.Advantage.advantage'}}</option>
+  <option value="-1" {{#if (eq advantage -1)}}selected{{/if}}>{{localize 'SKSK.Condition.Advantage.disadvantage'}}</option>
+</select>

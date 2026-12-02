@@ -969,6 +969,7 @@ SKSK.damageRerollModes = {
   rollTwiceWeapon: 'SKSK.DamageReroll.Mode.RollTwiceWeapon',
   rollTwiceSpell: 'SKSK.DamageReroll.Mode.RollTwiceSpell',
   rerollOnes: 'SKSK.DamageReroll.Mode.RerollOnes',
+  rerollLow: 'SKSK.DamageReroll.Mode.RerollLow',
 };
 
 // A Durchbruch (breakthrough) entry's own repeat mode - see

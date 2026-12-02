@@ -221,11 +221,15 @@ export default class SKSKTalent extends SKSKItemBase {
     // taking it multiple times, once per element).
     schema.damageRerollMode = new fields.StringField({
       required: true, blank: false, initial: "none",
-      choices: ["none", "rollTwiceWeapon", "rollTwiceSpell", "rerollOnes"],
+      choices: ["none", "rollTwiceWeapon", "rollTwiceSpell", "rerollOnes", "rerollLow"],
     });
     // Only meaningful for damageRerollMode "rerollOnes" (Elementexperte) -
     // which single CONFIG.SKSK.damageTypes key this instance was taken for.
     schema.damageRerollElement = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Only for damageRerollMode "rerollLow": dice showing up to the threshold may be rerolled,
+    // at most "count" of them (0 = all) - the element above is optional there (blank = every damage type).
+    schema.damageRerollThreshold = new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 });
+    schema.damageRerollCount = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
 
     return schema;
   }

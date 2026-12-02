@@ -17,24 +17,15 @@
 import { listOnceAbilities, getChargeState, changeCharges, startChargeClocks, updateAbility } from './abilityCharges.mjs';
 import { payAbilityCost } from './abilityRolls.mjs';
 import { isCombatActive } from './statusEffects.mjs';
-import { evaluateConditions } from './conditions.mjs';
+import { evaluateConditions, classifyAttack } from './conditions.mjs';
+
+export { classifyAttack };
 
 /** The kinds of attack a trigger can be limited to (data/abilityOnce.mjs#reaction.kinds). */
 export const ATTACK_KINDS = ['martialArts', 'meleeWeapon', 'rangedWeapon', 'spell'];
 
 /** The effect each trigger offers as a button. */
 const BUTTON_EFFECT = { afterAttack: 'followUp', afterMiss: 'forceHit' };
-
-/**
- * The kind of an attack, from what the attack resolution knows of it.
- * @param {{comparisonType?: string, killSkillKey?: string|null, damageDice?: Array<{melee?: boolean}>}} attack
- * @return {"martialArts"|"meleeWeapon"|"rangedWeapon"|"spell"}
- */
-export function classifyAttack({ comparisonType = 'armorClass', killSkillKey = null, damageDice = [] } = {}) {
-  if (comparisonType === 'magicResistance') return 'spell';
-  if (killSkillKey === 'martialArts') return 'martialArts';
-  return damageDice.some(die => die.melee) ? 'meleeWeapon' : 'rangedWeapon';
-}
 
 /**
  * Whether an ability's trigger applies to this kind of attack (none of the

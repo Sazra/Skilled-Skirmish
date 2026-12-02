@@ -12,6 +12,8 @@
  * a tie (score 0) recommends nothing.
  */
 
+import { attackContextOf, getAbilityAttackAdvantage } from './conditions.mjs';
+
 /**
  * The recommendation a score stands for.
  * @param {number} score
@@ -88,15 +90,24 @@ export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [],
 /**
  * Recommended mode for an Angriffswurf's evaluation.
  * @param {Actor|null} attacker
- * @param {{comparisonType?: string, killSkillKey?: string|null, flanking?: boolean, defender?: Actor|null}} [options]
+ * @param {{comparisonType?: string, killSkillKey?: string|null, flanking?: boolean, defender?: Actor|null, damageDice?: object[]}} [options]
  *   comparisonType "armorClass" = weapon/Martial Arts attack (killSkillKey is
  *   the weapon skill), "magicResistance" = spell attack; defender: the one
- *   attacked, if known (its attackedAdvantageAll counts too).
+ *   attacked, if known (its attackedAdvantageAll counts too); damageDice: the
+ *   attack's dice (the weapon used), for the abilities that recommend an
+ *   advantage for certain attacks only (conditions, "attackAdvantage").
  * @return {"advantage"|"disadvantage"|null}
  */
-export function recommendAttackMode(attacker, { comparisonType = 'armorClass', killSkillKey = null, flanking = false, defender = null } = {}) {
+export function recommendAttackMode(attacker, { comparisonType = 'armorClass', killSkillKey = null, flanking = false, defender = null, damageDice = [] } = {}) {
   const system = attacker?.system;
   let score = (flanking ? 1 : 0) + sum(defender?.system?.attackedAdvantageAll);
+  if (attacker) {
+    try {
+      score += getAbilityAttackAdvantage(attacker, attackContextOf(attacker, { comparisonType, killSkillKey, damageDice }, defender));
+    } catch (error) {
+      console.warn('sksk | ability attack advantage failed', error);
+    }
+  }
   if (system) {
     score += sum(system.allRollsAdvantage, system.attackAdvantageAll);
     if (comparisonType === 'magicResistance') {

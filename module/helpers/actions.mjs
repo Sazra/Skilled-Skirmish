@@ -28,7 +28,7 @@ import { isDurabilityEnabled } from "./materials.mjs";
 import { computePatronDamageBonus } from "./religion.mjs";
 import { getElementalFireDamageBonus } from "./elementalChargeEffects.mjs";
 import {
-  hasRollTwiceWeapon, rollPossiblyDoubledDamage, renderDamageRerollOnesIcon, wrapDamageBlock,
+  hasRollTwiceWeapon, rollPossiblyDoubledDamage, renderDamageRerollOnesIcon, wrapDamageBlock, applyAutoRerollToBlock,
 } from "./damageReroll.mjs";
 import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects } from "./extraDamage.mjs";
@@ -230,6 +230,8 @@ export async function rollWeaponItem(item, options = {}) {
   }
 
   let applyButtonIndex = -1;
+  let damageBlockIndex = -1;
+  let rerollSpec = null;
   const usedEffects = new Set();
   if (item.system.formula) {
     const attributeBonus = actor ? computeWeaponAttributeBonus(actor, item.system, { distant }) : 0;
@@ -254,13 +256,19 @@ export async function rollWeaponItem(item, options = {}) {
     const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(damageFormula, item.getRollData(), rollTwice);
     const { total, line } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData());
     const damageBlockId = foundry.utils.randomID();
-    const rerollOnesIcon = actor
-      ? renderDamageRerollOnesIcon(actor, damageType, pickedRoll, damageBlockId, { type: 'delta', value: total - rollTotal })
-      : '';
+    const rerollContext = actor ? buildAttackContext({
+      attacker: actor, kind: classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice }), weapon: item,
+      defender: resolveAttackDefender(actor), damageTypes: [damageType],
+    }) : null;
+    const rollPostAdjust = { type: 'delta', value: total - rollTotal };
+    const rerollOnesIcon = actor ? renderDamageRerollOnesIcon(actor, damageType, pickedRoll, damageBlockId, rollPostAdjust, rerollContext) : '';
+    damageBlockIndex = parts.length;
     parts.push(wrapDamageBlock(damageBlockId,
       `<div class="sksk-roll-damage"><strong>${game.i18n.localize('SKSK.Spell.Roll.Damage')}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${rendered}${line}`
     ));
-    damageEntries.push({ damageType, amount: total, ...barrierFlag, ...weaponFlags.entry });
+    const mainEntry = { damageType, amount: total, ...barrierFlag, ...weaponFlags.entry };
+    damageEntries.push(mainEntry);
+    rerollSpec = { entry: mainEntry, damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
     // Zusatzschaden from Active Effects (helpers/extraDamage.mjs) - its own
     // roll and entries, so defenses treat it separately.
     const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects });
@@ -287,10 +295,15 @@ export async function rollWeaponItem(item, options = {}) {
   if (actor && rolls) {
     const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
       damageEntries, damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
-      techniqueItemUuid: techniqueEffect?.itemUuid ?? null, wounds: woundCount, noCrit,
+      techniqueItemUuid: techniqueEffect?.itemUuid ?? null, wounds: woundCount, noCrit, rerolls: rerollSpec ? [rerollSpec] : [],
     });
     if (autoResolveHTML) {
       if (attackBlockIndex >= 0) parts[attackBlockIndex] = stripRerollButton(greyOutManualEvalButtons(parts[attackBlockIndex]));
+      if (rerollSpec?.noteHTML) {
+        // The damage was rerolled automatically: show it, and give the manual Apply button the new amount.
+        parts[damageBlockIndex] = applyAutoRerollToBlock(parts[damageBlockIndex], rerollSpec);
+        parts[applyButtonIndex] = renderApplyDamageButton(actor, damageEntries, item.system.weaponType, techniqueEffect, 'armorClass', woundCount);
+      }
       if (applyButtonIndex >= 0) parts[applyButtonIndex] = greyOutManualEvalButtons(parts[applyButtonIndex]);
       parts.push(autoResolveHTML);
     }
@@ -485,21 +498,24 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const rollTwice = hasRollTwiceWeapon(actor);
   const { total: rollTotal, html: renderedRoll, pickedRoll } = await rollPossiblyDoubledDamage(formula, actor.getRollData(), rollTwice);
   const { total: damageTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, actor.getRollData());
-  const damageEntries = [{ damageType: attack.damageType, amount: damageTotal, melee: true }];
+  const mainEntry = { damageType: attack.damageType, amount: damageTotal, melee: true };
+  const damageEntries = [mainEntry];
   // Zusatzschaden from Active Effects (helpers/extraDamage.mjs).
   const usedEffects = new Set();
   const extraDamage = await rollExtraDamage(actor, { kind: 'martialArts', damageType: attack.damageType }, { entryFlags: { melee: true }, used: usedEffects });
   damageEntries.push(...extraDamage.entries);
   const damageBlockId = foundry.utils.randomID();
-  const rerollOnesIcon = renderDamageRerollOnesIcon(
-    actor, attack.damageType, pickedRoll, damageBlockId, { type: 'delta', value: damageTotal - rollTotal }
-  );
-  const renderedDamage = wrapDamageBlock(damageBlockId,
+  const rerollContext = buildAttackContext({ attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType] });
+  const rollPostAdjust = { type: 'delta', value: damageTotal - rollTotal };
+  const rerollOnesIcon = renderDamageRerollOnesIcon(actor, attack.damageType, pickedRoll, damageBlockId, rollPostAdjust, rerollContext);
+  const rerollSpec = { entry: mainEntry, damageType: attack.damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
+  let renderedDamage = wrapDamageBlock(damageBlockId,
     `<div class="sksk-roll-damage"><strong>${game.i18n.localize('SKSK.Spell.Roll.Damage')}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${renderedRoll}`
   );
   const techniqueEffect = getTechniqueEffectPayload(technique);
-  let applyDamageHTML = renderApplyDamageButton(actor, damageEntries, 'martialArts', techniqueEffect)
+  const renderApplyHTML = () => renderApplyDamageButton(actor, damageEntries, 'martialArts', techniqueEffect)
     + renderTechniqueSavingThrowHTML(technique);
+  let applyDamageHTML = renderApplyHTML();
 
   // Convenience: if the user has one or more OTHER tokens targeted, resolve
   // this attack against every one of them right away, no manual Evaluate/
@@ -508,10 +524,15 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // either way, just visually dimmed once this actually did something.
   const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
     damageEntries, damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
-    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit,
+    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec],
   });
   if (autoResolveHTML) {
     attackHTML = stripRerollButton(greyOutManualEvalButtons(attackHTML));
+    if (rerollSpec.noteHTML) {
+      // The damage was rerolled automatically: show it, and give the manual Apply button the new amount.
+      renderedDamage = applyAutoRerollToBlock(renderedDamage, rerollSpec);
+      applyDamageHTML = renderApplyHTML();
+    }
     applyDamageHTML = greyOutManualEvalButtons(applyDamageHTML);
   }
 
