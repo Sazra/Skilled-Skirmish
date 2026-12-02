@@ -1,5 +1,6 @@
 import { buildMitigationField, MITIGATION_DEFAULTS } from "./mitigation.mjs";
 import { buildConditionsField } from "./conditions.mjs";
+import { buildAttributePointRulesField } from "./attributePointRules.mjs";
 
 /**
  * The extra fields of a Class/Species/Talent ability of the type "once"
@@ -49,6 +50,8 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
     })),
     // Checks that must all hold for the ability to count (data/conditions.mjs).
     conditions: buildConditionsField(fields),
+    // Extra attribute points / bonuses for distributed points (data/attributePointRules.mjs).
+    attributePoints: buildAttributePointRulesField(fields),
     // While the conditions hold for an attack: recommend Vorteil (1) or Nachteil (-1) for it
     // (helpers/conditions.mjs#getAbilityAttackAdvantage, helpers/rollRecommendation.mjs).
     attackAdvantage: new fields.NumberField({ ...requiredInteger, initial: 0, min: -1, max: 1 }),
@@ -104,5 +107,5 @@ export function buildTalentOnceAbilityFields(fields, requiredInteger) {
  * ability entries (a partial entry fails validation, see data/class.mjs).
  */
 export const ONCE_ABILITY_DEFAULTS = Object.freeze({
-  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attackAdvantage: 0, reaction: REACTION_DEFAULTS,
+  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], attackAdvantage: 0, reaction: REACTION_DEFAULTS,
 });

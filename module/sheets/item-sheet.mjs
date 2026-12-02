@@ -79,6 +79,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       addAbilityChargeRecovery: SKSKItemSheet.#addAbilityChargeRecovery,
       addAbilityCondition: SKSKItemSheet.#addAbilityCondition,
       addTalentCondition: SKSKItemSheet.#addTalentCondition,
+      addAbilityAttributePoint: SKSKItemSheet.#addAbilityAttributePoint,
+      addTalentAttributePoint: SKSKItemSheet.#addTalentAttributePoint,
       addTalentChargeRecovery: SKSKItemSheet.#addTalentChargeRecovery,
       addVariant: SKSKItemSheet.#addVariant,
       addVariantCondition: SKSKItemSheet.#addVariantCondition,
@@ -505,6 +507,12 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       };
       // The conditions of an ability (helpers/conditions.mjs).
       context.conditionChoices = getConditionChoices();
+      // The attribute point rules of an ability (data/attributePointRules.mjs).
+      context.attributeRuleKeys = Object.entries(CONFIG.SKSK.attributes).map(([key, label]) => ({
+        key, label: game.i18n.localize(label), abbr: key.toUpperCase(),
+      }));
+      context.attributePointKindChoices = { earned: 'SKSK.AttributePointRule.Kind.earned', perPoint: 'SKSK.AttributePointRule.Kind.perPoint' };
+      context.attributePointModeChoices = { add: 'SKSK.AttributePointRule.Mode.add', replace: 'SKSK.AttributePointRule.Mode.replace' };
       // "once" abilities: the triggered use (helpers/abilityTriggers.mjs).
       context.reactionChoices = {
         trigger: {
@@ -1259,6 +1267,22 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
     await this.#addNestedArrayEntry('abilities', Number(target.dataset.parentIndex), 'conditions', {
       check: 'weaponCount', param: '', operator: 'eq', value: 1,
     });
+  }
+
+  static async #addAbilityAttributePoint(event, target) {
+    await this.#addNestedArrayEntry('abilities', Number(target.dataset.parentIndex), 'attributePoints', SKSKItemSheet.#newAttributePointRule());
+  }
+
+  static async #addTalentAttributePoint(event, target) {
+    await this.#addArrayEntry('abilityAttributePoints', SKSKItemSheet.#newAttributePointRule());
+  }
+
+  /** A new row of an ability's attribute point rules (data/attributePointRules.mjs). */
+  static #newAttributePointRule() {
+    return {
+      kind: 'earned', mode: 'add', formula: '1', choose: false,
+      attributes: { str: false, dex: false, con: false, per: false, wil: false, aur: false, cha: false, app: false },
+    };
   }
 
   static async #addTalentCondition(event, target) {

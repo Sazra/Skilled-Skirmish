@@ -1759,6 +1759,16 @@
         "naturalRoll": "Natural d20 of the attack roll"
       }
     },
+    "AttributePointRule": {
+        "Title": "Attribute points (ability)",
+        "Hint": "Extra attribute points by level, or a bonus for every distributed point. Counts while the ability counts (chosen, unlocked, conditions met).",
+        "Add": "Add rule",
+        "FormulaHint": "A formula with L for the level (e.g. 1, L >= 12, floor(L / 6)); for \"for every distributed point\" the amount (may be negative).",
+        "Choose": "Choice",
+        "ChooseHint": "After each distributed point the player puts the amount into ONE checked attribute (otherwise every checked attribute gets it automatically).",
+        "Kind": { "earned": "Extra points by level", "perPoint": "Bonus for every distributed point" },
+        "Mode": { "add": "Additional (no attribute: free, one: fixed, several: choice)", "replace": "Replaces level / 2 (points at level L)" }
+    },
     "AttributePoints": {
         "TabLabel": "Attributes",
         "NpcHint": "Set where each attribute point of this NPC goes. A point counts once the level unlocks it; Talent slots the level has reached take points away (the last ones). This way a template scales with its level.",
@@ -1769,6 +1779,9 @@
         "Result": "Result",
         "ClearPlan": "Clear plan",
         "Status": { "active": "counts", "talent": "taken by a talent", "locked": "not unlocked yet" },
+        "AddPool": "{name}: distribute an attribute point (left: {remaining})",
+        "Choose": "{name}: {amount} {attribute} (choice for the distributed point)",
+        "Pending": "open choice",
         "Add": "Distribute an attribute point (available: {available})",
         "CapReached": "Attribute point cap reached ({cap})",
         "OverMax": "does not count until the maximum ({max}) rises",

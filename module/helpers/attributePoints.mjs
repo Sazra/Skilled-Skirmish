@@ -6,13 +6,18 @@
  *
  *   available = earned - distributed - talent costs + legacy offset
  *
- * - earned: floor(level / 2) (plus bonuses, see getEarnedAttributePoints).
+ * - earned: floor(level / 2), or what an ability replaces that with, plus the free points of
+ *   abilities and the effect key system.attributePointsBonus (see data/attributePointRules.mjs).
  * - talent costs: every Talent slot a talent of its type fills costs one point. Slots: one each at
  *   level 6 / 12 / 18 / 24 (talent types level6 ... level24), from level 25 on one Mythisch slot per
  *   level. A slot that is not reached yet costs nothing, so a build can be planned ahead. Blutlinien
  *   and Bonustalente take no slot and cost nothing.
  * - legacy offset: set once for characters that existed before this mechanic, so they start with no
  *   points to distribute (see initializeAttributePoints).
+ *
+ * Abilities can also give points that may only go into some attributes (pools), fixed bonuses,
+ * and a bonus for every distributed point - either to fixed attributes (automatic) or to one
+ * attribute of a list (a choice the player makes with the "+" after distributing the point).
  *
  * A point may be put into an attribute up to its distribution cap (helpers/attributes.mjs#
  * computeAttributeDistributionCap) - above the CURRENT maximum it is kept but does not count yet.
@@ -22,6 +27,20 @@
 export const TALENT_SLOT_TYPES = ['level6', 'level12', 'level18', 'level24', 'mythic'];
 
 const SLOT_LEVELS = { level6: 6, level12: 12, level18: 18, level24: 24 };
+
+/** NPC tab: the table lists the points up to this level. */
+const MAX_PLAN_LEVEL = 30;
+
+// What this module needs from helpers that import (indirectly) the data models - set by sksk.mjs
+// (setAttributePointDeps) so no import cycle is created here.
+const deps = { evaluateConditions: () => true, isAbilityAvailable: () => true };
+
+/**
+ * @param {{evaluateConditions: function, isAbilityAvailable: function}} functions
+ */
+export function setAttributePointDeps(functions) {
+  Object.assign(deps, functions);
+}
 
 /**
  * How many slots of each talent type a character of this level has.
@@ -58,48 +77,200 @@ function computeTalentSlotRows(actor) {
   }));
 }
 
+const computeTalentCost = (actor) => computeTalentSlotRows(actor).reduce((sum, row) => sum + row.filled, 0);
+
 /**
- * The points earned by level (before anything is spent) - at the actor's own level, or at a given one.
+ * Evaluate a formula of an attribute point rule at a level ("L" = the level; may be negative).
+ * @param {string} formula
+ * @param {number} level
+ * @return {number}   Whole number, 0 for a blank/invalid formula.
+ */
+function evaluateRuleFormula(formula, level) {
+  const text = String(formula ?? '').trim();
+  if (!text) return 0;
+  try {
+    const expression = text.replace(/\bL\b/g, '@lvl').replace(/\^/g, '**');
+    const total = new Roll(expression, { lvl: level }).evaluateSync({ strict: false }).total;
+    return Number.isFinite(total) ? Math.trunc(total) : 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
+/**
+ * @typedef {object} PointRule
+ * @property {string} id   Unique per rule (item, ability, rule index).
+ * @property {string} name   The ability's name.
+ * @property {"earned"|"perPoint"} kind
+ * @property {"add"|"replace"} mode
+ * @property {string} formula
+ * @property {string[]} attributes   The checked attribute keys.
+ * @property {boolean} choose
+ */
+
+/**
+ * The attribute point rules of every ability that counts right now (chosen option, unlocked, its
+ * conditions met). Conditions that look at derived attribute values may lag a preparation behind.
  * @param {Actor} actor
- * @param {number} [level]
+ * @return {PointRule[]}
+ */
+export function collectAttributePointRules(actor) {
+  const rules = [];
+  const attributeKeys = Object.keys(CONFIG.SKSK.attributes);
+  const add = (item, label, name, list) => {
+    list.forEach((entry, n) => {
+      rules.push({
+        id: `${item.id}-${label}-${n}`, name, kind: entry.kind, mode: entry.mode, formula: entry.formula,
+        attributes: attributeKeys.filter(key => entry.attributes?.[key]), choose: !!entry.choose,
+      });
+    });
+  };
+  for (const item of actor.items) {
+    if (item.type === 'class' || item.type === 'species') {
+      (item.system.abilities ?? []).forEach((ability, index) => {
+        if (!ability.attributePoints?.length) return;
+        if (!deps.isAbilityAvailable(actor, item, index)) return;
+        if (!deps.evaluateConditions(actor, ability.conditions)) return;
+        add(item, index, ability.name || item.name, ability.attributePoints);
+      });
+    } else if (item.type === 'talent') {
+      const list = item.system.abilityAttributePoints;
+      if (list?.length && deps.evaluateConditions(actor, item.system.abilityConditions)) add(item, 't', item.name, list);
+    }
+  }
+  return rules;
+}
+
+const isPool = (rule) => rule.kind === 'earned' && rule.mode === 'add' && rule.attributes.length >= 2;
+const isFixed = (rule) => rule.kind === 'earned' && rule.mode === 'add' && rule.attributes.length === 1;
+const isFree = (rule) => rule.kind === 'earned' && rule.mode === 'add' && rule.attributes.length === 0;
+
+/**
+ * The free points earned at a level: floor(level / 2) or the highest "replace" formula, plus the
+ * free extra points and the effect bonus. Points that may only go into certain attributes are
+ * not included (see computeRestrictedAmounts).
+ * @param {PointRule[]} rules
+ * @param {number} level
+ * @param {number} [effectBonus]
  * @return {number}
  */
-export function getEarnedAttributePoints(actor, level = actor.system.resources?.level?.value ?? 1) {
-  const bonus = Number(actor.system.attributePointsBonus) || 0;
-  return Math.max(0, Math.floor(Math.floor(level / 2) + bonus));
+export function computeEarnedAt(rules, level, effectBonus = 0) {
+  const replaced = rules.filter(rule => rule.kind === 'earned' && rule.mode === 'replace')
+    .map(rule => Math.max(0, evaluateRuleFormula(rule.formula, level)));
+  let earned = replaced.length ? Math.max(...replaced) : Math.floor(level / 2);
+  for (const rule of rules.filter(isFree)) earned += Math.max(0, evaluateRuleFormula(rule.formula, level));
+  return Math.max(0, Math.floor(earned + (Number(effectBonus) || 0)));
+}
+
+/** The points of all restricted pools at a level (for the NPC table, where they are free). */
+function computeRestrictedAmounts(rules, level) {
+  return rules.filter(isPool).reduce((sum, rule) => sum + Math.max(0, evaluateRuleFormula(rule.formula, level)), 0);
+}
+
+const sumValues = (object) => Object.values(object ?? {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
+
+/**
+ * Everything the rules of the abilities give right now: the pools of restricted points (with what
+ * is spent), the fixed attribute bonuses (also the ones for every distributed point), and the
+ * pending choices.
+ * @param {Actor} actor
+ * @param {PointRule[]} rules
+ * @param {Object<string, number>} levelPoints   The distributed points per attribute.
+ * @param {boolean} [withChoices]   false for an NPC (no choices to make).
+ * @return {{level: number, earned: number, pools: object[], bonus: Object<string, number>, choices: object[], distributed: number, poolSpent: number}}
+ */
+function evaluateRules(actor, rules, levelPoints, withChoices = true) {
+  const system = actor.system;
+  const level = system.resources?.level?.value ?? 1;
+  const earned = computeEarnedAt(rules, level, system.attributePointsBonus);
+  const distributed = sumValues(levelPoints);
+  const bonus = {};
+  const addBonus = (key, amount) => { bonus[key] = (bonus[key] ?? 0) + amount; };
+
+  const pools = [];
+  for (const rule of rules) {
+    if (isFixed(rule)) addBonus(rule.attributes[0], Math.max(0, evaluateRuleFormula(rule.formula, level)));
+    else if (isPool(rule)) {
+      const amount = Math.max(0, evaluateRuleFormula(rule.formula, level));
+      const spentBy = system.attributePoints?.poolSpent?.[rule.id] ?? {};
+      const spent = Math.min(amount, sumValues(spentBy));
+      pools.push({ id: rule.id, name: rule.name, attributes: rule.attributes, amount, spent, remaining: amount - spent, spentBy });
+    }
+  }
+
+  const choices = [];
+  for (const rule of rules) {
+    if (rule.kind !== 'perPoint' || !rule.attributes.length) continue;
+    const amount = evaluateRuleFormula(rule.formula, level);
+    if (!rule.choose) {
+      for (const key of rule.attributes) addBonus(key, amount * distributed);
+      continue;
+    }
+    const counts = system.attributePoints?.choices?.[rule.id] ?? {};
+    for (const key of rule.attributes) addBonus(key, amount * (Number(counts[key]) || 0));
+    if (!withChoices) continue;
+    const made = sumValues(counts);
+    choices.push({ id: rule.id, name: rule.name, attributes: rule.attributes, amount, counts, made, pending: Math.max(0, distributed - made) });
+  }
+
+  return { level, earned, pools, bonus, choices, distributed, poolSpent: pools.reduce((sum, pool) => sum + pool.spent, 0) };
 }
 
 /**
  * The attribute point pool of a Character.
  * @param {Actor} actor
- * @return {{earned: number, spent: number, talentCost: number, available: number}}
+ * @return {{earned: number, spent: number, talentCost: number, available: number, generalAvailable: number, generalRaw: number, state: object}}
+ *   earned/available count the restricted pools too; generalAvailable is what may go anywhere; state is
+ *   evaluateRules' result (plus generalAvailable).
  */
 export function computeAttributePool(actor) {
   const system = actor.system;
-  const earned = getEarnedAttributePoints(actor);
-  let spent = 0;
-  for (const key of Object.keys(CONFIG.SKSK.attributes)) spent += system.attributes?.[key]?.levelPoints ?? 0;
-  const talentCost = computeTalentSlotRows(actor).reduce((sum, row) => sum + row.filled, 0);
+  const levelPoints = Object.fromEntries(Object.keys(CONFIG.SKSK.attributes).map(key => [key, system.attributes?.[key]?.levelPoints ?? 0]));
+  const rules = collectAttributePointRules(actor);
+  const state = evaluateRules(actor, rules, levelPoints);
+  const talentCost = computeTalentCost(actor);
   const offset = system.attributePoints?.legacyOffset ?? 0;
+  const generalWithOffset = state.earned - (state.distributed - state.poolSpent) - talentCost + offset;
   // Until the legacy offset is set (a GM client does it once, see initializeAttributePoints) nothing is on offer.
-  const available = system.attributePoints?.initialized ? earned - spent - talentCost + offset : 0;
-  return { earned, spent, talentCost, available };
+  const initialized = !!system.attributePoints?.initialized;
+  const generalAvailable = initialized ? generalWithOffset : 0;
+  const poolsRemaining = initialized ? state.pools.reduce((sum, pool) => sum + pool.remaining, 0) : 0;
+  state.generalAvailable = generalAvailable;
+  return {
+    earned: state.earned + state.pools.reduce((sum, pool) => sum + pool.amount, 0),
+    spent: state.distributed,
+    talentCost,
+    available: generalAvailable + poolsRemaining,
+    generalAvailable,
+    generalRaw: state.earned - (state.distributed - state.poolSpent) - talentCost,
+    state,
+  };
 }
 
-/** NPC tab: the table lists the points up to this level. */
-const MAX_PLAN_LEVEL = 30;
+/**
+ * The points earned by level in total (free and restricted), at the actor's own level or a given one.
+ * @param {Actor} actor
+ * @param {number} [level]
+ * @param {PointRule[]} [rules]
+ * @return {number}
+ */
+export function getEarnedAttributePoints(actor, level = actor.system.resources?.level?.value ?? 1, rules = collectAttributePointRules(actor)) {
+  return computeEarnedAt(rules, level, actor.system.attributePointsBonus) + computeRestrictedAmounts(rules, level);
+}
 
 /**
- * An NPC's attribute points: it earns them by level like a Character, Talent slots that its level
- * has reached take points away (the last ones), and the GM has planned where each point goes
- * (system.attributePlan, one attribute key per point, in order). The points below the level (and
- * not taken by talents) are what the NPC has - so a template scales with its level.
+ * An NPC's attribute points: it earns them by level like a Character (the restricted points of
+ * abilities count as free ones), Talent slots that its level has reached take points away (the
+ * last ones), and the GM has planned where each point goes (system.attributePlan, one attribute
+ * key per point, in order). The points below the level (and not taken by talents) are what the NPC
+ * has - so a template scales with its level.
  * @param {Actor} actor
- * @return {{earned: number, talentCost: number, available: number, assigned: number, points: Object<string, number>}}
+ * @return {{earned: number, talentCost: number, available: number, assigned: number, points: Object<string, number>, state: object}}
  */
 export function computeNpcAttributePlan(actor) {
-  const earned = getEarnedAttributePoints(actor);
-  const talentCost = computeTalentSlotRows(actor).reduce((sum, row) => sum + row.filled, 0);
+  const rules = collectAttributePointRules(actor);
+  const earned = getEarnedAttributePoints(actor, undefined, rules);
+  const talentCost = computeTalentCost(actor);
   const available = Math.max(0, earned - talentCost);
   const plan = actor.system.attributePlan ?? [];
   const points = {};
@@ -110,7 +281,8 @@ export function computeNpcAttributePlan(actor) {
     points[key] = (points[key] ?? 0) + 1;
     assigned++;
   }
-  return { earned, talentCost, available, assigned, points };
+  const state = evaluateRules(actor, rules, points, false);
+  return { earned, talentCost, available, assigned, points, state };
 }
 
 /**
@@ -121,12 +293,13 @@ export function computeNpcAttributePlan(actor) {
  */
 export function getNpcPlanRows(actor) {
   const plan = actor.system.attributePlan ?? [];
+  const rules = collectAttributePointRules(actor);
   const { earned, available } = computeNpcAttributePlan(actor);
-  const total = getEarnedAttributePoints(actor, MAX_PLAN_LEVEL);
+  const total = getEarnedAttributePoints(actor, MAX_PLAN_LEVEL, rules);
   const rows = [];
   for (let n = 1; n <= total; n++) {
     let level = 1;
-    while (level < MAX_PLAN_LEVEL && getEarnedAttributePoints(actor, level) < n) level++;
+    while (level < MAX_PLAN_LEVEL && getEarnedAttributePoints(actor, level, rules) < n) level++;
     rows.push({
       n, index: n - 1, level, attribute: plan[n - 1] ?? '',
       status: n <= available ? 'active' : n <= earned ? 'talent' : 'locked',
@@ -149,31 +322,56 @@ export async function setAttributePlanEntry(actor, index, attributeKey) {
   await actor.update({ 'system.attributePlan': plan });
 }
 
+const signed = (amount) => (amount > 0 ? `+${amount}` : String(amount));
+
 /**
  * What the "+" next to each attribute looks like: shown while points are available, red while the
- * point would not count yet (the attribute is at its current maximum), greyed out at the distribution cap.
+ * point would not count yet (the attribute is at its current maximum), greyed out at the distribution
+ * cap. While a bonus for a distributed point is still to be put somewhere (choice), only the attributes
+ * of that choice show a "+" (choice).
  * @param {Actor} actor
- * @return {Object<string, {show: boolean, enabled: boolean, over: boolean, tooltip: string}>}
+ * @return {Object<string, {show: boolean, enabled: boolean, over: boolean, choice: boolean, tooltip: string}>}
  */
 export function getAttributePointButtons(actor) {
   const buttons = {};
   if (actor.type !== 'character' || !actor.isOwner) return buttons;
-  const available = actor.system.attributePoints?.available ?? 0;
-  if (available <= 0) return buttons;
+  const state = actor.system.attributeRuleState;
+  if (!state) return buttons;
+
+  const pending = state.choices.find(choice => choice.pending > 0 && choice.attributes.length);
+  if (pending) {
+    for (const key of pending.attributes) {
+      buttons[key] = {
+        show: true, enabled: true, over: false, choice: true,
+        tooltip: game.i18n.format('SKSK.AttributePoints.Choose', {
+          name: pending.name, amount: signed(pending.amount), attribute: game.i18n.localize(CONFIG.SKSK.attributes[key]),
+        }),
+      };
+    }
+    return buttons;
+  }
+
+  const general = state.generalAvailable;
   for (const key of Object.keys(CONFIG.SKSK.attributes)) {
+    const pool = state.pools.find(entry => entry.remaining > 0 && entry.attributes.includes(key));
+    if (general <= 0 && !pool) continue;
     const attribute = actor.system.attributes[key];
     const enabled = attribute.totalUnclamped < attribute.distributionCap;
     const over = attribute.totalUnclamped >= attribute.max;
-    let tooltip = game.i18n.format('SKSK.AttributePoints.Add', { available });
+    let tooltip = pool
+      ? game.i18n.format('SKSK.AttributePoints.AddPool', { name: pool.name, remaining: pool.remaining })
+      : game.i18n.format('SKSK.AttributePoints.Add', { available: general });
     if (!enabled) tooltip = game.i18n.format('SKSK.AttributePoints.CapReached', { cap: attribute.distributionCap });
     else if (over) tooltip += ` - ${game.i18n.format('SKSK.AttributePoints.OverMax', { max: attribute.max })}`;
-    buttons[key] = { show: true, enabled, over, tooltip };
+    buttons[key] = { show: true, enabled, over, choice: false, tooltip };
   }
   return buttons;
 }
 
 /**
- * Put one available point into an attribute ("+" button).
+ * The "+" next to an attribute: first a pending choice (a bonus for a distributed point) is
+ * resolved, otherwise one available point is put into the attribute (a pool of restricted points
+ * that includes it is used up before the free points).
  * @param {Actor} actor
  * @param {string} attributeKey
  * @return {Promise<void>}
@@ -181,17 +379,30 @@ export function getAttributePointButtons(actor) {
 export async function addAttributePoint(actor, attributeKey) {
   if (actor.type !== 'character' || !actor.isOwner) return;
   const attribute = actor.system.attributes?.[attributeKey];
-  if (!attribute) return;
-  if ((actor.system.attributePoints?.available ?? 0) <= 0) return;
+  const state = actor.system.attributeRuleState;
+  if (!attribute || !state) return;
+
+  const pending = state.choices.find(choice => choice.pending > 0 && choice.attributes.length);
+  if (pending) {
+    if (!pending.attributes.includes(attributeKey)) return;
+    await actor.update({ [`system.attributePoints.choices.${pending.id}.${attributeKey}`]: (Number(pending.counts[attributeKey]) || 0) + 1 });
+    return;
+  }
+
+  const pool = state.pools.find(entry => entry.remaining > 0 && entry.attributes.includes(attributeKey));
+  if (!pool && state.generalAvailable <= 0) return;
   if (attribute.totalUnclamped >= attribute.distributionCap) {
     ui.notifications.warn(game.i18n.format('SKSK.AttributePoints.CapReached', { cap: attribute.distributionCap }));
     return;
   }
-  await actor.update({ [`system.attributes.${attributeKey}.levelPoints`]: attribute.levelPoints + 1 });
+  const update = { [`system.attributes.${attributeKey}.levelPoints`]: attribute.levelPoints + 1 };
+  if (pool) update[`system.attributePoints.poolSpent.${pool.id}.${attributeKey}`] = (Number(pool.spentBy[attributeKey]) || 0) + 1;
+  await actor.update(update);
 }
 
 /**
- * GM tab: take back the distributed points - of one attribute, or of all.
+ * GM tab: take back the distributed points - of one attribute, or of all (with the choices and
+ * pool points that went with them).
  * @param {Actor} actor
  * @param {string|null} [attributeKey]
  * @return {Promise<void>}
@@ -201,6 +412,16 @@ export async function resetAttributePoints(actor, attributeKey = null) {
   const update = {};
   for (const key of keys) {
     if ((actor.system.attributes?.[key]?.levelPoints ?? 0) !== 0) update[`system.attributes.${key}.levelPoints`] = 0;
+  }
+  if (attributeKey) {
+    for (const field of ['poolSpent', 'choices']) {
+      for (const [id, counts] of Object.entries(actor.system.attributePoints?.[field] ?? {})) {
+        if (attributeKey in counts) update[`system.attributePoints.${field}.${id}.-=${attributeKey}`] = null;
+      }
+    }
+  } else {
+    update['system.attributePoints.==poolSpent'] = {};
+    update['system.attributePoints.==choices'] = {};
   }
   if (Object.keys(update).length) await actor.update(update);
 }
@@ -214,10 +435,10 @@ export async function resetAttributePoints(actor, attributeKey = null) {
  */
 export async function initializeAttributePoints(actor) {
   if (actor.type !== 'character' || actor.system.attributePoints?.initialized) return;
-  const { earned, spent, talentCost } = computeAttributePool(actor);
+  const { generalRaw } = computeAttributePool(actor);
   await actor.update({
     'system.attributePoints.initialized': true,
-    'system.attributePoints.legacyOffset': -(earned - spent - talentCost),
+    'system.attributePoints.legacyOffset': -generalRaw,
   });
 }
 

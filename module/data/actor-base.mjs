@@ -1088,7 +1088,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         rawValue: new fields.NumberField({ ...requiredInteger, initial: 10, min: 0 }),
         // The level-up points put into this attribute (helpers/attributePoints.mjs) - on top of
         // the start value above - and the points other abilities add or take away on their own
-        // (may be negative). Like rawValue never clamped to the maximum.
+        // (derived from them every preparation, may be negative). Like rawValue never clamped to the maximum.
         levelPoints: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
         bonusPoints: new fields.NumberField({ ...requiredInteger, initial: 0 }),
         // Derived: the sum of all permanent sources before the maximum is applied, and the
@@ -1146,6 +1146,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       spent: new fields.NumberField({ ...requiredInteger, initial: 0 }),
       talentCost: new fields.NumberField({ ...requiredInteger, initial: 0 }),
       available: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      // What the abilities' rules ask for (data/attributePointRules.mjs): the points of a restricted pool
+      // put into each attribute ({ruleId: {attribute: count}}) and the choices made for the bonus of a
+      // distributed point ({ruleId: {attribute: count}}).
+      poolSpent: new fields.ObjectField(),
+      choices: new fields.ObjectField(),
     });
     // An NPC's plan for its attribute points: one attribute key per point, in the order the
     // points are unlocked (NPC tab "Attribute"). Applied up to the points its level has earned.
@@ -1221,6 +1226,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       : null;
     // An NPC's planned attribute points (derived like its threshold bonuses, never stored in levelPoints).
     const npcPlan = (this.parent?.type === 'npc') ? computeNpcAttributePlan(this.parent) : null;
+    // A Character's pool of attribute points and the bonuses its abilities give (helpers/attributePoints.mjs).
+    const pool = (this.parent?.type === 'character') ? computeAttributePool(this.parent) : null;
+    const ruleState = pool?.state ?? npcPlan?.state ?? null;
+    this.attributeRuleState = ruleState;
 
     for (const key in this.attributes) {
       if (!this.attributes[key]) continue;
@@ -1249,6 +1258,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       const modifierBonus = this.parent ? computeModifierAttributeBonus(this.parent, key) : 0;
 
       if (npcPlan) attribute.levelPoints = npcPlan.points[key] ?? 0;
+      attribute.bonusPoints = ruleState?.bonus?.[key] ?? 0;
       attribute.totalUnclamped = attribute.rawValue + (attribute.levelPoints ?? 0) + (attribute.bonusPoints ?? 0) + dynamicBonus + baseBonus;
       attribute.distributionCap = this.parent ? computeAttributeDistributionCap(this.parent, key) : 25;
       attribute.baseValue = Math.min(attribute.totalUnclamped, attribute.max);
@@ -1265,8 +1275,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     }
 
     // A Character's pool of attribute points to distribute (helpers/attributePoints.mjs).
-    if (this.parent?.type === 'character') Object.assign(this.attributePoints, computeAttributePool(this.parent));
-    else if (npcPlan) {
+    if (pool) {
+      Object.assign(this.attributePoints, { earned: pool.earned, spent: pool.spent, talentCost: pool.talentCost, available: pool.available });
+    } else if (npcPlan) {
       Object.assign(this.attributePoints, {
         earned: npcPlan.earned, spent: npcPlan.assigned, talentCost: npcPlan.talentCost, available: npcPlan.available - npcPlan.assigned,
       });

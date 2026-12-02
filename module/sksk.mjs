@@ -19,7 +19,11 @@ import { handleAttributeRerollFromChat } from './helpers/attributeReroll.mjs';
 import { handleDamageRerollOnesFromChat } from './helpers/damageReroll.mjs';
 import { rollTechniqueEffectSaveFromChat } from './helpers/technique-rolls.mjs';
 import { computeSpeciesAura } from './helpers/attributes.mjs';
-import { initializeAllAttributePoints, initializeAttributePoints } from './helpers/attributePoints.mjs';
+import { initializeAllAttributePoints, initializeAttributePoints, setAttributePointDeps } from './helpers/attributePoints.mjs';
+
+// The attribute point rules of abilities need the conditions and the unlock check (kept out of the
+// helper's own imports to avoid an import cycle with the data models).
+setAttributePointDeps({ evaluateConditions, isAbilityAvailable });
 import { getMainSpeciesItem, computeMovementSpeeds } from './helpers/movement.mjs';
 import {
   computeMainSpeciesBaseDays, computeSubMultiplierProduct, computePermanentLifeManaTotal, recalculateDaysFromBaseline,
@@ -30,8 +34,8 @@ import {
 } from './helpers/statusEffects.mjs';
 import { clampSingleAttributeSelection } from './helpers/models.mjs';
 import { registerCalendariaIntegration } from './helpers/calendarIntegration.mjs';
-import { isEffectOfUnchosenOption } from './helpers/abilityChoice.mjs';
-import { isEffectOfUnmetConditions } from './helpers/conditions.mjs';
+import { isEffectOfUnchosenOption, isAbilityAvailable } from './helpers/abilityChoice.mjs';
+import { isEffectOfUnmetConditions, evaluateConditions } from './helpers/conditions.mjs';
 import { applyCustomActiveEffectChange, addPhaseSelectToActiveEffectChanges } from './helpers/effects.mjs';
 import { attachEffectKeyAutocomplete } from './helpers/effectKeyAutocomplete.mjs';
 import { attachEffectValueAutocomplete } from './helpers/effectValueAutocomplete.mjs';

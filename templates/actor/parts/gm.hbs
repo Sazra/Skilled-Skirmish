@@ -302,6 +302,12 @@
     </div>
     <label class="resource-label" title="{{localize 'SKSK.AttributePoints.OffsetHint'}}">{{localize 'SKSK.AttributePoints.Offset'}}</label>
     <input type="text" name="system.attributePoints.legacyOffset" value="{{data.system.attributePoints.legacyOffset}}" data-dtype="Number" />
+    {{#each attributePointPools as |pool|}}
+    <div class="hint">{{pool.name}}: {{pool.spent}}/{{pool.amount}} ({{pool.attributes}})</div>
+    {{/each}}
+    {{#each attributePointChoices as |choice|}}
+    <div class="hint">{{choice.name}}: {{choice.made}} ({{choice.amount}} - {{choice.attributes}}){{#if choice.pending}} - {{localize 'SKSK.AttributePoints.Pending'}}: {{choice.pending}}{{/if}}</div>
+    {{/each}}
     <ol class="items-list items-list-compact">
       <li class="item flexrow items-header">
         <div class="item-name">{{localize 'SKSK.AttributePoints.Attribute'}}</div>

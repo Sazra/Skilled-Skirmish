@@ -861,7 +861,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         value: specialBonus !== 0, mod: specialBonus !== 0 || modifierBonus !== 0,
         rollBonus: actor.system.attributeRollBonus?.[key] ?? 0,
         pointShow: !!attributePointButtons[key]?.show, pointEnabled: !!attributePointButtons[key]?.enabled,
-        pointOver: !!attributePointButtons[key]?.over, pointTooltip: attributePointButtons[key]?.tooltip ?? '',
+        pointOver: !!attributePointButtons[key]?.over, pointChoice: !!attributePointButtons[key]?.choice,
+        pointTooltip: attributePointButtons[key]?.tooltip ?? '',
       };
     }
 
@@ -879,6 +880,16 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     if (actor.type === 'character') {
       context.talentSlotSummary = getTalentSlotSummary(actor).filter(row => row.slots > 0 || row.owned > 0)
         .map(row => ({ ...row, over: Math.max(0, row.owned - row.slots) }));
+      // The restricted point pools and the pending choices of the abilities (GM tab).
+      const ruleState = actor.system.attributeRuleState;
+      context.attributePointPools = (ruleState?.pools ?? []).map(pool => ({
+        name: pool.name, amount: pool.amount, spent: pool.spent,
+        attributes: pool.attributes.map(key => game.i18n.localize(CONFIG.SKSK.attributes[key])).join(', '),
+      }));
+      context.attributePointChoices = (ruleState?.choices ?? []).map(choice => ({
+        name: choice.name, pending: choice.pending, made: choice.made, amount: choice.amount > 0 ? `+${choice.amount}` : String(choice.amount),
+        attributes: choice.attributes.map(key => game.i18n.localize(CONFIG.SKSK.attributes[key])).join(', '),
+      }));
       context.attributePointRows = Object.keys(CONFIG.SKSK.attributes).map(key => ({
         key, label: game.i18n.localize(CONFIG.SKSK.attributes[key]), points: actor.system.attributes[key].levelPoints,
       }));

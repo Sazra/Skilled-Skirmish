@@ -644,6 +644,12 @@ body.theme-light .application.sksk.actor {
   border-color: #d33;
 }
 
+/* A choice (the bonus of a distributed point is put into one of some attributes). */
+.sksk .attribute-point-badge.attribute-point-choice {
+  color: #4aa3ff;
+  border-color: #4aa3ff;
+}
+
 .sksk .attribute-point-badge.attribute-point-disabled {
   opacity: 0.4;
   cursor: not-allowed;

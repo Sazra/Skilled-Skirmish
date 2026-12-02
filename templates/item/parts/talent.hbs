@@ -128,6 +128,7 @@
     {{/if}}
     {{> "systems/sksk/templates/item/parts/ability-once-talent.hbs"}}
     {{> "systems/sksk/templates/item/parts/ability-conditions.hbs" prefix="system.abilityConditions" conditions=system.abilityConditions choices=conditionChoices talent=true advantageName="system.abilityAttackAdvantage" advantage=system.abilityAttackAdvantage}}
+    {{> "systems/sksk/templates/item/parts/ability-attribute-points.hbs" prefix="system.abilityAttributePoints" rules=system.abilityAttributePoints keys=attributeRuleKeys kindChoices=attributePointKindChoices modeChoices=attributePointModeChoices talent=true}}
 
     <label class="resource-label">{{localize 'SKSK.DamageReroll.ModeLabel'}}</label>
     <select name="system.damageRerollMode">

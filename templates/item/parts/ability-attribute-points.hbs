@@ -1,0 +1,64 @@
+{{!--
+  The attribute point rules of an ability (data/attributePointRules.mjs, helpers/attributePoints.mjs).
+  Context: prefix (the form name of the array, e.g. "system.abilities.0.attributePoints" or
+  "system.abilityAttributePoints"), rules, keys (the attributes), kindChoices, modeChoices,
+  talent (true for a Talent's own ability), index (the ability's index, Class/Species).
+--}}
+<label class="resource-label" title="{{localize 'SKSK.AttributePointRule.Hint'}}">
+  {{localize 'SKSK.AttributePointRule.Title'}}
+  {{#if talent}}
+  <a class="item-control item-create" data-action="addTalentAttributePoint" title="{{localize 'SKSK.AttributePointRule.Add'}}"><i class="fas fa-plus"></i></a>
+  {{else}}
+  <a class="item-control item-create" data-action="addAbilityAttributePoint" data-parent-index="{{index}}" title="{{localize 'SKSK.AttributePointRule.Add'}}"><i class="fas fa-plus"></i></a>
+  {{/if}}
+</label>
+{{#if rules.length}}
+<ol class="items-list items-list-compact">
+  {{#each rules as |rule ri|}}
+  <li class="item flexcol attribute-point-rule">
+    <div class="flexrow">
+      <div class="item-name">
+        <select name="{{../prefix}}.{{ri}}.kind">
+          {{selectOptions ../kindChoices selected=rule.kind localize=true}}
+        </select>
+      </div>
+      {{#if (eq rule.kind "earned")}}
+      <div class="item-name">
+        <select name="{{../prefix}}.{{ri}}.mode">
+          {{selectOptions ../modeChoices selected=rule.mode localize=true}}
+        </select>
+      </div>
+      {{/if}}
+      <div class="item-name">
+        <input type="text" name="{{../prefix}}.{{ri}}.formula" value="{{rule.formula}}"
+          title="{{localize 'SKSK.AttributePointRule.FormulaHint'}}" />
+      </div>
+      <div class="item-controls">
+        {{#if ../talent}}
+        <a class="item-control item-delete" data-action="removeArrayEntry" data-field="abilityAttributePoints" data-index="{{ri}}"><i class="fas fa-trash"></i></a>
+        {{else}}
+        <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"
+          data-parent-index="{{../index}}" data-field="attributePoints" data-index="{{ri}}"><i class="fas fa-trash"></i></a>
+        {{/if}}
+      </div>
+    </div>
+    {{#if (or (eq rule.kind "perPoint") (eq rule.mode "add"))}}
+    <div class="flexrow attribute-point-rule-attributes">
+      {{#each ../keys as |attr|}}
+      <label class="checkbox" title="{{attr.label}}">
+        <input type="checkbox" name="{{../../prefix}}.{{ri}}.attributes.{{attr.key}}" {{checked (lookup rule.attributes attr.key)}} />
+        {{attr.abbr}}
+      </label>
+      {{/each}}
+      {{#if (eq rule.kind "perPoint")}}
+      <label class="checkbox" title="{{localize 'SKSK.AttributePointRule.ChooseHint'}}">
+        <input type="checkbox" name="{{../prefix}}.{{ri}}.choose" {{checked rule.choose}} />
+        {{localize 'SKSK.AttributePointRule.Choose'}}
+      </label>
+      {{/if}}
+    </div>
+    {{/if}}
+  </li>
+  {{/each}}
+</ol>
+{{/if}}

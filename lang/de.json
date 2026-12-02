@@ -1759,6 +1759,16 @@
                 "naturalRoll": "Natürlicher Wurf (d20) des Angriffs"
             }
         },
+        "AttributePointRule": {
+            "Title": "Attributspunkte (Fähigkeit)",
+            "Hint": "Zusätzliche Attributspunkte durch Level, oder ein Bonus für jeden verteilten Punkt. Zählt, solange die Fähigkeit zählt (gewählt, freigeschaltet, Bedingungen erfüllt).",
+            "Add": "Regel hinzufügen",
+            "FormulaHint": "Formel mit L für das Level (z. B. 1, L >= 12, floor(L / 6)); bei \"für jeden verteilten Punkt\" die Menge (auch negativ).",
+            "Choose": "Auswahl",
+            "ChooseHint": "Nach jedem verteilten Punkt legt der Spieler die Menge in EIN angehaktes Attribut (sonst bekommen alle angehakten sie automatisch).",
+            "Kind": { "earned": "Zusätzliche Punkte durch Level", "perPoint": "Bonus für jeden verteilten Punkt" },
+            "Mode": { "add": "Zusätzlich (kein Attribut: frei, eins: fest, mehrere: Auswahl)", "replace": "Ersetzt Level / 2 (Punkte bei Level L)" }
+        },
         "AttributePoints": {
             "TabLabel": "Attribute",
             "NpcHint": "Hier legst du fest, wohin jeder Attributspunkt dieses NPCs geht. Ein Punkt zählt, sobald das Level ihn freischaltet; Talentslots, die das Level erreicht hat, nehmen Punkte weg (die letzten). So skaliert eine Vorlage mit dem Level.",
@@ -1769,6 +1779,9 @@
             "Result": "Ergebnis",
             "ClearPlan": "Plan leeren",
             "Status": { "active": "zählt", "talent": "durch Talent belegt", "locked": "noch nicht freigeschaltet" },
+            "AddPool": "{name}: Attributspunkt verteilen (übrig: {remaining})",
+            "Choose": "{name}: {amount} {attribute} (Auswahl für den verteilten Punkt)",
+            "Pending": "offene Auswahl",
             "Add": "Attributspunkt verteilen (verfügbar: {available})",
             "CapReached": "Obergrenze für Attributspunkte erreicht ({cap})",
             "OverMax": "zählt erst, wenn das Maximum ({max}) steigt",
