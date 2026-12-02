@@ -1,4 +1,4 @@
-import { getActorSkillLevel, isActorSkillUnlocked, getSkillLabel } from './skills.mjs';
+import { getActorSkillLevel, isActorSkillUnlocked, getSkillLabel, findSkillDefinition } from './skills.mjs';
 
 /**
  * Sum of the Aura value granted by every Species item (main and sub) an
@@ -186,7 +186,37 @@ export function computeAttributeNaturalMax(actor, attributeKey) {
  * @return {number}
  */
 export function computeAttributeMax(actor, attributeKey) {
-  let max = computeAttributeNaturalMax(actor, attributeKey);
+  return applyAttributeMaxModifiers(actor, attributeKey, computeAttributeNaturalMax(actor, attributeKey));
+}
+
+/**
+ * The highest value an attribute point may be put into (the level-up points of
+ * helpers/attributePoints.mjs): the natural maximum as if the attribute's own
+ * "Unbegrenzte X" skill were at its top level (20 + 5 = 25 by default), without
+ * Umlimitiert - with the same Species/Class/Talent/Effect adjustments as
+ * computeAttributeMax. Above the current maximum such a point does not count yet,
+ * but is kept for when the maximum rises.
+ * @param {Actor} actor
+ * @param {string} attributeKey
+ * @return {number}
+ */
+export function computeAttributeDistributionCap(actor, attributeKey) {
+  let natural = 20;
+  const perAttributeSkill = CONFIG.SKSK.unlimitedAttributeSkills[attributeKey];
+  if (perAttributeSkill) natural += findSkillDefinition(perAttributeSkill)?.maxLevel ?? 0;
+  return applyAttributeMaxModifiers(actor, attributeKey, natural);
+}
+
+/**
+ * The Species/Class/Talent attributeMaxModifiers and the Active-Effect max
+ * adjustments applied to a natural maximum - see computeAttributeMax.
+ * @param {Actor} actor
+ * @param {string} attributeKey
+ * @param {number} natural
+ * @return {number}
+ */
+function applyAttributeMaxModifiers(actor, attributeKey, natural) {
+  let max = natural;
 
   const modifiers = [];
   for (const item of actor.items) {

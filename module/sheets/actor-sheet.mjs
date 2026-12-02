@@ -9,6 +9,9 @@ import {
   getNextLevelPoints,
 } from '../helpers/skills.mjs';
 import { rollSkillFromSheet } from '../helpers/skillRolls.mjs';
+import {
+  getAttributePointButtons, addAttributePoint, resetAttributePoints, getTalentSlotSummary, clampStartValue,
+} from '../helpers/attributePoints.mjs';
 import { getAbilityStatus } from '../helpers/abilityList.mjs';
 import {
   getVisibleAttributeBonusDropdowns, getResolvedAttributeBonuses, chooseAttributeBonus,
@@ -199,6 +202,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       toggleIgnoreSpecialBonus: SKSKActorSheet.#toggleIgnoreSpecialBonus,
       editAttributeValue: SKSKActorSheet.#editAttributeValue,
       editDurability: SKSKActorSheet.#editDurability,
+      addAttributePoint: SKSKActorSheet.#addAttributePoint,
+      resetAttributePoints: SKSKActorSheet.#resetAttributePoints,
       resetAttributeBonus: SKSKActorSheet.#resetAttributeBonus,
       resetAllAttributeBonuses: SKSKActorSheet.#resetAllAttributeBonuses,
       configureToken: SKSKActorSheet.#configureToken,
@@ -811,10 +816,19 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // the "as if only the raw attribute value counted" view (deliberately
     // NOT modExcludingSpecial, which still carries the Modifikator tier).
     context.attributeBonusFlags = {};
+    // The "+" next to each attribute while level-up points are available (helpers/attributePoints.mjs).
+    const attributePointButtons = getAttributePointButtons(actor);
     for (const key of Object.keys(CONFIG.SKSK.attributes)) {
       const label = game.i18n.localize(CONFIG.SKSK.attributes[key]);
+      const attributeData = actor.system.attributes[key];
+      const pointRows = [
+        { label: game.i18n.localize('SKSK.AttributePoints.Start'), perLevel: null, value: attributeData.rawValue },
+        { label: game.i18n.localize('SKSK.AttributePoints.Distributed'), perLevel: null, value: attributeData.levelPoints },
+        { label: game.i18n.localize('SKSK.AttributePoints.Bonus'), perLevel: null, value: attributeData.bonusPoints },
+      ];
       context.attributeTooltips[key] =
-        renderBreakdownHtml(`${label} ${game.i18n.localize('SKSK.Breakdown.AttributeMax')}`, getAttributeMaxBreakdown(actor, key))
+        (actor.type === 'character' ? renderBreakdownHtml(`${label} ${game.i18n.localize('SKSK.AttributePoints.Start')}`, { rows: pointRows, total: attributeData.rawValue + attributeData.levelPoints + attributeData.bonusPoints }) : '')
+        + renderBreakdownHtml(`${label} ${game.i18n.localize('SKSK.Breakdown.AttributeMax')}`, getAttributeMaxBreakdown(actor, key))
         + renderBreakdownHtml(`${label} ${game.i18n.localize('SKSK.Breakdown.AttributeBaseBonus')}`, getAttributeBaseBonusBreakdown(actor, key))
         + renderBreakdownHtml(`${label} ${game.i18n.localize('SKSK.Breakdown.AttributeSpecialBonus')}`, getAttributeSpecialBonusBreakdown(actor, key))
         + renderBreakdownHtml(`${label} ${game.i18n.localize('SKSK.Breakdown.AttributeModifierBonus')}`, getAttributeModifierBonusBreakdown(actor, key))
@@ -832,7 +846,18 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       context.attributeBonusFlags[key] = {
         value: specialBonus !== 0, mod: specialBonus !== 0 || modifierBonus !== 0,
         rollBonus: actor.system.attributeRollBonus?.[key] ?? 0,
+        pointShow: !!attributePointButtons[key]?.show, pointEnabled: !!attributePointButtons[key]?.enabled,
+        pointOver: !!attributePointButtons[key]?.over, pointTooltip: attributePointButtons[key]?.tooltip ?? '',
       };
+    }
+
+    // Abilities tab / GM tab: the Talent slots and the attribute point pool.
+    if (actor.type === 'character') {
+      context.talentSlotSummary = getTalentSlotSummary(actor).filter(row => row.slots > 0 || row.owned > 0)
+        .map(row => ({ ...row, over: Math.max(0, row.owned - row.slots) }));
+      context.attributePointRows = Object.keys(CONFIG.SKSK.attributes).map(key => ({
+        key, label: game.i18n.localize(CONFIG.SKSK.attributes[key]), points: actor.system.attributes[key].levelPoints,
+      }));
     }
 
     return context;
@@ -1350,9 +1375,24 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
   /** @override */
   _onChangeForm(formConfig, event) {
     if (this.#onChooseAttributeBonus(event.target)) return;
+    this.#clampStartValueInput(event.target);
     this.#normalizeResourceInput(event.target);
     this.#enforceElementExclusivity(event.target);
     super._onChangeForm(formConfig, event);
+  }
+
+  /**
+   * A Character's start value of an attribute (attributes.hbs) cannot be above the current
+   * maximum: the typed number is corrected before the form is submitted.
+   * @param {HTMLElement} target
+   */
+  #clampStartValueInput(target) {
+    if (this.actor.type !== 'character') return;
+    const match = target?.name?.match(/^system.attributes.(w+).rawValue$/);
+    if (!match) return;
+    const value = Number(target.value);
+    if (!Number.isFinite(value)) return;
+    target.value = String(clampStartValue(this.actor, match[1], Math.trunc(value)));
   }
 
   /**
@@ -2365,6 +2405,16 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
    */
   static async #resetAttributeBonus(event, target) {
     await resetAttributeBonusChoice(this.actor, target.dataset.skill, Number(target.dataset.index));
+  }
+
+  /** The "+" next to an attribute: put one level-up point into it. */
+  static async #addAttributePoint(event, target) {
+    await addAttributePoint(this.actor, target.dataset.attributeKey);
+  }
+
+  /** GM tab: take back the distributed level-up points (of one attribute, or all). */
+  static async #resetAttributePoints(event, target) {
+    await resetAttributePoints(this.actor, target.dataset.attributeKey || null);
   }
 
   /** GM tab: undo every resolved attribute-bonus threshold on this actor at once. */

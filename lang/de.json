@@ -1759,6 +1759,26 @@
                 "naturalRoll": "Natürlicher Wurf (d20) des Angriffs"
             }
         },
+        "AttributePoints": {
+            "Add": "Attributspunkt verteilen (verfügbar: {available})",
+            "CapReached": "Obergrenze für Attributspunkte erreicht ({cap})",
+            "OverMax": "zählt erst, wenn das Maximum ({max}) steigt",
+            "Start": "Startwert",
+            "Distributed": "Verteilte Punkte",
+            "Bonus": "Punkte durch Fähigkeiten",
+            "TalentSlots": "Talentslots",
+            "TalentSlotsHint": "Jeder gefüllte Talentslot kostet einen Attributspunkt (Slots, die das Level noch nicht erreicht hat, nicht). Blutlinien und Bonustalente kosten nichts.",
+            "Available": "Verfügbare Attributspunkte",
+            "Earned": "Verdient",
+            "TalentCost": "Talentslots",
+            "Offset": "Ausgleich (Altcharaktere)",
+            "OffsetHint": "Wird einmalig gesetzt, damit ein bestehender Charakter nicht rückwirkend Punkte erhält. Negativ = bereits angerechnet.",
+            "Attribute": "Attribut",
+            "Reset": "Verteilte Punkte zurücksetzen",
+            "ResetAll": "Alle verteilten Punkte zurücksetzen",
+            "GmSectionTitle": "Attributspunkte (Level-Up)",
+            "GmHint": "Verdient: Level / 2 (abgerundet) plus Boni. Verfügbar = Verdient - Verteilt - Talentslots + Ausgleich. Zurücksetzen entfernt nur die verteilten Punkte, nicht den Startwert."
+        },
         "Mitigation": {
             "Title": "Schadensminderung",
             "Hint": "Mindert den Schaden eines Treffers, bevor Resistenz, Rüstung und Barriere greifen.",

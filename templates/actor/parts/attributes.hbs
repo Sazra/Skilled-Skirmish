@@ -28,6 +28,10 @@
                     <span class="attribute-mod-full{{#if bonusFlags.mod}} attribute-bonus-color{{/if}}">{{numberFormat attribute.mod decimals=0 sign=true}}</span>
                     <span class="attribute-mod-base">{{numberFormat attribute.baseMod decimals=0 sign=true}}</span>
                 </span>
+                {{#if bonusFlags.pointShow}}
+                <a class="attribute-point-badge{{#if bonusFlags.pointOver}} attribute-point-over{{/if}}{{#unless bonusFlags.pointEnabled}} attribute-point-disabled{{/unless}}"
+                    data-action="addAttributePoint" data-attribute-key="{{key}}" data-tooltip="{{bonusFlags.pointTooltip}}">+</a>
+                {{/if}}
             </div>
         </div>
         {{/with}}

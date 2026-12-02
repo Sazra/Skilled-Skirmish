@@ -615,6 +615,60 @@ body.theme-light .application.sksk.actor {
   font-size: 11px;
 }
 
+/* The "+" for a level-up point (attributes.hbs), a round badge like the Mod one on the
+   other side of the Wert box. Red while the point would not count yet (the attribute is at its
+   current maximum), greyed out at the distribution cap. */
+.sksk .attribute-point-badge {
+  position: absolute;
+  left: -16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-border-dark, #000);
+  border-radius: 50%;
+  background: var(--sksk-field-idle-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.sksk .attribute-point-badge.attribute-point-over {
+  color: #d33;
+  border-color: #d33;
+}
+
+.sksk .attribute-point-badge.attribute-point-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sksk .talent-slot-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 2px 6px 6px;
+  font-size: 12px;
+}
+
+.sksk .talent-slot-locked {
+  opacity: 0.5;
+}
+
+.sksk .talent-slot-over {
+  color: #d33;
+}
+
+.sksk .talent-slot-points {
+  margin-left: auto;
+}
+
 .sksk .attribute-value-base,
 .sksk .attribute-mod-base {
   display: none;

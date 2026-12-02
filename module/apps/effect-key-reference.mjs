@@ -123,14 +123,17 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
       {
         title: 'SKSK.EffectKeyReference.Category.Attributes',
         hint: 'SKSK.EffectKeyReference.Category.AttributesHint',
-        rows: Object.entries(CONFIG.SKSK.attributes).flatMap(([key, labelKey]) => {
-          const label = game.i18n.localize(labelKey);
-          return [
-            { label: `${label} (Base)`, key: `system.attributeBonuses.${key}.base` },
-            { label: `${label} (Special)`, key: `system.attributeBonuses.${key}.special` },
-            { label: `${label} (Modifier)`, key: `system.attributeBonuses.${key}.modifier` },
-          ];
-        }),
+        rows: [
+          ...Object.entries(CONFIG.SKSK.attributes).flatMap(([key, labelKey]) => {
+            const label = game.i18n.localize(labelKey);
+            return [
+              { label: `${label} (Base)`, key: `system.attributeBonuses.${key}.base` },
+              { label: `${label} (Special)`, key: `system.attributeBonuses.${key}.special` },
+              { label: `${label} (Modifier)`, key: `system.attributeBonuses.${key}.modifier` },
+            ];
+          }),
+          { label: 'Attribute Points earned by level (flat)', key: 'system.attributePointsBonus' },
+        ],
       },
       {
         title: 'SKSK.EffectKeyReference.Category.Resources',

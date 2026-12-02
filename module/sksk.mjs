@@ -19,6 +19,7 @@ import { handleAttributeRerollFromChat } from './helpers/attributeReroll.mjs';
 import { handleDamageRerollOnesFromChat } from './helpers/damageReroll.mjs';
 import { rollTechniqueEffectSaveFromChat } from './helpers/technique-rolls.mjs';
 import { computeSpeciesAura } from './helpers/attributes.mjs';
+import { initializeAllAttributePoints, initializeAttributePoints } from './helpers/attributePoints.mjs';
 import { getMainSpeciesItem, computeMovementSpeeds } from './helpers/movement.mjs';
 import {
   computeMainSpeciesBaseDays, computeSubMultiplierProduct, computePermanentLifeManaTotal, recalculateDaysFromBaseline,
@@ -193,6 +194,12 @@ Hooks.once('ready', async function () {
   registerAbilityChargeHooks();
   registerResourceHooks();
   registerAbilitySpellHooks();
+
+  // The level-up attribute points of Characters that existed before them (helpers/attributePoints.mjs).
+  initializeAllAttributePoints();
+  Hooks.on('createActor', (actor, options, userId) => {
+    if (game.user.id === userId) initializeAttributePoints(actor);
+  });
 
   // Drag-to-hotbar macros (a sheet roll, or an owned Item) - see
   // helpers/macroRolls.mjs.

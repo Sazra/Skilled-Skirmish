@@ -290,6 +290,44 @@
     </div>
   </details>
 
+  {{#if attributePointRows}}
+  <details class="gm-section" data-sync="gm-section-attribute-points" open>
+    <summary class="resource-label">{{localize 'SKSK.AttributePoints.GmSectionTitle'}}</summary>
+    <p class="hint">{{localize 'SKSK.AttributePoints.GmHint'}}</p>
+    <div class="grid grid-4col">
+      <div><label class="resource-label">{{localize 'SKSK.AttributePoints.Earned'}}</label> {{system.attributePoints.earned}}</div>
+      <div><label class="resource-label">{{localize 'SKSK.AttributePoints.Distributed'}}</label> {{system.attributePoints.spent}}</div>
+      <div><label class="resource-label">{{localize 'SKSK.AttributePoints.TalentCost'}}</label> {{system.attributePoints.talentCost}}</div>
+      <div><label class="resource-label">{{localize 'SKSK.AttributePoints.Available'}}</label> <strong>{{system.attributePoints.available}}</strong></div>
+    </div>
+    <label class="resource-label" title="{{localize 'SKSK.AttributePoints.OffsetHint'}}">{{localize 'SKSK.AttributePoints.Offset'}}</label>
+    <input type="text" name="system.attributePoints.legacyOffset" value="{{data.system.attributePoints.legacyOffset}}" data-dtype="Number" />
+    <ol class="items-list items-list-compact">
+      <li class="item flexrow items-header">
+        <div class="item-name">{{localize 'SKSK.AttributePoints.Attribute'}}</div>
+        <div class="item-name">{{localize 'SKSK.AttributePoints.Distributed'}}</div>
+        <div class="item-controls">
+          <a class="item-control" data-action="resetAttributePoints" title="{{localize 'SKSK.AttributePoints.ResetAll'}}">
+            <i class="fas fa-undo"></i>
+          </a>
+        </div>
+      </li>
+      {{#each attributePointRows as |row|}}
+      <li class="item flexrow">
+        <div class="item-name">{{row.label}}</div>
+        <div class="item-name">{{row.points}}</div>
+        <div class="item-controls">
+          {{#if row.points}}
+          <a class="item-control item-delete" data-action="resetAttributePoints" data-attribute-key="{{row.key}}"
+            title="{{localize 'SKSK.AttributePoints.Reset'}}"><i class="fas fa-undo"></i></a>
+          {{/if}}
+        </div>
+      </li>
+      {{/each}}
+    </ol>
+  </details>
+  {{/if}}
+
   <details class="gm-section" data-sync="gm-section-attribute-bonuses" open>
     <summary class="resource-label">{{localize 'SKSK.GM.AttributeBonusesSectionTitle'}}</summary>
 

@@ -1,4 +1,13 @@
 <section class="tab {{tab.cssClass}}" data-group="primary" data-tab="abilities">
+  {{#if talentSlotSummary.length}}
+  <div class="talent-slot-summary" title="{{localize 'SKSK.AttributePoints.TalentSlotsHint'}}">
+    <strong>{{localize 'SKSK.AttributePoints.TalentSlots'}}:</strong>
+    {{#each talentSlotSummary as |row|}}
+    <span class="talent-slot{{#unless row.slots}} talent-slot-locked{{/unless}}{{#if row.over}} talent-slot-over{{/if}}">{{row.label}} {{row.filled}}/{{row.slots}}{{#if row.over}} (+{{row.over}}){{/if}}</span>
+    {{/each}}
+    <span class="talent-slot-points">{{localize 'SKSK.AttributePoints.Available'}}: {{system.attributePoints.available}}</span>
+  </div>
+  {{/if}}
   <ol class="items-list">
     <li class="item flexrow items-header">
       <div class="item-source">Source</div>

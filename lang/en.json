@@ -1759,6 +1759,26 @@
         "naturalRoll": "Natural d20 of the attack roll"
       }
     },
+    "AttributePoints": {
+        "Add": "Distribute an attribute point (available: {available})",
+        "CapReached": "Attribute point cap reached ({cap})",
+        "OverMax": "does not count until the maximum ({max}) rises",
+        "Start": "Start value",
+        "Distributed": "Distributed points",
+        "Bonus": "Points from abilities",
+        "TalentSlots": "Talent slots",
+        "TalentSlotsHint": "Every filled Talent slot costs one attribute point (slots the level has not reached yet do not). Bloodlines and bonus talents cost nothing.",
+        "Available": "Available attribute points",
+        "Earned": "Earned",
+        "TalentCost": "Talent slots",
+        "Offset": "Offset (existing characters)",
+        "OffsetHint": "Set once so an existing character does not get points retroactively. Negative = already counted.",
+        "Attribute": "Attribute",
+        "Reset": "Reset distributed points",
+        "ResetAll": "Reset all distributed points",
+        "GmSectionTitle": "Attribute points (level-up)",
+        "GmHint": "Earned: level / 2 (rounded down) plus bonuses. Available = earned - distributed - talent slots + offset. Resetting only removes the distributed points, not the start value."
+    },
     "Mitigation": {
       "Title": "Damage mitigation",
       "Hint": "Reduces the damage of a hit before Resistance, armor and Barrier apply.",

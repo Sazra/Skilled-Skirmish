@@ -1,9 +1,10 @@
 import { computeSkillBonusTotals, evaluateSkillFormula, getSkillLevel } from '../helpers/skills.mjs';
 import {
-  computeUnlimitedAttributeBonus, computeAttributeMax,
+  computeUnlimitedAttributeBonus, computeAttributeMax, computeAttributeDistributionCap,
   computeBaseAttributeBonus, computeSpecialAttributeBonus, computeModifierAttributeBonus,
 } from '../helpers/attributes.mjs';
 import { computeNpcAttributeThresholdBonuses } from '../helpers/attributeBonuses.mjs';
+import { computeAttributePool } from '../helpers/attributePoints.mjs';
 import { computeMaxLife, computeMaxNegativeLife } from '../helpers/life.mjs';
 import { applyResourceDefinitions, getResourceDefinitions, resourceRollKey } from '../helpers/resourceDefinitions.mjs';
 import { computeMaxMana } from '../helpers/mana.mjs';
@@ -1085,6 +1086,15 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         // above a since-lowered max isn't lost, and "value" self-adjusts the
         // instant the max rises again.
         rawValue: new fields.NumberField({ ...requiredInteger, initial: 10, min: 0 }),
+        // The level-up points put into this attribute (helpers/attributePoints.mjs) - on top of
+        // the start value above - and the points other abilities add or take away on their own
+        // (may be negative). Like rawValue never clamped to the maximum.
+        levelPoints: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+        bonusPoints: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+        // Derived: the sum of all permanent sources before the maximum is applied, and the
+        // highest value a level-up point may reach (helpers/attributes.mjs#computeAttributeDistributionCap).
+        totalUnclamped: new fields.NumberField({ ...requiredInteger, initial: 10 }),
+        distributionCap: new fields.NumberField({ ...requiredInteger, initial: 25 }),
         // Derived every data preparation: min(rawValue [+ an NPC's live
         // skill-threshold bonus] + Base-tier bonus (Species/Talent/Status
         // Effects - see helpers/attributes.mjs#computeBaseAttributeBonus),
@@ -1125,6 +1135,20 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       });
     }
     schema.attributes = new fields.SchemaField(attributesSchema);
+
+    // The attribute points of a Character (helpers/attributePoints.mjs). initialized/legacyOffset
+    // are set once by a GM client for characters that existed before the mechanic; the rest is
+    // derived every preparation.
+    schema.attributePoints = new fields.SchemaField({
+      initialized: new fields.BooleanField({ initial: false }),
+      legacyOffset: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      earned: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      spent: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      talentCost: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      available: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+    });
+    // Extra attribute points earned by level, from Active Effects (flat, added to floor(level / 2)).
+    schema.attributePointsBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
 
     // One entry per (skill, threshold) pair for every skill with
     // CONFIG.SKSK.skills[...].attributeBonusThresholds - the attribute
@@ -1219,7 +1243,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // helpers/attributes.mjs#computeModifierAttributeBonus.
       const modifierBonus = this.parent ? computeModifierAttributeBonus(this.parent, key) : 0;
 
-      attribute.baseValue = Math.min(attribute.rawValue + dynamicBonus + baseBonus, attribute.max);
+      attribute.totalUnclamped = attribute.rawValue + (attribute.levelPoints ?? 0) + (attribute.bonusPoints ?? 0) + dynamicBonus + baseBonus;
+      attribute.distributionCap = this.parent ? computeAttributeDistributionCap(this.parent, key) : 25;
+      attribute.baseValue = Math.min(attribute.totalUnclamped, attribute.max);
       attribute.value = Math.min(attribute.baseValue + specialBonus, attribute.max);
       attribute.baseMod = Math.floor((attribute.baseValue - 10) / 2);
       attribute.mod = Math.floor((attribute.value - 10) / 2) + modifierBonus;
@@ -1231,6 +1257,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // not to skill checks that merely use it as one of their modifiers.
       attribute.unlimitedBonus = this.parent ? computeUnlimitedAttributeBonus(this.parent, key) : 0;
     }
+
+    // A Character's pool of attribute points to distribute (helpers/attributePoints.mjs).
+    if (this.parent?.type === 'character') Object.assign(this.attributePoints, computeAttributePool(this.parent));
 
     // Depends on the Constitution modifier just computed above, so must
     // run after the attributes loop. Requires this.parent (the owning
