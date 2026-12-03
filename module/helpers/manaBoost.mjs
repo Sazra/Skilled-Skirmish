@@ -138,6 +138,19 @@ export async function removeBoostEffects(actor) {
 }
 
 /**
+ * Whether a Mana-Verstärkung's time is up. Computed from the start time and the length instead of
+ * reading duration.expired, which at the moment the world time changes still shows the old time.
+ * @param {ActiveEffect} effect
+ * @return {boolean}
+ */
+function isBoostExpired(effect) {
+  const start = effect.start?.time;
+  const seconds = effect.duration?.seconds;
+  if (Number.isFinite(start) && Number.isFinite(seconds)) return game.time.worldTime >= start + seconds;
+  return !!effect.duration?.expired;
+}
+
+/**
  * Remove the Mana-Verstärkungen whose minute is over: Foundry only marks such an effect as expired
  * (it stops counting but stays in the list), so the leftover is deleted here.
  */
@@ -145,7 +158,7 @@ async function removeExpiredBoostEffects() {
   const actors = new Set(game.actors.contents);
   for (const token of canvas.scene?.tokens ?? []) if (token.actor) actors.add(token.actor);
   for (const actor of actors) {
-    const ids = actor.effects.filter(effect => effect.getFlag('sksk', FLAG) && effect.duration?.expired).map(effect => effect.id);
+    const ids = actor.effects.filter(effect => effect.getFlag('sksk', FLAG) && isBoostExpired(effect)).map(effect => effect.id);
     if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
   }
 }
