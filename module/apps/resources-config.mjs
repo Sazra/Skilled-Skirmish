@@ -85,6 +85,7 @@ export class SKSKResourcesConfig extends HandlebarsApplicationMixin(ApplicationV
       abbreviation: String(def.abbreviation ?? '').replace(/[^\p{L}\p{N}_]/gu, ''),
       description: def.description ?? '',
       startValue: Math.max(0, Math.floor(Number(def.startValue) || 0)),
+      startFull: !!def.startFull,
       maxFormula: String(def.maxFormula ?? '').trim(),
       recovery: Object.values(def.recovery ?? {}).map(rule => ({
         mode: RESOURCE_RECOVERY_MODES.includes(rule.mode) ? rule.mode : 'turnStart',
@@ -106,7 +107,7 @@ export class SKSKResourcesConfig extends HandlebarsApplicationMixin(ApplicationV
   static async #addDefinition() {
     const definitions = foundry.utils.deepClone(game.settings.get('sksk', 'resourceDefinitions') ?? []);
     definitions.push({
-      id: foundry.utils.randomID(), name: '', abbreviation: '', description: '', startValue: 0, maxFormula: '', recovery: [], perPoint: [],
+      id: foundry.utils.randomID(), name: '', abbreviation: '', description: '', startValue: 0, startFull: false, maxFormula: '', recovery: [], perPoint: [],
     });
     await game.settings.set('sksk', 'resourceDefinitions', definitions);
     this.render();

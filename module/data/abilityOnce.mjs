@@ -2,6 +2,7 @@ import { buildMitigationField, MITIGATION_DEFAULTS } from "./mitigation.mjs";
 import { buildConditionsField } from "./conditions.mjs";
 import { buildAttributePointRulesField } from "./attributePointRules.mjs";
 import { buildManaBoostField, MANA_BOOST_DEFAULTS } from "./manaBoost.mjs";
+import { buildResourceUseField, RESOURCE_USE_DEFAULTS } from "./resourceUse.mjs";
 
 /**
  * The extra fields of a Class/Species/Talent ability of the type "once"
@@ -55,6 +56,8 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
     attributePoints: buildAttributePointRulesField(fields),
     // Spend Mana for extra damage on the next attack (data/manaBoost.mjs, helpers/manaBoost.mjs).
     manaBoost: buildManaBoostField(fields),
+    // Spend a custom resource (Heilkraft) to heal, or turn Mana into it (data/resourceUse.mjs).
+    resourceUse: buildResourceUseField(fields),
     // While the conditions hold for an attack: recommend Vorteil (1) or Nachteil (-1) for it
     // (helpers/conditions.mjs#getAbilityAttackAdvantage, helpers/rollRecommendation.mjs).
     attackAdvantage: new fields.NumberField({ ...requiredInteger, initial: 0, min: -1, max: 1 }),
@@ -110,5 +113,5 @@ export function buildTalentOnceAbilityFields(fields, requiredInteger) {
  * ability entries (a partial entry fails validation, see data/class.mjs).
  */
 export const ONCE_ABILITY_DEFAULTS = Object.freeze({
-  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: MANA_BOOST_DEFAULTS, attackAdvantage: 0, reaction: REACTION_DEFAULTS,
+  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: MANA_BOOST_DEFAULTS, resourceUse: RESOURCE_USE_DEFAULTS, attackAdvantage: 0, reaction: REACTION_DEFAULTS,
 });

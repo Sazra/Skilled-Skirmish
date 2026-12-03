@@ -171,7 +171,7 @@ export async function placeBoostEffect(actor, item, name, boost, amount, mana, l
     transfer: false,
     changes: keys.map(key => ({ key, mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE, value: String(amount) })),
     duration: { value: LIFETIME_MINUTES, units: 'minutes', expiry: EXTRA_DAMAGE_USE_EVENT },
-    flags: { sksk: { [FLAG]: { origin, amount, mana } } },
+    flags: { sksk: { [FLAG]: { origin, amount, mana, gainResource: boost.gainResource ?? '' } } },
   }]);
 }
 

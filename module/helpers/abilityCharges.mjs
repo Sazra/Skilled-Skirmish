@@ -1,6 +1,7 @@
 import { isAbilityAvailable } from './abilityChoice.mjs';
 import { REACTION_DEFAULTS } from '../data/abilityOnce.mjs';
 import { MANA_BOOST_DEFAULTS } from '../data/manaBoost.mjs';
+import { RESOURCE_USE_DEFAULTS } from '../data/resourceUse.mjs';
 
 /**
  * Charges of a Class/Species/Talent ability of the type "once" ("Aktiv,
@@ -59,6 +60,7 @@ export function evaluateChargeFormula(formula, actor) {
  * @property {object[]} chargeRecovery
  * @property {object} reaction   The triggered use (data/abilityOnce.mjs#reaction, helpers/abilityTriggers.mjs).
  * @property {object} manaBoost   The Mana-Verstärkung (data/manaBoost.mjs, helpers/manaBoost.mjs).
+ * @property {object} resourceUse   The use of a custom resource (data/resourceUse.mjs).
  * @property {object[]} conditions   Checks that must hold (data/conditions.mjs, helpers/conditions.mjs).
  */
 
@@ -80,6 +82,7 @@ export function readAbility(item, index = null) {
       reaction: foundry.utils.deepClone(s.abilityReaction ?? REACTION_DEFAULTS),
       conditions: foundry.utils.deepClone(s.abilityConditions ?? []),
       manaBoost: foundry.utils.deepClone(s.abilityManaBoost ?? MANA_BOOST_DEFAULTS),
+      resourceUse: foundry.utils.deepClone(s.abilityResourceUse ?? RESOURCE_USE_DEFAULTS),
     };
   }
   const entry = item.system.abilities?.[index];
@@ -93,6 +96,7 @@ export function readAbility(item, index = null) {
     reaction: foundry.utils.deepClone(entry.reaction ?? REACTION_DEFAULTS),
     conditions: foundry.utils.deepClone(entry.conditions ?? []),
     manaBoost: foundry.utils.deepClone(entry.manaBoost ?? MANA_BOOST_DEFAULTS),
+    resourceUse: foundry.utils.deepClone(entry.resourceUse ?? RESOURCE_USE_DEFAULTS),
   };
 }
 

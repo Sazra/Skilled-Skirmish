@@ -8,7 +8,7 @@
  * applyResourceDefinitions), only the current value (and the recovery
  * bookkeeping) is stored on the actor.
  *
- * A definition: {id, name, abbreviation, description, startValue, maxFormula,
+ * A definition: {id, name, abbreviation, description, startValue, startFull, maxFormula,
  * recovery: [{mode, interval, direction, amountFormula}]}.
  * - maxFormula: like the charge formulas of abilities ("L" = level,
  *   "@attributes.con.mod", "@skills.<skill>", floor()/min()/...); blank = no
@@ -223,7 +223,8 @@ export async function syncGrantedResources(actor) {
     const def = getResourceDefinition(id);
     resources.push({
       name: def.name, abbreviation: def.abbreviation, definitionId: id,
-      value: Math.max(0, Math.floor(Number(def.startValue) || 0)), max: 0,
+      // startFull: the actor starts at the maximum (the formula evaluated at the moment of the grant).
+      value: def.startFull ? Math.max(0, evaluateResourceFormula(def.maxFormula, actor)) : Math.max(0, Math.floor(Number(def.startValue) || 0)), max: 0,
     });
     changed = true;
   }

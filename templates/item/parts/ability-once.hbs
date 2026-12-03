@@ -68,6 +68,10 @@
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.manaBoost.stacking" {{checked entry.manaBoost.stacking}} /> {{localize 'SKSK.ManaBoost.Stacking'}}</label>
   </div>
 </div>
+<div title="{{localize 'SKSK.ManaBoost.GainResourceHint'}}">
+  <label class="resource-label">{{localize 'SKSK.ManaBoost.GainResource'}}</label>
+  <input type="text" name="system.abilities.{{index}}.manaBoost.gainResource" value="{{entry.manaBoost.gainResource}}" />
+</div>
 <div class="grid grid-2col" title="{{localize 'SKSK.ManaBoost.ReplacesHint'}}">
   <div class="grid-span-1">
     <label class="resource-label">{{localize 'SKSK.ManaBoost.Replaces'}}</label>
@@ -78,6 +82,24 @@
     <input type="text" name="system.abilities.{{index}}.manaBoost.perManaReplacing" value="{{entry.manaBoost.perManaReplacing}}" />
   </div>
 </div>
+{{/if}}
+
+<label class="resource-label" title="{{localize 'SKSK.ResourceUse.Hint'}}">{{localize 'SKSK.ResourceUse.Title'}}</label>
+<div class="grid grid-2col" title="{{localize 'SKSK.ResourceUse.Hint'}}">
+  <div class="grid-span-1">
+    <select name="system.abilities.{{index}}.resourceUse.kind">
+      {{selectOptions resourceUseKindChoices selected=entry.resourceUse.kind localize=true}}
+    </select>
+  </div>
+  {{#unless (eq entry.resourceUse.kind "none")}}
+  <div class="grid-span-1">
+    <input type="text" name="system.abilities.{{index}}.resourceUse.resource" value="{{entry.resourceUse.resource}}" placeholder="{{localize 'SKSK.ResourceUse.Resource'}}" title="{{localize 'SKSK.ResourceUse.Resource'}}" />
+  </div>
+  {{/unless}}
+</div>
+{{#if (eq entry.resourceUse.kind "heal")}}
+<label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>
+<textarea name="system.abilities.{{index}}.resourceUse.cures" rows="3" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{entry.resourceUse.cures}}</textarea>
 {{/if}}
 
 <label class="resource-label" title="{{localize 'SKSK.Ability.Charges.FormulaHint'}}">{{localize 'SKSK.Ability.Charges.Formula'}}</label>

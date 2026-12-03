@@ -18,6 +18,8 @@
  * - manaPerDie: the Mana that buys one step of dice (only with dieFaces).
  * - patronElement: the damage type is the element of the user's Patron (a choice if the Patron has
  *   several); without a Patron it is the damage type of the attack.
+ * - gainResource: the abbreviation of a custom resource the user gets as many points of as the extra
+ *   damage the boost rolls (Zerschmettern gives Heilkraft); blank = none. Skipped if the user has no such resource.
  * - stacking: owning the ability several times (same name, e.g. Zerschmettern of Paladin and
  *   Tempelritter) multiplies the dice per step and adds up the maximum Mana.
  */
@@ -47,8 +49,9 @@ export function buildManaBoostField(fields) {
     manaPerDie: new fields.NumberField({ required: true, integer: true, min: 1, initial: 5 }),
     patronElement: new fields.BooleanField({ initial: false }),
     stacking: new fields.BooleanField({ initial: false }),
+    gainResource: new fields.StringField({ required: true, blank: true, initial: "" }),
   });
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const MANA_BOOST_DEFAULTS = Object.freeze({ enabled: false, perMana: "1", maxFormula: "", target: "unarmedOrInfusion", replaces: "", perManaReplacing: "", dieFaces: 0, manaPerDie: 5, patronElement: false, stacking: false });
+export const MANA_BOOST_DEFAULTS = Object.freeze({ enabled: false, perMana: "1", maxFormula: "", target: "unarmedOrInfusion", replaces: "", perManaReplacing: "", dieFaces: 0, manaPerDie: 5, patronElement: false, stacking: false, gainResource: "" });

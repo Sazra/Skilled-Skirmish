@@ -8,6 +8,8 @@ import {
 import { ensureAbilitySpell } from './abilitySpell.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import { conditionsMetOrWarn } from './conditions.mjs';
+import { findResource, changeResource, parseCures, promptResourceHeal, promptManaToResource } from './resourceUse.mjs';
+import { renderApplyDamageButton } from './damageApplication.mjs';
 import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
 
 /**
@@ -194,6 +196,9 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
   }
 
+  // A resource ability (Heilkraft): heal with the resource, or turn Mana into it.
+  if (ability.resourceUse?.kind && ability.resourceUse.kind !== 'none' && !ability.effectSpellUuid) return useResourceAbility(actor, item, ability);
+
   // A Mana-Verstärkung: choose how much Mana to spend, the next attack deals extra damage.
   if (ability.manaBoost?.enabled && !ability.effectSpellUuid) return useManaBoostAbility(actor, item, ability);
 
@@ -239,6 +244,71 @@ export async function useOnceAbility(actor, item, index = null) {
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: after.current, max: after.max })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + chargeLine + descriptionHTML);
+}
+
+/**
+ * Use an ability that spends or gains a custom resource (data/resourceUse.mjs): "heal" asks how many points
+ * to spend (or which cure), pays them and posts a "Heal" button for the amount; "manaToResource" asks how
+ * much Mana to give up for as many points. The ability's own cost, charges and cooldown work as usual.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useResourceAbility(actor, item, ability) {
+  const use = ability.resourceUse;
+  const name = ability.name;
+  const found = findResource(actor, use.resource);
+  if (!found) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoResource', { name, resource: use.resource }));
+
+  let spent = 0;
+  let manaGiven = 0;
+  let choice = null;
+  if (use.kind === 'heal') {
+    if (found.value <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoPoints', { name, resource: found.name }));
+    choice = await promptResourceHeal(name, { resource: found.name, value: found.value, cures: parseCures(use.cures) });
+    spent = choice?.cost ?? 0;
+    if (spent <= 0) return;
+  } else {
+    const room = found.max > 0 ? found.max - found.value : Infinity;
+    const max = Math.max(0, Math.min(Math.floor(actor.system.mana?.value ?? 0) - ability.manaCost, room));
+    if (max <= 0) {
+      return ui.notifications.warn(game.i18n.localize(room <= 0 ? 'SKSK.ResourceUse.ResourceFull' : 'SKSK.Ability.NotEnoughMana'));
+    }
+    manaGiven = (await promptManaToResource(name, { resource: found.name, max })) ?? 0;
+    if (manaGiven <= 0) return;
+  }
+
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + manaGiven);
+  if (paidLines === null) return;
+  if (charges.has) {
+    await changeCharges(actor, ability, -1);
+    if (charges.used === 0) await startChargeClocks(ability);
+  }
+  if (combatActive && ability.cooldownRounds > 0) {
+    await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  }
+
+  const change = await changeResource(actor, use.resource, use.kind === 'heal' ? -spent : manaGiven);
+  const line = text => `<div class="sksk-roll-line">${text}</div>`;
+  const values = { resource: foundry.utils.escapeHTML(found.name), from: change?.from ?? 0, to: change?.to ?? 0 };
+  let resultHTML;
+  if (use.kind !== 'heal') {
+    resultHTML = line(game.i18n.format('SKSK.ResourceUse.ManaConverted', { ...values, mana: manaGiven }));
+  } else if (choice.kind === 'cure') {
+    resultHTML = line(game.i18n.format('SKSK.ResourceUse.Cured', { ...values, label: foundry.utils.escapeHTML(choice.label), cost: spent }));
+  } else {
+    resultHTML = line(game.i18n.format('SKSK.ResourceUse.Healed', { ...values, amount: spent }))
+      + renderApplyDamageButton(actor, [{ damageType: 'life', amount: spent }]);
+  }
+  const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + manaGiven }, combatActive && offTurn), ...paidLines];
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + descriptionHTML);
 }
 
 /**

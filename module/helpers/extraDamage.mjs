@@ -33,6 +33,8 @@
  * effect contributed - see consumeUsedEffects.
  */
 
+import { changeResource } from './resourceUse.mjs';
+
 /** The custom Active Effect expiry event "Bis Nutzung" (until used). */
 export const EXTRA_DAMAGE_USE_EVENT = 'used';
 
@@ -182,11 +184,21 @@ export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null
       used?.add(effect.id);
 
       const lines = [];
+      let effectTotal = 0;
       for (const [damageType, total] of evaluated.amounts) {
         const amount = Math.max(0, match.halve ? Math.ceil(total / 2) : total);
+        effectTotal += amount;
         result.entries.push({ damageType, amount, ...entryFlags });
         const label = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
         lines.push(`<div class="sksk-roll-line">${label}: <strong>${amount}</strong>${match.halve ? ` (${game.i18n.localize('SKSK.Roll.ExtraDamageHalved')})` : ''}</div>`);
+      }
+      // A Mana-Verstärkung with "gainResource" (Zerschmettern: Heilkraft): the user gets as many points as the extra damage.
+      const gainKey = effect.getFlag('sksk', 'manaBoost')?.gainResource;
+      if (gainKey && effectTotal > 0) {
+        const gained = await changeResource(actor, gainKey, effectTotal);
+        if (gained && gained.to > gained.from) {
+          lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.GainedFromDamage', { resource: foundry.utils.escapeHTML(gained.name), amount: gained.to - gained.from, from: gained.from, to: gained.to })}</div>`);
+        }
       }
       result.html += `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${game.i18n.localize('SKSK.Roll.ExtraDamage')}</strong> (${foundry.utils.escapeHTML(effect.name)})</div>${await evaluated.roll.render()}${lines.join('')}`;
     }

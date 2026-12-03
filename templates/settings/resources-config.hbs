@@ -31,6 +31,7 @@
       <div class="resource">
         <label class="resource-label">{{localize 'SKSK.Resource.Definition.StartValue'}}</label>
         <input type="number" name="definitions.{{index}}.startValue" value="{{def.startValue}}" min="0" step="1" />
+        <label class="checkbox"><input type="checkbox" name="definitions.{{index}}.startFull" {{checked def.startFull}} /> {{localize 'SKSK.Resource.Definition.StartFull'}}</label>
       </div>
       <div class="resource">
         <label class="resource-label" title="{{localize 'SKSK.Resource.Definition.MaxFormulaHint'}}">{{localize 'SKSK.Resource.Definition.MaxFormula'}}</label>

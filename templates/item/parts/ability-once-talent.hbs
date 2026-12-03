@@ -67,6 +67,10 @@
     <label class="checkbox"><input type="checkbox" name="system.abilityManaBoost.stacking" {{checked system.abilityManaBoost.stacking}} /> {{localize 'SKSK.ManaBoost.Stacking'}}</label>
   </div>
 </div>
+<div title="{{localize 'SKSK.ManaBoost.GainResourceHint'}}">
+  <label class="resource-label">{{localize 'SKSK.ManaBoost.GainResource'}}</label>
+  <input type="text" name="system.abilityManaBoost.gainResource" value="{{system.abilityManaBoost.gainResource}}" />
+</div>
 <div class="grid grid-2col" title="{{localize 'SKSK.ManaBoost.ReplacesHint'}}">
   <div class="grid-span-1">
     <label class="resource-label">{{localize 'SKSK.ManaBoost.Replaces'}}</label>
@@ -77,6 +81,24 @@
     <input type="text" name="system.abilityManaBoost.perManaReplacing" value="{{system.abilityManaBoost.perManaReplacing}}" />
   </div>
 </div>
+{{/if}}
+
+<label class="resource-label" title="{{localize 'SKSK.ResourceUse.Hint'}}">{{localize 'SKSK.ResourceUse.Title'}}</label>
+<div class="grid grid-2col" title="{{localize 'SKSK.ResourceUse.Hint'}}">
+  <div class="grid-span-1">
+    <select name="system.abilityResourceUse.kind">
+      {{selectOptions resourceUseKindChoices selected=system.abilityResourceUse.kind localize=true}}
+    </select>
+  </div>
+  {{#unless (eq system.abilityResourceUse.kind "none")}}
+  <div class="grid-span-1">
+    <input type="text" name="system.abilityResourceUse.resource" value="{{system.abilityResourceUse.resource}}" placeholder="{{localize 'SKSK.ResourceUse.Resource'}}" title="{{localize 'SKSK.ResourceUse.Resource'}}" />
+  </div>
+  {{/unless}}
+</div>
+{{#if (eq system.abilityResourceUse.kind "heal")}}
+<label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>
+<textarea name="system.abilityResourceUse.cures" rows="3" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{system.abilityResourceUse.cures}}</textarea>
 {{/if}}
 
 <label class="resource-label" title="{{localize 'SKSK.Ability.Charges.FormulaHint'}}">{{localize 'SKSK.Ability.Charges.Formula'}}</label>
