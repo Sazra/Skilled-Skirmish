@@ -525,7 +525,13 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.resourceUseKindChoices = {
         none: 'SKSK.ResourceUse.Kind.none',
         heal: 'SKSK.ResourceUse.Kind.heal',
+        damage: 'SKSK.ResourceUse.Kind.damage',
+        barrier: 'SKSK.ResourceUse.Kind.barrier',
         manaToResource: 'SKSK.ResourceUse.Kind.manaToResource',
+      };
+      context.resourceUseDamageTypeChoices = {
+        '': 'SKSK.ResourceUse.PatronElement',
+        ...Object.fromEntries(Object.entries(CONFIG.SKSK.damageTypes).map(([key, label]) => [key, label])),
       };
       // "once" abilities: the triggered use (helpers/abilityTriggers.mjs).
       context.reactionChoices = {

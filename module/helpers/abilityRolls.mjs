@@ -6,9 +6,9 @@ import {
   readAbility, updateAbility, getChargeState, changeCharges, startChargeClocks, recoverChargesOnTurnStart,
 } from './abilityCharges.mjs';
 import { ensureAbilitySpell } from './abilitySpell.mjs';
-import { recoverResources } from './resourceDefinitions.mjs';
+import { recoverResources, evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { conditionsMetOrWarn } from './conditions.mjs';
-import { findResource, changeResource, parseCures, promptResourceHeal, promptManaToResource } from './resourceUse.mjs';
+import { findResource, changeResource, parseCures, evaluateRate, promptResourceSpend, promptManaToResource } from './resourceUse.mjs';
 import { renderApplyDamageButton } from './damageApplication.mjs';
 import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
 
@@ -34,11 +34,13 @@ import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost,
  * @param {number} apCost
  * @param {number} rpCost   0 = "not set", mirrors apCost 1:1 instead.
  * @param {number} manaCost
+ * @param {{resource: string, amount: string}|null} [resourceCost]   A custom resource that is a price too
+ *   (data/resourceUse.mjs): checked with the rest, paid together with it.
  * @return {Promise<string[]|null>} Extra chat lines (one per alternative
  *   resource that contributed) on success, null if unaffordable (a warning
  *   was already shown, nothing was spent).
  */
-export async function payAbilityCost(actor, apCost, rpCost, manaCost) {
+export async function payAbilityCost(actor, apCost, rpCost, manaCost, resourceCost = null) {
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
   const resolvedRpCost = rpCost > 0 ? rpCost : apCost;
@@ -70,6 +72,20 @@ export async function payAbilityCost(actor, apCost, rpCost, manaCost) {
     return null;
   }
 
+  // A custom resource as a price: affordable too before anything is spent.
+  let resourcePrice = null;
+  if (resourceCost?.resource) {
+    const amount = Math.max(0, evaluateResourceFormula(resourceCost.amount, actor));
+    if (amount > 0) {
+      const have = findResource(actor, resourceCost.resource);
+      if (!have || have.value < amount) {
+        ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NotEnough', { resource: have?.name ?? resourceCost.resource, amount, value: have?.value ?? 0 }));
+        return null;
+      }
+      resourcePrice = { key: resourceCost.resource, amount };
+    }
+  }
+
   const costUpdate = !combatActive ? {} : (offTurn
     ? { 'system.reactionPoints.value': actor.system.reactionPoints.value - resolvedRpCost }
     : { 'system.actionPoints.value': actor.system.actionPoints.value - apCost });
@@ -81,6 +97,14 @@ export async function payAbilityCost(actor, apCost, rpCost, manaCost) {
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.AltResourcePaid', {
       name: spend.name, spent: spend.resourcePointsSpent, covered: spend.manaCovered,
     })}</div>`);
+  }
+  if (resourcePrice) {
+    const change = await changeResource(actor, resourcePrice.key, -resourcePrice.amount);
+    if (change) {
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.CostPaid', {
+        resource: foundry.utils.escapeHTML(change.name), amount: resourcePrice.amount, from: change.from, to: change.to,
+      })}</div>`);
+    }
   }
   return lines;
 }
@@ -208,7 +232,7 @@ export async function useOnceAbility(actor, item, index = null) {
   // Settled by the spell logic (or below) at the moment the activation is
   // certain - after any prompt (e.g. the element choice) was answered.
   const pay = async () => {
-    const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost);
+    const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
     if (paidLines === null) return null;
     return [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
   };
@@ -247,9 +271,10 @@ export async function useOnceAbility(actor, item, index = null) {
 }
 
 /**
- * Use an ability that spends or gains a custom resource (data/resourceUse.mjs): "heal" asks how many points
- * to spend (or which cure), pays them and posts a "Heal" button for the amount; "manaToResource" asks how
- * much Mana to give up for as many points. The ability's own cost, charges and cooldown work as usual.
+ * Use an ability that spends or gains a custom resource (data/resourceUse.mjs): "heal"/"damage"/"barrier"
+ * ask how many points to spend (or which cure), pay them and post an apply button for points x rate;
+ * "manaToResource" asks how much Mana to give up for Mana x rate points. The ability's own cost, charges
+ * and cooldown work as usual.
  * @param {Actor} actor
  * @param {Item} item
  * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
@@ -260,29 +285,44 @@ async function useResourceAbility(actor, item, ability) {
   const name = ability.name;
   const found = findResource(actor, use.resource);
   if (!found) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoResource', { name, resource: use.resource }));
+  const rate = evaluateRate(use.rate, actor);
+  if (rate <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoRate', { name }));
 
   let spent = 0;
   let manaGiven = 0;
+  let gained = 0;
   let choice = null;
-  if (use.kind === 'heal') {
-    if (found.value <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoPoints', { name, resource: found.name }));
-    choice = await promptResourceHeal(name, { resource: found.name, value: found.value, cures: parseCures(use.cures) });
-    spent = choice?.cost ?? 0;
-    if (spent <= 0) return;
-  } else {
+  let damageType = null;
+  if (use.kind === 'manaToResource') {
     const room = found.max > 0 ? found.max - found.value : Infinity;
-    const max = Math.max(0, Math.min(Math.floor(actor.system.mana?.value ?? 0) - ability.manaCost, room));
+    const useful = Number.isFinite(room) ? Math.ceil(room / rate) : Infinity;
+    const max = Math.max(0, Math.min(Math.floor(actor.system.mana?.value ?? 0) - ability.manaCost, useful));
     if (max <= 0) {
       return ui.notifications.warn(game.i18n.localize(room <= 0 ? 'SKSK.ResourceUse.ResourceFull' : 'SKSK.Ability.NotEnoughMana'));
     }
-    manaGiven = (await promptManaToResource(name, { resource: found.name, max })) ?? 0;
+    manaGiven = (await promptManaToResource(name, { resource: found.name, max, rate })) ?? 0;
     if (manaGiven <= 0) return;
+    gained = Math.floor(manaGiven * rate);
+  } else {
+    if (found.value <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoPoints', { name, resource: found.name }));
+    let elements = [];
+    if (use.kind === 'damage') {
+      elements = use.damageType ? [use.damageType] : patronElements(actor);
+      if (!elements.length) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoElement', { name }));
+    }
+    choice = await promptResourceSpend(name, {
+      resource: found.name, value: found.value, rate, effect: use.kind,
+      cures: use.kind === 'heal' ? parseCures(use.cures) : [], elements,
+    });
+    spent = choice?.cost ?? 0;
+    if (spent <= 0) return;
+    damageType = choice.element;
   }
 
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
   const charges = getChargeState(actor, ability);
-  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + manaGiven);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + manaGiven, ability.resourceCost);
   if (paidLines === null) return;
   if (charges.has) {
     await changeCharges(actor, ability, -1);
@@ -292,17 +332,20 @@ async function useResourceAbility(actor, item, ability) {
     await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
   }
 
-  const change = await changeResource(actor, use.resource, use.kind === 'heal' ? -spent : manaGiven);
+  const change = await changeResource(actor, use.resource, use.kind === 'manaToResource' ? gained : -spent);
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   const values = { resource: foundry.utils.escapeHTML(found.name), from: change?.from ?? 0, to: change?.to ?? 0 };
   let resultHTML;
-  if (use.kind !== 'heal') {
+  if (use.kind === 'manaToResource') {
     resultHTML = line(game.i18n.format('SKSK.ResourceUse.ManaConverted', { ...values, mana: manaGiven }));
   } else if (choice.kind === 'cure') {
     resultHTML = line(game.i18n.format('SKSK.ResourceUse.Cured', { ...values, label: foundry.utils.escapeHTML(choice.label), cost: spent }));
   } else {
-    resultHTML = line(game.i18n.format('SKSK.ResourceUse.Healed', { ...values, amount: spent }))
-      + renderApplyDamageButton(actor, [{ damageType: 'life', amount: spent }]);
+    const amount = Math.floor(spent * rate);
+    const entryType = use.kind === 'heal' ? 'life' : (use.kind === 'barrier' ? 'barrier' : damageType);
+    const typeLabel = use.kind === 'damage' ? ` (${game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType)})` : '';
+    resultHTML = line(game.i18n.format(`SKSK.ResourceUse.Result.${use.kind}`, { ...values, amount, spent, type: typeLabel }))
+      + renderApplyDamageButton(actor, [{ damageType: entryType, amount }]);
   }
   const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + manaGiven }, combatActive && offTurn), ...paidLines];
   const descriptionHTML = ability.description
@@ -343,7 +386,7 @@ async function useManaBoostAbility(actor, item, ability) {
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
   const charges = getChargeState(actor, ability);
-  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + mana);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + mana, ability.resourceCost);
   if (paidLines === null) return;
   if (charges.has) {
     await changeCharges(actor, ability, -1);

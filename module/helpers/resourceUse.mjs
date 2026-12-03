@@ -54,35 +54,67 @@ export function parseCures(text) {
 }
 
 /**
- * Ask what a "heal" ability does: heal Life (and how much) or one of its cures.
- * @param {string} name   The ability's name.
- * @param {{resource: string, value: number, cures: Array<{label: string, cost: number}>}} options
- * @return {Promise<{kind: "heal"|"cure", cost: number, label?: string}|null>}   null if closed.
+ * A rate formula (decimals allowed, "L" = the level) - blank means 1, an invalid formula 0.
+ * @param {string} formula
+ * @param {Actor} actor
+ * @return {number}
  */
-export async function promptResourceHeal(name, { resource, value, cures }) {
+export function evaluateRate(formula, actor) {
+  const text = String(formula ?? '').trim();
+  if (!text) return 1;
+  try {
+    const total = new Roll(text.replace(/\bL\b/g, '@lvl'), actor.getRollData()).evaluateSync({ strict: false }).total;
+    return Number.isFinite(total) ? Math.max(0, total) : 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
+/**
+ * Ask how many points of the resource to spend (and, for damage of a Patron element, which element),
+ * or which of the cures to buy.
+ * @param {string} name   The ability's name.
+ * @param {object} options
+ * @param {string} options.resource   The resource's name.
+ * @param {number} options.value   The points the user has.
+ * @param {number} options.rate   The effect per point.
+ * @param {"heal"|"damage"|"barrier"} options.effect
+ * @param {Array<{label: string, cost: number}>} [options.cures]
+ * @param {string[]} [options.elements]   Damage types to choose from (more than one: a select).
+ * @return {Promise<{kind: "spend"|"cure", cost: number, label?: string, element: string|null}|null>}   null if closed.
+ */
+export async function promptResourceSpend(name, { resource, value, rate, effect, cures = [], elements = [] }) {
   const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
+  const safeResource = foundry.utils.escapeHTML(resource);
   const affordable = cures.filter(cure => cure.cost <= value);
-  const effect = affordable.length
+  const effectLabel = L(`SKSK.ResourceUse.EffectNoun.${effect}`);
+  const effectSelect = affordable.length
     ? `<div class="form-group"><label>${L('SKSK.ResourceUse.Effect')}</label><select name="useEffect">
-        <option value="heal">${L('SKSK.ResourceUse.HealLife')}</option>
-        ${affordable.map((cure, index) => `<option value="${index}">${foundry.utils.escapeHTML(cure.label)} (${cure.cost} ${foundry.utils.escapeHTML(resource)})</option>`).join('')}
+        <option value="spend">${effectLabel}</option>
+        ${affordable.map((cure, index) => `<option value="${index}">${foundry.utils.escapeHTML(cure.label)} (${cure.cost} ${safeResource})</option>`).join('')}
       </select></div>`
     : '';
-  const content = `<p>${L('SKSK.ResourceUse.PromptHeal', { resource: foundry.utils.escapeHTML(resource), value })}</p>${effect}
+  const elementSelect = elements.length > 1
+    ? `<div class="form-group"><label>${L('SKSK.ManaBoost.DamageType')}</label>
+      <select name="useElement">${elements.map(key => `<option value="${key}">${foundry.utils.escapeHTML(game.i18n.localize(CONFIG.SKSK.damageTypes[key]))}</option>`).join('')}</select></div>`
+    : '';
+  const content = `<p>${L('SKSK.ResourceUse.PromptSpend', { resource: safeResource, value, rate: Math.round(rate * 100) / 100, effect: effectLabel })}</p>${effectSelect}
     <div class="form-group"><label>${L('SKSK.ResourceUse.Amount')}</label>
-    <input type="number" name="useAmount" value="${value}" min="1" max="${value}" step="1" autofocus /></div>`;
+    <input type="number" name="useAmount" value="${value}" min="1" max="${value}" step="1" autofocus /></div>${elementSelect}`;
   return foundry.applications.api.DialogV2.wait({
     window: { title: foundry.utils.escapeHTML(name) },
     content,
     buttons: [{
       action: 'ok', label: L('SKSK.ResourceUse.Confirm'), default: true,
       callback: (event, button) => {
-        const choice = button.form.elements.useEffect?.value ?? 'heal';
-        if (choice !== 'heal') {
+        const form = button.form.elements;
+        const element = form.useElement?.value ?? elements[0] ?? null;
+        const choice = form.useEffect?.value ?? 'spend';
+        if (choice !== 'spend') {
           const cure = affordable[Number(choice)];
-          return cure ? { kind: 'cure', cost: cure.cost, label: cure.label } : null;
+          return cure ? { kind: 'cure', cost: cure.cost, label: cure.label, element } : null;
         }
-        return { kind: 'heal', cost: Math.max(0, Math.min(value, Math.floor(Number(button.form.elements.useAmount.value)) || 0)) };
+        return { kind: 'spend', cost: Math.max(0, Math.min(value, Math.floor(Number(form.useAmount.value)) || 0)), element };
       },
     }],
     rejectClose: false,
@@ -92,12 +124,12 @@ export async function promptResourceHeal(name, { resource, value, cures }) {
 /**
  * Ask how much Mana to turn into the resource.
  * @param {string} name   The ability's name.
- * @param {{resource: string, max: number}} options
+ * @param {{resource: string, max: number, rate: number}} options
  * @return {Promise<number|null>}   null if closed.
  */
-export async function promptManaToResource(name, { resource, max }) {
+export async function promptManaToResource(name, { resource, max, rate }) {
   const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
-  const content = `<p>${L('SKSK.ResourceUse.PromptMana', { resource: foundry.utils.escapeHTML(resource), max })}</p>
+  const content = `<p>${L('SKSK.ResourceUse.PromptMana', { resource: foundry.utils.escapeHTML(resource), max, rate: Math.round(rate * 100) / 100 })}</p>
     <div class="form-group"><label>${L('SKSK.ManaBoost.Mana')}</label>
     <input type="number" name="useMana" value="${max}" min="1" max="${max}" step="1" autofocus /></div>`;
   return foundry.applications.api.DialogV2.wait({

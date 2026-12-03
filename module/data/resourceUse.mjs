@@ -1,18 +1,27 @@
 /**
- * The "Ressource einsetzen" of a Class/Species/Talent ability of the type "once": the ability turns a
- * resource (a custom resource such as Heilkraft, see helpers/resourceDefinitions.mjs) into an effect, or
- * Mana into the resource (helpers/abilityRolls.mjs#useResourceAbility). Shared by the Class/Species
- * ability entries and the Talent's own ability (prefixed "ability", see data/abilityOnce.mjs).
+ * Custom resources (Heilkraft, Seelenenergie, Glaube, ...) in the abilities of a Class/Species/Talent
+ * of the type "once". Shared by the Class/Species ability entries and the Talent's own ability
+ * (prefixed "ability", see data/abilityOnce.mjs).
  *
- * - kind: "none"; "heal" (the user chooses an amount, spends that many points and gets a "Heal" button
- *   for it - or picks one of the cures); "manaToResource" (the user chooses an amount of Mana and
- *   gets as many points).
+ * resourceUse - the ability turns a resource into an effect, or Mana into the resource
+ * (helpers/abilityRolls.mjs#useResourceAbility):
+ * - kind: "none"; "heal" (a "Heal" button with Life), "damage" (a damage button of one damage type),
+ *   "barrier" (a button granting Barrier) - for all three the user chooses how many points to spend
+ *   and the effect is points x rate (or one of the fixed-price cures); "manaToResource" (the user
+ *   chooses an amount of Mana and gets Mana x rate points).
  * - resource: the abbreviation (or name) of the custom resource.
+ * - rate: a formula (decimals allowed, "L" = the level): the effect per point spent, or for
+ *   "manaToResource" the points gained per Mana. Blank = 1.
+ * - damageType: for "damage": a damage type; blank = an element of the user's Patron.
  * - cures: for "heal", extra effects with a fixed price, one per line as "Name=Cost"
- *   ("Einfache Krankheit=5").
+ *   ("Einfache Krankheit=5"); they only post a note in the chat.
+ *
+ * resourceCost - the resource is a price of the ability, paid on top of its AP/RP/Mana cost:
+ * - resource: the abbreviation (or name); blank = no such price.
+ * - amount: a formula for the points ("1", "L / 2").
  */
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "manaToResource"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -22,9 +31,23 @@ export function buildResourceUseField(fields) {
   return new fields.SchemaField({
     kind: new fields.StringField({ required: true, blank: false, initial: "none", choices: RESOURCE_USE_KINDS }),
     resource: new fields.StringField({ required: true, blank: true, initial: "" }),
+    rate: new fields.StringField({ required: true, blank: true, initial: "1" }),
+    damageType: new fields.StringField({ required: true, blank: true, initial: "" }),
     cures: new fields.StringField({ required: true, blank: true, initial: "" }),
   });
 }
 
-/** The blank values of the field (a Class's spelled-out default entries need them). */
-export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", cures: "" });
+/**
+ * @param {object} fields   foundry.data.fields
+ * @return {foundry.data.fields.SchemaField}
+ */
+export function buildResourceCostField(fields) {
+  return new fields.SchemaField({
+    resource: new fields.StringField({ required: true, blank: true, initial: "" }),
+    amount: new fields.StringField({ required: true, blank: true, initial: "1" }),
+  });
+}
+
+/** The blank values of the fields (a Class's spelled-out default entries need them). */
+export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "" });
+export const RESOURCE_COST_DEFAULTS = Object.freeze({ resource: "", amount: "1" });

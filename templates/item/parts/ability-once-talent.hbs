@@ -96,10 +96,35 @@
   </div>
   {{/unless}}
 </div>
+{{#unless (eq system.abilityResourceUse.kind "none")}}
+<div class="grid grid-2col">
+  <div class="grid-span-1" title="{{localize 'SKSK.ResourceUse.RateHint'}}">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.Rate'}}</label>
+    <input type="text" name="system.abilityResourceUse.rate" value="{{system.abilityResourceUse.rate}}" />
+  </div>
+  {{#if (eq system.abilityResourceUse.kind "damage")}}
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.DamageType'}}</label>
+    <select name="system.abilityResourceUse.damageType">
+      {{selectOptions resourceUseDamageTypeChoices selected=system.abilityResourceUse.damageType localize=true}}
+    </select>
+  </div>
+  {{/if}}
+</div>
+{{/unless}}
 {{#if (eq system.abilityResourceUse.kind "heal")}}
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>
 <textarea name="system.abilityResourceUse.cures" rows="3" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{system.abilityResourceUse.cures}}</textarea>
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.ResourceUse.CostHint'}}">{{localize 'SKSK.ResourceUse.Cost'}}</label>
+<div class="grid grid-2col" title="{{localize 'SKSK.ResourceUse.CostHint'}}">
+  <div class="grid-span-1">
+    <input type="text" name="system.abilityResourceCost.resource" value="{{system.abilityResourceCost.resource}}" placeholder="{{localize 'SKSK.ResourceUse.Resource'}}" />
+  </div>
+  <div class="grid-span-1">
+    <input type="text" name="system.abilityResourceCost.amount" value="{{system.abilityResourceCost.amount}}" placeholder="{{localize 'SKSK.ResourceUse.CostAmount'}}" />
+  </div>
+</div>
 
 <label class="resource-label" title="{{localize 'SKSK.Ability.Charges.FormulaHint'}}">{{localize 'SKSK.Ability.Charges.Formula'}}</label>
 <input type="text" name="system.abilityChargesFormula" value="{{system.abilityChargesFormula}}"

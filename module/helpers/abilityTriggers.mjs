@@ -125,7 +125,7 @@ export async function spendTriggerAbility(actor, ability) {
     ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name: ability.name }));
     return null;
   }
-  const lines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost);
+  const lines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
   if (lines === null) return null;
   if (charges.has) {
     await changeCharges(actor, ability, -1);
