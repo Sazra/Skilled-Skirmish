@@ -8,7 +8,7 @@ import {
 import { ensureAbilitySpell } from './abilitySpell.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import { conditionsMetOrWarn } from './conditions.mjs';
-import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana } from './manaBoost.mjs';
+import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -257,9 +257,17 @@ async function useManaBoostAbility(actor, item, ability) {
   if (replacedBy) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.Replaced', { name, by: replacedBy }));
   const perMana = computePerMana(actor, boost);
   if (perMana <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.NoDamage', { name }));
-  const max = computeBoostMax(actor, boost, ability.manaCost);
+  const stack = computeStackCount(actor, name, boost);
+  const max = computeBoostMax(actor, boost, ability.manaCost, stack);
   if (max <= 0) return ui.notifications.warn(game.i18n.localize('SKSK.Ability.NotEnoughMana'));
-  const mana = await promptBoostMana(name, perMana, max);
+  const diceMode = boost.dieFaces > 0;
+  const step = Math.max(1, boost.manaPerDie);
+  const elements = boost.patronElement ? patronElements(actor) : [];
+  const choice = await promptBoostMana(name, {
+    max, perMana, elements,
+    dice: diceMode ? { faces: boost.dieFaces, dice: perMana * stack, step } : null,
+  });
+  const mana = choice?.mana ?? 0;
   if (!mana) return;
 
   const combatActive = isCombatActive();
@@ -275,10 +283,16 @@ async function useManaBoostAbility(actor, item, ability) {
     await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
   }
 
-  const amount = mana * perMana;
-  await placeBoostEffect(actor, item, name, boost, amount, mana);
+  // Flat: Mana x perMana. Dice: perMana (x copies) dice of dieFaces faces per manaPerDie Mana, rolled with
+  // the attack, typed like the Patron's element if there is one.
+  const diceCount = diceMode ? Math.floor(mana / step) * perMana * stack : 0;
+  const amount = diceMode ? `${diceCount}d${boost.dieFaces}${choice.element ? `[${choice.element}]` : ''}` : mana * perMana;
+  const amountLabel = diceMode ? `${diceCount}d${boost.dieFaces}` : String(amount);
+  await placeBoostEffect(actor, item, name, boost, amount, mana, amountLabel);
   const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + mana }, combatActive && offTurn), ...paidLines];
-  const boostLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaBoost.Applied', { amount, mana })}</div>`;
+  const typeKey = choice.element ?? null;
+  const typeLabel = typeKey ? game.i18n.localize(CONFIG.SKSK.damageTypes[typeKey]) : game.i18n.localize('SKSK.ManaBoost.TypeOfAttack');
+  const boostLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaBoost.Applied', { amount: amountLabel, mana, type: typeLabel })}</div>`;
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';

@@ -1780,9 +1780,17 @@
                 "martialArtsAndWeapons": "Alle Angriffe mit Waffe oder unbewaffnet"
             },
             "Prompt": "Wie viel Mana setzt du ein? Maximal {max}, jedes Mana verursacht {perMana} Zusatzschaden beim nächsten Angriff.",
+            "PromptDice": "Wie viel Mana setzt du ein? Maximal {max}, je {step} Mana kommen {dice}d{faces} Zusatzschaden beim nächsten Angriff dazu.",
+            "DamageType": "Schadenstyp",
+            "TypeOfAttack": "Schadenstyp des Angriffs",
+            "DieFaces": "Würfelseiten (0 = fester Schaden)",
+            "ManaPerDie": "Mana pro Würfelstufe",
+            "PatronElement": "Element des Patrons",
+            "Stacking": "Mehrfach: addiert",
+            "DiceHint": "Mit Würfelseiten über 0 kaufen je \"Mana pro Würfelstufe\" Mana \"Schaden pro Mana\" Würfel (Zerschmettern: 5 Mana = 1d8). \"Element des Patrons\": der Schadenstyp ist das Element des Patrons (bei mehreren eine Auswahl), sonst der Typ des Angriffs. \"Mehrfach: addiert\": besitzt die Kreatur gleichnamige Fähigkeiten mehrfach, multipliziert das die Würfel pro Stufe und addiert das Mana-Maximum.",
             "Mana": "Mana",
             "Confirm": "Verstärken",
-            "Applied": "Nächster Angriff: +{amount} Zusatzschaden ({mana} Mana, Schadenstyp des Angriffs). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende oder bei einer Pause.",
+            "Applied": "Nächster Angriff: +{amount} Zusatzschaden ({mana} Mana, {type}). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende oder bei einer Pause.",
             "NoDamage": "{name}: Es ist kein Schaden pro Mana festgelegt."
         },
         "AttributePointRule": {

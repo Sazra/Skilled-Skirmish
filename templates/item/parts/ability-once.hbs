@@ -52,6 +52,22 @@
 <select name="system.abilities.{{index}}.manaBoost.target">
   {{selectOptions manaBoostTargetChoices selected=entry.manaBoost.target localize=true}}
 </select>
+<div class="grid grid-4col" title="{{localize 'SKSK.ManaBoost.DiceHint'}}">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ManaBoost.DieFaces'}}</label>
+    <input type="text" name="system.abilities.{{index}}.manaBoost.dieFaces" value="{{entry.manaBoost.dieFaces}}" data-dtype="Number" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ManaBoost.ManaPerDie'}}</label>
+    <input type="text" name="system.abilities.{{index}}.manaBoost.manaPerDie" value="{{entry.manaBoost.manaPerDie}}" data-dtype="Number" />
+  </div>
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.manaBoost.patronElement" {{checked entry.manaBoost.patronElement}} /> {{localize 'SKSK.ManaBoost.PatronElement'}}</label>
+  </div>
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.manaBoost.stacking" {{checked entry.manaBoost.stacking}} /> {{localize 'SKSK.ManaBoost.Stacking'}}</label>
+  </div>
+</div>
 <div class="grid grid-2col" title="{{localize 'SKSK.ManaBoost.ReplacesHint'}}">
   <div class="grid-span-1">
     <label class="resource-label">{{localize 'SKSK.ManaBoost.Replaces'}}</label>

@@ -1780,9 +1780,17 @@
             "martialArtsAndWeapons": "All attacks with a weapon or unarmed"
         },
         "Prompt": "How much Mana do you spend? At most {max}, every Mana adds {perMana} extra damage to the next attack.",
+        "PromptDice": "How much Mana do you spend? At most {max}; every {step} Mana adds {dice}d{faces} extra damage to the next attack.",
+        "DamageType": "Damage type",
+        "TypeOfAttack": "damage type of the attack",
+        "DieFaces": "Die faces (0 = flat damage)",
+        "ManaPerDie": "Mana per die step",
+        "PatronElement": "Element of the Patron",
+        "Stacking": "Multiple copies add up",
+        "DiceHint": "With die faces above 0, every \"Mana per die step\" Mana buys \"Damage per Mana\" dice (Zerschmettern: 5 Mana = 1d8). \"Element of the Patron\": the damage type is the Patron's element (a choice if there are several), else the damage type of the attack. \"Multiple copies add up\": owning abilities of the same name more than once multiplies the dice per step and adds up the maximum Mana.",
         "Mana": "Mana",
         "Confirm": "Boost",
-        "Applied": "Next attack: +{amount} extra damage ({mana} Mana, damage type of the attack). The effect ends when used, after 1 minute, at the end of a combat or on a rest.",
+        "Applied": "Next attack: +{amount} extra damage ({mana} Mana, {type}). The effect ends when used, after 1 minute, at the end of a combat or on a rest.",
         "NoDamage": "{name}: No damage per Mana is set."
     },
     "AttributePointRule": {

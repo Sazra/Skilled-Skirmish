@@ -13,6 +13,13 @@
  *   Angriffe): that ability cannot be used while this one counts.
  * - perManaReplacing: the extra damage per Mana (a formula) used instead of perMana while the replaced
  *   ability is owned; blank = no change.
+ * - dieFaces: 0 = flat damage (perMana per Mana). Above 0 the extra damage is dice instead: every
+ *   manaPerDie Mana buy "perMana" dice with this many faces (Zerschmettern: 5 Mana = 1d8).
+ * - manaPerDie: the Mana that buys one step of dice (only with dieFaces).
+ * - patronElement: the damage type is the element of the user's Patron (a choice if the Patron has
+ *   several); without a Patron it is the damage type of the attack.
+ * - stacking: owning the ability several times (same name, e.g. Zerschmettern of Paladin and
+ *   Tempelritter) multiplies the dice per step and adds up the maximum Mana.
  */
 
 /** The attack kinds a Mana-Verstärkung can apply to, with the extra-damage keys they set. */
@@ -36,8 +43,12 @@ export function buildManaBoostField(fields) {
     target: new fields.StringField({ required: true, blank: false, initial: "unarmedOrInfusion", choices: Object.keys(MANA_BOOST_TARGETS) }),
     replaces: new fields.StringField({ required: true, blank: true, initial: "" }),
     perManaReplacing: new fields.StringField({ required: true, blank: true, initial: "" }),
+    dieFaces: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
+    manaPerDie: new fields.NumberField({ required: true, integer: true, min: 1, initial: 5 }),
+    patronElement: new fields.BooleanField({ initial: false }),
+    stacking: new fields.BooleanField({ initial: false }),
   });
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const MANA_BOOST_DEFAULTS = Object.freeze({ enabled: false, perMana: "1", maxFormula: "", target: "unarmedOrInfusion", replaces: "", perManaReplacing: "" });
+export const MANA_BOOST_DEFAULTS = Object.freeze({ enabled: false, perMana: "1", maxFormula: "", target: "unarmedOrInfusion", replaces: "", perManaReplacing: "", dieFaces: 0, manaPerDie: 5, patronElement: false, stacking: false });

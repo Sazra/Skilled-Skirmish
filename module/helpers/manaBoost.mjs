@@ -3,6 +3,7 @@ import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
+import { getActorPatron } from './religion.mjs';
 
 /**
  * Mana-Verstärkung (data/manaBoost.mjs): an ability of the type "once" whose use spends a chosen
@@ -64,37 +65,82 @@ export function computePerMana(actor, boost) {
 }
 
 /**
- * The most Mana one use may spend: the formula (blank = none) capped by the Mana the user has left
- * after the ability's own Mana cost.
+ * How many times the actor owns a stacking boost (same name, all of them counting); 1 if it does not
+ * stack.
  * @param {Actor} actor
- * @param {{maxFormula: string}} boost
- * @param {number} ownManaCost
+ * @param {string} name
+ * @param {{stacking: boolean}} boost
  * @return {number}
  */
-export function computeBoostMax(actor, boost, ownManaCost = 0) {
-  const available = Math.max(0, Math.floor(actor.system.mana?.value ?? 0) - ownManaCost);
-  const formulaMax = String(boost.maxFormula ?? '').trim() ? evaluateChargeFormula(boost.maxFormula, actor) : Infinity;
-  return Math.max(0, Math.min(available, formulaMax));
+export function computeStackCount(actor, name, boost) {
+  if (!boost.stacking) return 1;
+  return Math.max(1, collectBoosts(actor).filter(entry => entry.name === name && entry.boost.stacking).length);
 }
 
 /**
- * Ask how much Mana to spend.
- * @param {string} name   The ability's name.
- * @param {number} perMana   Extra damage per Mana.
- * @param {number} max
- * @return {Promise<number|null>}   null if the prompt was closed.
+ * The damage types the user may pick for a boost with "patronElement": the elements of the Patron.
+ * Empty without a Patron (the damage type of the attack counts then).
+ * @param {Actor} actor
+ * @return {string[]}
  */
-export async function promptBoostMana(name, perMana, max) {
+export function patronElements(actor) {
+  return (getActorPatron(actor)?.elements ?? []).filter(key => key in CONFIG.SKSK.damageTypes);
+}
+
+/**
+ * The most Mana one use may spend: the formula (blank = none, once per owned copy of a stacking
+ * boost) capped by the Mana the user has left after the ability's own Mana cost. A boost with dice
+ * rounds down to whole steps of manaPerDie.
+ * @param {Actor} actor
+ * @param {{maxFormula: string, dieFaces?: number, manaPerDie?: number}} boost
+ * @param {number} ownManaCost
+ * @param {number} stack   See computeStackCount.
+ * @return {number}
+ */
+export function computeBoostMax(actor, boost, ownManaCost = 0, stack = 1) {
+  const available = Math.max(0, Math.floor(actor.system.mana?.value ?? 0) - ownManaCost);
+  const formulaMax = String(boost.maxFormula ?? '').trim() ? evaluateChargeFormula(boost.maxFormula, actor) * stack : Infinity;
+  const max = Math.max(0, Math.min(available, formulaMax));
+  const step = boost.dieFaces > 0 ? Math.max(1, boost.manaPerDie) : 1;
+  return Math.floor(max / step) * step;
+}
+
+/**
+ * Ask how much Mana to spend (and, for a Patron with several elements, which one).
+ * @param {string} name   The ability's name.
+ * @param {object} options
+ * @param {number} options.max   The most Mana.
+ * @param {number} [options.perMana]   Flat boost: extra damage per Mana.
+ * @param {{faces: number, dice: number, step: number}} [options.dice]   Dice boost: "dice" dice with "faces"
+ *   faces for every "step" Mana.
+ * @param {string[]} [options.elements]   The damage types to choose from (more than one: a select).
+ * @return {Promise<{mana: number, element: string|null}|null>}   null if the prompt was closed.
+ */
+export async function promptBoostMana(name, { max, perMana = 0, dice = null, elements = [] }) {
   const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
-  const content = `<p>${L('SKSK.ManaBoost.Prompt', { max, perMana })}</p>
+  const step = dice ? dice.step : 1;
+  const text = dice
+    ? L('SKSK.ManaBoost.PromptDice', { max, step, dice: dice.dice, faces: dice.faces })
+    : L('SKSK.ManaBoost.Prompt', { max, perMana });
+  const elementSelect = elements.length > 1
+    ? `<div class="form-group"><label>${L('SKSK.ManaBoost.DamageType')}</label>
+      <select name="boostElement">${elements.map(key => `<option value="${key}">${foundry.utils.escapeHTML(game.i18n.localize(CONFIG.SKSK.damageTypes[key]))}</option>`).join('')}</select></div>`
+    : '';
+  const content = `<p>${text}</p>
     <div class="form-group"><label>${L('SKSK.ManaBoost.Mana')}</label>
-    <input type="number" name="boostMana" value="${Math.max(1, max)}" min="0" max="${max}" step="1" autofocus /></div>`;
+    <input type="number" name="boostMana" value="${dice ? max : Math.max(1, max)}" min="0" max="${max}" step="${step}" autofocus /></div>${elementSelect}`;
   return foundry.applications.api.DialogV2.wait({
     window: { title: foundry.utils.escapeHTML(name) },
     content,
     buttons: [{
       action: 'ok', label: L('SKSK.ManaBoost.Confirm'), default: true,
-      callback: (event, button) => Math.max(0, Math.min(max, Math.floor(Number(button.form.elements.boostMana.value)) || 0)),
+      callback: (event, button) => {
+        const raw = Math.max(0, Math.min(max, Math.floor(Number(button.form.elements.boostMana.value)) || 0));
+        return {
+          mana: Math.floor(raw / step) * step,
+          element: button.form.elements.boostElement?.value ?? elements[0] ?? null,
+        };
+      },
     }],
     rejectClose: false,
   });
@@ -106,23 +152,26 @@ export async function promptBoostMana(name, perMana, max) {
  * @param {Item} item   The item holding the ability.
  * @param {string} name   The ability's name.
  * @param {{target: string}} boost
- * @param {number} amount   The extra damage.
+ * @param {number|string} amount   The extra damage: a number, or a dice formula (with a "[type]" flavor).
  * @param {number} mana   The Mana spent.
+ * @param {string} [label]   What the effect's name shows for the amount (default: the amount itself).
  * @return {Promise<void>}
  */
-export async function placeBoostEffect(actor, item, name, boost, amount, mana) {
+export async function placeBoostEffect(actor, item, name, boost, amount, mana, label = String(amount)) {
   const keys = MANA_BOOST_TARGETS[boost.target] ?? MANA_BOOST_TARGETS.unarmedOrInfusion;
-  const old = actor.effects.filter(effect => effect.getFlag('sksk', FLAG)?.origin === `${item.uuid}#${name}`);
+  // Copies of a stacking ability (Zerschmettern of two classes) share one effect - the stacked amount is already in it.
+  const origin = boost.stacking ? `stack#${name}` : `${item.uuid}#${name}`;
+  const old = actor.effects.filter(effect => effect.getFlag('sksk', FLAG)?.origin === origin);
   if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
   await actor.createEmbeddedDocuments('ActiveEffect', [{
-    name: `${name}: +${amount}`,
+    name: `${name}: +${label}`,
     img: item.img || 'icons/svg/aura.svg',
     origin: item.uuid,
     disabled: false,
     transfer: false,
     changes: keys.map(key => ({ key, mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE, value: String(amount) })),
     duration: { value: LIFETIME_MINUTES, units: 'minutes', expiry: EXTRA_DAMAGE_USE_EVENT },
-    flags: { sksk: { [FLAG]: { origin: `${item.uuid}#${name}`, amount, mana } } },
+    flags: { sksk: { [FLAG]: { origin, amount, mana } } },
   }]);
 }
 
