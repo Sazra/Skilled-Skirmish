@@ -137,8 +137,24 @@ export async function removeBoostEffects(actor) {
   if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
 }
 
+/**
+ * Remove the Mana-Verstärkungen whose minute is over: Foundry only marks such an effect as expired
+ * (it stops counting but stays in the list), so the leftover is deleted here.
+ */
+async function removeExpiredBoostEffects() {
+  const actors = new Set(game.actors.contents);
+  for (const token of canvas.scene?.tokens ?? []) if (token.actor) actors.add(token.actor);
+  for (const actor of actors) {
+    const ids = actor.effects.filter(effect => effect.getFlag('sksk', FLAG) && effect.duration?.expired).map(effect => effect.id);
+    if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
+  }
+}
+
 /** Remove the Mana-Verstärkungen of everyone in a combat when it ends. */
 export function registerManaBoostHooks() {
+  Hooks.on('updateWorldTime', () => {
+    if (game.user.isGM) removeExpiredBoostEffects();
+  });
   Hooks.on('deleteCombat', async (combat) => {
     if (!game.user.isGM) return;
     const seen = new Set();
