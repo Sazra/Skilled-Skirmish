@@ -15,6 +15,7 @@
  * - weaponsAll: every weapon attack - a Martial Arts attack only for HALF
  *   of the rolled amount (rounded up).
  * - weapons: every weapon attack, Martial Arts excluded.
+ * - infusionWeapons: every attack with a weapon that has the Infusion property.
  * - spells: every spell's damage (Systemless spells included).
  * - schools.<school>: damage of the spells of one Simple/Advanced/Combined
  *   magic school (Systemless spells belong to none).
@@ -49,6 +50,7 @@ export function buildExtraDamageSchema(fields) {
     martialArts: text(),
     weaponsAll: text(),
     weapons: text(),
+    infusionWeapons: text(),
     spells: text(),
     schools: group([
       ...Object.keys(CONFIG.SKSK.simpleMagicSchools),
@@ -68,6 +70,7 @@ export function buildExtraDamageSchema(fields) {
  * @property {string|null} [school]   Spells only: the magic school key (null
  *   for a Systemless spell).
  * @property {string|null} [skillKey]   Weapons only: the weapon skill.
+ * @property {boolean} [infusion]   Weapons only: the weapon has the Infusion property.
  * @property {string[]} [damageTypes]   Consumption only: every damage type
  *   the roll dealt.
  * @property {boolean} [rolled]   Consumption only: whether anything was
@@ -85,6 +88,7 @@ function matchingKeys(ctx) {
   const keys = [];
   if (ctx.kind === 'weapon') {
     keys.push({ key: `${ROOT}.weapons`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: false });
+    if (ctx.infusion) keys.push({ key: `${ROOT}.infusionWeapons`, halve: false });
   } else if (ctx.kind === 'martialArts') {
     keys.push({ key: `${ROOT}.martialArts`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: true });
   } else if (ctx.kind === 'spell') {

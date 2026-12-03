@@ -8,6 +8,7 @@ import {
 import { ensureAbilitySpell } from './abilitySpell.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import { conditionsMetOrWarn } from './conditions.mjs';
+import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana } from './manaBoost.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -193,6 +194,9 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
   }
 
+  // A Mana-Verstärkung: choose how much Mana to spend, the next attack deals extra damage.
+  if (ability.manaBoost?.enabled && !ability.effectSpellUuid) return useManaBoostAbility(actor, item, ability);
+
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
 
@@ -235,6 +239,50 @@ export async function useOnceAbility(actor, item, index = null) {
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: after.current, max: after.max })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + chargeLine + descriptionHTML);
+}
+
+/**
+ * Use an ability that is a Mana-Verstärkung (data/manaBoost.mjs): ask how much Mana to spend, pay it
+ * with the ability's own cost, and put the "Bis Nutzung" effect with the extra damage on the actor
+ * (helpers/manaBoost.mjs). Charges and cooldown work as for every "once" ability.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useManaBoostAbility(actor, item, ability) {
+  const boost = ability.manaBoost;
+  const name = ability.name;
+  const replacedBy = findReplacingBoost(actor, name);
+  if (replacedBy) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.Replaced', { name, by: replacedBy }));
+  const perMana = computePerMana(actor, boost);
+  if (perMana <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.NoDamage', { name }));
+  const max = computeBoostMax(actor, boost, ability.manaCost);
+  if (max <= 0) return ui.notifications.warn(game.i18n.localize('SKSK.Ability.NotEnoughMana'));
+  const mana = await promptBoostMana(name, perMana, max);
+  if (!mana) return;
+
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + mana);
+  if (paidLines === null) return;
+  if (charges.has) {
+    await changeCharges(actor, ability, -1);
+    if (charges.used === 0) await startChargeClocks(ability);
+  }
+  if (combatActive && ability.cooldownRounds > 0) {
+    await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  }
+
+  const amount = mana * perMana;
+  await placeBoostEffect(actor, item, name, boost, amount, mana);
+  const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + mana }, combatActive && offTurn), ...paidLines];
+  const boostLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaBoost.Applied', { amount, mana })}</div>`;
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + boostLine + descriptionHTML);
 }
 
 /**

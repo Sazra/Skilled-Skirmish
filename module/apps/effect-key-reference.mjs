@@ -233,6 +233,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: game.i18n.localize('SKSK.EffectKeyReference.Category.ExtraDamageMartialArts'), key: 'system.extraDamage.martialArts' },
           { label: game.i18n.localize('SKSK.EffectKeyReference.Category.ExtraDamageWeaponsAll'), key: 'system.extraDamage.weaponsAll' },
           { label: game.i18n.localize('SKSK.EffectKeyReference.Category.ExtraDamageWeapons'), key: 'system.extraDamage.weapons' },
+          { label: game.i18n.localize('SKSK.EffectKeyReference.Category.ExtraDamageInfusionWeapons'), key: 'system.extraDamage.infusionWeapons' },
           { label: game.i18n.localize('SKSK.EffectKeyReference.Category.ExtraDamageSpells'), key: 'system.extraDamage.spells' },
           ...[
             ...Object.entries(CONFIG.SKSK.simpleMagicSchools), ...Object.entries(CONFIG.SKSK.advancedMagicSchools),

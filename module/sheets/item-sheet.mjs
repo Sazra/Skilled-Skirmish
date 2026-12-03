@@ -513,6 +513,14 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       }));
       context.attributePointKindChoices = { earned: 'SKSK.AttributePointRule.Kind.earned', perPoint: 'SKSK.AttributePointRule.Kind.perPoint' };
       context.attributePointModeChoices = { add: 'SKSK.AttributePointRule.Mode.add', replace: 'SKSK.AttributePointRule.Mode.replace' };
+      // The attacks a Mana-Verstärkung applies to (data/manaBoost.mjs).
+      context.manaBoostTargetChoices = {
+        unarmedOrInfusion: 'SKSK.ManaBoost.Target.unarmedOrInfusion',
+        martialArts: 'SKSK.ManaBoost.Target.martialArts',
+        weapons: 'SKSK.ManaBoost.Target.weapons',
+        weaponsAll: 'SKSK.ManaBoost.Target.weaponsAll',
+        martialArtsAndWeapons: 'SKSK.ManaBoost.Target.martialArtsAndWeapons',
+      };
       // "once" abilities: the triggered use (helpers/abilityTriggers.mjs).
       context.reactionChoices = {
         trigger: {

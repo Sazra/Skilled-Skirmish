@@ -847,6 +847,7 @@
         "DamageBonus": "Damage Type Bonuses",
         "ExtraDamage": "Extra damage (formula or number)",
         "ExtraDamageHint": "Use a number or dice formula as Value (e.g. 5, 1d6, 1d6 + @attributes.wil.mod). [element] sets a damage type (e.g. 1d6[fire] or 1d6[fire] + 1d4[cold]), otherwise the attack's own damage type applies. The extra damage is rolled for every damage instance (weapon/martial arts attack, damage entry of a spell) and applied separately (resistances etc.). All matching effects stack. Combine with the effect duration \"Until used\".",
+        "ExtraDamageInfusionWeapons": "Extra damage: weapons with Infusion",
         "ExtraDamageMartialArts": "Extra damage: Martial Arts",
         "ExtraDamageWeaponsAll": "Extra damage: weapon attacks (Martial Arts halved)",
         "ExtraDamageWeapons": "Extra damage: weapon attacks (without Martial Arts)",
@@ -1758,6 +1759,31 @@
         "attackCrit": "Attack roll is critical",
         "naturalRoll": "Natural d20 of the attack roll"
       }
+    },
+    "ManaBoost": {
+        "Title": "Mana boost",
+        "Hint": "On use the player chooses an amount of Mana (X) and pays it. The next fitting attack deals extra damage depending on X (damage type of the attack). The effect ends when used, after 1 minute, at the end of a combat and on a rest.",
+        "Enabled": "Mana boost",
+        "PerMana": "Damage per Mana",
+        "MaxFormula": "Most Mana per use",
+        "MaxHint": "A formula with L for the level, e.g. max(@attributes.wil.mod, @attributes.aur.mod) * L * (1 + floor(L / 6)) / 2. Blank = only limited by the available Mana.",
+        "Replaces": "Replaces the ability",
+        "ReplacesHint": "Name of another ability this one replaces: it cannot be used any more. \"Damage per Mana (replacing)\" is used instead of \"Damage per Mana\" while the replaced ability is owned.",
+        "PerManaReplacing": "Damage per Mana (replacing)",
+        "Replaced": "{name} is replaced by {by} and cannot be used.",
+        "Target": {
+            "Label": "Applies to",
+            "unarmedOrInfusion": "Unarmed attacks and weapons with Infusion",
+            "martialArts": "Martial Arts only (unarmed)",
+            "weapons": "Weapon attacks (Martial Arts excluded)",
+            "weaponsAll": "All weapon attacks (Martial Arts halved)",
+            "martialArtsAndWeapons": "All attacks with a weapon or unarmed"
+        },
+        "Prompt": "How much Mana do you spend? At most {max}, every Mana adds {perMana} extra damage to the next attack.",
+        "Mana": "Mana",
+        "Confirm": "Boost",
+        "Applied": "Next attack: +{amount} extra damage ({mana} Mana, damage type of the attack). The effect ends when used, after 1 minute, at the end of a combat or on a rest.",
+        "NoDamage": "{name}: No damage per Mana is set."
     },
     "AttributePointRule": {
         "Title": "Attribute points (ability)",

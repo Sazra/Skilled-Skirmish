@@ -847,6 +847,7 @@
                 "DamageBonus": "Schadenstyp-Boni",
                 "ExtraDamage": "Zusatzschaden (Formel oder Zahl)",
                 "ExtraDamageHint": "Als Value eine Zahl oder Würfelformel (z.B. 5, 1d6, 1d6 + @attributes.wil.mod). Mit [Element] wird ein Schadenstyp festgelegt (z.B. 1d6[fire] oder 1d6[fire] + 1d4[cold]), sonst gilt der Schadenstyp des Angriffs. Der Zusatzschaden wird pro Schadens-Instanz (Waffen-/Kampfkunst-Angriff, Schadenseintrag eines Zaubers) einzeln gewürfelt und separat angewendet (Resistenzen etc.). Alle passenden Effekte stapeln. Kombinierbar mit der Effektdauer \"Bis Nutzung\".",
+                "ExtraDamageInfusionWeapons": "Zusatzschaden: Waffen mit Infusion",
                 "ExtraDamageMartialArts": "Zusatzschaden: Kampfkunst",
                 "ExtraDamageWeaponsAll": "Zusatzschaden: Waffenangriffe (Kampfkunst halbiert)",
                 "ExtraDamageWeapons": "Zusatzschaden: Waffenangriffe (ohne Kampfkunst)",
@@ -1758,6 +1759,31 @@
                 "attackCrit": "Angriffswurf ist kritisch",
                 "naturalRoll": "Natürlicher Wurf (d20) des Angriffs"
             }
+        },
+        "ManaBoost": {
+            "Title": "Mana-Verstärkung",
+            "Hint": "Beim Einsatz wählt der Spieler einen Betrag Mana (X) und zahlt ihn. Der nächste passende Angriff verursacht Zusatzschaden abhängig von X (Schadenstyp des Angriffs). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende und bei einer Pause.",
+            "Enabled": "Mana-Verstärkung",
+            "PerMana": "Schaden pro Mana",
+            "MaxFormula": "Maximales Mana pro Einsatz",
+            "MaxHint": "Formel mit L für das Level, z. B. max(@attributes.wil.mod, @attributes.aur.mod) * L * (1 + floor(L / 6)) / 2. Leer = nur durch das vorhandene Mana begrenzt.",
+            "Replaces": "Ersetzt die Fähigkeit",
+            "ReplacesHint": "Name einer anderen Fähigkeit, die diese ersetzt: sie kann dann nicht mehr eingesetzt werden. \"Schaden pro Mana (ersetzend)\" gilt anstelle von \"Schaden pro Mana\", solange die ersetzte Fähigkeit vorhanden ist.",
+            "PerManaReplacing": "Schaden pro Mana (ersetzend)",
+            "Replaced": "{name} wird durch {by} ersetzt und kann nicht eingesetzt werden.",
+            "Target": {
+                "Label": "Gilt für",
+                "unarmedOrInfusion": "Unbewaffnete Angriffe und Waffen mit Infusion",
+                "martialArts": "Nur Kampfkunst (unbewaffnet)",
+                "weapons": "Waffenangriffe (ohne Kampfkunst)",
+                "weaponsAll": "Alle Waffenangriffe (Kampfkunst halbiert)",
+                "martialArtsAndWeapons": "Alle Angriffe mit Waffe oder unbewaffnet"
+            },
+            "Prompt": "Wie viel Mana setzt du ein? Maximal {max}, jedes Mana verursacht {perMana} Zusatzschaden beim nächsten Angriff.",
+            "Mana": "Mana",
+            "Confirm": "Verstärken",
+            "Applied": "Nächster Angriff: +{amount} Zusatzschaden ({mana} Mana, Schadenstyp des Angriffs). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende oder bei einer Pause.",
+            "NoDamage": "{name}: Es ist kein Schaden pro Mana festgelegt."
         },
         "AttributePointRule": {
             "Title": "Attributspunkte (Fähigkeit)",

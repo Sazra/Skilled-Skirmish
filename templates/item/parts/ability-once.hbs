@@ -31,6 +31,39 @@
   {{#if spellName}}<span class="ability-spell-name"><i class="fas fa-wand-sparkles"></i> {{spellName}}</span>{{/if}}
 </div>
 
+<label class="resource-label" title="{{localize 'SKSK.ManaBoost.Hint'}}">{{localize 'SKSK.ManaBoost.Title'}}</label>
+<div class="grid grid-4col" title="{{localize 'SKSK.ManaBoost.Hint'}}">
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.manaBoost.enabled" {{checked entry.manaBoost.enabled}} /> {{localize 'SKSK.ManaBoost.Enabled'}}</label>
+  </div>
+  {{#if entry.manaBoost.enabled}}
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ManaBoost.PerMana'}}</label>
+    <input type="text" name="system.abilities.{{index}}.manaBoost.perMana" value="{{entry.manaBoost.perMana}}" />
+  </div>
+  <div class="grid-span-2">
+    <label class="resource-label" title="{{localize 'SKSK.ManaBoost.MaxHint'}}">{{localize 'SKSK.ManaBoost.MaxFormula'}}</label>
+    <input type="text" name="system.abilities.{{index}}.manaBoost.maxFormula" value="{{entry.manaBoost.maxFormula}}" title="{{localize 'SKSK.ManaBoost.MaxHint'}}" />
+  </div>
+  {{/if}}
+</div>
+{{#if entry.manaBoost.enabled}}
+<label class="resource-label">{{localize 'SKSK.ManaBoost.Target.Label'}}</label>
+<select name="system.abilities.{{index}}.manaBoost.target">
+  {{selectOptions manaBoostTargetChoices selected=entry.manaBoost.target localize=true}}
+</select>
+<div class="grid grid-2col" title="{{localize 'SKSK.ManaBoost.ReplacesHint'}}">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ManaBoost.Replaces'}}</label>
+    <input type="text" name="system.abilities.{{index}}.manaBoost.replaces" value="{{entry.manaBoost.replaces}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ManaBoost.PerManaReplacing'}}</label>
+    <input type="text" name="system.abilities.{{index}}.manaBoost.perManaReplacing" value="{{entry.manaBoost.perManaReplacing}}" />
+  </div>
+</div>
+{{/if}}
+
 <label class="resource-label" title="{{localize 'SKSK.Ability.Charges.FormulaHint'}}">{{localize 'SKSK.Ability.Charges.Formula'}}</label>
 <input type="text" name="system.abilities.{{index}}.chargesFormula" value="{{entry.chargesFormula}}"
   title="{{localize 'SKSK.Ability.Charges.FormulaHint'}}" placeholder="{{localize 'SKSK.Ability.Charges.FormulaPlaceholder'}}" />

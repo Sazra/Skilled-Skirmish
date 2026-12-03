@@ -1,5 +1,6 @@
 import SKSKItemBase from "./item-base.mjs";
 import { buildOnceAbilityFields, REACTION_DEFAULTS } from "./abilityOnce.mjs";
+import { MANA_BOOST_DEFAULTS } from "./manaBoost.mjs";
 import { buildChoiceAbilityFields, CHOICE_ABILITY_DEFAULTS } from "./abilityChoice.mjs";
 
 export default class SKSKClass extends SKSKItemBase {
@@ -118,19 +119,19 @@ export default class SKSKClass extends SKSKItemBase {
           name: "", description: "", lifeBonusFormula: "0", manaBonusFormula: "0", patronAbilityIndex: 0,
           type: "passive", apCost: 0, rpCost: 0, manaCost: 0, durationRounds: 1, cooldownRounds: 0,
           active: false, roundsRemaining: 0, effectId: "", damageRerollMode: "none", damageRerollElement: "", damageRerollThreshold: 1, damageRerollCount: 0, attackAdvantage: 0,
-          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
+          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
         },
         {
           name: "", description: "", lifeBonusFormula: "0", manaBonusFormula: "0", patronAbilityIndex: 0,
           type: "passive", apCost: 0, rpCost: 0, manaCost: 0, durationRounds: 1, cooldownRounds: 0,
           active: false, roundsRemaining: 0, effectId: "", damageRerollMode: "none", damageRerollElement: "", damageRerollThreshold: 1, damageRerollCount: 0, attackAdvantage: 0,
-          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
+          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
         },
         {
           name: "", description: "", lifeBonusFormula: "0", manaBonusFormula: "0", patronAbilityIndex: 0,
           type: "passive", apCost: 0, rpCost: 0, manaCost: 0, durationRounds: 1, cooldownRounds: 0,
           active: false, roundsRemaining: 0, effectId: "", damageRerollMode: "none", damageRerollElement: "", damageRerollThreshold: 1, damageRerollCount: 0, attackAdvantage: 0,
-          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
+          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
         }
       ]
     });
