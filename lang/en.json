@@ -503,6 +503,7 @@
             "FormulaHint": "Formulas: L = character level, @attributes.<attribute>.mod/.value, @skills.<skill>, @<abbreviation> (other resources), + - * / ( ), floor(), ceil(), min(), max().",
             "Mode": {
                 "turnStart": "Turn start (Combat)",
+                "turnEnd": "Turn end (Combat)",
                 "segments": "Pause (per interval)",
                 "day": "Change of day (without Calendaria: Anpassungspause)"
             },
@@ -1741,6 +1742,7 @@
         "status": "Status effect (stacks)",
         "resource": "Resource (value)",
         "skillLevel": "Skill level",
+        "talentCount": "Number of talents of a type",
         "attributeValue": "Attribute value",
         "attributeMod": "Attribute modifier",
         "inCombat": "In combat",
@@ -1827,6 +1829,42 @@
         "KillButton": "Kill the target",
         "KillApplied": "{name}: Life and Negative Life set to 0."
     },
+    "ResourceTrigger": {
+        "Gained": "{name} gains {amount} {resource} ({ability}).",
+        "Spent": "{name} loses {amount} {resource} ({ability}).",
+        "Healed": "{name} heals {amount} Life."
+    },
+    "AbilityResources": {
+        "Granted": "Granted resources",
+        "GrantedHint": "Resources the character only gets while this ability counts (an option once chosen, a Class ability from its level).",
+        "Triggers": "Resource triggers",
+        "TriggersHint": "Changes a resource when the character kills a creature, takes damage or deals damage.",
+        "AddTrigger": "Add trigger",
+        "ResourceHint": "Abbreviation or name of the resource",
+        "AmountHint": "Formula for the amount. @amount = the killed creature's level or the damage.",
+        "HealPlaceholder": "Healing (formula)",
+        "HealHint": "Optional: Life the character regains for it. @amount = the points really gained/lost, e.g. @skills.health * @amount.",
+        "Event": {
+            "kill": "Kills a creature",
+            "damageTaken": "Takes damage",
+            "weaponDamageDealt": "Deals weapon damage",
+            "damageDealt": "Deals damage"
+        },
+        "Effect": {
+            "gain": "Gains",
+            "spend": "Loses"
+        }
+    },
+    "ResourceExchange": {
+        "Title": "Exchange resources for FP",
+        "Intro": "During this long rest, resources can be exchanged for skill points. How many points do you want to exchange?",
+        "Confirm": "Exchange",
+        "Done": "{name} exchanges {points} {resource} for {fp} FP in {skill}.",
+        "Enable": "Exchangeable for FP (long rest)",
+        "Hint": "The resource can be exchanged for FP of a skill during a long rest. Right: the skill and the FP per point.",
+        "DefinitionHint": "Every character with this resource can exchange it for FP of a skill during a long rest. Right: the skill and the FP per point.",
+        "Rate": "FP per point"
+    },
     "ResourceUse": {
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
@@ -1835,13 +1873,17 @@
             "heal": "Heal Life",
             "damage": "Deal damage",
             "barrier": "Grant Barrier",
-            "manaToResource": "Turn Mana into the resource"
+            "manaToResource": "Turn Mana into the resource",
+            "resourceToMana": "Turn the resource into Mana",
+            "manaToLife": "Turn Mana into Life",
+            "healHitDice": "Heal hit dice"
         },
-        "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier" },
+        "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana" },
         "Result": {
             "heal": "Heals {amount} Life ({resource}: {from} → {to}). Use the button to apply it to the targets.",
             "damage": "{amount} damage{type} ({resource}: {from} → {to}). Use the button to apply it to the targets.",
-            "barrier": "{amount} Barrier ({resource}: {from} → {to}). Use the button to apply it to the targets."
+            "barrier": "{amount} Barrier ({resource}: {from} → {to}). Use the button to apply it to the targets.",
+            "healHitDice": "{spent} {resource} → heals {amount} hit dice of the target ({resource}: {from} → {to}). Use the button to apply it to the targets."
         },
         "Resource": "Abbreviation of the resource",
         "Rate": "Effect per point",
@@ -1867,6 +1909,9 @@
         "ResourceFull": "The resource is already full.",
         "Cured": "{label}: {cost} {resource} spent ({from} → {to}).",
         "ManaConverted": "{mana} Mana sacrificed: {resource} {from} → {to}.",
+        "ManaToLife": "{mana} Mana sacrificed: heals {amount} Life. Use the button to apply it to the targets.",
+        "ResourceToMana": "{spent} {resource} used: {amount} Mana gained ({resource}: {from} → {to}).",
+        "LifeName": "Life",
         "GainedFromDamage": "{resource} +{amount} from the extra damage ({from} → {to})."
     },
     "AttributePointRule": {

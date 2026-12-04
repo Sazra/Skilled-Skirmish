@@ -8,10 +8,14 @@
  * - kind: "none"; "heal" (a "Heal" button with Life), "damage" (a damage button of one damage type),
  *   "barrier" (a button granting Barrier) - for all three the user chooses how many points to spend
  *   and the effect is points x rate (or one of the fixed-price cures); "manaToResource" (the user
- *   chooses an amount of Mana and gets Mana x rate points).
+ *   chooses an amount of Mana and gets Mana x rate points); "resourceToMana" (spent points give
+ *   points x rate Mana back to the user); "manaToLife" (no resource: Mana x rate Life as a heal
+ *   button); "healHitDice" (a heal button that rolls points x rate hit dice - Regeneration dice -
+ *   of whoever is healed).
  * - resource: the abbreviation (or name) of the custom resource.
  * - rate: a formula (decimals allowed, "L" = the level): the effect per point spent, or for
- *   "manaToResource" the points gained per Mana. Blank = 1.
+ *   "manaToResource" the points gained per Mana. Blank = 1. With dice ("1d4", "1d(4+2*min(floor(L/6),4))")
+ *   every point rolls them: the points x dice, rolled when used.
  * - damageType: for "damage": a damage type; blank = an element of the user's Patron.
  * - cures: for "heal", extra effects with a fixed price, one per line as "Name=Cost"
  *   ("Einfache Krankheit=5"); they only post a note in the chat.
@@ -21,7 +25,7 @@
  * - amount: a formula for the points ("1", "L / 2").
  */
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice"]);
 
 /**
  * @param {object} fields   foundry.data.fields

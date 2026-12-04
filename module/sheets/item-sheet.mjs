@@ -7,6 +7,7 @@ import {
 import { getSkillBonusChoices } from '../helpers/skills.mjs';
 import { setSpellSustaining } from '../helpers/spell-rolls.mjs';
 import { getResourceDefinitions } from '../helpers/resourceDefinitions.mjs';
+import { RESOURCE_TRIGGER_EVENTS, RESOURCE_TRIGGER_EFFECTS, NEW_RESOURCE_TRIGGER } from '../data/abilityResources.mjs';
 import {
   computeSavingThrowValue, computeSavingThrowBonusSum, computeDamageBonus, computeCombinedSchoolOverrideLevel,
   computeExtraManaCostSum, formatRangeLabel, SPELL_ELEMENT, SPELL_BARRIER, SPELL_MANA_RESTORE,
@@ -80,6 +81,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       addAbilityCondition: SKSKItemSheet.#addAbilityCondition,
       addTalentCondition: SKSKItemSheet.#addTalentCondition,
       addAbilityAttributePoint: SKSKItemSheet.#addAbilityAttributePoint,
+      addAbilityResourceTrigger: SKSKItemSheet.#addAbilityResourceTrigger,
       addTalentAttributePoint: SKSKItemSheet.#addTalentAttributePoint,
       addTalentChargeRecovery: SKSKItemSheet.#addTalentChargeRecovery,
       addVariant: SKSKItemSheet.#addVariant,
@@ -531,6 +533,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         damage: 'SKSK.ResourceUse.Kind.damage',
         barrier: 'SKSK.ResourceUse.Kind.barrier',
         manaToResource: 'SKSK.ResourceUse.Kind.manaToResource',
+        resourceToMana: 'SKSK.ResourceUse.Kind.resourceToMana',
+        manaToLife: 'SKSK.ResourceUse.Kind.manaToLife',
+        healHitDice: 'SKSK.ResourceUse.Kind.healHitDice',
       };
       context.resourceUseDamageTypeChoices = {
         '': 'SKSK.ResourceUse.PatronElement',
@@ -621,6 +626,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       // The resources (Ressourcen-Definitionen) this item can grant.
       context.resourceChoices = Object.fromEntries(getResourceDefinitions().map(def => [def.id, def.name || def.abbreviation || def.id]));
       context.hasResourceChoices = Object.keys(context.resourceChoices).length > 0;
+      // The resource triggers of a Class/Species ability (data/abilityResources.mjs).
+      context.resourceTriggerEventChoices = Object.fromEntries(RESOURCE_TRIGGER_EVENTS.map(key => [key, `SKSK.AbilityResources.Event.${key}`]));
+      context.resourceTriggerEffectChoices = Object.fromEntries(RESOURCE_TRIGGER_EFFECTS.map(key => [key, `SKSK.AbilityResources.Effect.${key}`]));
       context.attributeChoices = CONFIG.SKSK.attributes;
       context.combinedSchoolChoices = CONFIG.SKSK.combinedMagicSchools;
       if (item.actor) {
@@ -1294,6 +1302,10 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
 
   static async #addAbilityAttributePoint(event, target) {
     await this.#addNestedArrayEntry('abilities', Number(target.dataset.parentIndex), 'attributePoints', SKSKItemSheet.#newAttributePointRule());
+  }
+
+  static async #addAbilityResourceTrigger(event, target) {
+    await this.#addNestedArrayEntry('abilities', Number(target.dataset.parentIndex), 'resourceTriggers', foundry.utils.deepClone(NEW_RESOURCE_TRIGGER));
   }
 
   static async #addTalentAttributePoint(event, target) {

@@ -45,6 +45,26 @@
     </div>
 
     <div class="resource">
+      <label class="resource-label" title="{{localize 'SKSK.ResourceExchange.DefinitionHint'}}">
+        <input type="checkbox" name="definitions.{{index}}.fpExchange.enabled" {{checked def.fpExchange.enabled}} />
+        {{localize 'SKSK.ResourceExchange.Enable'}}
+      </label>
+      {{#if def.fpExchange.enabled}}
+      <div class="flexrow flex-center">
+        <select name="definitions.{{index}}.fpExchange.skill">
+          <option value=""></option>
+          {{selectOptions @root.skillChoices selected=def.fpExchange.skill localize=true}}
+        </select>
+        <input type="number" name="definitions.{{index}}.fpExchange.rate" value="{{def.fpExchange.rate}}" min="0" step="any"
+          title="{{localize 'SKSK.ResourceExchange.Rate'}}" />
+      </div>
+      {{else}}
+      <input type="hidden" name="definitions.{{index}}.fpExchange.skill" value="{{def.fpExchange.skill}}" />
+      <input type="hidden" name="definitions.{{index}}.fpExchange.rate" value="{{def.fpExchange.rate}}" />
+      {{/if}}
+    </div>
+
+    <div class="resource">
       <label class="resource-label">
         {{localize 'SKSK.Resource.Definition.Recovery'}}
         <a class="item-control" data-action="addRecovery" data-index="{{index}}"

@@ -10,6 +10,7 @@ import { recoverChargesOnRest } from './abilityCharges.mjs';
 import { removeBoostEffects } from './manaBoost.mjs';
 import { applyElapsedRegen } from './passiveRegen.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
+import { offerResourceExchange } from './resourceExchange.mjs';
 
 /**
  * A time segment - the atomic unit "spending time" is measured in.
@@ -511,6 +512,8 @@ export async function applyRest(actor, options) {
   // Calendaria - the "change of day" recovery after an Anpassungspause.
   lines.push(...await recoverChargesOnRest(actor, { segments, isBreak, tier, calendariaActive: isCalendariaActive() }));
   lines.push(...await recoverResources(actor, { mode: 'rest', segments, isBreak, tier, calendariaActive: isCalendariaActive() }));
+  // A long rest: resources that can be exchanged for FP (helpers/resourceExchange.mjs).
+  if (tier === 'anpassung' || tier === 'genesung') lines.push(...await offerResourceExchange(actor));
 
   // Effects that heal Life/Mana at the start of a turn also run outside of
   // Combat: with Calendaria the passing world time does that (helpers/

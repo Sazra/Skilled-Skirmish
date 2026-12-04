@@ -1,0 +1,45 @@
+/**
+ * Custom resources tied to a single Class/Species ability (not to the whole item):
+ *
+ * - grantedResources: ids of resource definitions (world setting "resourceDefinitions") the actor
+ *   gets while this ability counts - an option only once chosen, a Class ability once its level is
+ *   reached (helpers/abilityChoice.mjs#isAbilityAvailable). So a school's resource depends on the
+ *   chosen school (helpers/resourceDefinitions.mjs#getGrantedDefinitionIds).
+ * - resourceTriggers: rows that change a resource when something happens to the owner
+ *   (helpers/resourceTriggers.mjs):
+ *   - event: "kill" (the owner kills a creature - @amount = its level), "damageTaken" (the owner
+ *     takes damage - @amount = the damage), "weaponDamageDealt" (the owner damages with a weapon or
+ *     Martial Arts), "damageDealt" (any damage) - for the last two @amount = the damage dealt.
+ *   - effect: "gain" (the resource rises by the amount) or "spend" (it falls by the amount, at most
+ *     what the owner has).
+ *   - resource: the abbreviation (or name) of the resource.
+ *   - amount: a formula (default "@amount").
+ *   - heal: optional formula for Life the owner regains, "@amount" = the points really gained/spent
+ *     ("@skills.health * @amount").
+ */
+
+export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt"]);
+export const RESOURCE_TRIGGER_EFFECTS = Object.freeze(["gain", "spend"]);
+
+/**
+ * @param {object} fields   foundry.data.fields
+ * @return {Object<string, foundry.data.fields.DataField>}
+ */
+export function buildAbilityResourceFields(fields) {
+  return {
+    grantedResources: new fields.ArrayField(new fields.StringField({ required: true, blank: false })),
+    resourceTriggers: new fields.ArrayField(new fields.SchemaField({
+      event: new fields.StringField({ required: true, blank: false, initial: "kill", choices: RESOURCE_TRIGGER_EVENTS }),
+      effect: new fields.StringField({ required: true, blank: false, initial: "gain", choices: RESOURCE_TRIGGER_EFFECTS }),
+      resource: new fields.StringField({ required: true, blank: true, initial: "" }),
+      amount: new fields.StringField({ required: true, blank: true, initial: "@amount" }),
+      heal: new fields.StringField({ required: true, blank: true, initial: "" }),
+    })),
+  };
+}
+
+/** The blank values of those fields, for a Class's spelled-out default ability entries. */
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]) });
+
+/** A new row of an ability's resource triggers. */
+export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "" });

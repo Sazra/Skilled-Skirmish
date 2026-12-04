@@ -24,5 +24,6 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/sksk/templates/item/parts/mitigation.hbs',
     'systems/sksk/templates/item/parts/ability-conditions.hbs',
     'systems/sksk/templates/item/parts/ability-attribute-points.hbs',
+    'systems/sksk/templates/item/parts/ability-resources.hbs',
   ]);
 };

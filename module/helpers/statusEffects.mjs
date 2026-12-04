@@ -6,6 +6,7 @@ import { handlePendingSpellTurnStart } from './spell-rolls.mjs';
 import { handleBarrierTurnStart } from './barrier.mjs';
 import { handlePathAbilityTurnStart } from './soulPathRolls.mjs';
 import { handleAbilityTurnStart } from './abilityRolls.mjs';
+import { recoverResources } from './resourceDefinitions.mjs';
 import {
   resolveCheckSuccess, wrapCriticalBlock, chooseGenericRollMode, evaluateD20WithMode,
 } from './criticalRolls.mjs';
@@ -2019,5 +2020,8 @@ async function postCombatTurnEndCard(actor, extraSections) {
  */
 export async function handleCombatTurnEnd(actor) {
   const extraSections = await handleRestrainedTurnEnd(actor);
+  // Resources (Ressourcen-Definitionen) with a "turn end" recovery rule (Blutdurst falls to 0).
+  const resourceLines = await recoverResources(actor, { mode: 'turnEnd' });
+  if (resourceLines.length) extraSections.push(...resourceLines.map(line => `<div class="sksk-roll-line">${line}</div>`));
   if (extraSections.length) await postCombatTurnEndCard(actor, extraSections);
 }

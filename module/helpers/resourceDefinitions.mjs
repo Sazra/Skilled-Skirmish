@@ -9,12 +9,14 @@
  * bookkeeping) is stored on the actor.
  *
  * A definition: {id, name, abbreviation, description, startValue, startFull, maxFormula,
- * recovery: [{mode, interval, direction, amountFormula}]}.
+ * recovery: [{mode, interval, direction, amountFormula}], fpExchange: {enabled, skill, rate}}.
+ * - fpExchange: whether the resource can be exchanged for FP of a skill during a long rest, and at
+ *   how many FP per point (helpers/resourceExchange.mjs).
  * - maxFormula: like the charge formulas of abilities ("L" = level,
  *   "@attributes.con.mod", "@skills.<skill>", floor()/min()/...); blank = no
  *   maximum.
  * - recovery: when and how the value changes by itself. mode "turnStart" (the
- *   owner's Combat turn), "segments" (every `interval` Abschnitte of a
+ *   owner's Combat turn), "turnEnd" (when the owner's Combat turn ends), "segments" (every `interval` Abschnitte of a
  *   Pause), "day" (change of day - Calendaria; without it after an
  *   Anpassungspause). direction "increase"/"decrease" by the amount, or "set"
  *   the value to it.
@@ -29,7 +31,9 @@
  * ("@leere", 0 when the actor has none), so formulas never break.
  */
 
-export const RESOURCE_RECOVERY_MODES = ['turnStart', 'segments', 'day'];
+import { isAbilityAvailable } from './abilityChoice.mjs';
+
+export const RESOURCE_RECOVERY_MODES = ['turnStart', 'turnEnd', 'segments', 'day'];
 export const RESOURCE_RECOVERY_DIRECTIONS = ['increase', 'decrease', 'set'];
 export const RESOURCE_EFFECT_TYPES = ['add', 'multiply', 'override', 'upgrade', 'downgrade', 'custom'];
 export const RESOURCE_EFFECT_PHASES = ['initial', 'final'];
@@ -107,6 +111,9 @@ export function applyResourceDefinitions(system) {
     entry.name = def.name;
     entry.abbreviation = def.abbreviation;
     entry.description = def.description ?? '';
+    entry.fpExchange = {
+      enabled: !!def.fpExchange?.enabled, skill: def.fpExchange?.skill ?? '', rate: Math.max(0, Number(def.fpExchange?.rate) || 0),
+    };
   }
   for (const entry of entries) {
     if (!entry.definitionId) continue;
@@ -117,7 +124,9 @@ export function applyResourceDefinitions(system) {
 }
 
 /**
- * The definitions the actor's Class/Species/Talent items grant.
+ * The definitions the actor's Class/Species/Talent items grant: those of the whole item, and those of
+ * its single abilities that count (an option once chosen, a Class ability once unlocked - so a
+ * school's resource depends on the chosen school).
  * @param {Actor} actor
  * @return {Set<string>}
  */
@@ -128,6 +137,13 @@ export function getGrantedDefinitionIds(actor) {
     for (const id of item.system.grantedResources ?? []) {
       if (getResourceDefinition(id)) ids.add(id);
     }
+    if (item.type === 'talent') continue;
+    (item.system.abilities ?? []).forEach((entry, index) => {
+      if (!entry.grantedResources?.length || !isAbilityAvailable(actor, item, index)) return;
+      for (const id of entry.grantedResources) {
+        if (getResourceDefinition(id)) ids.add(id);
+      }
+    });
   }
   return ids;
 }
@@ -279,6 +295,7 @@ export async function recoverResources(actor, event) {
 
     def.recovery.forEach((rule, ruleIndex) => {
       if (event.mode === 'turnStart' && rule.mode === 'turnStart') apply(rule, 1);
+      else if (event.mode === 'turnEnd' && rule.mode === 'turnEnd') apply(rule, 1);
       else if (event.mode === 'day' && rule.mode === 'day') apply(rule, rule.direction === 'set' ? 1 : (event.days ?? 1));
       else if (event.mode === 'rest') {
         if (rule.mode === 'segments' && event.isBreak) {
@@ -324,7 +341,13 @@ export function registerResourceHooks() {
   Hooks.on('createItem', (item, options, userId) => syncOwner(item, userId));
   Hooks.on('deleteItem', (item, options, userId) => syncOwner(item, userId));
   Hooks.on('updateItem', (item, changes, options, userId) => {
-    if (foundry.utils.hasProperty(changes, 'system.grantedResources')) syncOwner(item, userId);
+    // The abilities too: an option was chosen/taken back, an ability's own grants changed.
+    if (foundry.utils.hasProperty(changes, 'system.grantedResources') || foundry.utils.hasProperty(changes, 'system.abilities')) syncOwner(item, userId);
+  });
+  // A Class ability unlocks with the level.
+  Hooks.on('updateActor', (actor, changes, options, userId) => {
+    if (userId !== game.user.id || !foundry.utils.hasProperty(changes, 'system.resources.level.value')) return;
+    syncGrantedResources(actor);
   });
 
   // Called from the 'ready' hook, so the world is open already.

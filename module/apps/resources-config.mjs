@@ -2,6 +2,7 @@ import {
   RESOURCE_RECOVERY_MODES, RESOURCE_RECOVERY_DIRECTIONS, RESOURCE_EFFECT_TYPES, RESOURCE_EFFECT_PHASES,
 } from '../helpers/resourceDefinitions.mjs';
 import { SKSKEffectKeyReference } from './effect-key-reference.mjs';
+import { getSkillBonusChoices } from '../helpers/skills.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -51,8 +52,9 @@ export class SKSKResourcesConfig extends HandlebarsApplicationMixin(ApplicationV
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     context.definitions = (game.settings.get('sksk', 'resourceDefinitions') ?? []).map(def => ({
-      ...def, recovery: def.recovery ?? [], perPoint: def.perPoint ?? [],
+      ...def, recovery: def.recovery ?? [], perPoint: def.perPoint ?? [], fpExchange: def.fpExchange ?? { enabled: false, skill: '', rate: 1 },
     }));
+    context.skillChoices = getSkillBonusChoices();
     context.modeChoices = Object.fromEntries(RESOURCE_RECOVERY_MODES.map(mode => [mode, `SKSK.Resource.Definition.Mode.${mode}`]));
     context.directionChoices = Object.fromEntries(RESOURCE_RECOVERY_DIRECTIONS.map(dir => [dir, `SKSK.Resource.Definition.Direction.${dir}`]));
     context.typeChoices = Object.fromEntries(RESOURCE_EFFECT_TYPES.map(type => [type, `SKSK.Resource.Definition.EffectType.${type}`]));
@@ -87,6 +89,7 @@ export class SKSKResourcesConfig extends HandlebarsApplicationMixin(ApplicationV
       startValue: Math.max(0, Math.floor(Number(def.startValue) || 0)),
       startFull: !!def.startFull,
       maxFormula: String(def.maxFormula ?? '').trim(),
+      fpExchange: { enabled: !!def.fpExchange?.enabled, skill: String(def.fpExchange?.skill ?? ''), rate: Math.max(0, Number(def.fpExchange?.rate) || 0) },
       recovery: Object.values(def.recovery ?? {}).map(rule => ({
         mode: RESOURCE_RECOVERY_MODES.includes(rule.mode) ? rule.mode : 'turnStart',
         interval: Math.max(1, Math.floor(Number(rule.interval) || 1)),
@@ -107,7 +110,7 @@ export class SKSKResourcesConfig extends HandlebarsApplicationMixin(ApplicationV
   static async #addDefinition() {
     const definitions = foundry.utils.deepClone(game.settings.get('sksk', 'resourceDefinitions') ?? []);
     definitions.push({
-      id: foundry.utils.randomID(), name: '', abbreviation: '', description: '', startValue: 0, startFull: false, maxFormula: '', recovery: [], perPoint: [],
+      id: foundry.utils.randomID(), name: '', abbreviation: '', description: '', startValue: 0, startFull: false, maxFormula: '', fpExchange: { enabled: false, skill: '', rate: 1 }, recovery: [], perPoint: [],
     });
     await game.settings.set('sksk', 'resourceDefinitions', definitions);
     this.render();

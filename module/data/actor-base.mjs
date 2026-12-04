@@ -641,6 +641,13 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // abbreviation and maximum then come live from that definition; only
       // the value (and the recovery bookkeeping below) belongs to this actor.
       definitionId: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Whether the resource can be exchanged for FP of one skill during a long rest, at "rate" FP per
+      // point (helpers/resourceExchange.mjs). A definition-bound resource takes it from its definition.
+      fpExchange: new fields.SchemaField({
+        enabled: new fields.BooleanField({ initial: false }),
+        skill: new fields.StringField({ required: true, blank: true, initial: "" }),
+        rate: new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 }),
+      }),
       // Abschnitte of each "segments" recovery rule not yet adding up to a
       // whole interval (runtime state, indexed like the rules).
       recoveryCarry: new fields.ArrayField(new fields.NumberField({ required: true, nullable: false, initial: 0 })),
@@ -1367,6 +1374,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       if (!resource.abbreviation) continue;
       data[resource.abbreviation.toLowerCase()] = resource.value;
     }
+
+    // The number of the actor's Blutlinien-Talente ("@bloodlines" in formulas).
+    data.bloodlines = this.parent?.items?.filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length ?? 0;
 
     return data;
   }

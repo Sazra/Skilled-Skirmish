@@ -4,6 +4,7 @@ import { MANA_BOOST_DEFAULTS } from "./manaBoost.mjs";
 import { RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from "./resourceUse.mjs";
 import { WEAPON_ATTACK_DEFAULTS } from "./weaponAttack.mjs";
 import { buildChoiceAbilityFields, CHOICE_ABILITY_DEFAULTS } from "./abilityChoice.mjs";
+import { buildAbilityResourceFields, ABILITY_RESOURCE_DEFAULTS } from "./abilityResources.mjs";
 
 export default class SKSKClass extends SKSKItemBase {
 
@@ -112,6 +113,8 @@ export default class SKSKClass extends SKSKItemBase {
       ...buildOnceAbilityFields(fields, requiredInteger),
       // Ability choices ("Wähle ...") - see data/abilityChoice.mjs.
       ...buildChoiceAbilityFields(fields),
+      // Resources of this ability and what changes them (data/abilityResources.mjs).
+      ...buildAbilityResourceFields(fields),
     }), {
       // Every field spelled out: a partial entry here is not cleaned, so any
       // field left out fails validation ("may not be undefined") and makes a
@@ -121,19 +124,19 @@ export default class SKSKClass extends SKSKItemBase {
           name: "", description: "", lifeBonusFormula: "0", manaBonusFormula: "0", patronAbilityIndex: 0,
           type: "passive", apCost: 0, rpCost: 0, manaCost: 0, durationRounds: 1, cooldownRounds: 0,
           active: false, roundsRemaining: 0, effectId: "", damageRerollMode: "none", damageRerollElement: "", damageRerollThreshold: 1, damageRerollCount: 0, attackAdvantage: 0,
-          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), resourceUse: foundry.utils.deepClone(RESOURCE_USE_DEFAULTS), resourceCost: foundry.utils.deepClone(RESOURCE_COST_DEFAULTS), weaponAttack: foundry.utils.deepClone(WEAPON_ATTACK_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
+          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), resourceUse: foundry.utils.deepClone(RESOURCE_USE_DEFAULTS), resourceCost: foundry.utils.deepClone(RESOURCE_COST_DEFAULTS), weaponAttack: foundry.utils.deepClone(WEAPON_ATTACK_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS, ...foundry.utils.deepClone(ABILITY_RESOURCE_DEFAULTS)
         },
         {
           name: "", description: "", lifeBonusFormula: "0", manaBonusFormula: "0", patronAbilityIndex: 0,
           type: "passive", apCost: 0, rpCost: 0, manaCost: 0, durationRounds: 1, cooldownRounds: 0,
           active: false, roundsRemaining: 0, effectId: "", damageRerollMode: "none", damageRerollElement: "", damageRerollThreshold: 1, damageRerollCount: 0, attackAdvantage: 0,
-          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), resourceUse: foundry.utils.deepClone(RESOURCE_USE_DEFAULTS), resourceCost: foundry.utils.deepClone(RESOURCE_COST_DEFAULTS), weaponAttack: foundry.utils.deepClone(WEAPON_ATTACK_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
+          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), resourceUse: foundry.utils.deepClone(RESOURCE_USE_DEFAULTS), resourceCost: foundry.utils.deepClone(RESOURCE_COST_DEFAULTS), weaponAttack: foundry.utils.deepClone(WEAPON_ATTACK_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS, ...foundry.utils.deepClone(ABILITY_RESOURCE_DEFAULTS)
         },
         {
           name: "", description: "", lifeBonusFormula: "0", manaBonusFormula: "0", patronAbilityIndex: 0,
           type: "passive", apCost: 0, rpCost: 0, manaCost: 0, durationRounds: 1, cooldownRounds: 0,
           active: false, roundsRemaining: 0, effectId: "", damageRerollMode: "none", damageRerollElement: "", damageRerollThreshold: 1, damageRerollCount: 0, attackAdvantage: 0,
-          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), resourceUse: foundry.utils.deepClone(RESOURCE_USE_DEFAULTS), resourceCost: foundry.utils.deepClone(RESOURCE_COST_DEFAULTS), weaponAttack: foundry.utils.deepClone(WEAPON_ATTACK_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS
+          effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: foundry.utils.deepClone(MANA_BOOST_DEFAULTS), resourceUse: foundry.utils.deepClone(RESOURCE_USE_DEFAULTS), resourceCost: foundry.utils.deepClone(RESOURCE_COST_DEFAULTS), weaponAttack: foundry.utils.deepClone(WEAPON_ATTACK_DEFAULTS), reaction: foundry.utils.deepClone(REACTION_DEFAULTS), ...CHOICE_ABILITY_DEFAULTS, ...foundry.utils.deepClone(ABILITY_RESOURCE_DEFAULTS)
         }
       ]
     });

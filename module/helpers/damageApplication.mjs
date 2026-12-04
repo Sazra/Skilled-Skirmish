@@ -17,6 +17,8 @@ import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getBarrierTotal, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
 import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mjs';
+import { triggerResources } from './resourceTriggers.mjs';
+import { getRegenerationDieSizes } from './actions.mjs';
 
 /**
  * NPC-facing chat line per helpers/defense.mjs#applyElementalDefense
@@ -378,6 +380,23 @@ export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = 
  * @return {Promise<{lines: string[]}>}
  */
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
+  // A "hitDice" entry (a heal of hit dice, e.g. Seelenenergie): the defender's own Regeneration dice are rolled.
+  const hitDiceLines = [];
+  if (entries.some(entry => entry.damageType === 'hitDice')) {
+    const resolved = [];
+    for (const entry of entries) {
+      if (entry.damageType !== 'hitDice') {
+        resolved.push(entry);
+        continue;
+      }
+      const sizes = getRegenerationDieSizes(defender);
+      const formula = (sizes.length ? sizes : [6]).map(size => `${entry.amount}d${size}`).join(' + ');
+      const roll = await new Roll(formula).evaluate();
+      hitDiceLines.push(await roll.render());
+      resolved.push({ damageType: 'life', amount: roll.total });
+    }
+    entries = resolved;
+  }
   // Damage mitigation (a "mitigate" ability of the defender): reduces the raw
   // entries before durability, Resistance and Barrier. Damage averted
   // completely also averts the wounds and the technique effect of that hit.
@@ -420,7 +439,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let barrierAbsorbed = 0;
   let healTotal = 0;
   let lifeDamage = 0;
-  const lines = [...mitigationLines];
+  const lines = [...hitDiceLines, ...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.
@@ -542,6 +561,14 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.KillApplied', { name: defender.name })}</div>`);
   }
   const damageDealt = damageDealtFrom({ lifeDelta, negativeLifeDelta });
+  // Resource triggers (data/abilityResources.mjs): the defender took damage, the attacker dealt it.
+  if (damageDealt > 0) {
+    lines.push(...await triggerResources(defender, 'damageTaken', damageDealt));
+    if (attacker && attacker !== defender) {
+      const attackKind = options.attackKind ?? classifyDamageKind(entries, killSkillKey);
+      lines.push(...await triggerResources(attacker, attackKind === 'spell' ? 'damageDealt' : 'weaponDamageDealt', damageDealt));
+    }
+  }
   // The Elementarist ability's own Todesmagie-Ladungen bonus (helpers/
   // elementalChargeEffects.mjs) - the attacker heals whenever it deals real
   // damage (not a pure heal, and not if it merely tickled an already-0
@@ -572,6 +599,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, killSkillKey, 'kill')));
     }
     lines.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.AttackRoll.KillConfirmed', { defender: defender.name })}</strong></div>`);
+    // Resource triggers: the killed creature's level (a level 0 creature gives nothing).
+    if (attacker && attacker !== defender) lines.push(...await triggerResources(attacker, 'kill', defender.system.resources?.level?.value ?? 0));
     if (attacker && killSkillKey && getStatusStacks(attacker, 'concealed') > 0) {
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'assassination', 'assassinationKill')));
     }

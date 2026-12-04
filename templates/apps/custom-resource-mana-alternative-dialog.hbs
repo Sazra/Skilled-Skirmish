@@ -5,6 +5,25 @@
       placeholder="e.g. RAGE" />
   </div>
 
+  {{#unless entry.definitionId}}
+  <div class="resource">
+    <label class="resource-label" title="{{localize 'SKSK.ResourceExchange.Hint'}}">
+      <input type="checkbox" name="fpExchange.enabled" {{checked entry.fpExchange.enabled}} />
+      {{localize 'SKSK.ResourceExchange.Enable'}}
+    </label>
+    {{#if entry.fpExchange.enabled}}
+    <div class="flexrow flex-center">
+      <select name="fpExchange.skill">
+        <option value=""></option>
+        {{selectOptions skillChoices selected=entry.fpExchange.skill localize=true}}
+      </select>
+      <input type="number" name="fpExchange.rate" value="{{entry.fpExchange.rate}}" min="0" step="any"
+        title="{{localize 'SKSK.ResourceExchange.Rate'}}" />
+    </div>
+    {{/if}}
+  </div>
+  {{/unless}}
+
   <div class="flexrow">
     <label class="casting-method-option" title="{{localize 'SKSK.General.ManaAlternativeEnableHint'}}">
       <input type="checkbox" name="isManaAlternative" {{checked entry.isManaAlternative}} />

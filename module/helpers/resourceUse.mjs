@@ -71,14 +71,37 @@ export function evaluateRate(formula, actor) {
 }
 
 /**
+ * Whether a rate formula rolls dice ("1d4", "1d(4+2*L)").
+ * @param {string} formula
+ * @return {boolean}
+ */
+export function rateHasDice(formula) {
+  return /(?<![A-Za-z@.])\d*d[\d(]/i.test(String(formula ?? ''));
+}
+
+/**
+ * Roll a dice rate once per point.
+ * @param {string} formula   The rate per point ("1d4").
+ * @param {number} points
+ * @param {Actor} actor
+ * @return {Promise<{total: number, roll: Roll}>}
+ */
+export async function rollRate(formula, points, actor) {
+  const text = String(formula).replace(/\bL\b/g, '@lvl');
+  const sum = Array.from({ length: Math.max(1, points) }, () => `(${text})`).join(' + ');
+  const roll = await new Roll(sum, actor.getRollData()).evaluate();
+  return { total: Math.max(0, Math.floor(roll.total)), roll };
+}
+
+/**
  * Ask how many points of the resource to spend (and, for damage of a Patron element, which element),
  * or which of the cures to buy.
  * @param {string} name   The ability's name.
  * @param {object} options
  * @param {string} options.resource   The resource's name.
  * @param {number} options.value   The points the user has.
- * @param {number} options.rate   The effect per point.
- * @param {"heal"|"damage"|"barrier"} options.effect
+ * @param {number|string} options.rate   The effect per point (a dice formula as text).
+ * @param {"heal"|"damage"|"barrier"|"mana"} options.effect
  * @param {Array<{label: string, cost: number}>} [options.cures]
  * @param {string[]} [options.elements]   Damage types to choose from (more than one: a select).
  * @return {Promise<{kind: "spend"|"cure", cost: number, label?: string, element: string|null}|null>}   null if closed.
@@ -98,7 +121,7 @@ export async function promptResourceSpend(name, { resource, value, rate, effect,
     ? `<div class="form-group"><label>${L('SKSK.ManaBoost.DamageType')}</label>
       <select name="useElement">${elements.map(key => `<option value="${key}">${foundry.utils.escapeHTML(game.i18n.localize(CONFIG.SKSK.damageTypes[key]))}</option>`).join('')}</select></div>`
     : '';
-  const content = `<p>${L('SKSK.ResourceUse.PromptSpend', { resource: safeResource, value, rate: Math.round(rate * 100) / 100, effect: effectLabel })}</p>${effectSelect}
+  const content = `<p>${L('SKSK.ResourceUse.PromptSpend', { resource: safeResource, value, rate: typeof rate === 'number' ? Math.round(rate * 100) / 100 : rate, effect: effectLabel })}</p>${effectSelect}
     <div class="form-group"><label>${L('SKSK.ResourceUse.Amount')}</label>
     <input type="number" name="useAmount" value="${value}" min="1" max="${value}" step="1" autofocus /></div>${elementSelect}`;
   return foundry.applications.api.DialogV2.wait({

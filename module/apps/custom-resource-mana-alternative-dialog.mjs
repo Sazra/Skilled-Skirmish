@@ -1,3 +1,5 @@
+import { getSkillBonusChoices } from '../helpers/skills.mjs';
+
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /**
@@ -57,6 +59,7 @@ export class SKSKCustomResourceManaAlternativeDialog extends HandlebarsApplicati
     const context = await super._prepareContext(options);
     context.entry = this.entry;
     context.manaAlternativeModeChoices = CONFIG.SKSK.manaAlternativeModes;
+    context.skillChoices = getSkillBonusChoices();
     return context;
   }
 

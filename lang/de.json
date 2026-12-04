@@ -503,6 +503,7 @@
                 "FormulaHint": "Formeln: L = Charakterlevel, @attributes.<Attribut>.mod/.value, @skills.<Fertigkeit>, @<Kürzel> (andere Ressourcen), + - * / ( ), floor(), ceil(), min(), max().",
                 "Mode": {
                     "turnStart": "Zugbeginn (Kampf)",
+                    "turnEnd": "Zugende (Kampf)",
                     "segments": "Pause (pro Intervall)",
                     "day": "Tageswechsel (ohne Calendaria: Anpassungspause)"
                 },
@@ -1741,6 +1742,7 @@
                 "status": "Statuseffekt (Stapel)",
                 "resource": "Ressource (Wert)",
                 "skillLevel": "Fertigkeitsstufe",
+                "talentCount": "Anzahl der Talente einer Art",
                 "attributeValue": "Attributswert",
                 "attributeMod": "Attributsmodifikator",
                 "inCombat": "Im Kampf",
@@ -1827,6 +1829,42 @@
             "KillButton": "Ziel töten",
             "KillApplied": "{name}: Leben und negatives Leben auf 0 gesetzt."
         },
+        "ResourceTrigger": {
+            "Gained": "{name} erhält {amount} {resource} ({ability}).",
+            "Spent": "{name} verliert {amount} {resource} ({ability}).",
+            "Healed": "{name} heilt sich um {amount} Leben."
+        },
+        "AbilityResources": {
+            "Granted": "Gewährte Ressourcen",
+            "GrantedHint": "Ressourcen, die der Charakter nur erhält, solange diese Fähigkeit zählt (eine Auswahl-Option erst wenn gewählt, eine Klassenfähigkeit ab ihrer Stufe).",
+            "Triggers": "Ressourcen-Auslöser",
+            "TriggersHint": "Verändert eine Ressource, wenn der Charakter eine Kreatur tötet, Schaden erleidet oder Schaden verursacht.",
+            "AddTrigger": "Auslöser hinzufügen",
+            "ResourceHint": "Kürzel oder Name der Ressource",
+            "AmountHint": "Formel für die Menge. @amount = Stufe der getöteten Kreatur bzw. der Schaden.",
+            "HealPlaceholder": "Heilung (Formel)",
+            "HealHint": "Optional: Leben, das der Charakter dafür erhält. @amount = die tatsächlich gewonnenen/verlorenen Punkte, z. B. @skills.health * @amount.",
+            "Event": {
+                "kill": "Tötet eine Kreatur",
+                "damageTaken": "Erleidet Schaden",
+                "weaponDamageDealt": "Verursacht Waffenschaden",
+                "damageDealt": "Verursacht Schaden"
+            },
+            "Effect": {
+                "gain": "Erhält",
+                "spend": "Verliert"
+            }
+        },
+        "ResourceExchange": {
+            "Title": "Ressourcen in FP umwandeln",
+            "Intro": "Während dieser langen Rast können Ressourcen in Fertigkeitspunkte umgewandelt werden. Wie viele Punkte sollen getauscht werden?",
+            "Confirm": "Tauschen",
+            "Done": "{name} tauscht {points} {resource} gegen {fp} FP in {skill}.",
+            "Enable": "In FP umwandelbar (lange Rast)",
+            "Hint": "Die Ressource kann während einer langen Rast gegen FP einer Fertigkeit getauscht werden. Rechts: die Fertigkeit und die FP pro Punkt.",
+            "DefinitionHint": "Alle Charaktere mit dieser Ressource können sie während einer langen Rast gegen FP einer Fertigkeit tauschen. Rechts: die Fertigkeit und die FP pro Punkt.",
+            "Rate": "FP pro Punkt"
+        },
         "ResourceUse": {
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
@@ -1835,13 +1873,17 @@
                 "heal": "Leben heilen",
                 "damage": "Schaden verursachen",
                 "barrier": "Barriere verleihen",
-                "manaToResource": "Mana in Ressource umwandeln"
+                "manaToResource": "Mana in Ressource umwandeln",
+                "resourceToMana": "Ressource in Mana umwandeln",
+                "manaToLife": "Mana in Leben umwandeln",
+                "healHitDice": "Trefferwürfel heilen"
             },
-            "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere" },
+            "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana" },
             "Result": {
                 "heal": "Heilt {amount} Leben ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden.",
                 "damage": "{amount} Schaden{type} ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden.",
-                "barrier": "{amount} Barriere ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden."
+                "barrier": "{amount} Barriere ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden.",
+                "healHitDice": "{spent} {resource} → heilt {amount} Trefferwürfel des Ziels ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden."
             },
             "Resource": "Kürzel der Ressource",
             "Rate": "Wirkung pro Punkt",
@@ -1867,6 +1909,9 @@
             "ResourceFull": "Die Ressource ist bereits voll.",
             "Cured": "{label}: {cost} {resource} eingesetzt ({from} → {to}).",
             "ManaConverted": "{mana} Mana geopfert: {resource} {from} → {to}.",
+            "ManaToLife": "{mana} Mana geopfert: heilt {amount} Leben. Mit dem Knopf auf die Ziele anwenden.",
+            "ResourceToMana": "{spent} {resource} eingesetzt: {amount} Mana erhalten ({resource}: {from} → {to}).",
+            "LifeName": "Leben",
             "GainedFromDamage": "{resource} +{amount} durch den Zusatzschaden ({from} → {to})."
         },
         "AttributePointRule": {

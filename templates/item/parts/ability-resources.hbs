@@ -1,0 +1,50 @@
+{{!--
+  The resources of a Class/Species ability (data/abilityResources.mjs, helpers/resourceTriggers.mjs):
+  the resources it grants (while the ability counts) and the rows that change a resource when the owner
+  kills, takes or deals damage. Context: entry, index, resourceChoices, hasResourceChoices,
+  resourceTriggerEventChoices, resourceTriggerEffectChoices.
+--}}
+{{#if hasResourceChoices}}
+<label class="resource-label" title="{{localize 'SKSK.AbilityResources.GrantedHint'}}">{{localize 'SKSK.AbilityResources.Granted'}}</label>
+<select name="system.abilities.{{index}}.grantedResources" multiple size="3">
+  {{selectOptions resourceChoices selected=entry.grantedResources}}
+</select>
+{{/if}}
+<label class="resource-label" title="{{localize 'SKSK.AbilityResources.TriggersHint'}}">
+  {{localize 'SKSK.AbilityResources.Triggers'}}
+  <a class="item-control item-create" data-action="addAbilityResourceTrigger" data-parent-index="{{index}}" title="{{localize 'SKSK.AbilityResources.AddTrigger'}}"><i class="fas fa-plus"></i></a>
+</label>
+{{#if entry.resourceTriggers.length}}
+<ol class="items-list items-list-compact">
+  {{#each entry.resourceTriggers as |trigger ti|}}
+  <li class="item flexrow">
+    <div class="item-name">
+      <select name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.event">
+        {{selectOptions ../resourceTriggerEventChoices selected=trigger.event localize=true}}
+      </select>
+    </div>
+    <div class="item-name">
+      <select name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.effect">
+        {{selectOptions ../resourceTriggerEffectChoices selected=trigger.effect localize=true}}
+      </select>
+    </div>
+    <div class="item-name">
+      <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.resource" value="{{trigger.resource}}"
+        placeholder="{{localize 'SKSK.ResourceUse.Resource'}}" title="{{localize 'SKSK.AbilityResources.ResourceHint'}}" />
+    </div>
+    <div class="item-name">
+      <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.amount" value="{{trigger.amount}}"
+        title="{{localize 'SKSK.AbilityResources.AmountHint'}}" />
+    </div>
+    <div class="item-name">
+      <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.heal" value="{{trigger.heal}}"
+        placeholder="{{localize 'SKSK.AbilityResources.HealPlaceholder'}}" title="{{localize 'SKSK.AbilityResources.HealHint'}}" />
+    </div>
+    <div class="item-controls">
+      <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"
+        data-parent-index="{{../index}}" data-field="resourceTriggers" data-index="{{ti}}"><i class="fas fa-trash"></i></a>
+    </div>
+  </li>
+  {{/each}}
+</ol>
+{{/if}}

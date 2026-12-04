@@ -134,6 +134,10 @@ export const CHECKS = {
     },
   },
   skillLevel: { group: 'creature', scope: 'actor', param: 'skill', value: (actor, param) => getActorSkillLevel(actor, param) },
+  talentCount: {
+    group: 'creature', scope: 'actor', param: 'talentType',
+    value: (actor, param) => actor.items.filter(item => item.type === 'talent' && item.system.talentType === param).length,
+  },
   attributeValue: { group: 'creature', scope: 'actor', param: 'attribute', value: (actor, param) => actor.system.attributes?.[param]?.value ?? 0 },
   attributeMod: { group: 'creature', scope: 'actor', param: 'attribute', value: (actor, param) => actor.system.attributes?.[param]?.mod ?? 0 },
   inCombat: { group: 'creature', scope: 'actor', param: null, bool: true, value: () => (isCombatActive() ? 1 : 0) },
@@ -372,6 +376,7 @@ export function getConditionChoices() {
       status: named(getStatusEffectDefinitions(), { id: def => def.id, name: def => def.name }),
       resource: named(getResourceDefinitions(), { id: def => def.id, name: def => def.name || def.abbreviation }),
       skill: getSkillBonusChoices(),
+      talentType: CONFIG.SKSK.talentTypes,
       attribute: CONFIG.SKSK.attributes,
       creatureCategory: CONFIG.SKSK.creatureCategories,
       damageType: CONFIG.SKSK.damageTypes,

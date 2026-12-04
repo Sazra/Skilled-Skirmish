@@ -1,5 +1,6 @@
 import SKSKItemBase from "./item-base.mjs";
 import { buildOnceAbilityFields } from "./abilityOnce.mjs";
+import { buildAbilityResourceFields } from "./abilityResources.mjs";
 import { buildChoiceAbilityFields } from "./abilityChoice.mjs";
 
 export default class SKSKSpecies extends SKSKItemBase {
@@ -161,6 +162,8 @@ export default class SKSKSpecies extends SKSKItemBase {
       ...buildOnceAbilityFields(fields, requiredInteger),
       // Ability choices ("Wähle ...") - see data/abilityChoice.mjs.
       ...buildChoiceAbilityFields(fields),
+      // Resources of this ability and what changes them (data/abilityResources.mjs).
+      ...buildAbilityResourceFields(fields),
     }));
 
     // Zero or more overrides granting the ability to cast spells from a
