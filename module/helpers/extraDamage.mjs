@@ -143,7 +143,9 @@ async function evaluateExtraFormula(formula, rollData, defaultType) {
       else splittable = false; // multiplication/division: no per-type split
       continue;
     }
-    const type = resolveFlavorType(term.options?.flavor) ?? defaultType;
+    // A die with a computed number of faces "1d(4+2)[aether]" keeps its flavor only in its formula text.
+    const flavor = term.options?.flavor || String(term.formula ?? '').match(/\[([^\]]+)\]$/)?.[1];
+    const type = resolveFlavorType(flavor) ?? defaultType;
     amounts.set(type, (amounts.get(type) ?? 0) + sign * (Number(term.total) || 0));
     sign = 1;
   }
