@@ -20,7 +20,7 @@ import { isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
 import { buildAttackContext } from './conditions.mjs';
 
 /** Entries that are no damage (a Barrier grant, restored Mana) are never reduced. */
-const isDamageEntry = entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore';
+const isDamageEntry = entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill';
 
 /**
  * The kind of attack behind damage entries (see abilityTriggers.mjs#ATTACK_KINDS),

@@ -1,5 +1,5 @@
 import { isAbilityChosen } from './abilityChoice.mjs';
-import { postActionChatCard } from './actions.mjs';
+import { postActionChatCard, rollWeaponItem } from './actions.mjs';
 import { isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import {
@@ -10,6 +10,8 @@ import { recoverResources, evaluateResourceFormula } from './resourceDefinitions
 import { conditionsMetOrWarn } from './conditions.mjs';
 import { findResource, changeResource, parseCures, evaluateRate, promptResourceSpend, promptManaToResource } from './resourceUse.mjs';
 import { renderApplyDamageButton } from './damageApplication.mjs';
+import { collectAttackWeapons, promptAttackWeapons, hasAbilityNamed } from './weaponAttack.mjs';
+import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
 
 /**
@@ -220,6 +222,9 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
   }
 
+  // A weapon attack ability (Barrage, Durchschuss, Herzschuss): normal weapon attacks with special rules.
+  if (ability.weaponAttack?.enabled && !ability.effectSpellUuid) return useWeaponAttackAbility(actor, item, ability);
+
   // A resource ability (Heilkraft): heal with the resource, or turn Mana into it.
   if (ability.resourceUse?.kind && ability.resourceUse.kind !== 'none' && !ability.effectSpellUuid) return useResourceAbility(actor, item, ability);
 
@@ -268,6 +273,64 @@ export async function useOnceAbility(actor, item, index = null) {
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: after.current, max: after.max })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + chargeLine + descriptionHTML);
+}
+
+/**
+ * Use an ability that is a weapon attack (data/weaponAttack.mjs): choose the weapon(s), pay the cost and the
+ * charge once, then roll the attacks - each a normal weapon attack (helpers/actions.mjs#rollWeaponItem) with
+ * the rules of the ability (always hits, damage lower per target, saving throw, free reload with Revolverheld).
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useWeaponAttackAbility(actor, item, ability) {
+  const wa = ability.weaponAttack;
+  const name = ability.name;
+  const weapons = collectAttackWeapons(actor, wa);
+  if (!weapons.length) return ui.notifications.warn(game.i18n.format('SKSK.WeaponAttack.NoWeapon', { name }));
+  const chosen = await promptAttackWeapons(name, weapons);
+  if (!chosen?.length) return;
+  const attacks = Math.max(1, evaluateChargeFormula(wa.attacksFormula, actor));
+
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  // payWeaponAp (Durchschuss): the AP of the weapon(s) used, once per attack, on top of the ability's AP.
+  const weaponAp = wa.payWeaponAp
+    ? Array.from({ length: attacks }, (unused, index) => chosen[index % chosen.length].system.useApCost ?? 0).reduce((sum, ap) => sum + ap, 0)
+    : 0;
+  const paidLines = await payAbilityCost(actor, ability.apCost + weaponAp, ability.rpCost, ability.manaCost, ability.resourceCost);
+  if (paidLines === null) return;
+  if (charges.has) {
+    await changeCharges(actor, ability, -1);
+    if (charges.used === 0) await startChargeClocks(ability);
+  }
+  if (combatActive && ability.cooldownRounds > 0) {
+    await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  }
+
+  const after = getChargeState(actor, readAbility(item, ability.index));
+  const chargeLine = after.has
+    ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: after.current, max: after.max })}</div>`
+    : '';
+  const attackLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.Attacks', { count: attacks })}</div>`;
+  const costLines = [...onceAbilityCostLines({ ...ability, apCost: ability.apCost + weaponAp }, combatActive && offTurn), ...paidLines];
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  await postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + attackLine + chargeLine + descriptionHTML);
+
+  const options = {
+    followUp: name,
+    autoHit: wa.autoHit,
+    damageStep: wa.damageStep,
+    freeReload: hasAbilityNamed(actor, 'Revolverheld'),
+    savePlan: wa.save?.enabled ? { ...wa.save, name } : null,
+  };
+  for (let index = 0; index < attacks; index++) {
+    await rollWeaponItem(chosen[index % chosen.length], options);
+  }
 }
 
 /**

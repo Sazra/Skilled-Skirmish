@@ -1,0 +1,150 @@
+import { hasEffectiveProperty } from './weaponProperties.mjs';
+import { isAbilityAvailable } from './abilityChoice.mjs';
+import { renderApplyDamageButton, resolveClickRoller } from './damageApplication.mjs';
+import { chooseGenericRollMode, evaluateD20WithMode, resolveCheckSuccess, wrapCriticalInline } from './criticalRolls.mjs';
+import { recommendSaveMode } from './rollRecommendation.mjs';
+import { applyD20Malus } from './statusEffects.mjs';
+import { formatRollCardHeading } from './rollCard.mjs';
+
+/**
+ * Helpers of the weapon attack abilities (data/weaponAttack.mjs): which weapons may be used, the
+ * weapon prompt, and the saving throw of the target (Herzschuss).
+ */
+
+/**
+ * The equipped weapons an attack ability may use.
+ * @param {Actor} actor
+ * @param {{weaponKind: string}} wa
+ * @return {Item[]}
+ */
+export function collectAttackWeapons(actor, wa) {
+  return actor.items.filter(item => item.type === 'weapon' && item.system.equipped
+    && (wa.weaponKind !== 'ranged' || hasEffectiveProperty(item.system, 'ranged')));
+}
+
+/**
+ * Whether the actor has an ability whose name starts with this text (chosen and unlocked for a Class/Species
+ * ability) - e.g. "Revolverheld".
+ * @param {Actor} actor
+ * @param {string} prefix
+ * @return {boolean}
+ */
+export function hasAbilityNamed(actor, prefix) {
+  for (const item of actor.items) {
+    if (item.type === 'class' || item.type === 'species') {
+      if ((item.system.abilities ?? []).some((entry, index) => String(entry.name).startsWith(prefix) && isAbilityAvailable(actor, item, index))) return true;
+    } else if (item.type === 'talent' && item.name.startsWith(prefix)) return true;
+  }
+  return false;
+}
+
+/**
+ * Which weapons to attack with: the only one without asking, else a choice of one weapon or all of them
+ * (the attacks alternate).
+ * @param {string} name   The ability's name.
+ * @param {Item[]} weapons
+ * @return {Promise<Item[]|null>}   null if the prompt was closed.
+ */
+export async function promptAttackWeapons(name, weapons) {
+  if (weapons.length === 1) return weapons;
+  const L = key => game.i18n.localize(key);
+  const options = weapons.map((weapon, index) => `<option value="${index}">${foundry.utils.escapeHTML(weapon.name)}</option>`).join('');
+  const content = `<div class="form-group"><label>${L('SKSK.WeaponAttack.Weapon')}</label>
+    <select name="attackWeapon"><option value="all">${L('SKSK.WeaponAttack.AllWeapons')}</option>${options}</select></div>`;
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content,
+    buttons: [{
+      action: 'ok', label: L('SKSK.WeaponAttack.Confirm'), default: true,
+      callback: (event, button) => {
+        const value = button.form.elements.attackWeapon.value;
+        return value === 'all' ? weapons : [weapons[Number(value)]];
+      },
+    }],
+    rejectClose: false,
+  });
+}
+
+/**
+ * Multiply the amounts of damage entries.
+ * @param {Array<{damageType: string, amount: number}>} entries
+ * @param {number} factor
+ * @return {Array<{damageType: string, amount: number}>}
+ */
+function multiplyEntries(entries, factor) {
+  return entries.map(entry => ({ ...entry, amount: entry.amount * factor }));
+}
+
+/**
+ * The part of a weapon attack card for an attack with a saving throw (Herzschuss): an explanation and the
+ * button that rolls the target's saving throw - whoever clicks it needs the target selected.
+ * @param {Actor} attacker
+ * @param {string} name   The ability's name.
+ * @param {{attribute: string, dc: number, failKills: boolean, successMultiplier: number}} save
+ * @param {Array<{damageType: string, amount: number}>} entries   The damage the attack rolled.
+ * @param {string|null} killSkillKey
+ * @return {string}
+ */
+export function renderWeaponSaveHTML(attacker, name, save, entries, killSkillKey) {
+  const attribute = game.i18n.localize(CONFIG.SKSK.attributes[save.attribute] ?? save.attribute);
+  const payload = encodeURIComponent(JSON.stringify({
+    attackerUuid: attacker?.uuid ?? null, name, attribute: save.attribute, dc: save.dc, failKills: save.failKills,
+    successMultiplier: save.successMultiplier, entries, killSkillKey,
+  }));
+  const info = game.i18n.format('SKSK.WeaponAttack.SaveInfo', {
+    attribute, dc: save.dc, multiplier: save.successMultiplier,
+    fail: game.i18n.localize(save.failKills ? 'SKSK.WeaponAttack.FailKills' : 'SKSK.WeaponAttack.FailNormal'),
+  });
+  return `<div class="sksk-roll-line">${info}</div>
+    <button type="button" class="sksk-roll-save" data-action="rollWeaponSave" data-payload="${payload}">
+      ${game.i18n.format('SKSK.WeaponAttack.SaveButton', { attribute, dc: save.dc })}
+    </button>`;
+}
+
+/**
+ * Handle a click on the saving-throw button of a weapon attack: the clicking user's selected token (the
+ * target) rolls 1d20 + the attribute modifier against the DC and gets the fitting result button - the kill
+ * button on a failure, the multiplied damage on a success.
+ * @param {HTMLElement} button
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function rollWeaponSaveFromChat(button) {
+  const data = JSON.parse(decodeURIComponent(button.dataset.payload || '{}'));
+  const roller = resolveClickRoller();
+  if (!roller) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.NoCharacter'));
+  const attacker = data.attackerUuid ? await fromUuid(data.attackerUuid) : null;
+
+  const mode = await chooseGenericRollMode(recommendSaveMode(roller, {
+    testAttributes: { [data.attribute]: true }, modField: 'mod', getSkillLevel: () => 0,
+  }));
+  if (!mode) return;
+  const mod = roller.system.attributes?.[data.attribute]?.mod ?? 0;
+  const { roll, criticalType } = await evaluateD20WithMode(applyD20Malus(`1d20 + ${mod}`, roller, data.attribute), roller.getRollData(), mode);
+  const success = resolveCheckSuccess(roll.total, data.dc, criticalType);
+  const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
+    : criticalType === 'failure' ? 'SKSK.Spell.Roll.CriticalFailure'
+    : success ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure';
+  const outcome = wrapCriticalInline(game.i18n.localize(outcomeKey), criticalType);
+
+  let resultHTML;
+  if (success) {
+    resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.SaveSucceeded', { multiplier: data.successMultiplier })}</div>`
+      + renderApplyDamageButton(attacker, multiplyEntries(data.entries, data.successMultiplier), data.killSkillKey);
+  } else if (data.failKills) {
+    resultHTML = `<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.WeaponAttack.SaveFailedKills')}</strong></div>`
+      + renderApplyDamageButton(attacker, [{ damageType: 'kill', amount: 1 }], data.killSkillKey);
+  } else {
+    resultHTML = `<div class="sksk-roll-line">${game.i18n.localize('SKSK.WeaponAttack.SaveFailed')}</div>`
+      + renderApplyDamageButton(attacker, data.entries, data.killSkillKey);
+  }
+
+  const attribute = game.i18n.localize(CONFIG.SKSK.attributes[data.attribute] ?? data.attribute);
+  const messageData = {
+    speaker: ChatMessage.getSpeaker({ actor: roller }),
+    flavor: `${data.name}: ${attribute} DC ${data.dc}: ${outcome}`,
+    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(data.name)}${await roll.render()}${resultHTML}</div>`,
+    rolls: [roll],
+  };
+  ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
+  return ChatMessage.create(messageData);
+}

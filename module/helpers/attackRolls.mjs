@@ -24,6 +24,7 @@ import { renderRerollButton, wrapRerollIcons } from './luck.mjs';
 import { renderAttributeRerollButton } from './attributeReroll.mjs';
 import { hasRollTwiceWeapon, hasRollTwiceSpell, rollPossiblyDoubledDamage, autoRerollDamage } from './damageReroll.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { sortActorsByDistance } from './tokenDistance.mjs';
 import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abilityTriggers.mjs';
 import { buildAttackContext } from './conditions.mjs';
 import { readAbility } from './abilityCharges.mjs';
@@ -1044,6 +1045,21 @@ function singleTargetedActor(attacker) {
 }
 
 /**
+ * Take an amount of damage off the entries, from the first one on (Durchschuss: 1 less per creature hit before).
+ * @param {Array<{damageType: string, amount: number}>} entries
+ * @param {number} amount
+ * @return {Array<{damageType: string, amount: number}>}
+ */
+function reduceDamageEntries(entries, amount) {
+  let left = amount;
+  return entries.map(entry => {
+    const cut = Math.min(entry.amount, left);
+    left -= cut;
+    return { ...entry, amount: entry.amount - cut };
+  });
+}
+
+/**
  * Visually dims an already-rendered Evaluate/Apply Damage button's own
  * HTML fragment - a plain substitution on both buttons' own fixed, static
  * class names (renderAttackPairHTML above / helpers/damageApplication.mjs#
@@ -1119,10 +1135,12 @@ export function greyOutManualEvalButtons(html) {
  * @return {Promise<string>}
  */
 export async function autoResolveAttackForTargets(rolls, comparisonType, attacker, options = {}) {
-  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, autoHit = false, noCrit = false, rerolls = [] } = options;
+  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0 } = options;
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
-  const defenders = getOtherTargetedActors(attacker);
+  // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
+  const targeted = getOtherTargetedActors(attacker);
+  const defenders = damageStep ? sortActorsByDistance(attacker, targeted) : targeted;
   if (!defenders.length) return '';
 
   const mode = autoHit ? 'neutral' : await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, damageDice, defender: defenders.length === 1 ? defenders[0] : null }));
@@ -1140,17 +1158,18 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
 
   const blocks = [];
   let relayedCount = 0;
-  for (const defender of defenders) {
+  for (const [position, defender] of defenders.entries()) {
+    const defenderEntries = damageStep && position ? reduceDamageEntries(damageEntries, damageStep * position) : damageEntries;
     if (!defender.isOwner) {
       relayedCount += requestGmAction('autoResolveHit', {
         defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, mode,
         rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB,
-        comparisonType, damageDice, killSkillKey, damageEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, autoHit,
+        comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, autoHit,
       }) ? 1 : 0;
       continue;
     }
     const resolveArgs = {
-      mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, autoHit,
+      mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, autoHit,
     };
     const result = await resolveAndApplyOneAttack(defender, attacker, resolveArgs);
     blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs));

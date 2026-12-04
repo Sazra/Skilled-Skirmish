@@ -5,6 +5,7 @@ import { SKSKItemSheet } from './sheets/item-sheet.mjs';
 import { preloadHandlebarsTemplates } from './helpers/templates.mjs';
 import { SKSK } from './helpers/config.mjs';
 import { registerSettings } from './helpers/settings.mjs';
+import { rollWeaponSaveFromChat } from './helpers/weaponAttack.mjs';
 import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat } from './helpers/spell-rolls.mjs';
 
 /** "1,2,1" (a chat button's data-extra-counts) -> [1, 2, 1]. */
@@ -298,6 +299,14 @@ Hooks.once('ready', async function () {
       button.dataset.contestTotal !== undefined ? Number(button.dataset.contestTotal) : null,
       Number(button.dataset.dcBonus) || 0, parseVariantAttribute(button.dataset.variants)
     );
+  });
+
+  // The saving throw of a weapon attack ability (Herzschuss) - see helpers/weaponAttack.mjs.
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="rollWeaponSave"]');
+    if (!button) return;
+    event.preventDefault();
+    rollWeaponSaveFromChat(button);
   });
 
   // Angriffswurf (attack roll) chat cards' "Evaluate" button - see

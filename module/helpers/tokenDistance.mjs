@@ -58,6 +58,23 @@ export function getTargetDistances(attacker) {
 }
 
 /**
+ * The targeted actors sorted by the distance of their token from the attacker's, nearest first (the order
+ * itself if the attacker has no token on the scene).
+ * @param {Actor} attacker
+ * @param {Actor[]} actors   Actors the current user targets.
+ * @return {Actor[]}
+ */
+export function sortActorsByDistance(attacker, actors) {
+  const attackerToken = getActorToken(attacker);
+  if (!attackerToken) return actors;
+  const distanceOf = actor => {
+    const token = [...(game.user.targets ?? [])].find(target => target.actor === actor);
+    return token ? measureTokenDistance(attackerToken, token) : Infinity;
+  };
+  return [...actors].sort((a, b) => distanceOf(a) - distanceOf(b));
+}
+
+/**
  * The distance to the nearest other targeted token, or null if it can't be
  * determined (see getTargetDistances).
  * @param {Actor} attacker

@@ -313,7 +313,9 @@ export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = 
   const techniqueAttrs = (techniqueEffect ? ` data-technique-item-uuid="${techniqueEffect.itemUuid}"` : '')
     + (attackComparison ? ` data-attack-comparison="${attackComparison}"` : '')
     + (wounds ? ` data-wounds="${wounds}"` : '');
-  const label = entries.length && entries.every(entry => entry.damageType === 'barrier')
+  const label = entries.length && entries.every(entry => entry.damageType === 'kill')
+    ? game.i18n.localize('SKSK.WeaponAttack.KillButton')
+    : entries.length && entries.every(entry => entry.damageType === 'barrier')
     ? game.i18n.localize('SKSK.Barrier.ApplyButton')
     : entries.length && entries.every(entry => entry.damageType === 'manaRestore')
     ? game.i18n.localize('SKSK.ManaRestore.ApplyButton')
@@ -399,7 +401,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Zerschmetternd (Shattering): such a weapon deals five times the durability
   // damage to the armor/shield of its target.
   const durabilityLoss = entries.some(entry => entry.shattering) ? 5 : 1;
-  if (isDurabilityEnabled() && entries.some(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore')) {
+  if (isDurabilityEnabled() && entries.some(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill')) {
     for (const armorItem of getDurabilityAffectedArmor(defender)) {
       await armorItem.update({ 'system.durability.value': Math.max(0, armorItem.system.durability.value - durabilityLoss) });
     }
@@ -421,11 +423,13 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const lines = [...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
+  // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.
+  const kills = entries.filter(entry => entry.damageType === 'kill');
   // Weapon property notes (Riesenfäller, Abreißend) and the damage a
   // Reflektierend item reflects back - see helpers/weaponProperties.mjs.
   const propertyNotes = new Set();
   const reflectEntries = [];
-  for (const entry of entries.filter(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore')) {
+  for (const entry of entries.filter(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill')) {
     const { damageType, ignoresBarrier } = entry;
     let amount = entry.amount;
     // Riesenfäller (Giant Slayer): extra damage by the target's size category.
@@ -533,6 +537,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const wasAlreadyDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
   const { lifeDelta, negativeLifeDelta } = await applyLifeChange(defender, netDelta);
   lines.push(negativeLifeOverflowHTML(defender, negativeLifeDelta));
+  if (kills.length) {
+    await defender.update({ 'system.life.value': 0, 'system.negativeLife.value': 0 });
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.KillApplied', { name: defender.name })}</div>`);
+  }
   const damageDealt = damageDealtFrom({ lifeDelta, negativeLifeDelta });
   // The Elementarist ability's own Todesmagie-Ladungen bonus (helpers/
   // elementalChargeEffects.mjs) - the attacker heals whenever it deals real
@@ -875,7 +883,7 @@ registerGmRelayAction('applyDamage', handleApplyDamageRelay);
 export function halveDamageEntries(entries) {
   // A Barrier grant is not damage - it is never halved.
   return entries
-    .map(entry => (entry.damageType === 'barrier' || entry.damageType === 'manaRestore' ? entry : { ...entry, amount: Math.ceil(entry.amount / 2) }))
+    .map(entry => (entry.damageType === 'barrier' || entry.damageType === 'manaRestore' || entry.damageType === 'kill' ? entry : { ...entry, amount: Math.ceil(entry.amount / 2) }))
     .filter(entry => entry.amount > 0);
 }
 

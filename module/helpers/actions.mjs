@@ -17,6 +17,7 @@ import { wrapCriticalBlock } from "./criticalRolls.mjs";
 import { formatRollCardHeading } from "./rollCard.mjs";
 import { grantSkillUsageFp, formatSkillFpGrantLine, checkReflexActionTrigger, grantFlatSkillFp } from "./skillFp.mjs";
 import { renderApplyDamageButton, resolveClickDefender } from "./damageApplication.mjs";
+import { renderWeaponSaveHTML } from "./weaponAttack.mjs";
 import { rollBarrierEntry } from "./barrier.mjs";
 import {
   consumePrimedTechnique, applyTechniqueBonusDamage, applyTechniqueDiceIncrease,
@@ -127,9 +128,9 @@ export async function postActionChatCard(
  * @param {number} baseApCost   The weapon's Nachladen(X) cost, before the actor's reloadApReduction.
  * @return {Promise<ChatMessage|void>}
  */
-async function rollWeaponReload(item, baseApCost) {
+async function rollWeaponReload(item, baseApCost, free = false) {
   const actor = item.actor;
-  const apCost = Math.max(0, (baseApCost ?? 0) - (actor?.system.reloadApReduction ?? 0));
+  const apCost = free ? 0 : Math.max(0, (baseApCost ?? 0) - (actor?.system.reloadApReduction ?? 0));
   if (actor && !hasEnoughActionPoints(actor, apCost)) return;
   if (actor) await actor.update(spendActionPoints(actor, apCost));
   await item.unsetFlag('sksk', 'ammoRemaining');
@@ -154,20 +155,28 @@ async function rollWeaponReload(item, baseApCost) {
  * (pure per-Item runtime state, not schema data) tracks shots left in the
  * current magazine, refilling to a full magazine once reloaded.
  * @param {Item} item   The weapon item being used.
- * @param {{followUp?: string|null, noCrit?: boolean}} [options]   followUp: the name of the
- *   ability this attack was added by (helpers/abilityTriggers.mjs) - it uses up no primed
- *   Technique and offers no further follow-ups; noCrit: it cannot hit critically.
+ * @param {object} [options]
+ * @param {string|null} [options.followUp]   The name of the ability this attack was added by
+ *   (helpers/abilityTriggers.mjs, helpers/abilityRolls.mjs) - it uses up no primed Technique and offers no
+ *   further follow-ups.
+ * @param {boolean} [options.noCrit]   It cannot hit critically.
+ * @param {boolean} [options.autoHit]   No attack roll, the attack always hits (Durchschuss).
+ * @param {number} [options.damageStep]   Every further targeted creature (by distance) takes this much less
+ *   damage per creature before it (Durchschuss).
+ * @param {object|null} [options.savePlan]   A saving throw of the target (Herzschuss, data/weaponAttack.mjs
+ *   "save" + name): the attack is not applied automatically, the card offers the save button instead.
+ * @param {boolean} [options.freeReload]   Reloading an empty weapon costs no AP (Revolverheld).
  * @return {Promise<ChatMessage>}
  */
 export async function rollWeaponItem(item, options = {}) {
-  const { followUp = null, noCrit = false } = options;
+  const { followUp = null, noCrit = false, autoHit = false, damageStep = 0, savePlan = null, freeReload = false } = options;
   const actor = item.actor;
   const reloadEntry = (item.system.effectiveProperties ?? []).find(e => e.property === 'reload');
   let ammoRemaining = null;
   if (reloadEntry) {
     const magazineSize = Math.max(1, item.system.resolvedModel?.reloadMagazineSize || 1);
     ammoRemaining = item.getFlag('sksk', 'ammoRemaining') ?? magazineSize;
-    if (ammoRemaining <= 0) return rollWeaponReload(item, reloadEntry.value ?? 0);
+    if (ammoRemaining <= 0) return rollWeaponReload(item, reloadEntry.value ?? 0, freeReload);
   }
 
   // Fernkampf (Ranged): such a weapon can't attack a target at 2m or less.
@@ -209,14 +218,18 @@ export async function rollWeaponItem(item, options = {}) {
     flank = resolveAttackFlanking(actor);
     const flankBonus = flank.flanking ? getActorSkillLevel(actor, 'tactic') : 0;
     const attackBonus = computeWeaponAttackBonus(actor, item, { distant }) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus;
-    rolls = await rollAttackPair(attackBonus, actor);
-    const rendered = await renderAttackPairHTML(rolls, 'armorClass', actor, {
-      damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
-      bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),
-      attributeKeys: getWeaponAttackAttributeKeys(item.system, distant), noCrit,
-    });
     attackBlockIndex = parts.length;
-    parts.push(rendered);
+    if (autoHit) {
+      // Durchschuss: no attack roll, the attack always hits.
+      parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.WeaponAttack.AutoHitLine')}</strong></div>`);
+    } else {
+      rolls = await rollAttackPair(attackBonus, actor);
+      parts.push(await renderAttackPairHTML(rolls, 'armorClass', actor, {
+        damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
+        bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),
+        attributeKeys: getWeaponAttackAttributeKeys(item.system, distant), noCrit,
+      }));
+    }
     parts.push(formatFlankingBonusLine(flank, flankBonus));
     const requirementLine = renderUnmetRequirementsLine(actor, item.system);
     if (requirementLine) parts.push(requirementLine);
@@ -275,7 +288,10 @@ export async function rollWeaponItem(item, options = {}) {
     parts.push(extraDamage.html);
     damageEntries.push(...extraDamage.entries);
     applyButtonIndex = parts.length;
-    parts.push(renderApplyDamageButton(actor, damageEntries, item.system.weaponType, techniqueEffect, 'armorClass', woundCount));
+    // With a saving throw (Herzschuss) the target's save decides what is applied.
+    parts.push(savePlan
+      ? renderWeaponSaveHTML(actor, savePlan.name, savePlan, damageEntries, item.system.weaponType)
+      : renderApplyDamageButton(actor, damageEntries, item.system.weaponType, techniqueEffect, 'armorClass', woundCount));
     parts.push(renderTechniqueSavingThrowHTML(technique));
   } else if (item.system.description) {
     const descriptionHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
@@ -292,10 +308,11 @@ export async function rollWeaponItem(item, options = {}) {
   // Apply Damage click needed - see helpers/attackRolls.mjs#
   // autoResolveAttackForTargets. The manual buttons above stay in place
   // either way, just visually dimmed once this actually did something.
-  if (actor && rolls) {
+  if (actor && (rolls || autoHit) && !savePlan) {
     const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
       damageEntries, damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
       techniqueItemUuid: techniqueEffect?.itemUuid ?? null, wounds: woundCount, noCrit, rerolls: rerollSpec ? [rerollSpec] : [],
+      autoHit, damageStep,
     });
     if (autoResolveHTML) {
       if (attackBlockIndex >= 0) parts[attackBlockIndex] = stripRerollButton(greyOutManualEvalButtons(parts[attackBlockIndex]));

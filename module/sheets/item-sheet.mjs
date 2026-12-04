@@ -521,6 +521,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         weaponsAll: 'SKSK.ManaBoost.Target.weaponsAll',
         martialArtsAndWeapons: 'SKSK.ManaBoost.Target.martialArtsAndWeapons',
       };
+      // The weapon attack rules (data/weaponAttack.mjs).
+      context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', any: 'SKSK.WeaponAttack.Kind.any' };
+      context.weaponAttackAttributeChoices = { ...CONFIG.SKSK.attributes };
       // The use of a custom resource (data/resourceUse.mjs).
       context.resourceUseKindChoices = {
         none: 'SKSK.ResourceUse.Kind.none',

@@ -2,6 +2,7 @@ import { buildMitigationField, MITIGATION_DEFAULTS } from "./mitigation.mjs";
 import { buildConditionsField } from "./conditions.mjs";
 import { buildAttributePointRulesField } from "./attributePointRules.mjs";
 import { buildManaBoostField, MANA_BOOST_DEFAULTS } from "./manaBoost.mjs";
+import { buildWeaponAttackField, WEAPON_ATTACK_DEFAULTS } from "./weaponAttack.mjs";
 import { buildResourceUseField, buildResourceCostField, RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from "./resourceUse.mjs";
 
 /**
@@ -60,6 +61,8 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
     resourceUse: buildResourceUseField(fields),
     // A custom resource as a price of the ability (data/resourceUse.mjs).
     resourceCost: buildResourceCostField(fields),
+    // One or several weapon attacks with special rules (data/weaponAttack.mjs).
+    weaponAttack: buildWeaponAttackField(fields),
     // While the conditions hold for an attack: recommend Vorteil (1) or Nachteil (-1) for it
     // (helpers/conditions.mjs#getAbilityAttackAdvantage, helpers/rollRecommendation.mjs).
     attackAdvantage: new fields.NumberField({ ...requiredInteger, initial: 0, min: -1, max: 1 }),
@@ -115,5 +118,5 @@ export function buildTalentOnceAbilityFields(fields, requiredInteger) {
  * ability entries (a partial entry fails validation, see data/class.mjs).
  */
 export const ONCE_ABILITY_DEFAULTS = Object.freeze({
-  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: MANA_BOOST_DEFAULTS, resourceUse: RESOURCE_USE_DEFAULTS, resourceCost: RESOURCE_COST_DEFAULTS, attackAdvantage: 0, reaction: REACTION_DEFAULTS,
+  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: MANA_BOOST_DEFAULTS, resourceUse: RESOURCE_USE_DEFAULTS, resourceCost: RESOURCE_COST_DEFAULTS, weaponAttack: WEAPON_ATTACK_DEFAULTS, attackAdvantage: 0, reaction: REACTION_DEFAULTS,
 });

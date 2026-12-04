@@ -83,6 +83,57 @@
 </div>
 {{/if}}
 
+<label class="resource-label" title="{{localize 'SKSK.WeaponAttack.Hint'}}">{{localize 'SKSK.WeaponAttack.Title'}}</label>
+<div class="grid grid-2col" title="{{localize 'SKSK.WeaponAttack.Hint'}}">
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilityWeaponAttack.enabled" {{checked system.abilityWeaponAttack.enabled}} /> {{localize 'SKSK.WeaponAttack.Enabled'}}</label>
+  </div>
+  {{#if system.abilityWeaponAttack.enabled}}
+  <div class="grid-span-1">
+    <select name="system.abilityWeaponAttack.weaponKind">
+      {{selectOptions weaponAttackKindChoices selected=system.abilityWeaponAttack.weaponKind localize=true}}
+    </select>
+  </div>
+  {{/if}}
+</div>
+{{#if system.abilityWeaponAttack.enabled}}
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.WeaponAttack.AttacksHint'}}">{{localize 'SKSK.WeaponAttack.AttacksLabel'}}</label>
+    <input type="text" name="system.abilityWeaponAttack.attacksFormula" value="{{system.abilityWeaponAttack.attacksFormula}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.WeaponAttack.DamageStepHint'}}">{{localize 'SKSK.WeaponAttack.DamageStep'}}</label>
+    <input type="text" name="system.abilityWeaponAttack.damageStep" value="{{system.abilityWeaponAttack.damageStep}}" data-dtype="Number" />
+  </div>
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilityWeaponAttack.autoHit" {{checked system.abilityWeaponAttack.autoHit}} /> {{localize 'SKSK.WeaponAttack.AutoHit'}}</label>
+    <label class="checkbox"><input type="checkbox" name="system.abilityWeaponAttack.payWeaponAp" {{checked system.abilityWeaponAttack.payWeaponAp}} /> {{localize 'SKSK.WeaponAttack.PayWeaponAp'}}</label>
+  </div>
+</div>
+<div class="grid grid-4col" title="{{localize 'SKSK.WeaponAttack.SaveHint'}}">
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilityWeaponAttack.save.enabled" {{checked system.abilityWeaponAttack.save.enabled}} /> {{localize 'SKSK.WeaponAttack.Save'}}</label>
+  </div>
+  {{#if system.abilityWeaponAttack.save.enabled}}
+  <div class="grid-span-1">
+    <select name="system.abilityWeaponAttack.save.attribute">
+      {{selectOptions weaponAttackAttributeChoices selected=system.abilityWeaponAttack.save.attribute localize=true}}
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <input type="text" name="system.abilityWeaponAttack.save.dc" value="{{system.abilityWeaponAttack.save.dc}}" data-dtype="Number" title="DC" placeholder="DC" />
+  </div>
+  <div class="grid-span-1">
+    <input type="text" name="system.abilityWeaponAttack.save.successMultiplier" value="{{system.abilityWeaponAttack.save.successMultiplier}}" data-dtype="Number" title="{{localize 'SKSK.WeaponAttack.SaveMultiplier'}}" placeholder="x" />
+  </div>
+  {{/if}}
+</div>
+{{#if system.abilityWeaponAttack.save.enabled}}
+<label class="checkbox"><input type="checkbox" name="system.abilityWeaponAttack.save.failKills" {{checked system.abilityWeaponAttack.save.failKills}} /> {{localize 'SKSK.WeaponAttack.SaveFailKills'}}</label>
+{{/if}}
+{{/if}}
+
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.Hint'}}">{{localize 'SKSK.ResourceUse.Title'}}</label>
 <div class="grid grid-2col" title="{{localize 'SKSK.ResourceUse.Hint'}}">
   <div class="grid-span-1">
