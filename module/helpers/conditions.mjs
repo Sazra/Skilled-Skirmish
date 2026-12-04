@@ -29,6 +29,7 @@ import { getResourceDefinitions, resourceRollKey } from './resourceDefinitions.m
 import { getMaterials } from './materials.mjs';
 import { checkFlanking } from './flanking.mjs';
 import { isAbilityAvailable } from './abilityChoice.mjs';
+import { isSelfEffectRunning } from './selfEffect.mjs';
 
 /** The kinds of attack (same as helpers/abilityTriggers.mjs#ATTACK_KINDS). */
 const KINDS = ['martialArts', 'meleeWeapon', 'rangedWeapon', 'spell'];
@@ -136,6 +137,10 @@ export const CHECKS = {
   hasResource: {
     group: 'creature', scope: 'actor', param: 'resource', bool: true,
     value: (actor, param) => ((actor.system.customResources ?? []).some(entry => entry.definitionId === param) ? 1 : 0),
+  },
+  selfEffectActive: {
+    group: 'creature', scope: 'actor', param: 'selfEffect', bool: true,
+    value: (actor, param) => (isSelfEffectRunning(actor, param) ? 1 : 0),
   },
   skillLevel: { group: 'creature', scope: 'actor', param: 'skill', value: (actor, param) => getActorSkillLevel(actor, param) },
   talentCount: {
@@ -362,6 +367,22 @@ export function isEffectOfUnmetConditions(effect) {
 // ---------------------------------------------------------------------------
 
 /**
+ * The names of the abilities that are self effects (data/selfEffect.mjs) - Classes, Species and Talents.
+ * @return {Object<string, string>}
+ */
+function selfEffectAbilityNames() {
+  const names = new Set();
+  for (const item of game.items) {
+    if (item.type === 'talent') {
+      if (item.system.abilitySelfEffect?.enabled) names.add(item.name);
+    } else if (item.type === 'class' || item.type === 'species') {
+      for (const entry of item.system.abilities ?? []) if (entry.selfEffect?.enabled) names.add(entry.name || item.name);
+    }
+  }
+  return Object.fromEntries([...names].sort().map(name => [name, name]));
+}
+
+/**
  * The lists the condition rows of the item sheet choose from.
  * @return {{checks: Array, operators: object, params: Object<string, object|Array>, paramOf: Object<string, string>, bool: Object<string, boolean>}}
  */
@@ -379,6 +400,7 @@ export function getConditionChoices() {
       material: Object.fromEntries(getMaterials().map(material => [material.name, material.name])),
       status: named(getStatusEffectDefinitions(), { id: def => def.id, name: def => def.name }),
       resource: named(getResourceDefinitions(), { id: def => def.id, name: def => def.name || def.abbreviation }),
+      selfEffect: selfEffectAbilityNames(),
       skill: getSkillBonusChoices(),
       talentType: CONFIG.SKSK.talentTypes,
       attribute: CONFIG.SKSK.attributes,

@@ -18,6 +18,8 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  * - altCosts: other ways to pay instead of Life, one per line as "Resource=Amount" ("Seelenenergie=1",
  *   "BP=10"); only offered if the user has the resource and enough of it. Paying that way costs no Life
  *   and does not lower the maximum Life.
+ * - changes: more Active Effect changes the effect carries, one per line as "key=value" (mode: add),
+ *   e.g. "system.skillLevelBonus.bluntResistance=1 + floor(@lvl / 6)".
  * - gainResource: the abbreviation of a resource the user gets as many points of as the extra damage
  *   the effect rolls (Blutschein); blank = none. Skipped if the user has no such resource.
  */
@@ -35,8 +37,9 @@ export function buildSelfEffectField(fields) {
     lifeCost: new fields.StringField({ required: true, blank: true, initial: "" }),
     altCosts: new fields.StringField({ required: true, blank: true, initial: "" }),
     gainResource: new fields.StringField({ required: true, blank: true, initial: "" }),
+    changes: new fields.StringField({ required: true, blank: true, initial: "" }),
   });
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "" });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "" });

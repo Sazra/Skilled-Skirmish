@@ -2,7 +2,7 @@ import { applyElementalDefense, getDurabilityAffectedArmor } from './defense.mjs
 import { isDurabilityEnabled } from './materials.mjs';
 import {
   applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, increaseStatusStacks, getStatusEffectDefinitions,
-  checkConcentration, damageDealtFrom,
+  checkConcentration, damageDealtFrom, getStatusInstancesTotal,
 } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import {
@@ -18,6 +18,7 @@ import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getBarrierTotal, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
 import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
+import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
 
 /**
@@ -380,6 +381,8 @@ export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = 
  * @return {Promise<{lines: string[]}>}
  */
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
+  // Whether the defender already suffered Wounds before this hit (the Blutvortex burst asks).
+  const woundedBefore = getStatusInstancesTotal(defender, 'wound') > 0;
   // A "hitDice" entry (a heal of hit dice, e.g. Seelenenergie): the defender's own Regeneration dice are rolled.
   const hitDiceLines = [];
   if (entries.some(entry => entry.damageType === 'hitDice' || entry.damageType === 'negativeLife')) {
@@ -575,6 +578,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     if (attacker && attacker !== defender) {
       const attackKind = options.attackKind ?? classifyDamageKind(entries, killSkillKey);
       lines.push(...await triggerResources(attacker, attackKind === 'spell' ? 'damageDealt' : 'weaponDamageDealt', damageDealt));
+      if (woundedBefore && attackKind !== 'spell' && !options.noSpecials) lines.push(...await runWoundBurst(attacker, defender));
     }
   }
   // The Elementarist ability's own Todesmagie-Ladungen bonus (helpers/

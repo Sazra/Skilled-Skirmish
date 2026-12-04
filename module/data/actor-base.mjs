@@ -11,6 +11,7 @@ import { computeMaxMana } from '../helpers/mana.mjs';
 import { computeMaxActionPoints, computeMaxReactionPoints } from '../helpers/points.mjs';
 import { computeNaturalMaterialBonus, computeArmorClass, computeMagicResistance } from '../helpers/defense.mjs';
 import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
+import { selfEffectSlug, isSelfEffectRunning } from '../helpers/selfEffect.mjs';
 import {
   computeMaxMeditationCharges, computeMaxRegenerationCharges,
   computeMaxInspirationCharges, computeMaxAdrenalinCharges, computeMaxLuckCharges,
@@ -509,6 +510,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // more than melee distance) - see helpers/attackRolls.mjs#computeWeaponAttackBonus.
     schema.weaponAttackBonusRanged = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.damageBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Wounds every hit with a weapon also inflicts (Blutvortex) - see helpers/actions.mjs#rollWeaponItem.
+    schema.weaponWounds = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.spellAttackBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.spellDamageBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
 
@@ -941,6 +944,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // entirely (a miss blocks everything), same as a weapon/Martial Arts
     // miss always has. Off by default. Targetable by Active Effects.
     schema.improvedMagicResistance = new fields.BooleanField({ initial: false });
+    // While true the actor cannot start Concentration (Blutrage) - helpers/statusEffects.mjs#setStatusStacks,
+    // helpers/spell-rolls.mjs (a spell that would need Concentration is not cast).
+    schema.concentrationBlocked = new fields.BooleanField({ initial: false });
     // GM-tab switch: weak to silver - Silvered (Versilbert) weapons deal +100%
     // damage to this actor (Species can carry the same switch, see
     // data/species.mjs). Off by default. Targetable by Active Effects.
@@ -1377,6 +1383,16 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
 
     // The number of the actor's Blutlinien-Talente ("@bloodlines" in formulas).
     data.bloodlines = this.parent?.items?.filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length ?? 0;
+
+    // "@fx.<name>" = 1 while the self effect of the actor's ability of that name runs (0 otherwise); the name
+    // is written in lower case without special characters ("@fx.blutrage").
+    data.fx = {};
+    for (const item of this.parent?.items ?? []) {
+      const names = item.type === 'talent'
+        ? (item.system.abilitySelfEffect?.enabled ? [item.name] : [])
+        : ((item.type === 'class' || item.type === 'species') ? (item.system.abilities ?? []).filter(entry => entry.selfEffect?.enabled).map(entry => entry.name || item.name) : []);
+      for (const name of names) data.fx[selfEffectSlug(name)] = isSelfEffectRunning(this.parent, name) ? 1 : 0;
+    }
 
     return data;
   }

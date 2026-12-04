@@ -16,6 +16,10 @@
  *   - amount: a formula (default "@amount").
  *   - heal: optional formula for Life the owner regains, "@amount" = the points really gained/spent
  *     ("@skills.health * @amount").
+ * - woundBurst: a hit with a weapon or Martial Arts on a wounded creature makes every wounded creature
+ *   within the radius suffer the damage of its Wounds, and the owner heals the damage dealt (Blutvortex).
+ *   enabled; radius in metres; requires = the name of a self effect ability (Blutrage) that must be
+ *   running, blank = none. helpers/woundBurst.mjs.
  */
 
 export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt"]);
@@ -35,11 +39,16 @@ export function buildAbilityResourceFields(fields) {
       amount: new fields.StringField({ required: true, blank: true, initial: "@amount" }),
       heal: new fields.StringField({ required: true, blank: true, initial: "" }),
     })),
+    woundBurst: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      radius: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 10 }),
+      requires: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
   };
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "" });

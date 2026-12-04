@@ -4,6 +4,22 @@
   kills, takes or deals damage. Context: entry, index, resourceChoices, hasResourceChoices,
   resourceTriggerEventChoices, resourceTriggerEffectChoices.
 --}}
+<label class="resource-label" title="{{localize 'SKSK.WoundBurst.Hint'}}">{{localize 'SKSK.WoundBurst.Title'}}</label>
+<div class="grid grid-2col" title="{{localize 'SKSK.WoundBurst.Hint'}}">
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.woundBurst.enabled" {{checked entry.woundBurst.enabled}} /> {{localize 'SKSK.WoundBurst.Enabled'}}</label>
+  </div>
+  {{#if entry.woundBurst.enabled}}
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.WoundBurst.Radius'}}</label>
+    <input type="text" name="system.abilities.{{index}}.woundBurst.radius" value="{{entry.woundBurst.radius}}" data-dtype="Number" />
+  </div>
+  {{/if}}
+</div>
+{{#if entry.woundBurst.enabled}}
+<label class="resource-label" title="{{localize 'SKSK.WoundBurst.RequiresHint'}}">{{localize 'SKSK.WoundBurst.Requires'}}</label>
+<input type="text" name="system.abilities.{{index}}.woundBurst.requires" value="{{entry.woundBurst.requires}}" title="{{localize 'SKSK.WoundBurst.RequiresHint'}}" />
+{{/if}}
 {{#if hasResourceChoices}}
 <label class="resource-label" title="{{localize 'SKSK.AbilityResources.GrantedHint'}}">{{localize 'SKSK.AbilityResources.Granted'}}</label>
 <select name="system.abilities.{{index}}.grantedResources" multiple size="3">

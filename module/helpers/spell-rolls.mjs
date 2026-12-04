@@ -1293,6 +1293,10 @@ async function paySpellCast(item, ctx) {
         return { aborted: true, parts: [], deferred: false, manaCost: 0 };
       }
       if (system.apCostUnit === 'minutes') {
+        if (actor.system.concentrationBlocked) {
+          ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.ConcentrationBlocked', { name: actor.name }));
+          return { aborted: true, parts: [], deferred: false, manaCost: 0 };
+        }
         const totalRounds = Math.max(1, system.apCost) * ROUNDS_PER_MINUTE;
         await actor.update({ 'system.pendingSpell': { itemId: item.id, apCost: 0, roundsRemaining: totalRounds, overchargeCount, extraCostTier, extraCostCounts, variableMana: variableMana ?? 0, element: ctx.element ?? '', variants: ctx.variants ?? [] } });
         await setStatusStacks(actor, 'concentration', 1);
@@ -1341,6 +1345,11 @@ async function paySpellCast(item, ctx) {
         const ap = actor.system.actionPoints.value;
         const paidNow = Math.min(ap, apCost);
         const remaining = apCost - paidNow;
+        // Not enough AP would leave the spell pending under Concentration.
+        if (remaining > 0 && actor.system.concentrationBlocked) {
+          ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.ConcentrationBlocked', { name: actor.name }));
+          return { aborted: true, parts: [], deferred: false, manaCost: 0 };
+        }
         if (paidNow) {
           await actor.update({ 'system.actionPoints.value': ap - paidNow });
           parts.push(formatSkillFpGrantLine(await checkReflexActionTrigger(actor)));

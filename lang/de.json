@@ -1743,6 +1743,7 @@
                 "resource": "Ressource (Wert)",
                 "skillLevel": "Fertigkeitsstufe",
                 "talentCount": "Anzahl der Talente einer Art",
+                "selfEffectActive": "Selbsteffekt läuft",
                 "hasResource": "Besitzt Ressource",
                 "attributeValue": "Attributswert",
                 "attributeMod": "Attributsmodifikator",
@@ -1869,6 +1870,16 @@
             "DefinitionHint": "Alle Charaktere mit dieser Ressource können sie während einer langen Rast gegen FP einer Fertigkeit tauschen. Rechts: die Fertigkeit und die FP pro Punkt.",
             "Rate": "FP pro Punkt"
         },
+        "WoundBurst": {
+            "Title": "Wundenschub",
+            "Hint": "Trifft die Kreatur mit einer Waffe oder Kampfkunst eine bereits verwundete Kreatur, erleiden alle verwundeten Kreaturen im Radius (außer ihr selbst) den Schaden ihrer Wunden und sie heilt sich um den angerichteten Schaden.",
+            "Enabled": "Wundenschub",
+            "Radius": "Radius (m)",
+            "Requires": "Setzt Selbsteffekt voraus",
+            "RequiresHint": "Name einer Selbsteffekt-Fähigkeit (z. B. Blutrage), die laufen muss. Leer = keine Bedingung.",
+            "Suffers": "{name} erleidet {amount} Schaden durch blutende Wunden.",
+            "Healed": "{name} heilt sich um {amount} ({ability})."
+        },
         "SelfEffect": {
             "Title": "Selbsteffekt",
             "Hint": "Der Einsatz legt einen zeitlich begrenzten Effekt auf den Nutzer (Zusatzschaden für seine Angriffe, bei Zahlung mit Leben weniger maximales Leben). Ein zweiter Einsatz beendet ihn. Er endet auch nach Ablauf der Zeit und bei einer Pause.",
@@ -1882,6 +1893,8 @@
             "AltCostsHint": "Eine pro Zeile als \"Ressource=Menge\", z. B. \"Seelenenergie=1\" oder \"BP=10\". Wird nur angeboten, wenn die Kreatur die Ressource in dieser Menge hat. Dann kostet es kein Leben und senkt das maximale Leben nicht.",
             "GainResource": "Zusatzschaden gibt Ressource",
             "GainResourceHint": "Kürzel einer Ressource (z. B. BS): die Kreatur erhält so viele Punkte, wie der Zusatzschaden dieses Effekts würfelt. Ohne diese Ressource passiert nichts.",
+            "Changes": "Weitere Änderungen",
+            "ChangesHint": "Weitere Änderungen des Effekts, eine pro Zeile als \"Schlüssel=Wert\" (addiert), z. B. system.skillLevelBonus.bluntResistance=1 + floor(@lvl / 6). In Formeln steht @fx.name (Name der Fähigkeit klein, ohne Sonderzeichen) für 1, solange der Selbsteffekt dieser Fähigkeit läuft.",
             "PromptPay": "Wie bezahlst du die Fähigkeit?",
             "PayLife": "Leben zahlen ({cost})",
             "PayResource": "{cost} {resource} zahlen",
@@ -2713,6 +2726,7 @@
             "TurnStartBeginsMale": "Beginnt seinen Zug.",
             "TurnStartBeginsFemale": "Beginnt ihren Zug.",
             "NegativeLifeOverflow": "{amount} davon geht in das negative Leben über",
+            "ConcentrationBlocked": "{name} kann keine Konzentration halten.",
             "ConcentrationCheck": "Konzentrations-Check (SG {dc})",
             "RestrainedCheck": "Stärke-Check (SG {dc})",
             "RestrainedEscapeDescription": "{name} versucht sich zu befreien.",

@@ -486,6 +486,11 @@ export async function setStatusStacks(actor, id, stacks) {
     if (effect) await effect.delete();
     return;
   }
+  // Concentration cannot be started while the actor's key says so (Blutrage).
+  if (id === 'concentration' && !effect && actor.system.concentrationBlocked) {
+    ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.ConcentrationBlocked', { name: actor.name }));
+    return;
+  }
 
   const def = getStatusEffectDefinitions().find(d => d.id === id);
   const name = `${def?.name || id} (${clamped})`;

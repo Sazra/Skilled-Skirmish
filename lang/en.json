@@ -1743,6 +1743,7 @@
         "resource": "Resource (value)",
         "skillLevel": "Skill level",
         "talentCount": "Number of talents of a type",
+        "selfEffectActive": "Self effect runs",
         "hasResource": "Owns resource",
         "attributeValue": "Attribute value",
         "attributeMod": "Attribute modifier",
@@ -1869,6 +1870,16 @@
         "DefinitionHint": "Every character with this resource can exchange it for FP of a skill during a long rest. Right: the skill and the FP per point.",
         "Rate": "FP per point"
     },
+    "WoundBurst": {
+        "Title": "Wound burst",
+        "Hint": "If the creature hits an already wounded creature with a weapon or Martial Arts, every wounded creature within the radius (except itself) suffers the damage of its Wounds and it heals the damage dealt.",
+        "Enabled": "Wound burst",
+        "Radius": "Radius (m)",
+        "Requires": "Requires self effect",
+        "RequiresHint": "Name of a self effect ability (e.g. Blutrage) that must be running. Blank = no condition.",
+        "Suffers": "{name} suffers {amount} damage from bleeding Wounds.",
+        "Healed": "{name} heals {amount} ({ability})."
+    },
     "SelfEffect": {
         "Title": "Self effect",
         "Hint": "Using it puts a timed effect on the user (extra damage for the attacks, a lower maximum Life if paid with Life). A second use ends it. It also ends when its time is up and on a rest.",
@@ -1882,6 +1893,8 @@
         "AltCostsHint": "One per line as \"Resource=Amount\", e.g. \"Seelenenergie=1\" or \"BP=10\". Only offered if the creature has that much of the resource. It then costs no Life and does not lower the maximum Life.",
         "GainResource": "Extra damage gives resource",
         "GainResourceHint": "Abbreviation of a resource (e.g. BS): the creature gets as many points as the extra damage of this effect rolls. Without that resource nothing happens.",
+        "Changes": "More changes",
+        "ChangesHint": "More changes of the effect, one per line as \"key=value\" (added), e.g. system.skillLevelBonus.bluntResistance=1 + floor(@lvl / 6). In formulas @fx.name (the ability name in lower case without special characters) is 1 while the self effect of that ability runs.",
         "PromptPay": "How do you pay for the ability?",
         "PayLife": "Pay Life ({cost})",
         "PayResource": "Pay {cost} {resource}",
@@ -2713,6 +2726,7 @@
       "TurnStartBeginsMale": "Begins his turn.",
       "TurnStartBeginsFemale": "Begins her turn.",
       "NegativeLifeOverflow": "{amount} of that overflows into Negative Life",
+      "ConcentrationBlocked": "{name} cannot hold Concentration.",
       "ConcentrationCheck": "Concentration check (DC {dc})",
       "RestrainedCheck": "Strength check (DC {dc})",
       "RestrainedEscapeDescription": "{name} tries to break free.",

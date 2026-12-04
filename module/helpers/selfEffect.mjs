@@ -11,6 +11,26 @@ import { findResource, parseCures } from './resourceUse.mjs';
 export const SELF_EFFECT_FLAG = 'selfEffect';
 
 /**
+ * A name as a key of the roll data ("@fx.blutrage"): lower case letters and digits only.
+ * @param {string} name
+ * @return {string}
+ */
+export function selfEffectSlug(name) {
+  return String(name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Whether the actor carries the running effect of a self effect ability (by the ability's name).
+ * @param {Actor} actor
+ * @param {string} name
+ * @return {boolean}
+ */
+export function isSelfEffectRunning(actor, name) {
+  const wanted = `#${name}`;
+  return !!actor?.effects?.some(effect => effect.getFlag('sksk', SELF_EFFECT_FLAG)?.origin?.endsWith(wanted));
+}
+
+/**
  * The ability's running effect on the actor.
  * @param {Actor} actor
  * @param {Item} item
@@ -71,6 +91,11 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     ? (MANA_BOOST_TARGETS[selfEffect.target] ?? MANA_BOOST_TARGETS.martialArtsAndWeapons)
       .map(key => ({ key, mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE, value: formula }))
     : [];
+  // More changes written as "key=value" lines (the same lines as "Resource=Amount": parseCures).
+  for (const line of String(selfEffect.changes ?? '').split('\n')) {
+    const match = line.trim().match(/^([\w.]+)\s*=\s*(.+)$/);
+    if (match) changes.push({ key: match[1], mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: match[2].trim() });
+  }
   if (lifeReduction > 0) changes.push({ key: 'system.life.bonus', mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: String(-lifeReduction) });
 
   let label = '';

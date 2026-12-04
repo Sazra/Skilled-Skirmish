@@ -200,7 +200,7 @@ export async function rollWeaponItem(item, options = {}) {
   // The "Verwundend" property (from the Model or the Material): a hit also
   // inflicts a Wound - rolled and added to the target's Wound status when the
   // damage is applied (see helpers/wounds.mjs#applyWounds).
-  const woundCount = (item.system.effectiveProperties ?? []).some(p => p.property === 'wounding') ? 1 : 0;
+  const woundCount = ((item.system.effectiveProperties ?? []).some(p => p.property === 'wounding') ? 1 : 0) + (actor?.system.weaponWounds ?? 0);
   const damageEntries = [];
 
   // A primed Technique (helpers/technique-rolls.mjs) is consumed by this
