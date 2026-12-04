@@ -66,7 +66,9 @@ export async function runWoundBurst(attacker, defender) {
   if (origin && canvas?.ready) {
     for (const token of canvas.tokens.placeables) {
       const actor = token.actor;
-      if (!actor || actor === attacker || victims.has(actor.uuid)) continue;
+      // The same creature may be given as its world Actor or as the Actor of its token.
+      if (!actor || actor === attacker || victims.has(actor.uuid) || token.document.actorId === attacker.id) continue;
+      if (!defender.isToken && token.document.actorId === defender.id) continue;
       if (getStatusInstancesTotal(actor, 'wound') <= 0) continue;
       if (measureTokenDistance(origin, token) <= burst.radius) victims.set(actor.uuid, actor);
     }
