@@ -193,7 +193,7 @@ export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null
         lines.push(`<div class="sksk-roll-line">${label}: <strong>${amount}</strong>${match.halve ? ` (${game.i18n.localize('SKSK.Roll.ExtraDamageHalved')})` : ''}</div>`);
       }
       // A Mana-Verstärkung with "gainResource" (Zerschmettern: Heilkraft): the user gets as many points as the extra damage.
-      const gainKey = effect.getFlag('sksk', 'manaBoost')?.gainResource;
+      const gainKey = effect.getFlag('sksk', 'manaBoost')?.gainResource || effect.getFlag('sksk', 'selfEffect')?.gainResource;
       if (gainKey && effectTotal > 0) {
         const gained = await changeResource(actor, gainKey, effectTotal);
         if (gained && gained.to > gained.from) {

@@ -20,6 +20,8 @@
  *   several); without a Patron it is the damage type of the attack.
  * - gainResource: the abbreviation of a custom resource the user gets as many points of as the extra
  *   damage the boost rolls (Zerschmettern gives Heilkraft); blank = none. Skipped if the user has no such resource.
+ * - costResource: the abbreviation of a custom resource paid instead of Mana (Blutmagie: BP); blank = Mana.
+ *   The prompt, the maximum and the dice steps then count points of that resource.
  * - stacking: owning the ability several times (same name, e.g. Zerschmettern of Paladin and
  *   Tempelritter) multiplies the dice per step and adds up the maximum Mana.
  */
@@ -31,6 +33,7 @@ export const MANA_BOOST_TARGETS = Object.freeze({
   weapons: ['system.extraDamage.weapons'],
   martialArtsAndWeapons: ['system.extraDamage.martialArts', 'system.extraDamage.weapons'],
   weaponsAll: ['system.extraDamage.weaponsAll'],
+  allDamage: ['system.extraDamage.weapons', 'system.extraDamage.martialArts', 'system.extraDamage.spells'],
 });
 
 /**
@@ -50,8 +53,9 @@ export function buildManaBoostField(fields) {
     patronElement: new fields.BooleanField({ initial: false }),
     stacking: new fields.BooleanField({ initial: false }),
     gainResource: new fields.StringField({ required: true, blank: true, initial: "" }),
+    costResource: new fields.StringField({ required: true, blank: true, initial: "" }),
   });
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const MANA_BOOST_DEFAULTS = Object.freeze({ enabled: false, perMana: "1", maxFormula: "", target: "unarmedOrInfusion", replaces: "", perManaReplacing: "", dieFaces: 0, manaPerDie: 5, patronElement: false, stacking: false, gainResource: "" });
+export const MANA_BOOST_DEFAULTS = Object.freeze({ enabled: false, perMana: "1", maxFormula: "", target: "unarmedOrInfusion", replaces: "", perManaReplacing: "", dieFaces: 0, manaPerDie: 5, patronElement: false, stacking: false, gainResource: "", costResource: "" });

@@ -11,7 +11,9 @@
  *   chooses an amount of Mana and gets Mana x rate points); "resourceToMana" (spent points give
  *   points x rate Mana back to the user); "manaToLife" (no resource: Mana x rate Life as a heal
  *   button); "healHitDice" (a heal button that rolls points x rate hit dice - Regeneration dice -
- *   of whoever is healed).
+ *   of whoever is healed); "cure" (only the fixed-price cures below); "restoreRegen" (points x rate
+ *   Regeneration charges - Trefferwürfel - back); "healNegativeLife" (a heal button for points x rate
+ *   Negative Life).
  * - resource: the abbreviation (or name) of the custom resource.
  * - rate: a formula (decimals allowed, "L" = the level): the effect per point spent, or for
  *   "manaToResource" the points gained per Mana. Blank = 1. With dice ("1d4", "1d(4+2*min(floor(L/6),4))")
@@ -25,7 +27,7 @@
  * - amount: a formula for the points ("1", "L / 2").
  */
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife"]);
 
 /**
  * @param {object} fields   foundry.data.fields

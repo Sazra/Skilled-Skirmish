@@ -1743,6 +1743,7 @@
                 "resource": "Ressource (Wert)",
                 "skillLevel": "Fertigkeitsstufe",
                 "talentCount": "Anzahl der Talente einer Art",
+                "hasResource": "Besitzt Ressource",
                 "attributeValue": "Attributswert",
                 "attributeMod": "Attributsmodifikator",
                 "inCombat": "Im Kampf",
@@ -1780,10 +1781,11 @@
                 "martialArts": "Nur Kampfkunst (unbewaffnet)",
                 "weapons": "Waffenangriffe (ohne Kampfkunst)",
                 "weaponsAll": "Alle Waffenangriffe (Kampfkunst halbiert)",
-                "martialArtsAndWeapons": "Alle Angriffe mit Waffe oder unbewaffnet"
+                "martialArtsAndWeapons": "Alle Angriffe mit Waffe oder unbewaffnet",
+                "allDamage": "Alle Schadenswürfe (Waffe, unbewaffnet, Zauber)"
             },
-            "Prompt": "Wie viel Mana setzt du ein? Maximal {max}, jedes Mana verursacht {perMana} Zusatzschaden beim nächsten Angriff.",
-            "PromptDice": "Wie viel Mana setzt du ein? Maximal {max}, je {step} Mana kommen {dice}d{faces} Zusatzschaden beim nächsten Angriff dazu.",
+            "Prompt": "Wie viel {unit} setzt du ein? Maximal {max}, jedes {unit} verursacht {perMana} Zusatzschaden beim nächsten Angriff.",
+            "PromptDice": "Wie viel {unit} setzt du ein? Maximal {max}, je {step} {unit} kommen {dice}d{faces} Zusatzschaden beim nächsten Angriff dazu.",
             "DamageType": "Schadenstyp",
             "TypeOfAttack": "Schadenstyp des Angriffs",
             "DieFaces": "Würfelseiten (0 = fester Schaden)",
@@ -1793,9 +1795,11 @@
             "DiceHint": "Mit Würfelseiten über 0 kaufen je \"Mana pro Würfelstufe\" Mana \"Schaden pro Mana\" Würfel (Zerschmettern: 5 Mana = 1d8). \"Element des Patrons\": der Schadenstyp ist das Element des Patrons (bei mehreren eine Auswahl), sonst der Typ des Angriffs. \"Mehrfach: addiert\": besitzt die Kreatur gleichnamige Fähigkeiten mehrfach, multipliziert das die Würfel pro Stufe und addiert das Mana-Maximum.",
             "GainResource": "Zusatzschaden gibt Ressource",
             "GainResourceHint": "Kürzel einer Ressource (z. B. HK): die Kreatur erhält so viele Punkte, wie der Zusatzschaden dieser Verstärkung würfelt. Leer = keine. Ohne diese Ressource passiert nichts.",
+            "CostResource": "Zahlt mit Ressource statt Mana",
+            "CostResourceHint": "Kürzel einer Ressource (z. B. BP): Statt Mana werden Punkte dieser Ressource gezahlt, die Würfelstufen und das Maximum zählen dann diese Punkte. Leer = Mana.",
             "Mana": "Mana",
             "Confirm": "Verstärken",
-            "Applied": "Nächster Angriff: +{amount} Zusatzschaden ({mana} Mana, {type}). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende oder bei einer Pause.",
+            "Applied": "Nächster Angriff: +{amount} Zusatzschaden ({mana} {unit}, {type}). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende oder bei einer Pause.",
             "NoDamage": "{name}: Es ist kein Schaden pro Mana festgelegt."
         },
         "WeaponAttack": {
@@ -1865,6 +1869,28 @@
             "DefinitionHint": "Alle Charaktere mit dieser Ressource können sie während einer langen Rast gegen FP einer Fertigkeit tauschen. Rechts: die Fertigkeit und die FP pro Punkt.",
             "Rate": "FP pro Punkt"
         },
+        "SelfEffect": {
+            "Title": "Selbsteffekt",
+            "Hint": "Der Einsatz legt einen zeitlich begrenzten Effekt auf den Nutzer (Zusatzschaden für seine Angriffe, bei Zahlung mit Leben weniger maximales Leben). Ein zweiter Einsatz beendet ihn. Er endet auch nach Ablauf der Zeit und bei einer Pause.",
+            "Enabled": "Selbsteffekt",
+            "Minutes": "Dauer (Minuten)",
+            "Damage": "Zusatzschaden pro Treffer",
+            "DamageHint": "Formel mit Schadenstyp in eckigen Klammern, z. B. (1 + @bloodlines)d(4 + 2 * min(floor(@lvl / 6), 4))[aether]. @bloodlines = Anzahl der Blutlinien-Talente, @lvl = Level. Leer = kein Zusatzschaden.",
+            "LifeCost": "Lebenspreis (Formel)",
+            "LifeCostHint": "L = Level. So viel aktuelles Leben wird wie Schaden gezahlt (was das Leben nicht deckt, geht vom negativen Leben ab) und das maximale Leben sinkt für die Dauer um diesen Betrag. Würde es auf 0 sinken, funktioniert die Fähigkeit nicht. Leer = kein Lebenspreis.",
+            "AltCosts": "Alternative Zahlung",
+            "AltCostsHint": "Eine pro Zeile als \"Ressource=Menge\", z. B. \"Seelenenergie=1\" oder \"BP=10\". Wird nur angeboten, wenn die Kreatur die Ressource in dieser Menge hat. Dann kostet es kein Leben und senkt das maximale Leben nicht.",
+            "GainResource": "Zusatzschaden gibt Ressource",
+            "GainResourceHint": "Kürzel einer Ressource (z. B. BS): die Kreatur erhält so viele Punkte, wie der Zusatzschaden dieses Effekts würfelt. Ohne diese Ressource passiert nichts.",
+            "PromptPay": "Wie bezahlst du die Fähigkeit?",
+            "PayLife": "Leben zahlen ({cost})",
+            "PayResource": "{cost} {resource} zahlen",
+            "MaxLifeTooLow": "{name}: Das maximale Leben würde auf 0 sinken - die Fähigkeit funktioniert nicht.",
+            "NothingToPay": "{name}: Es ist keine Zahlungsart möglich.",
+            "LifePaid": "Gezahlt: {amount} Leben (das maximale Leben sinkt für die Dauer um denselben Betrag).",
+            "Applied": "{name} wirkt {minutes} Minuten: Zusatzschaden {damage} pro Treffer. Ein weiterer Einsatz beendet den Effekt.",
+            "Ended": "{name} ist beendet."
+        },
         "ResourceUse": {
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
@@ -1876,14 +1902,18 @@
                 "manaToResource": "Mana in Ressource umwandeln",
                 "resourceToMana": "Ressource in Mana umwandeln",
                 "manaToLife": "Mana in Leben umwandeln",
-                "healHitDice": "Trefferwürfel heilen"
+                "healHitDice": "Trefferwürfel heilen",
+                "cure": "Nur Heilungen mit festem Preis",
+                "restoreRegen": "Trefferwürfel wiederherstellen",
+                "healNegativeLife": "Negatives Leben heilen"
             },
-            "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana" },
+            "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
                 "heal": "Heilt {amount} Leben ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden.",
                 "damage": "{amount} Schaden{type} ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden.",
                 "barrier": "{amount} Barriere ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden.",
-                "healHitDice": "{spent} {resource} → heilt {amount} Trefferwürfel des Ziels ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden."
+                "healHitDice": "{spent} {resource} → heilt {amount} Trefferwürfel des Ziels ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden.",
+                "healNegativeLife": "{amount} negatives Leben ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden."
             },
             "Resource": "Kürzel der Ressource",
             "Rate": "Wirkung pro Punkt",
@@ -1912,6 +1942,9 @@
             "ManaToLife": "{mana} Mana geopfert: heilt {amount} Leben. Mit dem Knopf auf die Ziele anwenden.",
             "ResourceToMana": "{spent} {resource} eingesetzt: {amount} Mana erhalten ({resource}: {from} → {to}).",
             "LifeName": "Leben",
+            "PromptCure": "Welche Heilung willst du kaufen? Vorhanden: {value} {resource}.",
+            "RegenRestored": "{spent} {resource} eingesetzt: {amount} Trefferwürfel wiederhergestellt ({resource}: {from} → {to}).",
+            "NegativeLifeHealed": "{name} stellt {amount} negatives Leben wieder her.",
             "GainedFromDamage": "{resource} +{amount} durch den Zusatzschaden ({from} → {to})."
         },
         "AttributePointRule": {

@@ -1,0 +1,42 @@
+import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
+
+/**
+ * The "Selbsteffekt" of a Class/Species/Talent ability of the type "once" (Blutritus): using it
+ * puts a timed Active Effect on the user - extra damage for its attacks and, if paid with Life,
+ * a lower maximum Life - that a second use ends again (helpers/selfEffect.mjs). Shared by the
+ * Class/Species ability entries and the Talent's own ability (prefixed "ability", see
+ * data/abilityOnce.mjs).
+ *
+ * - enabled: the ability is such a self effect (it has no linked spell then).
+ * - minutes: how long it lasts (minutes of world time); it also ends on a rest.
+ * - target: which attacks the extra damage applies to (data/manaBoost.mjs#MANA_BOOST_TARGETS).
+ * - damage: the extra damage formula of every hit, with a "[type]" flavor ("(1 + @bloodlines)d4[aether]");
+ *   blank = no extra damage. @bloodlines = the number of the user's Blutlinien-Talente, @lvl = the level.
+ * - lifeCost: a formula ("L" = the level): this much current Life is paid like damage (what Life cannot
+ *   pay comes off the Negative Life) and the maximum Life is lowered by it while the effect lasts. The
+ *   ability does not work if that would set the maximum Life to 0. Blank = no Life price.
+ * - altCosts: other ways to pay instead of Life, one per line as "Resource=Amount" ("Seelenenergie=1",
+ *   "BP=10"); only offered if the user has the resource and enough of it. Paying that way costs no Life
+ *   and does not lower the maximum Life.
+ * - gainResource: the abbreviation of a resource the user gets as many points of as the extra damage
+ *   the effect rolls (Blutschein); blank = none. Skipped if the user has no such resource.
+ */
+
+/**
+ * @param {object} fields   foundry.data.fields
+ * @return {foundry.data.fields.SchemaField}
+ */
+export function buildSelfEffectField(fields) {
+  return new fields.SchemaField({
+    enabled: new fields.BooleanField({ initial: false }),
+    minutes: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 5 }),
+    target: new fields.StringField({ required: true, blank: false, initial: "martialArtsAndWeapons", choices: Object.keys(MANA_BOOST_TARGETS) }),
+    damage: new fields.StringField({ required: true, blank: true, initial: "" }),
+    lifeCost: new fields.StringField({ required: true, blank: true, initial: "" }),
+    altCosts: new fields.StringField({ required: true, blank: true, initial: "" }),
+    gainResource: new fields.StringField({ required: true, blank: true, initial: "" }),
+  });
+}
+
+/** The blank values of the field (a Class's spelled-out default entries need them). */
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "" });

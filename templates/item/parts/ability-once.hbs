@@ -72,6 +72,10 @@
   <label class="resource-label">{{localize 'SKSK.ManaBoost.GainResource'}}</label>
   <input type="text" name="system.abilities.{{index}}.manaBoost.gainResource" value="{{entry.manaBoost.gainResource}}" />
 </div>
+<div title="{{localize 'SKSK.ManaBoost.CostResourceHint'}}">
+  <label class="resource-label">{{localize 'SKSK.ManaBoost.CostResource'}}</label>
+  <input type="text" name="system.abilities.{{index}}.manaBoost.costResource" value="{{entry.manaBoost.costResource}}" />
+</div>
 <div class="grid grid-2col" title="{{localize 'SKSK.ManaBoost.ReplacesHint'}}">
   <div class="grid-span-1">
     <label class="resource-label">{{localize 'SKSK.ManaBoost.Replaces'}}</label>
@@ -82,6 +86,33 @@
     <input type="text" name="system.abilities.{{index}}.manaBoost.perManaReplacing" value="{{entry.manaBoost.perManaReplacing}}" />
   </div>
 </div>
+{{/if}}
+
+<label class="resource-label" title="{{localize 'SKSK.SelfEffect.Hint'}}">{{localize 'SKSK.SelfEffect.Title'}}</label>
+<div class="grid grid-2col" title="{{localize 'SKSK.SelfEffect.Hint'}}">
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.enabled" {{checked entry.selfEffect.enabled}} /> {{localize 'SKSK.SelfEffect.Enabled'}}</label>
+  </div>
+  {{#if entry.selfEffect.enabled}}
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.SelfEffect.Minutes'}}</label>
+    <input type="text" name="system.abilities.{{index}}.selfEffect.minutes" value="{{entry.selfEffect.minutes}}" data-dtype="Number" />
+  </div>
+  {{/if}}
+</div>
+{{#if entry.selfEffect.enabled}}
+<label class="resource-label">{{localize 'SKSK.ManaBoost.Target.Label'}}</label>
+<select name="system.abilities.{{index}}.selfEffect.target">
+  {{selectOptions manaBoostTargetChoices selected=entry.selfEffect.target localize=true}}
+</select>
+<label class="resource-label" title="{{localize 'SKSK.SelfEffect.DamageHint'}}">{{localize 'SKSK.SelfEffect.Damage'}}</label>
+<input type="text" name="system.abilities.{{index}}.selfEffect.damage" value="{{entry.selfEffect.damage}}" title="{{localize 'SKSK.SelfEffect.DamageHint'}}" />
+<label class="resource-label" title="{{localize 'SKSK.SelfEffect.LifeCostHint'}}">{{localize 'SKSK.SelfEffect.LifeCost'}}</label>
+<input type="text" name="system.abilities.{{index}}.selfEffect.lifeCost" value="{{entry.selfEffect.lifeCost}}" title="{{localize 'SKSK.SelfEffect.LifeCostHint'}}" />
+<label class="resource-label" title="{{localize 'SKSK.SelfEffect.AltCostsHint'}}">{{localize 'SKSK.SelfEffect.AltCosts'}}</label>
+<textarea name="system.abilities.{{index}}.selfEffect.altCosts" rows="2" title="{{localize 'SKSK.SelfEffect.AltCostsHint'}}">{{entry.selfEffect.altCosts}}</textarea>
+<label class="resource-label" title="{{localize 'SKSK.SelfEffect.GainResourceHint'}}">{{localize 'SKSK.SelfEffect.GainResource'}}</label>
+<input type="text" name="system.abilities.{{index}}.selfEffect.gainResource" value="{{entry.selfEffect.gainResource}}" title="{{localize 'SKSK.SelfEffect.GainResourceHint'}}" />
 {{/if}}
 
 <label class="resource-label" title="{{localize 'SKSK.WeaponAttack.Hint'}}">{{localize 'SKSK.WeaponAttack.Title'}}</label>
@@ -164,7 +195,7 @@
   {{/if}}
 </div>
 {{/unless}}
-{{#if (eq entry.resourceUse.kind "heal")}}
+{{#if (or (eq entry.resourceUse.kind "heal") (eq entry.resourceUse.kind "cure"))}}
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>
 <textarea name="system.abilities.{{index}}.resourceUse.cures" rows="3" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{entry.resourceUse.cures}}</textarea>
 {{/if}}

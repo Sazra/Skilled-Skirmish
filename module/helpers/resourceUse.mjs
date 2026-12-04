@@ -106,14 +106,14 @@ export async function rollRate(formula, points, actor) {
  * @param {string[]} [options.elements]   Damage types to choose from (more than one: a select).
  * @return {Promise<{kind: "spend"|"cure", cost: number, label?: string, element: string|null}|null>}   null if closed.
  */
-export async function promptResourceSpend(name, { resource, value, rate, effect, cures = [], elements = [] }) {
+export async function promptResourceSpend(name, { resource, value, rate, effect, cures = [], elements = [], cureOnly = false }) {
   const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
   const safeResource = foundry.utils.escapeHTML(resource);
   const affordable = cures.filter(cure => cure.cost <= value);
   const effectLabel = L(`SKSK.ResourceUse.EffectNoun.${effect}`);
   const effectSelect = affordable.length
     ? `<div class="form-group"><label>${L('SKSK.ResourceUse.Effect')}</label><select name="useEffect">
-        <option value="spend">${effectLabel}</option>
+        ${cureOnly ? '' : `<option value="spend">${effectLabel}</option>`}
         ${affordable.map((cure, index) => `<option value="${index}">${foundry.utils.escapeHTML(cure.label)} (${cure.cost} ${safeResource})</option>`).join('')}
       </select></div>`
     : '';
@@ -121,7 +121,9 @@ export async function promptResourceSpend(name, { resource, value, rate, effect,
     ? `<div class="form-group"><label>${L('SKSK.ManaBoost.DamageType')}</label>
       <select name="useElement">${elements.map(key => `<option value="${key}">${foundry.utils.escapeHTML(game.i18n.localize(CONFIG.SKSK.damageTypes[key]))}</option>`).join('')}</select></div>`
     : '';
-  const content = `<p>${L('SKSK.ResourceUse.PromptSpend', { resource: safeResource, value, rate: typeof rate === 'number' ? Math.round(rate * 100) / 100 : rate, effect: effectLabel })}</p>${effectSelect}
+  const content = cureOnly
+    ? `<p>${L('SKSK.ResourceUse.PromptCure', { resource: safeResource, value })}</p>${effectSelect}`
+    : `<p>${L('SKSK.ResourceUse.PromptSpend', { resource: safeResource, value, rate: typeof rate === 'number' ? Math.round(rate * 100) / 100 : rate, effect: effectLabel })}</p>${effectSelect}
     <div class="form-group"><label>${L('SKSK.ResourceUse.Amount')}</label>
     <input type="number" name="useAmount" value="${value}" min="1" max="${value}" step="1" autofocus /></div>${elementSelect}`;
   return foundry.applications.api.DialogV2.wait({
@@ -133,6 +135,7 @@ export async function promptResourceSpend(name, { resource, value, rate, effect,
         const form = button.form.elements;
         const element = form.useElement?.value ?? elements[0] ?? null;
         const choice = form.useEffect?.value ?? 'spend';
+        if (cureOnly && choice === 'spend') return null;
         if (choice !== 'spend') {
           const cure = affordable[Number(choice)];
           return cure ? { kind: 'cure', cost: cure.cost, label: cure.label, element } : null;

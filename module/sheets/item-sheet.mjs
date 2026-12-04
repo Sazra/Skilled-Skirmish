@@ -522,6 +522,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         weapons: 'SKSK.ManaBoost.Target.weapons',
         weaponsAll: 'SKSK.ManaBoost.Target.weaponsAll',
         martialArtsAndWeapons: 'SKSK.ManaBoost.Target.martialArtsAndWeapons',
+        allDamage: 'SKSK.ManaBoost.Target.allDamage',
       };
       // The weapon attack rules (data/weaponAttack.mjs).
       context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', any: 'SKSK.WeaponAttack.Kind.any' };
@@ -536,6 +537,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         resourceToMana: 'SKSK.ResourceUse.Kind.resourceToMana',
         manaToLife: 'SKSK.ResourceUse.Kind.manaToLife',
         healHitDice: 'SKSK.ResourceUse.Kind.healHitDice',
+        cure: 'SKSK.ResourceUse.Kind.cure',
+        restoreRegen: 'SKSK.ResourceUse.Kind.restoreRegen',
+        healNegativeLife: 'SKSK.ResourceUse.Kind.healNegativeLife',
       };
       context.resourceUseDamageTypeChoices = {
         '': 'SKSK.ResourceUse.PatronElement',

@@ -133,6 +133,10 @@ export const CHECKS = {
       return definition ? Number(actor.getRollData()[resourceRollKey(definition.abbreviation)]) || 0 : 0;
     },
   },
+  hasResource: {
+    group: 'creature', scope: 'actor', param: 'resource', bool: true,
+    value: (actor, param) => ((actor.system.customResources ?? []).some(entry => entry.definitionId === param) ? 1 : 0),
+  },
   skillLevel: { group: 'creature', scope: 'actor', param: 'skill', value: (actor, param) => getActorSkillLevel(actor, param) },
   talentCount: {
     group: 'creature', scope: 'actor', param: 'talentType',

@@ -4,6 +4,7 @@ import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { getActorPatron } from './religion.mjs';
+import { findResource } from './resourceUse.mjs';
 
 /**
  * Mana-Verstärkung (data/manaBoost.mjs): an ability of the type "once" whose use spends a chosen
@@ -98,7 +99,9 @@ export function patronElements(actor) {
  * @return {number}
  */
 export function computeBoostMax(actor, boost, ownManaCost = 0, stack = 1) {
-  const available = Math.max(0, Math.floor(actor.system.mana?.value ?? 0) - ownManaCost);
+  const available = boost.costResource
+    ? Math.max(0, Math.floor(findResource(actor, boost.costResource)?.value ?? 0))
+    : Math.max(0, Math.floor(actor.system.mana?.value ?? 0) - ownManaCost);
   const formulaMax = String(boost.maxFormula ?? '').trim() ? evaluateChargeFormula(boost.maxFormula, actor) * stack : Infinity;
   const max = Math.max(0, Math.min(available, formulaMax));
   const step = boost.dieFaces > 0 ? Math.max(1, boost.manaPerDie) : 1;
@@ -116,18 +119,18 @@ export function computeBoostMax(actor, boost, ownManaCost = 0, stack = 1) {
  * @param {string[]} [options.elements]   The damage types to choose from (more than one: a select).
  * @return {Promise<{mana: number, element: string|null}|null>}   null if the prompt was closed.
  */
-export async function promptBoostMana(name, { max, perMana = 0, dice = null, elements = [] }) {
+export async function promptBoostMana(name, { max, perMana = 0, dice = null, elements = [], unit = '' }) {
   const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
   const step = dice ? dice.step : 1;
   const text = dice
-    ? L('SKSK.ManaBoost.PromptDice', { max, step, dice: dice.dice, faces: dice.faces })
-    : L('SKSK.ManaBoost.Prompt', { max, perMana });
+    ? L('SKSK.ManaBoost.PromptDice', { max, step, dice: dice.dice, faces: dice.faces, unit: unit || L('SKSK.ManaBoost.Mana') })
+    : L('SKSK.ManaBoost.Prompt', { max, perMana, unit: unit || L('SKSK.ManaBoost.Mana') });
   const elementSelect = elements.length > 1
     ? `<div class="form-group"><label>${L('SKSK.ManaBoost.DamageType')}</label>
       <select name="boostElement">${elements.map(key => `<option value="${key}">${foundry.utils.escapeHTML(game.i18n.localize(CONFIG.SKSK.damageTypes[key]))}</option>`).join('')}</select></div>`
     : '';
   const content = `<p>${text}</p>
-    <div class="form-group"><label>${L('SKSK.ManaBoost.Mana')}</label>
+    <div class="form-group"><label>${unit || L('SKSK.ManaBoost.Mana')}</label>
     <input type="number" name="boostMana" value="${dice ? max : Math.max(1, max)}" min="0" max="${max}" step="${step}" autofocus /></div>${elementSelect}`;
   return foundry.applications.api.DialogV2.wait({
     window: { title: foundry.utils.escapeHTML(name) },
@@ -207,7 +210,7 @@ async function removeExpiredBoostEffects() {
   const actors = new Set(game.actors.contents);
   for (const token of canvas.scene?.tokens ?? []) if (token.actor) actors.add(token.actor);
   for (const actor of actors) {
-    const ids = actor.effects.filter(effect => effect.getFlag('sksk', FLAG) && isBoostExpired(effect)).map(effect => effect.id);
+    const ids = actor.effects.filter(effect => (effect.getFlag('sksk', FLAG) || effect.getFlag('sksk', 'selfEffect')) && isBoostExpired(effect)).map(effect => effect.id);
     if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
   }
 }

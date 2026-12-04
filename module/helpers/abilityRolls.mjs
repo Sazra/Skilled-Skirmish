@@ -1,6 +1,7 @@
 import { isAbilityChosen } from './abilityChoice.mjs';
 import { postActionChatCard, rollWeaponItem } from './actions.mjs';
-import { isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
+import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
+import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect } from './selfEffect.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import {
   readAbility, updateAbility, getChargeState, changeCharges, startChargeClocks, recoverChargesOnTurnStart,
@@ -231,6 +232,9 @@ export async function useOnceAbility(actor, item, index = null) {
   // A Mana-Verstärkung: choose how much Mana to spend, the next attack deals extra damage.
   if (ability.manaBoost?.enabled && !ability.effectSpellUuid) return useManaBoostAbility(actor, item, ability);
 
+  // A self effect (Blutritus): a timed effect with extra damage, paid with Life or a resource.
+  if (ability.selfEffect?.enabled && !ability.effectSpellUuid) return useSelfEffectAbility(actor, item, ability);
+
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
 
@@ -353,7 +357,7 @@ async function useResourceAbility(actor, item, ability) {
   if (!noResource && !found) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoResource', { name, resource: use.resource }));
   const diceRate = rateHasDice(use.rate);
   const rate = diceRate ? 1 : evaluateRate(use.rate, actor);
-  if (!diceRate && rate <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoRate', { name }));
+  if (!diceRate && rate <= 0 && use.kind !== 'cure') return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoRate', { name }));
   const rateLabel = diceRate ? String(use.rate).trim() : rate;
 
   let spent = 0;
@@ -379,10 +383,13 @@ async function useResourceAbility(actor, item, ability) {
       elements = use.damageType ? [use.damageType] : patronElements(actor);
       if (!elements.length) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoElement', { name }));
     }
-    const effect = use.kind === 'healHitDice' ? 'heal' : (use.kind === 'resourceToMana' ? 'mana' : use.kind);
+    const effect = { healHitDice: 'heal', resourceToMana: 'mana', cure: 'heal', restoreRegen: 'regen', healNegativeLife: 'negativeLife' }[use.kind] ?? use.kind;
+    const cures = use.kind === 'heal' || use.kind === 'cure' ? parseCures(use.cures) : [];
+    if (use.kind === 'cure' && !cures.some(cure => cure.cost <= found.value)) {
+      return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoPoints', { name, resource: found.name }));
+    }
     choice = await promptResourceSpend(name, {
-      resource: found.name, value: found.value, rate: rateLabel, effect,
-      cures: effect === 'heal' ? parseCures(use.cures) : [], elements,
+      resource: found.name, value: found.value, rate: rateLabel, effect, cures, elements, cureOnly: use.kind === 'cure',
     });
     spent = choice?.cost ?? 0;
     if (spent <= 0) return;
@@ -413,6 +420,11 @@ async function useResourceAbility(actor, item, ability) {
       + renderApplyDamageButton(actor, [{ damageType: 'life', amount: gained }]);
   } else if (choice.kind === 'cure') {
     resultHTML = line(game.i18n.format('SKSK.ResourceUse.Cured', { ...values, label: foundry.utils.escapeHTML(choice.label), cost: spent }));
+  } else if (use.kind === 'restoreRegen') {
+    const regen = actor.system.regenerationCharges;
+    const restored = Math.max(0, Math.min(regen.max, regen.value + Math.floor(spent * rate)) - regen.value);
+    if (restored > 0) await actor.update({ 'system.regenerationCharges.value': regen.value + restored });
+    resultHTML = line(game.i18n.format('SKSK.ResourceUse.RegenRestored', { ...values, spent, amount: restored }));
   } else {
     // The effect: points x rate, or - with dice - the dice of every point rolled.
     let amount;
@@ -430,7 +442,7 @@ async function useResourceAbility(actor, item, ability) {
       if (restored > 0) await actor.update({ 'system.mana.value': mana.value + restored });
       resultHTML = rollHTML + line(game.i18n.format('SKSK.ResourceUse.ResourceToMana', { ...values, spent, amount: restored }));
     } else {
-      const entryType = use.kind === 'heal' ? 'life' : (use.kind === 'barrier' ? 'barrier' : (use.kind === 'healHitDice' ? 'hitDice' : damageType));
+      const entryType = use.kind === 'heal' ? 'life' : (use.kind === 'barrier' ? 'barrier' : (use.kind === 'healHitDice' ? 'hitDice' : (use.kind === 'healNegativeLife' ? 'negativeLife' : damageType)));
       const typeLabel = use.kind === 'damage' ? ` (${game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType)})` : '';
       resultHTML = rollHTML + line(game.i18n.format(`SKSK.ResourceUse.Result.${use.kind}`, { ...values, amount, spent, type: typeLabel }))
         + renderApplyDamageButton(actor, [{ damageType: entryType, amount }]);
@@ -441,6 +453,77 @@ async function useResourceAbility(actor, item, ability) {
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + descriptionHTML);
+}
+
+/**
+ * Use an ability that is a self effect (data/selfEffect.mjs, Blutritus): a second use ends the running
+ * effect; otherwise the user pays Life (paid like damage, the maximum Life drops by it for the
+ * duration - refused if that would set it to 0) or, if the ability allows it and the user has enough,
+ * a resource instead, and the timed effect with its extra damage is placed on the user.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useSelfEffectAbility(actor, item, ability) {
+  const effect = ability.selfEffect;
+  const name = ability.name;
+  const line = text => `<div class="sksk-roll-line">${text}</div>`;
+  const running = findSelfEffect(actor, item, name);
+  if (running) {
+    await running.delete();
+    return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, line(game.i18n.format('SKSK.SelfEffect.Ended', { name })));
+  }
+
+  const lifeCost = String(effect.lifeCost ?? '').trim() ? Math.max(0, Math.floor(evaluateChargeFormula(effect.lifeCost, actor))) : 0;
+  const alternatives = affordableAltCosts(actor, effect.altCosts);
+  const hasPrice = lifeCost > 0 || !!String(effect.altCosts ?? '').trim();
+  const options = [];
+  // The maximum Life may not drop to 0 or below.
+  const lifeAllowed = lifeCost > 0 && actor.system.life.max - lifeCost > 0;
+  if (lifeAllowed) options.push({ key: 'life', label: game.i18n.format('SKSK.SelfEffect.PayLife', { cost: lifeCost }) });
+  alternatives.forEach((alt, index) => options.push({ key: `alt:${index}`, label: game.i18n.format('SKSK.SelfEffect.PayResource', { cost: alt.cost, resource: alt.name }) }));
+  if (hasPrice && !options.length) {
+    return ui.notifications.warn(game.i18n.format(lifeCost > 0 && !lifeAllowed ? 'SKSK.SelfEffect.MaxLifeTooLow' : 'SKSK.SelfEffect.NothingToPay', { name }));
+  }
+  let paidWith = options[0]?.key ?? null;
+  if (options.length > 1) {
+    paidWith = await promptSelfEffectPayment(name, options);
+    if (!paidWith) return;
+  }
+
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
+  if (paidLines === null) return;
+  if (charges.has) {
+    await changeCharges(actor, ability, -1);
+    if (charges.used === 0) await startChargeClocks(ability);
+  }
+  if (combatActive && ability.cooldownRounds > 0) {
+    await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  }
+
+  const resultLines = [];
+  let lifeReduction = 0;
+  if (paidWith === 'life') {
+    // Paid like damage: what Life cannot pay comes off the Negative Life.
+    await applyLifeChange(actor, -lifeCost);
+    lifeReduction = lifeCost;
+    resultLines.push(line(game.i18n.format('SKSK.SelfEffect.LifePaid', { amount: lifeCost })));
+  } else if (paidWith?.startsWith('alt:')) {
+    const alt = alternatives[Number(paidWith.slice(4))];
+    const change = await changeResource(actor, alt.label, -alt.cost);
+    resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
+  }
+  const damage = await placeSelfEffect(actor, item, name, effect, lifeReduction);
+  resultLines.push(line(game.i18n.format('SKSK.SelfEffect.Applied', { name, minutes: effect.minutes, damage: damage || '-' })));
+  const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultLines.join('') + descriptionHTML);
 }
 
 /**
@@ -465,8 +548,10 @@ async function useManaBoostAbility(actor, item, ability) {
   const diceMode = boost.dieFaces > 0;
   const step = Math.max(1, boost.manaPerDie);
   const elements = boost.patronElement ? patronElements(actor) : [];
+  const costResource = boost.costResource ? findResource(actor, boost.costResource) : null;
+  const unit = boost.costResource ? (costResource?.name ?? boost.costResource) : '';
   const choice = await promptBoostMana(name, {
-    max, perMana, elements,
+    max, perMana, elements, unit,
     dice: diceMode ? { faces: boost.dieFaces, dice: perMana * stack, step } : null,
   });
   const mana = choice?.mana ?? 0;
@@ -475,7 +560,9 @@ async function useManaBoostAbility(actor, item, ability) {
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
   const charges = getChargeState(actor, ability);
-  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + mana, ability.resourceCost);
+  const paidLines = boost.costResource
+    ? await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, { resource: boost.costResource, amount: String(mana) })
+    : await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + mana, ability.resourceCost);
   if (paidLines === null) return;
   if (charges.has) {
     await changeCharges(actor, ability, -1);
@@ -491,10 +578,10 @@ async function useManaBoostAbility(actor, item, ability) {
   const amount = diceMode ? `${diceCount}d${boost.dieFaces}${choice.element ? `[${choice.element}]` : ''}` : mana * perMana;
   const amountLabel = diceMode ? `${diceCount}d${boost.dieFaces}` : String(amount);
   await placeBoostEffect(actor, item, name, boost, amount, mana, amountLabel);
-  const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + mana }, combatActive && offTurn), ...paidLines];
+  const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + (boost.costResource ? 0 : mana) }, combatActive && offTurn), ...paidLines];
   const typeKey = choice.element ?? null;
   const typeLabel = typeKey ? game.i18n.localize(CONFIG.SKSK.damageTypes[typeKey]) : game.i18n.localize('SKSK.ManaBoost.TypeOfAttack');
-  const boostLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaBoost.Applied', { amount: amountLabel, mana, type: typeLabel })}</div>`;
+  const boostLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaBoost.Applied', { amount: amountLabel, mana, type: typeLabel, unit: unit || game.i18n.localize('SKSK.ManaBoost.Mana') })}</div>`;
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';

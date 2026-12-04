@@ -1743,6 +1743,7 @@
         "resource": "Resource (value)",
         "skillLevel": "Skill level",
         "talentCount": "Number of talents of a type",
+        "hasResource": "Owns resource",
         "attributeValue": "Attribute value",
         "attributeMod": "Attribute modifier",
         "inCombat": "In combat",
@@ -1780,10 +1781,11 @@
             "martialArts": "Martial Arts only (unarmed)",
             "weapons": "Weapon attacks (Martial Arts excluded)",
             "weaponsAll": "All weapon attacks (Martial Arts halved)",
-            "martialArtsAndWeapons": "All attacks with a weapon or unarmed"
+            "martialArtsAndWeapons": "All attacks with a weapon or unarmed",
+            "allDamage": "Every damage roll (weapon, unarmed, spell)"
         },
-        "Prompt": "How much Mana do you spend? At most {max}, every Mana adds {perMana} extra damage to the next attack.",
-        "PromptDice": "How much Mana do you spend? At most {max}; every {step} Mana adds {dice}d{faces} extra damage to the next attack.",
+        "Prompt": "How much {unit} do you spend? At most {max}, every {unit} adds {perMana} extra damage to the next attack.",
+        "PromptDice": "How much {unit} do you spend? At most {max}, every {step} {unit} add {dice}d{faces} extra damage to the next attack.",
         "DamageType": "Damage type",
         "TypeOfAttack": "damage type of the attack",
         "DieFaces": "Die faces (0 = flat damage)",
@@ -1793,9 +1795,11 @@
         "DiceHint": "With die faces above 0, every \"Mana per die step\" Mana buys \"Damage per Mana\" dice (Zerschmettern: 5 Mana = 1d8). \"Element of the Patron\": the damage type is the Patron's element (a choice if there are several), else the damage type of the attack. \"Multiple copies add up\": owning abilities of the same name more than once multiplies the dice per step and adds up the maximum Mana.",
         "GainResource": "Extra damage gives resource",
         "GainResourceHint": "Abbreviation of a resource (e.g. HK): the creature gets as many points as the extra damage of this boost rolls. Blank = none. Nothing happens without that resource.",
+        "CostResource": "Pays with a resource instead of Mana",
+        "CostResourceHint": "Abbreviation of a resource (e.g. BP): points of it are paid instead of Mana, and the dice steps and the maximum count those points. Blank = Mana.",
         "Mana": "Mana",
         "Confirm": "Boost",
-        "Applied": "Next attack: +{amount} extra damage ({mana} Mana, {type}). The effect ends when used, after 1 minute, at the end of a combat or on a rest.",
+        "Applied": "Next attack: +{amount} extra damage ({mana} {unit}, {type}). The effect ends on use, after 1 minute, at the end of the combat or on a rest.",
         "NoDamage": "{name}: No damage per Mana is set."
     },
     "WeaponAttack": {
@@ -1865,6 +1869,28 @@
         "DefinitionHint": "Every character with this resource can exchange it for FP of a skill during a long rest. Right: the skill and the FP per point.",
         "Rate": "FP per point"
     },
+    "SelfEffect": {
+        "Title": "Self effect",
+        "Hint": "Using it puts a timed effect on the user (extra damage for the attacks, a lower maximum Life if paid with Life). A second use ends it. It also ends when its time is up and on a rest.",
+        "Enabled": "Self effect",
+        "Minutes": "Duration (minutes)",
+        "Damage": "Extra damage per hit",
+        "DamageHint": "A formula with the damage type in square brackets, e.g. (1 + @bloodlines)d(4 + 2 * min(floor(@lvl / 6), 4))[aether]. @bloodlines = number of Blutlinien talents, @lvl = level. Blank = no extra damage.",
+        "LifeCost": "Life price (formula)",
+        "LifeCostHint": "L = level. This much current Life is paid like damage (what Life cannot cover comes off the Negative Life) and the maximum Life drops by it for the duration. If it would drop to 0 the ability does not work. Blank = no Life price.",
+        "AltCosts": "Alternative payment",
+        "AltCostsHint": "One per line as \"Resource=Amount\", e.g. \"Seelenenergie=1\" or \"BP=10\". Only offered if the creature has that much of the resource. It then costs no Life and does not lower the maximum Life.",
+        "GainResource": "Extra damage gives resource",
+        "GainResourceHint": "Abbreviation of a resource (e.g. BS): the creature gets as many points as the extra damage of this effect rolls. Without that resource nothing happens.",
+        "PromptPay": "How do you pay for the ability?",
+        "PayLife": "Pay Life ({cost})",
+        "PayResource": "Pay {cost} {resource}",
+        "MaxLifeTooLow": "{name}: The maximum Life would drop to 0 - the ability does not work.",
+        "NothingToPay": "{name}: No way to pay is possible.",
+        "LifePaid": "Paid: {amount} Life (the maximum Life drops by the same amount for the duration).",
+        "Applied": "{name} lasts {minutes} minutes: extra damage {damage} per hit. Using it again ends the effect.",
+        "Ended": "{name} has ended."
+    },
     "ResourceUse": {
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
@@ -1876,14 +1902,18 @@
             "manaToResource": "Turn Mana into the resource",
             "resourceToMana": "Turn the resource into Mana",
             "manaToLife": "Turn Mana into Life",
-            "healHitDice": "Heal hit dice"
+            "healHitDice": "Heal hit dice",
+            "cure": "Only cures with a fixed price",
+            "restoreRegen": "Restore hit dice",
+            "healNegativeLife": "Heal Negative Life"
         },
-        "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana" },
+        "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {
             "heal": "Heals {amount} Life ({resource}: {from} → {to}). Use the button to apply it to the targets.",
             "damage": "{amount} damage{type} ({resource}: {from} → {to}). Use the button to apply it to the targets.",
             "barrier": "{amount} Barrier ({resource}: {from} → {to}). Use the button to apply it to the targets.",
-            "healHitDice": "{spent} {resource} → heals {amount} hit dice of the target ({resource}: {from} → {to}). Use the button to apply it to the targets."
+            "healHitDice": "{spent} {resource} → heals {amount} hit dice of the target ({resource}: {from} → {to}). Use the button to apply it to the targets.",
+            "healNegativeLife": "{amount} Negative Life ({resource}: {from} → {to}). Use the button to apply it to the targets."
         },
         "Resource": "Abbreviation of the resource",
         "Rate": "Effect per point",
@@ -1912,6 +1942,9 @@
         "ManaToLife": "{mana} Mana sacrificed: heals {amount} Life. Use the button to apply it to the targets.",
         "ResourceToMana": "{spent} {resource} used: {amount} Mana gained ({resource}: {from} → {to}).",
         "LifeName": "Life",
+        "PromptCure": "Which cure do you want to buy? You have {value} {resource}.",
+        "RegenRestored": "{spent} {resource} used: {amount} hit dice restored ({resource}: {from} → {to}).",
+        "NegativeLifeHealed": "{name} regains {amount} Negative Life.",
         "GainedFromDamage": "{resource} +{amount} from the extra damage ({from} → {to})."
     },
     "AttributePointRule": {

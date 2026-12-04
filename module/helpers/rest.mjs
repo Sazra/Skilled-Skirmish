@@ -8,6 +8,7 @@ import { countActiveSummons } from './summoning.mjs';
 import { isCalendariaDailySettlementEnabled, isCalendariaActive } from './calendarIntegration.mjs';
 import { recoverChargesOnRest } from './abilityCharges.mjs';
 import { removeBoostEffects } from './manaBoost.mjs';
+import { removeSelfEffects } from './selfEffect.mjs';
 import { applyElapsedRegen } from './passiveRegen.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import { offerResourceExchange } from './resourceExchange.mjs';
@@ -293,6 +294,7 @@ export async function applyRest(actor, options) {
   const isBreak = !!options.isBreak;
   // A Mana-Verstärkung nobody used does not survive a rest.
   await removeBoostEffects(actor);
+  await removeSelfEffects(actor);
   const regenForHealing = Math.max(0, Number(options.regenForHealing) || 0);
   const regenForExhaustion = Math.max(0, Number(options.regenForExhaustion) || 0);
 

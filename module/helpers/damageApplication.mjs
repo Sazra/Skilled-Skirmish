@@ -382,9 +382,17 @@ export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = 
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
   // A "hitDice" entry (a heal of hit dice, e.g. Seelenenergie): the defender's own Regeneration dice are rolled.
   const hitDiceLines = [];
-  if (entries.some(entry => entry.damageType === 'hitDice')) {
+  if (entries.some(entry => entry.damageType === 'hitDice' || entry.damageType === 'negativeLife')) {
     const resolved = [];
     for (const entry of entries) {
+      if (entry.damageType === 'negativeLife') {
+        // A heal of Negative Life: it refills the buffer up to its maximum.
+        const buffer = defender.system.negativeLife;
+        const healed = Math.max(0, Math.min(buffer.max, buffer.value + entry.amount) - buffer.value);
+        if (healed > 0) await defender.update({ 'system.negativeLife.value': buffer.value + healed });
+        hitDiceLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.NegativeLifeHealed', { name: defender.name, amount: healed })}</div>`);
+        continue;
+      }
       if (entry.damageType !== 'hitDice') {
         resolved.push(entry);
         continue;

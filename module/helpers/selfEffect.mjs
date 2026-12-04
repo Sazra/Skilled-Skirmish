@@ -1,0 +1,112 @@
+import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
+import { findResource, parseCures } from './resourceUse.mjs';
+
+/**
+ * Selbsteffekt (data/selfEffect.mjs): an ability of the type "once" whose use puts a timed Active
+ * Effect on its user - extra damage for the attacks and, if paid with Life, a lower maximum Life -
+ * and ends it again when used a second time (Blutritus). The effect is removed when its time is up
+ * (helpers/manaBoost.mjs#removeExpiredBoostEffects) and on a rest (helpers/rest.mjs).
+ */
+
+export const SELF_EFFECT_FLAG = 'selfEffect';
+
+/**
+ * The ability's running effect on the actor.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {string} name
+ * @return {ActiveEffect|undefined}
+ */
+export function findSelfEffect(actor, item, name) {
+  const origin = `${item.uuid}#${name}`;
+  return actor.effects.find(effect => effect.getFlag('sksk', SELF_EFFECT_FLAG)?.origin === origin);
+}
+
+/**
+ * The other ways to pay an ability that the actor can afford now.
+ * @param {Actor} actor
+ * @param {string} text   The "Resource=Amount" lines.
+ * @return {Array<{label: string, cost: number, name: string}>}
+ */
+export function affordableAltCosts(actor, text) {
+  return parseCures(text)
+    .map(entry => ({ ...entry, found: findResource(actor, entry.label) }))
+    .filter(entry => entry.found && entry.found.value >= entry.cost)
+    .map(entry => ({ label: entry.label, cost: entry.cost, name: entry.found.name }));
+}
+
+/**
+ * Ask how to pay (a button per way).
+ * @param {string} name   The ability's name.
+ * @param {Array<{key: string, label: string}>} options
+ * @return {Promise<string|null>}   The chosen key, null if closed.
+ */
+export async function promptSelfEffectPayment(name, options) {
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.localize('SKSK.SelfEffect.PromptPay')}</p>`,
+    buttons: options.map((option, index) => ({
+      action: option.key, label: foundry.utils.escapeHTML(option.label), default: index === 0,
+      callback: () => option.key,
+    })),
+    rejectClose: false,
+  });
+}
+
+/**
+ * Put the effect on the actor (replacing a leftover one of the same ability).
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {string} name   The ability's name.
+ * @param {object} selfEffect   data/selfEffect.mjs
+ * @param {number} lifeReduction   The maximum Life lost while it lasts (0 = none).
+ * @return {Promise<string>}   The damage as it is written in the effect's name ("" = none).
+ */
+export async function placeSelfEffect(actor, item, name, selfEffect, lifeReduction) {
+  const old = actor.effects.filter(effect => effect.getFlag('sksk', SELF_EFFECT_FLAG)?.origin === `${item.uuid}#${name}`);
+  if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
+
+  const formula = String(selfEffect.damage ?? '').trim();
+  const changes = formula
+    ? (MANA_BOOST_TARGETS[selfEffect.target] ?? MANA_BOOST_TARGETS.martialArtsAndWeapons)
+      .map(key => ({ key, mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE, value: formula }))
+    : [];
+  if (lifeReduction > 0) changes.push({ key: 'system.life.bonus', mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: String(-lifeReduction) });
+
+  let label = '';
+  if (formula) {
+    try {
+      label = new Roll(formula, actor.getRollData()).formula;
+    } catch (error) {
+      label = formula;
+    }
+  }
+  await actor.createEmbeddedDocuments('ActiveEffect', [{
+    name: label ? `${name}: +${label}` : name,
+    img: item.img || 'icons/svg/aura.svg',
+    origin: item.uuid,
+    disabled: false,
+    transfer: false,
+    changes,
+    duration: { value: selfEffect.minutes, units: 'minutes' },
+    flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction } } },
+  }]);
+
+  // The lower maximum may be below what is left: Foundry never clamps that on its own.
+  const clamp = {};
+  if (actor.system.life.value > actor.system.life.max) clamp['system.life.value'] = actor.system.life.max;
+  if (actor.system.negativeLife.value > actor.system.negativeLife.max) clamp['system.negativeLife.value'] = actor.system.negativeLife.max;
+  if (Object.keys(clamp).length) await actor.update(clamp);
+  return label;
+}
+
+/**
+ * Remove every self effect the actor carries (a rest) - the maximum Life comes back with them.
+ * @param {Actor|null} actor
+ * @return {Promise<void>}
+ */
+export async function removeSelfEffects(actor) {
+  if (!actor) return;
+  const ids = actor.effects.filter(effect => effect.getFlag('sksk', SELF_EFFECT_FLAG)).map(effect => effect.id);
+  if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
+}

@@ -3,6 +3,7 @@ import { REACTION_DEFAULTS } from '../data/abilityOnce.mjs';
 import { MANA_BOOST_DEFAULTS } from '../data/manaBoost.mjs';
 import { RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from '../data/resourceUse.mjs';
 import { WEAPON_ATTACK_DEFAULTS } from '../data/weaponAttack.mjs';
+import { SELF_EFFECT_DEFAULTS } from '../data/selfEffect.mjs';
 
 /**
  * Charges of a Class/Species/Talent ability of the type "once" ("Aktiv,
@@ -64,6 +65,7 @@ export function evaluateChargeFormula(formula, actor) {
  * @property {object} resourceUse   The use of a custom resource (data/resourceUse.mjs).
  * @property {object} resourceCost   A custom resource as a price of the ability (data/resourceUse.mjs).
  * @property {object} weaponAttack   The weapon attack rules (data/weaponAttack.mjs).
+ * @property {object} selfEffect   The timed effect on the user (data/selfEffect.mjs).
  * @property {object[]} conditions   Checks that must hold (data/conditions.mjs, helpers/conditions.mjs).
  */
 
@@ -88,6 +90,7 @@ export function readAbility(item, index = null) {
       resourceUse: foundry.utils.deepClone(s.abilityResourceUse ?? RESOURCE_USE_DEFAULTS),
       resourceCost: foundry.utils.deepClone(s.abilityResourceCost ?? RESOURCE_COST_DEFAULTS),
       weaponAttack: foundry.utils.deepClone(s.abilityWeaponAttack ?? WEAPON_ATTACK_DEFAULTS),
+      selfEffect: foundry.utils.deepClone(s.abilitySelfEffect ?? SELF_EFFECT_DEFAULTS),
     };
   }
   const entry = item.system.abilities?.[index];
@@ -104,6 +107,7 @@ export function readAbility(item, index = null) {
     resourceUse: foundry.utils.deepClone(entry.resourceUse ?? RESOURCE_USE_DEFAULTS),
     resourceCost: foundry.utils.deepClone(entry.resourceCost ?? RESOURCE_COST_DEFAULTS),
     weaponAttack: foundry.utils.deepClone(entry.weaponAttack ?? WEAPON_ATTACK_DEFAULTS),
+    selfEffect: foundry.utils.deepClone(entry.selfEffect ?? SELF_EFFECT_DEFAULTS),
   };
 }
 
