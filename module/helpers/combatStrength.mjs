@@ -1,0 +1,141 @@
+import { resolveRating, computeRatingPoints, DEFAULT_COMBAT_RATES } from './combatRatings.mjs';
+import { getActorSkillLevel } from './skills.mjs';
+
+/**
+ * Kampfstärke (combat strength) of an actor - a points score for simulation:
+ * every attribute (by its modifier) and every leveled skill (by its level)
+ * is worth "rate of its grade" points per attribute point/skill level, plus
+ * a flat penalty per Nachteil stack. The grade of each attribute/skill comes
+ * from the combatRatings of the actor's Class items, its Species and its
+ * Talents (see data/combatRatings.mjs); how those marks combine, and the
+ * pure points maths, are in helpers/combatRatings.mjs. Nothing here changes
+ * any game rule - it only reads.
+ */
+
+/** The default exclusions: skills of these categories / these attributes do not count. */
+export const DEFAULT_COMBAT_EXCLUSIONS = {
+  skillCategories: ['production', 'misc'],
+  attributes: ['app'],
+};
+
+/**
+ * The world's points per grade (GM setting, see apps/combat-strength-config.mjs).
+ * @return {typeof DEFAULT_COMBAT_RATES}
+ */
+export function getCombatStrengthRates() {
+  return { ...DEFAULT_COMBAT_RATES, ...(game.settings.get('sksk', 'combatStrengthRates') ?? {}) };
+}
+
+/**
+ * Which skill categories/attributes are left out of the strength (GM setting).
+ * @return {{skillCategories: string[], attributes: string[]}}
+ */
+export function getCombatStrengthExclusions() {
+  const saved = game.settings.get('sksk', 'combatStrengthExclusions') ?? {};
+  return {
+    skillCategories: saved.skillCategories ?? DEFAULT_COMBAT_EXCLUSIONS.skillCategories,
+    attributes: saved.attributes ?? DEFAULT_COMBAT_EXCLUSIONS.attributes,
+  };
+}
+
+/**
+ * A points value for display: whole numbers as they are, otherwise one decimal.
+ * @param {number} points
+ * @return {string}
+ */
+export function formatCombatPoints(points) {
+  return Number.isInteger(points) ? String(points) : points.toFixed(1);
+}
+
+/**
+ * computeCombatStrength's result prepared for the GM tab's template.
+ * @param {Actor} actor
+ * @return {{total: string, rows: Array<{label: string, value: number, tierLabel: string, stacks: number,
+ *   reduced: number, points: string, negative: boolean, sources: string}>}}
+ */
+export function getCombatStrengthDisplay(actor) {
+  const strength = computeCombatStrength(actor);
+  return {
+    total: formatCombatPoints(strength.total),
+    rows: strength.entries.map(entry => ({
+      label: entry.label,
+      value: entry.value,
+      tierLabel: `SKSK.CombatStrength.Tier.${entry.tier}`,
+      stacks: entry.stacks,
+      reduced: entry.reduced,
+      points: formatCombatPoints(entry.points),
+      negative: entry.points < 0,
+      sources: entry.marks
+        .map(mark => `${mark.source}: ${game.i18n.localize(`SKSK.CombatStrength.Tier.${mark.tier}`)}`)
+        .join(', '),
+    })),
+  };
+}
+
+const CLASS_ORDER = ['first', 'second', 'third', 'advanced'];
+
+/**
+ * Every rating mark the actor's items give, per target ("attr:dex"/"skill:sword").
+ * Class items come first (first class to advanced), then the Species, then
+ * the Talents - the order is only for display, it never changes the result.
+ * @param {Actor} actor
+ * @return {Map<string, Array<{tier: string, source: string, sourceType: string}>>}
+ */
+export function collectCombatRatingMarks(actor) {
+  const items = [...actor.items];
+  const classes = items.filter(item => item.type === 'class')
+    .sort((a, b) => CLASS_ORDER.indexOf(a.system.classType) - CLASS_ORDER.indexOf(b.system.classType));
+  const ordered = [...classes, ...items.filter(item => item.type === 'species'), ...items.filter(item => item.type === 'talent')];
+
+  const marks = new Map();
+  for (const item of ordered) {
+    for (const rating of item.system.combatRatings ?? []) {
+      if (!marks.has(rating.target)) marks.set(rating.target, []);
+      marks.get(rating.target).push({ tier: rating.tier, source: item.name, sourceType: item.type });
+    }
+  }
+  return marks;
+}
+
+/**
+ * The actor's combat strength with its full breakdown.
+ * @param {Actor} actor
+ * @return {{total: number, rates: object, entries: Array<{target: string, label: string, kind: "attribute"|"skill",
+ *   value: number, tier: string, stacks: number, reduced: number, points: number,
+ *   marks: Array<{tier: string, source: string, sourceType: string}>}>}}
+ *   entries: every counted attribute/skill that has a value or a rating, best first.
+ */
+export function computeCombatStrength(actor) {
+  const rates = getCombatStrengthRates();
+  const exclusions = getCombatStrengthExclusions();
+  const allMarks = collectCombatRatingMarks(actor);
+  const entries = [];
+
+  const addEntry = (target, label, kind, value) => {
+    const marks = allMarks.get(target) ?? [];
+    const rating = resolveRating(marks.map(mark => mark.tier));
+    if (!value && !marks.length) return;
+    entries.push({
+      target, label, kind, value, ...rating, marks,
+      points: computeRatingPoints(rating, value, rates),
+    });
+  };
+
+  for (const key of Object.keys(CONFIG.SKSK.attributes)) {
+    if (exclusions.attributes.includes(key)) continue;
+    addEntry(`attr:${key}`, game.i18n.localize(CONFIG.SKSK.attributes[key]), 'attribute', actor.system.attributes?.[key]?.mod ?? 0);
+  }
+
+  const seen = new Set();
+  for (const [category, skills] of Object.entries(CONFIG.SKSK.skills)) {
+    if (exclusions.skillCategories.includes(category)) continue;
+    for (const [key, def] of Object.entries(skills)) {
+      if (seen.has(key) || (def.maxLevel !== 5 && def.maxLevel !== 10)) continue;
+      seen.add(key);
+      addEntry(`skill:${key}`, game.i18n.localize(def.label), 'skill', getActorSkillLevel(actor, key));
+    }
+  }
+
+  entries.sort((a, b) => b.points - a.points);
+  return { total: entries.reduce((sum, entry) => sum + entry.points, 0), rates, entries };
+}

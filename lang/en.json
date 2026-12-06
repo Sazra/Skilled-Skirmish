@@ -772,6 +772,39 @@
       },
       "Resource": "Resource"
     },
+    "CombatStrength": {
+      "Title": "Combat strength",
+      "Hint": "A simulation value from attribute modifiers and skill levels, weighted by the ratings of Class, Species and Talents. Does not affect any game rule. A row's tooltip shows where its rating comes from.",
+      "Target": "Attribute / skill",
+      "Value": "Value",
+      "Points": "Points",
+      "Reduced": "weakened",
+      "Ratings": "Combat strength ratings",
+      "RatingsHint": "One rating per attribute/skill. Class, Species and Talents are combined: higher grades override lower ones, 3x Advantage = Strong Advantage, 2x Strong Advantage = Extreme Advantage, an Advantage cancels a Disadvantage, a Weak Advantage weakens it to -1.",
+      "AddRating": "Add rating",
+      "Attributes": "Attributes",
+      "Tier": {
+        "Label": "Grade",
+        "disadvantage": "Disadvantage",
+        "neutral": "Neutral",
+        "weak": "Weak Advantage",
+        "advantage": "Advantage",
+        "strong": "Strong Advantage",
+        "extreme": "Extreme Advantage"
+      },
+      "Config": {
+        "Name": "Combat strength",
+        "Label": "Configure combat strength",
+        "MenuHint": "Points per grade and which attributes/skill categories count towards the combat strength.",
+        "Hint": "Every attribute modifier and skill level counts as many points as its rating grade is worth (no rating: Neutral). Disadvantages subtract a flat amount per stack.",
+        "Rates": "Points per attribute point / skill level",
+        "RatesHint": "For \"Disadvantage\" and \"Disadvantage (weakened)\" the value is a flat amount per stack, not per level.",
+        "DisadvantageReduced": "Disadvantage weakened by a Weak Advantage",
+        "ResetRates": "Defaults",
+        "ExcludedAttributes": "These attributes do not count",
+        "ExcludedCategories": "These skill categories do not count"
+      }
+    },
     "Luck": {
       "RerollTooltip": "Reroll with Luck (1 charge)",
       "NotEnoughCharges": "No Luck charges left.",

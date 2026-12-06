@@ -1,5 +1,6 @@
 import SKSKItemBase from "./item-base.mjs";
 import { buildTalentOnceAbilityFields } from "./abilityOnce.mjs";
+import { buildCombatRatingsField } from "./combatRatings.mjs";
 
 export default class SKSKTalent extends SKSKItemBase {
 
@@ -43,6 +44,9 @@ export default class SKSKTalent extends SKSKItemBase {
       skill: new fields.StringField({ required: true, blank: false, initial: "axe" }),
       bonus: new fields.NumberField({ ...requiredInteger, initial: 1 })
     }));
+
+    // Kampfstärke ratings (one grade per attribute/skill) - see data/combatRatings.mjs.
+    schema.combatRatings = buildCombatRatingsField(fields);
 
     // A talent grants exactly one ability, described here (no name needed).
     // Any Active Effects on the item itself belong to this ability.

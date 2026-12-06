@@ -772,6 +772,39 @@
             },
             "Resource": "Ressource"
         },
+        "CombatStrength": {
+            "Title": "Kampfstärke",
+            "Hint": "Simulationswert aus Attributsmodifikatoren und Fertigkeitsstufen, gewichtet nach den Einschätzungen von Klasse, Spezies und Talenten. Beeinflusst keine Spielregel. Tooltip einer Zeile: woher die Einschätzung kommt.",
+            "Target": "Attribut / Fertigkeit",
+            "Value": "Wert",
+            "Points": "Punkte",
+            "Reduced": "abgeschwächt",
+            "Ratings": "Kampfstärke-Einschätzungen",
+            "RatingsHint": "Eine Einschätzung pro Attribut/Fertigkeit. Klasse, Spezies und Talente werden zusammengerechnet: höhere Stufen überschreiben niedrigere, 3x Vorteil = Starker Vorteil, 2x Starker Vorteil = Extremer Vorteil, ein Vorteil gleicht einen Nachteil aus, ein Schwacher Vorteil schwächt ihn auf -1 ab.",
+            "AddRating": "Einschätzung hinzufügen",
+            "Attributes": "Attribute",
+            "Tier": {
+                "Label": "Stufe",
+                "disadvantage": "Nachteil",
+                "neutral": "Neutral",
+                "weak": "Schwacher Vorteil",
+                "advantage": "Vorteil",
+                "strong": "Starker Vorteil",
+                "extreme": "Extremer Vorteil"
+            },
+            "Config": {
+                "Name": "Kampfstärke",
+                "Label": "Kampfstärke konfigurieren",
+                "MenuHint": "Punkte pro Stufe und welche Attribute/Fertigkeitskategorien zur Kampfstärke zählen.",
+                "Hint": "Jeder Attributsmodifikator und jede Fertigkeitsstufe zählt so viele Punkte wie die Stufe der Einschätzung (ohne Einschätzung: Neutral). Nachteile ziehen pauschal pro Stapel Punkte ab.",
+                "Rates": "Punkte pro Attributspunkt / Fertigkeitsstufe",
+                "RatesHint": "Bei „Nachteil\" und „Nachteil (abgeschwächt)\" handelt es sich um einen pauschalen Wert pro Stapel, nicht pro Stufe.",
+                "DisadvantageReduced": "Nachteil, abgeschwächt durch Schwachen Vorteil",
+                "ResetRates": "Standardwerte",
+                "ExcludedAttributes": "Diese Attribute zählen nicht",
+                "ExcludedCategories": "Diese Fertigkeitskategorien zählen nicht"
+            }
+        },
         "Luck": {
             "RerollTooltip": "Mit Glück neu würfeln (1 Ladung)",
             "NotEnoughCharges": "Keine Glücks-Ladungen mehr übrig.",

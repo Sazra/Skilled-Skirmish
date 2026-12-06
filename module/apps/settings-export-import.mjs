@@ -22,6 +22,8 @@ const EXPORTABLE_SETTINGS = [
   'resourceDefinitions',
   'deities',
   'deityAbilityCount',
+  'combatStrengthRates',
+  'combatStrengthExclusions',
 ];
 
 /**

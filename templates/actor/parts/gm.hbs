@@ -370,4 +370,27 @@
     </ol>
   </details>
 
+  {{#if combatStrength}}
+  <details class="gm-section" data-sync="gm-section-combat-strength">
+    <summary class="resource-label">{{localize 'SKSK.CombatStrength.Title'}}: {{combatStrength.total}}</summary>
+    <p class="hint">{{localize 'SKSK.CombatStrength.Hint'}}</p>
+    <ol class="items-list items-list-compact">
+      <li class="item flexrow items-header">
+        <div class="item-name">{{localize 'SKSK.CombatStrength.Target'}}</div>
+        <div class="item-name">{{localize 'SKSK.CombatStrength.Value'}}</div>
+        <div class="item-name">{{localize 'SKSK.CombatStrength.Tier.Label'}}</div>
+        <div class="item-name">{{localize 'SKSK.CombatStrength.Points'}}</div>
+      </li>
+      {{#each combatStrength.rows as |row|}}
+      <li class="item flexrow" title="{{row.sources}}">
+        <div class="item-name">{{row.label}}</div>
+        <div class="item-name">{{row.value}}</div>
+        <div class="item-name">{{localize row.tierLabel}}{{#if row.stacks}} ({{localize 'SKSK.CombatStrength.Tier.disadvantage'}} ×{{row.stacks}}{{#if row.reduced}}, {{row.reduced}} {{localize 'SKSK.CombatStrength.Reduced'}}{{/if}}){{/if}}</div>
+        <div class="item-name">{{row.points}}</div>
+      </li>
+      {{/each}}
+    </ol>
+  </details>
+  {{/if}}
+
 </section>

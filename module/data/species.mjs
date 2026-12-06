@@ -2,6 +2,7 @@ import SKSKItemBase from "./item-base.mjs";
 import { buildOnceAbilityFields } from "./abilityOnce.mjs";
 import { buildAbilityResourceFields } from "./abilityResources.mjs";
 import { buildChoiceAbilityFields } from "./abilityChoice.mjs";
+import { buildCombatRatingsField } from "./combatRatings.mjs";
 
 export default class SKSKSpecies extends SKSKItemBase {
 
@@ -113,6 +114,9 @@ export default class SKSKSpecies extends SKSKItemBase {
     }), {
       initial: [{ skill: "lifeAbsorption", bonus: 1 }]
     });
+
+    // Kampfstärke ratings (one grade per attribute/skill) - see data/combatRatings.mjs.
+    schema.combatRatings = buildCombatRatingsField(fields);
 
     // 1-3 species abilities, each a freeform description (passive or
     // actively used).

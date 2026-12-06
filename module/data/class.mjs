@@ -6,6 +6,7 @@ import { WEAPON_ATTACK_DEFAULTS } from "./weaponAttack.mjs";
 import { SELF_EFFECT_DEFAULTS } from "./selfEffect.mjs";
 import { buildChoiceAbilityFields, CHOICE_ABILITY_DEFAULTS } from "./abilityChoice.mjs";
 import { buildAbilityResourceFields, ABILITY_RESOURCE_DEFAULTS } from "./abilityResources.mjs";
+import { buildCombatRatingsField } from "./combatRatings.mjs";
 
 export default class SKSKClass extends SKSKItemBase {
 
@@ -45,6 +46,9 @@ export default class SKSKClass extends SKSKItemBase {
     // A character/NPC's base life is the first + second class's life
     // values added together, multiplied by level.
     schema.life = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+
+    // Kampfstärke ratings (one grade per attribute/skill) - see data/combatRatings.mjs.
+    schema.combatRatings = buildCombatRatingsField(fields);
 
     // Starting bonuses to skills. Player-extensible list; "skill" holds a
     // key from CONFIG.SKSK.skills (multi-level skills only). "bonus" is a

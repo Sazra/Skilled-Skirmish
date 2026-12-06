@@ -43,6 +43,7 @@ import { prepareElementalChargeSlots, consumeElementalCharge } from '../helpers/
 import { computeWeaponAttackBonus } from '../helpers/attackRolls.mjs';
 import { addHandSwitchInfo, toggleHeldOneHanded } from '../helpers/weaponProperties.mjs';
 import { getToolbarAvailability } from '../helpers/toolbar.mjs';
+import { getCombatStrengthDisplay } from '../helpers/combatStrength.mjs';
 import { renderBreakdownHtml } from '../helpers/tooltips.mjs';
 import {
   rollMartialArtsAttack, rollRegeneration, rollMeditation, promptMultiRoll, rollAdrenalin, useMove, useDodge, useItem, useShapeshifting,
@@ -673,6 +674,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     context.genericRollModeChoices = CONFIG.SKSK.genericRollModes;
     // GM tab's attribute-bonus reset list - see helpers/attributeBonuses.mjs.
     context.resolvedAttributeBonuses = getResolvedAttributeBonuses(actor);
+    // Kampfstärke (GM tab only, see helpers/combatStrength.mjs).
+    if (game.user.isGM) context.combatStrength = getCombatStrengthDisplay(actor);
     context.skillTabs = Object.values(this._prepareTabs('skillCategories'));
     context.spellTypeTabs = Object.values(this._prepareTabs('spellTypes'));
     context.spellSimpleSchoolTabs = Object.values(this._prepareTabs('spellSimpleSchools'));

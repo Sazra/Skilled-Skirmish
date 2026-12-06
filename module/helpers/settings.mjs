@@ -11,6 +11,9 @@ import { SKSKEffectKeyReference } from '../apps/effect-key-reference.mjs';
 import { SKSKGeneralSettingsConfig } from '../apps/general-settings-config.mjs';
 import { SKSKDeitiesConfig } from '../apps/deities-config.mjs';
 import { SKSKResourcesConfig } from '../apps/resources-config.mjs';
+import { SKSKCombatStrengthConfig } from '../apps/combat-strength-config.mjs';
+import { DEFAULT_COMBAT_RATES } from './combatRatings.mjs';
+import { DEFAULT_COMBAT_EXCLUSIONS } from './combatStrength.mjs';
 import { onResourceDefinitionsChanged } from './resourceDefinitions.mjs';
 
 /**
@@ -77,6 +80,32 @@ export function registerSettings() {
     config: false,
     type: Boolean,
     default: false,
+  });
+
+  // Kampfstärke (combat strength, see helpers/combatStrength.mjs): the points
+  // each grade is worth, and what is left out of the strength - edited via the
+  // menu registered below.
+  game.settings.register('sksk', 'combatStrengthRates', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: { ...DEFAULT_COMBAT_RATES },
+  });
+
+  game.settings.register('sksk', 'combatStrengthExclusions', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: { ...DEFAULT_COMBAT_EXCLUSIONS },
+  });
+
+  game.settings.registerMenu('sksk', 'combatStrengthMenu', {
+    name: 'SKSK.CombatStrength.Config.Name',
+    hint: 'SKSK.CombatStrength.Config.MenuHint',
+    label: 'SKSK.CombatStrength.Config.Label',
+    icon: 'fas fa-gauge-high',
+    type: SKSKCombatStrengthConfig,
+    restricted: true,
   });
 
   // GM-only menu bundling the four plain settings above into one dialog -

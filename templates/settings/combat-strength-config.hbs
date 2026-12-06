@@ -1,0 +1,39 @@
+<div class="sksk-combat-strength-config">
+  <p class="hint">{{localize 'SKSK.CombatStrength.Config.Hint'}}</p>
+
+  <div class="form-group stacked">
+    <label>{{localize 'SKSK.CombatStrength.Config.Rates'}}</label>
+    {{#each rateRows}}
+    <div class="form-group">
+      <label>{{localize this.label}}</label>
+      <input type="number" step="0.5" name="rate.{{this.tier}}" value="{{this.value}}" />
+    </div>
+    {{/each}}
+    <div class="form-group">
+      <label>{{localize 'SKSK.CombatStrength.Config.DisadvantageReduced'}}</label>
+      <input type="number" step="0.5" name="rate.disadvantageReduced" value="{{disadvantageReduced}}" />
+    </div>
+    <p class="hint">{{localize 'SKSK.CombatStrength.Config.RatesHint'}}</p>
+    <button type="button" data-action="resetRates"><i class="fas fa-rotate-left"></i> {{localize 'SKSK.CombatStrength.Config.ResetRates'}}</button>
+  </div>
+
+  <div class="form-group stacked">
+    <label>{{localize 'SKSK.CombatStrength.Config.ExcludedAttributes'}}</label>
+    {{#each attributes}}
+    <label class="casting-method-option">
+      <input type="checkbox" name="excludeAttribute.{{this.key}}" {{checked this.excluded}} />
+      {{localize this.label}}
+    </label>
+    {{/each}}
+  </div>
+
+  <div class="form-group stacked">
+    <label>{{localize 'SKSK.CombatStrength.Config.ExcludedCategories'}}</label>
+    {{#each skillCategories}}
+    <label class="casting-method-option">
+      <input type="checkbox" name="excludeSkillCategory.{{this.key}}" {{checked this.excluded}} />
+      {{localize this.label}}
+    </label>
+    {{/each}}
+  </div>
+</div>

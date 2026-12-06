@@ -1,0 +1,34 @@
+  <div class="resource">
+    <label class="resource-label" title="{{localize 'SKSK.CombatStrength.RatingsHint'}}">{{localize 'SKSK.CombatStrength.Ratings'}}</label>
+    <ol class="items-list items-list-compact">
+      <li class="item flexrow items-header">
+        <div class="item-name">{{localize 'SKSK.CombatStrength.Target'}}</div>
+        <div class="item-name">{{localize 'SKSK.CombatStrength.Tier.Label'}}</div>
+        <div class="item-controls">
+          <a class="item-control item-create" data-action="addCombatRating" title="{{localize 'SKSK.CombatStrength.AddRating'}}">
+            <i class="fas fa-plus"></i>
+          </a>
+        </div>
+      </li>
+      {{#each system.combatRatings as |entry index|}}
+      <li class="item flexrow">
+        <div class="item-name">
+          <select name="system.combatRatings.{{index}}.target">
+            {{selectOptions ../combatRatingTargetChoices selected=entry.target localize=true}}
+          </select>
+        </div>
+        <div class="item-name">
+          <select name="system.combatRatings.{{index}}.tier">
+            {{selectOptions ../combatRatingTierChoices selected=entry.tier localize=true}}
+          </select>
+        </div>
+        <div class="item-controls">
+          <a class="item-control item-delete" data-action="removeArrayEntry" data-field="combatRatings"
+            data-index="{{index}}" title="Remove">
+            <i class="fas fa-trash"></i>
+          </a>
+        </div>
+      </li>
+      {{/each}}
+    </ol>
+  </div>
