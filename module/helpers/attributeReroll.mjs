@@ -81,7 +81,10 @@ export function renderAttributeRerollButton(actor, attributeKeys, kind, payload)
  */
 export async function handleAttributeRerollFromChat(button) {
   const actor = button.dataset.actorUuid ? await fromUuid(button.dataset.actorUuid) : null;
-  if (!actor) return;
+  if (!actor) {
+    console.warn('SKSK | Attribute reroll: actor not found', { uuid: button.dataset.actorUuid });
+    return ui.notifications.warn(game.i18n.localize('SKSK.Luck.RedoActorMissing'));
+  }
   if (!actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttributeReroll.NotOwner'));
 
   const payload = JSON.parse(decodeURIComponent(button.dataset.payload || '{}'));

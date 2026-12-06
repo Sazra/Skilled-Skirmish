@@ -809,7 +809,10 @@
       "RerollTooltip": "Reroll with Luck (1 charge)",
       "NotEnoughCharges": "No Luck charges left.",
       "NotOwner": "Only this actor's own owner can reroll this roll.",
-      "RerolledNote": "Rerolled with Luck."
+      "RerolledNote": "Rerolled with Luck.",
+      "RedoActorMissing": "Cannot reroll: this roll's actor was not found.",
+      "RedoMessageMissing": "Cannot reroll: the chat message was not found.",
+      "RedoBlockMissing": "Cannot reroll: the attack block was not found in the message."
     },
     "AttributeReroll": {
       "RerollTooltip": "Reroll this roll",

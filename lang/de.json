@@ -809,7 +809,10 @@
             "RerollTooltip": "Mit Glück neu würfeln (1 Ladung)",
             "NotEnoughCharges": "Keine Glücks-Ladungen mehr übrig.",
             "NotOwner": "Nur der Besitzer dieses Akteurs kann diesen Wurf neu würfeln.",
-            "RerolledNote": "Mit Glück neu gewürfelt."
+            "RerolledNote": "Mit Glück neu gewürfelt.",
+            "RedoActorMissing": "Neuwurf nicht möglich: Der Akteur dieses Wurfs wurde nicht gefunden.",
+            "RedoMessageMissing": "Neuwurf nicht möglich: Die Chatnachricht wurde nicht gefunden.",
+            "RedoBlockMissing": "Neuwurf nicht möglich: Der Angriffsblock wurde in der Nachricht nicht gefunden."
         },
         "AttributeReroll": {
             "RerollTooltip": "Diesen Wurf neu würfeln",

@@ -210,7 +210,11 @@ export async function redoGenericD20Roll(actor, payload, noteKey) {
  */
 export async function redoAttackPairRoll(actor, payload, messageId) {
   const message = messageId ? game.messages.get(messageId) : null;
-  if (!message) return;
+  if (!message) {
+    console.warn('SKSK | Reroll: chat message not found', { messageId });
+    ui.notifications.warn(game.i18n.localize('SKSK.Luck.RedoMessageMissing'));
+    return;
+  }
 
   const { blockId, bonus, comparisonType, damageDice, killSkillKey, flanking, label, attributeKeys, noFp, suggestedMode, noCrit } = payload;
   const rolls = await rollAttackPair(bonus, actor);
@@ -227,7 +231,11 @@ export async function redoAttackPairRoll(actor, payload, messageId) {
   const blockStart = message.content.indexOf(`<div class="sksk-attack-block" data-block-id="${blockId}">`);
   const endMarker = `<span class="sksk-attack-block-end" data-block-id="${blockId}"></span>`;
   const markerIndex = message.content.indexOf(endMarker);
-  if (blockStart === -1 || markerIndex === -1) return;
+  if (blockStart === -1 || markerIndex === -1) {
+    console.warn('SKSK | Reroll: attack block not found in the message', { messageId, blockId, blockStart, markerIndex });
+    ui.notifications.warn(game.i18n.localize('SKSK.Luck.RedoBlockMissing'));
+    return;
+  }
   const newContent = message.content.slice(0, blockStart)
     + newBlock
     + message.content.slice(markerIndex + endMarker.length);
@@ -243,7 +251,10 @@ export async function redoAttackPairRoll(actor, payload, messageId) {
  */
 export async function handleRerollFromChat(button) {
   const actor = button.dataset.actorUuid ? await fromUuid(button.dataset.actorUuid) : null;
-  if (!actor) return;
+  if (!actor) {
+    console.warn('SKSK | Reroll: actor not found', { uuid: button.dataset.actorUuid });
+    return ui.notifications.warn(game.i18n.localize('SKSK.Luck.RedoActorMissing'));
+  }
   if (!actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.Luck.NotOwner'));
   if (!(await spendLuckCharge(actor))) return;
 
