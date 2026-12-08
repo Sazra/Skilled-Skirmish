@@ -1788,6 +1788,7 @@
         "skillLevel": "Skill level",
         "talentCount": "Number of talents of a type",
         "selfEffectActive": "Self effect runs",
+        "abilityChosen": "Option chosen",
         "hasResource": "Owns resource",
         "attributeValue": "Attribute value",
         "attributeMod": "Attribute modifier",

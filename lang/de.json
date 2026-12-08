@@ -1788,6 +1788,7 @@
                 "skillLevel": "Fertigkeitsstufe",
                 "talentCount": "Anzahl der Talente einer Art",
                 "selfEffectActive": "Selbsteffekt läuft",
+                "abilityChosen": "Option gewählt",
                 "hasResource": "Besitzt Ressource",
                 "attributeValue": "Attributswert",
                 "attributeMod": "Attributsmodifikator",

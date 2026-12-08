@@ -28,7 +28,7 @@ import { getStatusStacks, getStatusEffectDefinitions, isCombatActive, isActorsOw
 import { getResourceDefinitions, resourceRollKey } from './resourceDefinitions.mjs';
 import { getMaterials } from './materials.mjs';
 import { checkFlanking } from './flanking.mjs';
-import { isAbilityAvailable } from './abilityChoice.mjs';
+import { isAbilityAvailable, isOptionEntry } from './abilityChoice.mjs';
 import { isSelfEffectRunning } from './selfEffect.mjs';
 
 /** The kinds of attack (same as helpers/abilityTriggers.mjs#ATTACK_KINDS). */
@@ -141,6 +141,18 @@ export const CHECKS = {
   selfEffectActive: {
     group: 'creature', scope: 'actor', param: 'selfEffect', bool: true,
     value: (actor, param) => (isSelfEffectRunning(actor, param) ? 1 : 0),
+  },
+  // A Class/Species option the actor has chosen (a Bard's school): its own abilities count only then.
+  abilityChosen: {
+    group: 'creature', scope: 'actor', param: 'optionAbility', bool: true,
+    value: (actor, param) => {
+      for (const item of actor.items) {
+        if (item.type !== 'class' && item.type !== 'species') continue;
+        const index = (item.system.abilities ?? []).findIndex(entry => isOptionEntry(entry) && (entry.name || item.name) === param);
+        if (index >= 0 && isAbilityAvailable(actor, item, index)) return 1;
+      }
+      return 0;
+    },
   },
   skillLevel: { group: 'creature', scope: 'actor', param: 'skill', value: (actor, param) => getActorSkillLevel(actor, param) },
   talentCount: {
@@ -383,6 +395,19 @@ function selfEffectAbilityNames() {
 }
 
 /**
+ * The names of the options of Class/Species abilities (the schools, paths, ... one chooses).
+ * @return {Object<string, string>}
+ */
+function optionAbilityNames() {
+  const names = new Set();
+  for (const item of game.items) {
+    if (item.type !== 'class' && item.type !== 'species') continue;
+    for (const entry of item.system.abilities ?? []) if (isOptionEntry(entry)) names.add(entry.name || item.name);
+  }
+  return Object.fromEntries([...names].sort().map(name => [name, name]));
+}
+
+/**
  * The lists the condition rows of the item sheet choose from.
  * @return {{checks: Array, operators: object, params: Object<string, object|Array>, paramOf: Object<string, string>, bool: Object<string, boolean>}}
  */
@@ -401,6 +426,7 @@ export function getConditionChoices() {
       status: named(getStatusEffectDefinitions(), { id: def => def.id, name: def => def.name }),
       resource: named(getResourceDefinitions(), { id: def => def.id, name: def => def.name || def.abbreviation }),
       selfEffect: selfEffectAbilityNames(),
+      optionAbility: optionAbilityNames(),
       skill: getSkillBonusChoices(),
       talentType: CONFIG.SKSK.talentTypes,
       attribute: CONFIG.SKSK.attributes,
