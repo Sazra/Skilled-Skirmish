@@ -1954,7 +1954,8 @@
             "healHitDice": "Heal hit dice",
             "cure": "Only cures with a fixed price",
             "restoreRegen": "Restore hit dice",
-            "healNegativeLife": "Heal Negative Life"
+            "healNegativeLife": "Heal Negative Life",
+            "freeSpell": "Cast a spell without Mana"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {
@@ -1994,7 +1995,21 @@
         "PromptCure": "Which cure do you want to buy? You have {value} {resource}.",
         "RegenRestored": "{spent} {resource} used: {amount} hit dice restored ({resource}: {from} → {to}).",
         "NegativeLifeHealed": "{name} regains {amount} Negative Life.",
-        "GainedFromDamage": "{resource} +{amount} from the extra damage ({from} → {to})."
+        "GainedFromDamage": "{resource} +{amount} from the extra damage ({from} → {to}).",
+        "FreeSpell": "Spell",
+        "FreeSpellLevel": "level {level}",
+        "PromptFreeSpell": "Which spell do you cast without a Mana cost? You pay {resource} equal to the spell level. Available: {value}.",
+        "NoFreeSpell": "{name}: No known spell has a level of at most {value} {resource}.",
+        "FreeSpellPaid": "{ability}: cast {spell} without Mana, spent {amount} {resource} ({from} → {to})."
+    },
+    "AbilityLock": {
+        "Blocked": "{name} cannot be used right now: {category} are locked.",
+        "Category": {
+            "class": "Class abilities",
+            "species": "Species abilities",
+            "talent": "Talents",
+            "bloodline": "Bloodlines"
+        }
     },
     "AttributePointRule": {
         "Title": "Attribute points (ability)",

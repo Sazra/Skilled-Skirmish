@@ -1954,7 +1954,8 @@
                 "healHitDice": "Trefferwürfel heilen",
                 "cure": "Nur Heilungen mit festem Preis",
                 "restoreRegen": "Trefferwürfel wiederherstellen",
-                "healNegativeLife": "Negatives Leben heilen"
+                "healNegativeLife": "Negatives Leben heilen",
+                "freeSpell": "Zauber ohne Mana wirken"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
@@ -1994,7 +1995,21 @@
             "PromptCure": "Welche Heilung willst du kaufen? Vorhanden: {value} {resource}.",
             "RegenRestored": "{spent} {resource} eingesetzt: {amount} Trefferwürfel wiederhergestellt ({resource}: {from} → {to}).",
             "NegativeLifeHealed": "{name} stellt {amount} negatives Leben wieder her.",
-            "GainedFromDamage": "{resource} +{amount} durch den Zusatzschaden ({from} → {to})."
+            "GainedFromDamage": "{resource} +{amount} durch den Zusatzschaden ({from} → {to}).",
+            "FreeSpell": "Zauber",
+            "FreeSpellLevel": "Stufe {level}",
+            "PromptFreeSpell": "Welchen Zauber wirkst du ohne Manakosten? Du zahlst {resource} in Höhe der Zauberstufe. Vorhanden: {value}.",
+            "NoFreeSpell": "{name}: Kein bekannter Zauber hat eine Stufe von höchstens {value} {resource}.",
+            "FreeSpellPaid": "{ability}: {spell} ohne Mana gewirkt, {amount} {resource} eingesetzt ({from} → {to})."
+        },
+        "AbilityLock": {
+            "Blocked": "{name} kann gerade nicht genutzt werden: {category} sind gesperrt.",
+            "Category": {
+                "class": "Klassenfähigkeiten",
+                "species": "Speziesfähigkeiten",
+                "talent": "Talente",
+                "bloodline": "Blutlinien"
+            }
         },
         "AttributePointRule": {
             "Title": "Attributspunkte (Fähigkeit)",

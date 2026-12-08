@@ -553,6 +553,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         cure: 'SKSK.ResourceUse.Kind.cure',
         restoreRegen: 'SKSK.ResourceUse.Kind.restoreRegen',
         healNegativeLife: 'SKSK.ResourceUse.Kind.healNegativeLife',
+        freeSpell: 'SKSK.ResourceUse.Kind.freeSpell',
       };
       context.resourceUseDamageTypeChoices = {
         '': 'SKSK.ResourceUse.PatronElement',

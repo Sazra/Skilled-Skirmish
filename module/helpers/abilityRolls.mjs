@@ -6,10 +6,11 @@ import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithMan
 import {
   readAbility, updateAbility, getChargeState, changeCharges, startChargeClocks, recoverChargesOnTurnStart,
 } from './abilityCharges.mjs';
-import { ensureAbilitySpell } from './abilitySpell.mjs';
+import { ensureAbilitySpell, isAbilitySpellCopy } from './abilitySpell.mjs';
+import { abilityLockedOrWarn } from './abilityLock.mjs';
 import { recoverResources, evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { conditionsMetOrWarn } from './conditions.mjs';
-import { findResource, changeResource, parseCures, evaluateRate, rateHasDice, rollRate, promptResourceSpend, promptManaToResource } from './resourceUse.mjs';
+import { findResource, changeResource, parseCures, evaluateRate, rateHasDice, rollRate, promptResourceSpend, promptManaToResource, promptFreeSpell } from './resourceUse.mjs';
 import { renderApplyDamageButton } from './damageApplication.mjs';
 import { collectAttackWeapons, promptAttackWeapons, hasAbilityNamed } from './weaponAttack.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
@@ -213,6 +214,7 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format('SKSK.Ability.Choice.NotChosen', { name: ability.name }));
   }
   const name = ability.name;
+  if (abilityLockedOrWarn(actor, item, name)) return;
   if (!conditionsMetOrWarn(actor, name, ability.conditions)) return;
 
   if (ability.roundsRemaining > 0) {
@@ -338,6 +340,51 @@ async function useWeaponAttackAbility(actor, item, ability) {
 }
 
 /**
+ * Use an ability of the kind "freeSpell" (data/resourceUse.mjs): choose one of the spells the actor knows whose
+ * level the resource covers, and cast it without Mana. The spell is cast like any other (its own AP cost, its
+ * prompts, its card); once the cast is paid, as many resource points as the spell's level are spent
+ * (helpers/spell-rolls.mjs#rollSpellItem, freeCast). The ability's own charges and cooldown count too.
+ * @param {Actor} actor
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useFreeSpellAbility(actor, ability) {
+  const use = ability.resourceUse;
+  const name = ability.name;
+  const found = findResource(actor, use.resource);
+  if (!found) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoResource', { name, resource: use.resource }));
+  const spells = actor.items
+    .filter(spell => spell.type === 'spell' && !isAbilitySpellCopy(spell))
+    .filter(spell => (spell.system.spellLevel ?? 0) >= 1 && spell.system.spellLevel <= found.value)
+    .sort((a, b) => a.system.spellLevel - b.system.spellLevel || a.name.localeCompare(b.name));
+  if (!spells.length) {
+    return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoFreeSpell', { name, resource: found.name, value: found.value }));
+  }
+  const spellId = await promptFreeSpell(name, {
+    resource: found.name, value: found.value,
+    spells: spells.map(spell => ({ id: spell.id, name: spell.name, level: spell.system.spellLevel })),
+  });
+  const spell = spellId ? actor.items.get(spellId) : null;
+  if (!spell) return;
+
+  const combatActive = isCombatActive();
+  const charges = getChargeState(actor, ability);
+  const onPaid = async () => {
+    if (charges.has) {
+      await changeCharges(actor, ability, -1);
+      if (charges.used === 0) await startChargeClocks(ability);
+    }
+    if (combatActive && ability.cooldownRounds > 0) {
+      await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+    }
+  };
+  const { rollSpellItem } = await import('./spell-rolls.mjs');
+  return rollSpellItem(spell, 0, 0, -1, [], null, 1, null, {
+    resource: use.resource, amount: spell.system.spellLevel, ability: name, onPaid,
+  });
+}
+
+/**
  * Use an ability that spends or gains a custom resource (data/resourceUse.mjs): "heal"/"damage"/"barrier"
  * ask how many points to spend (or which cure), pay them and post an apply button for points x rate;
  * "manaToResource" asks how much Mana to give up for Mana x rate points, "manaToLife" the same for Life,
@@ -351,6 +398,7 @@ async function useWeaponAttackAbility(actor, item, ability) {
 async function useResourceAbility(actor, item, ability) {
   const use = ability.resourceUse;
   const name = ability.name;
+  if (use.kind === 'freeSpell') return useFreeSpellAbility(actor, ability);
   // "manaToLife" has no resource of its own.
   const noResource = use.kind === 'manaToLife';
   const found = noResource ? null : findResource(actor, use.resource);
@@ -620,6 +668,7 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
     return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Deactivated', { name }), null, 0);
   }
 
+  if (abilityLockedOrWarn(actor, item, name)) return;
   if (entry.roundsRemaining > 0) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name, rounds: entry.roundsRemaining }));
   }
@@ -665,6 +714,7 @@ export async function toggleTalentAbility(actor, item) {
     return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Deactivated', { name: item.name }), null, 0);
   }
 
+  if (abilityLockedOrWarn(actor, item, item.name)) return;
   if (system.abilityRoundsRemaining > 0) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name: item.name, rounds: system.abilityRoundsRemaining }));
   }

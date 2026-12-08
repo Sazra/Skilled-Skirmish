@@ -947,6 +947,14 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // While true the actor cannot start Concentration (Blutrage) - helpers/statusEffects.mjs#setStatusStacks,
     // helpers/spell-rolls.mjs (a spell that would need Concentration is not cast).
     schema.concentrationBlocked = new fields.BooleanField({ initial: false });
+    // While a switch is true the actor cannot USE (activate) the abilities of that kind - helpers/abilityLock.mjs.
+    // Blutritus sets "bloodline". Targetable by Active Effects (ADD true).
+    schema.abilityLock = new fields.SchemaField({
+      class: new fields.BooleanField({ initial: false }),
+      species: new fields.BooleanField({ initial: false }),
+      talent: new fields.BooleanField({ initial: false }),
+      bloodline: new fields.BooleanField({ initial: false }),
+    });
     // GM-tab switch: weak to silver - Silvered (Versilbert) weapons deal +100%
     // damage to this actor (Species can carry the same switch, see
     // data/species.mjs). Off by default. Targetable by Active Effects.

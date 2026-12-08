@@ -8,6 +8,7 @@ import {
 } from './spells.mjs';
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
+import { changeResource } from './resourceUse.mjs';
 import { promptMetamagicChoice, placeMetamagicMarker, scaleDurationText } from './metamagic.mjs';
 import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rollRecommendation.mjs';
 import {
@@ -1048,9 +1049,13 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
  *   `pay` settles the ABILITY's cost instead (null = it could not be paid, the
  *   cast is aborted), `onPaid` runs once after that - and the card carries
  *   the ability's name/description.
+ * @param {{resource: string, amount: number, ability: string, onPaid?: function(): Promise<void>}|null} [freeCast=null]
+ *   Set when an ability casts a spell the actor knows WITHOUT Mana (resourceUse kind "freeSpell", see
+ *   helpers/abilityRolls.mjs#useFreeSpellAbility): the Mana cost is 0 and, once the cast is paid, `amount`
+ *   points of the custom resource `resource` are spent. Only a single cast.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null) {
+export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null) {
   const actor = item.actor;
   const system = item.system;
 
@@ -1149,10 +1154,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 
   // Casting the same spell several times in a row (Shift+Click dialog, only
   // outside Combat - see canCastSpellMultiple): one compact card instead.
-  castCount = !abilityOptions && canCastSpellMultiple(item)
+  castCount = !abilityOptions && !freeCast && canCastSpellMultiple(item)
     ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(castCount)) || 1))
     : 1;
-  const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [] };
+  const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast };
 
   // 1. Heading, 2. Magic school (an ability shows its own name instead).
   const parts = [formatRollCardHeading(abilityOptions?.name ?? item.name)];
@@ -1210,6 +1215,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   const paid = abilityOptions ? await payAbilityCast(abilityOptions) : await paySpellCast(castItem, ctx);
   if (paid.aborted) return;
   parts.push(...paid.parts);
+  if (freeCast) parts.push(await payFreeCast(actor, freeCast, item));
   if (metaChoice !== null) parts.push(await placeMetamagicMarker(actor, item, metaChoice));
   parts.push(renderVariantLines(item, found.indexes), await consumeVariantMarkers(actor, found.markerIds));
   if (cast.html) parts.push(cast.html);
@@ -1225,6 +1231,22 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   }
 
   return postSpellChatCard(item, parts, abilityOptions?.name ?? item.name);
+}
+
+/**
+ * Pay the resource points of a free cast (rollSpellItem's freeCast) once the cast itself is paid.
+ * @param {Actor} actor
+ * @param {{resource: string, amount: number, ability: string, onPaid?: function(): Promise<void>}} freeCast
+ * @param {Item} item   The spell.
+ * @return {Promise<string>}   The chat line.
+ */
+async function payFreeCast(actor, freeCast, item) {
+  const change = await changeResource(actor, freeCast.resource, -freeCast.amount);
+  await freeCast.onPaid?.();
+  return `<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.FreeSpellPaid', {
+    ability: foundry.utils.escapeHTML(freeCast.ability), spell: foundry.utils.escapeHTML(item.name),
+    amount: freeCast.amount, resource: foundry.utils.escapeHTML(change?.name ?? freeCast.resource), from: change?.from ?? 0, to: change?.to ?? 0,
+  })}</div>`;
 }
 
 /**
@@ -1366,7 +1388,7 @@ async function paySpellCast(item, ctx) {
 
     // 4. Mana cost.
     const manaResult = computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana);
-    manaCost = manaResult.cost;
+    manaCost = ctx.freeMana ? 0 : manaResult.cost;
     const increased = manaResult.increased;
     const costClass = increased ? 'sksk-roll-mana-cost-increased' : '';
     parts.push(`<div class="sksk-roll-mana-cost"><strong>${game.i18n.localize('SKSK.Spell.ManaCost')}:</strong> <span class="${costClass}">${manaCost}</span></div>`);

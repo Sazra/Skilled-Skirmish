@@ -168,3 +168,28 @@ export async function promptManaToResource(name, { resource, max, rate }) {
     rejectClose: false,
   });
 }
+
+/**
+ * Ask which spell to cast without Mana (kind "freeSpell"): the spells whose level the resource covers.
+ * @param {string} name   The ability's name.
+ * @param {{resource: string, value: number, spells: Array<{id: string, name: string, level: number}>}} data
+ * @return {Promise<string|null>}   The id of the chosen spell.
+ */
+export async function promptFreeSpell(name, { resource, value, spells }) {
+  const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
+  const options = spells
+    .map(spell => `<option value="${spell.id}">${foundry.utils.escapeHTML(spell.name)} (${L('SKSK.ResourceUse.FreeSpellLevel', { level: spell.level })})</option>`)
+    .join('');
+  const content = `<p>${L('SKSK.ResourceUse.PromptFreeSpell', { resource: foundry.utils.escapeHTML(resource), value })}</p>
+    <div class="form-group"><label>${L('SKSK.ResourceUse.FreeSpell')}</label>
+    <select name="spellId">${options}</select></div>`;
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content,
+    buttons: [{
+      action: 'ok', label: L('SKSK.ResourceUse.Confirm'), default: true,
+      callback: (event, button) => button.form.elements.spellId.value || null,
+    }],
+    rejectClose: false,
+  });
+}
