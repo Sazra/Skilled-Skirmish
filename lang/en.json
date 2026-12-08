@@ -867,6 +867,12 @@
       "SearchPlaceholder": "Search by label or key...",
       "Copy": "Copy",
       "Copied": "Copied: {key}",
+      "ChargeRestore": {
+          "erholung": "Erholungspause",
+          "anpassung": "Anpassungspause",
+          "genesung": "Genesungspause",
+          "perHour": "per hour in a Pause"
+      },
       "Category": {
         "Attributes": "Attribute Bonuses",
         "AttributesHint": "\"Base\" is conventionally written only by custom Status Effects, not by an Item's own Effects tab - see Species/Talent's own attributeBonuses list for the Base tier instead.",
@@ -900,6 +906,8 @@
         "SkillLevelHint": "Raises (or lowers) the skill LEVEL itself directly, e.g. \"system.skillLevelBonus.waterResistance\" with mode \"Add\" and value 5 for Water Resistance 5. Added on top of the finished level (0 to its max level), so it changes neither points nor level-up XP and suits toggleable/temporary effects. For binary skills (Absorption, Immunity, ...) any value of 1 or more unlocks them; for Weaknesses it raises the stack count.",
         "ChargeBonus": "Charge Bonuses",
         "ChargeBonusHint": "Raise the resource's max - like the charge bonuses list on Species/Class/Talent: every flat value is added to the base first, then the sum of the percent values scales it (50 = +50%, 100 = doubled), rounded.",
+        "ChargeRestore": "Charges restored by Pauses",
+        "ChargeRestoreHint": "How many charges a Pause gives back to a resource - added to the default (999 = all charges). Per Pause tier (a higher one gives at least as much as a lower one) and additionally per full hour spent in a Pause.",
         "SchoolCost": "Spell Cost Reductions per School",
         "SchoolCostHint": "Like the Mana/AP cost reductions on items, but as an effect for every spell of that school or category. Flat is subtracted first, then the percentage applies; negative values are a surcharge.",
         "MovementBonus": "Movement Bonuses",
@@ -2003,6 +2011,47 @@
         "PromptFreeSpell": "Which spell do you cast without a Mana cost? You pay {resource} equal to the spell level. Available: {value}.",
         "NoFreeSpell": "{name}: No known spell has a level of at most {value} {resource}.",
         "FreeSpellPaid": "{ability}: cast {spell} without Mana, spent {amount} {resource} ({from} → {to})."
+    },
+    "InspirationUse": {
+        "Title": "Spend Inspiration dice",
+        "Hint": "The ability spends Inspiration charges (Inspiration dice) and then does something with the die (its size follows the Inspiration skill level), depending on its kind.",
+        "Enabled": "Spend Inspiration dice",
+        "Kind": {
+            "pay": "Only pay (spell/text does the effect)",
+            "roll": "Roll the die",
+            "rp": "Gain RP",
+            "mana": "Create Mana",
+            "bonus": "Roll as a bonus",
+            "extraDamage": "Extra damage until used",
+            "barrier": "Hand out a barrier",
+            "spell": "Cast a spell without Mana"
+        },
+        "Charges": "Dice",
+        "ChargesHint": "How many Inspiration charges one use costs. For \"Create Mana\" the most dice (0 = all that are left).",
+        "Amount": "Amount/formula",
+        "AmountHint": "Gain RP: the RP. Extra damage: the dice formula, \"@insp\" = die size, e.g. \"4d6[mental]\". Barrier: the barrier formula.",
+        "Targets": "Targets",
+        "TargetsHint": "Bonus: one or more (comma separated) of weaponDamage, spellDamage, spellAttack, armorClass - with several the user chooses. Extra damage: a Mana-Verstärkung target (e.g. weapons, martialArtsAndWeapons).",
+        "Spell": "Spell",
+        "SpellHint": "The name of the known spell that is cast without Mana.",
+        "Paid": "Inspiration dice: {amount} spent ({left}/{max}).",
+        "PromptDice": "How many Inspiration dice do you spend? (at most {max})",
+        "PromptTarget": "What do you use the die for?",
+        "NoTarget": "{name}: No valid target is set for the bonus.",
+        "NoSpell": "{name}: The spell \"{spell}\" is not known.",
+        "Rolled": "Inspiration die: {total}.",
+        "RpGained": "RP +{amount}.",
+        "ManaGained": "Mana +{amount} (dice {rolled}, regeneration bonus {regen}).",
+        "BonusUntilUsed": "Bonus +{value} to {target} until it is used.",
+        "BonusRound": "Bonus +{value} to {target} until your next turn.",
+        "ExtraDamage": "The next weapon attack deals {formula} extra.",
+        "Target": {
+            "weaponDamage": "weapon damage",
+            "spellDamage": "spell damage",
+            "spellAttack": "spell attack roll",
+            "armorClass": "armor class (one round)"
+        },
+        "KindLabel": "Kind"
     },
     "AbilityLock": {
         "Blocked": "{name} cannot be used right now: {category} are locked.",

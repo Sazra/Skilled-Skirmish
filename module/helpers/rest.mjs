@@ -12,6 +12,7 @@ import { removeSelfEffects } from './selfEffect.mjs';
 import { applyElapsedRegen } from './passiveRegen.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import { offerResourceExchange } from './resourceExchange.mjs';
+import { computeChargeRestore } from './chargeRestore.mjs';
 
 /**
  * A time segment - the atomic unit "spending time" is measured in.
@@ -174,12 +175,14 @@ export function computeRestPreview(actor, state) {
   const ratePerSegment = tier ? (auraMod >= 1 ? baseRate * 2 : 1) : baseRate;
   const manaGain = segments * ratePerSegment;
 
-  const medLevel = getActorSkillLevel(actor, 'meditation');
-  const meditationRestore = tier === 'genesung' ? (2 + medLevel * 2) : tier === 'anpassung' ? (medLevel + 1) : 0;
+  // What a Pause gives back to each general resource (helpers/chargeRestore.mjs).
+  const pauseHours = segments * SEGMENT_MINUTES / 60;
+  const restoreOf = resource => computeChargeRestore(actor, resource, tier, pauseHours);
+  const meditationRestore = restoreOf('meditation');
 
   const conMod = actor.system.attributes?.con?.baseMod ?? 0;
   const level = actor.system.resources.level.value;
-  const regenerationRestore = tier === 'genesung' ? Math.min(1 + conMod, level) : 0;
+  const regenerationRestore = restoreOf('regeneration');
   // A Genesungspause's own restored charges are already spendable on the
   // healing/Exhaustion rolls of that very Pause (see applyRest), up to the
   // actor's max - so the dialog offers them as available too.
@@ -194,20 +197,10 @@ export function computeRestPreview(actor, state) {
     : 0;
   const skillLevelUpXpPreview = skillIntegrationUnlocked ? computeSkillLevelUpXpTotal(actor) : 0;
 
-  const adrenalinCharges = actor.system.adrenalinCharges;
-  const adrenalinChargesRestore = skillIntegrationUnlocked
-    ? Math.max(0, adrenalinCharges.max - adrenalinCharges.value)
-    : 0;
-
-  const inspirationCharges = actor.system.inspirationCharges;
-  const inspirationChargesRestore = skillIntegrationUnlocked
-    ? Math.max(0, inspirationCharges.max - inspirationCharges.value)
-    : 0;
-
-  const luckCharges = actor.system.luckCharges;
-  const luckChargesRestore = skillIntegrationUnlocked
-    ? Math.max(0, luckCharges.max - luckCharges.value)
-    : 0;
+  const refillOf = (resource, charges) => Math.max(0, Math.min(restoreOf(resource), charges.max - charges.value));
+  const adrenalinChargesRestore = refillOf('adrenalin', actor.system.adrenalinCharges);
+  const inspirationChargesRestore = refillOf('inspiration', actor.system.inspirationCharges);
+  const luckChargesRestore = refillOf('luck', actor.system.luckCharges);
 
   // Any qualifying Pause resets Adrenalin's used count (driving its future
   // (uses-1)d4 rolls) to 0 - but its Adrenalin Damage status (the max-Life
@@ -235,7 +228,7 @@ export function computeRestPreview(actor, state) {
     skillLevelUpXpPreview,
     exhaustionMax: computeExhaustionChargeMax(actor, tier),
     meditationRestore,
-    regenerationRestoreUnlocked: tier === 'genesung',
+    regenerationRestoreUnlocked: regenerationRestore > 0,
     regenerationRestore,
     negativeLifeHealUnlocked: tier === 'anpassung' || tier === 'genesung',
     adrenalinChargesRestore,
@@ -342,10 +335,9 @@ export async function applyRest(actor, options) {
     // Genesungspause: the restored Regeneration charges are credited first, up
     // to the actor's max, so the healing/Exhaustion spends below can already
     // use them (e.g. 3 held + 3 restored, max 8 -> 6 spendable; max 5 -> 5).
-    if (tier === 'genesung') {
-      const conMod = actor.system.attributes?.con?.baseMod ?? 0;
-      const level = actor.system.resources.level.value;
-      const regenerationRestore = Math.min(1 + conMod, level);
+    const pauseHours = segments * SEGMENT_MINUTES / 60;
+    const regenerationRestore = computeChargeRestore(actor, 'regeneration', tier, pauseHours);
+    if (regenerationRestore > 0) {
       const newRegenerationCharges = Math.min(
         Math.max(actor.system.regenerationCharges.max, regenerationCharges), regenerationCharges + regenerationRestore
       );
@@ -462,45 +454,40 @@ export async function applyRest(actor, options) {
         lines.push(game.i18n.format('SKSK.Rest.ExhaustionHealed', { amount: exhaustionSpend }));
       }
 
-      const medLevel = getActorSkillLevel(actor, 'meditation');
-      const meditationRestore = tier === 'genesung' ? (2 + medLevel * 2) : (medLevel + 1);
-      const newMeditationCharges = Math.min(actor.system.meditationCharges.max, meditationCharges + meditationRestore);
-      if (newMeditationCharges !== meditationCharges) {
-        lines.push(game.i18n.format('SKSK.Rest.MeditationRestored', { amount: newMeditationCharges - meditationCharges }));
-      }
-      meditationCharges = newMeditationCharges;
-
-      // Adrenalin/Inspiration/Luck charges refill to max at Anpassungspause
-      // or higher (the used-count reset above applies at every tier,
-      // including Erholungspause). Adrenalin Damage - the max-Life damage
-      // already dealt - is instead only REDUCED here, by the Constitution
-      // modifier at Anpassungspause, or by whichever is higher between
-      // Character level and Constitution modifier at Genesungspause
-      // (replacing, not stacking with, Anpassungspause's own reduction).
-      const adrenalinCharges = actor.system.adrenalinCharges;
-      if (adrenalinCharges.value !== adrenalinCharges.max) {
-        updates['system.adrenalinCharges.value'] = adrenalinCharges.max;
-        lines.push(game.i18n.format('SKSK.Rest.AdrenalinChargesRestored', { amount: adrenalinCharges.max - adrenalinCharges.value }));
-      }
-
-      const inspirationCharges = actor.system.inspirationCharges;
-      if (inspirationCharges.value !== inspirationCharges.max) {
-        updates['system.inspirationCharges.value'] = inspirationCharges.max;
-        lines.push(game.i18n.format('SKSK.Rest.InspirationChargesRestored', { amount: inspirationCharges.max - inspirationCharges.value }));
-      }
-
-      const luckCharges = actor.system.luckCharges;
-      if (luckCharges.value !== luckCharges.max) {
-        updates['system.luckCharges.value'] = luckCharges.max;
-        lines.push(game.i18n.format('SKSK.Rest.LuckChargesRestored', { amount: luckCharges.max - luckCharges.value }));
-      }
-
+      // Adrenalin Damage - the max-Life damage already dealt - is only REDUCED
+      // here, by the Constitution modifier at Anpassungspause, or by
+      // whichever is higher between Character level and Constitution
+      // modifier at Genesungspause (replacing, not stacking with,
+      // Anpassungspause's own reduction).
       const conMod = actor.system.attributes?.con?.baseMod ?? 0;
       const level = actor.system.resources.level.value;
       const adrenalinDamageReduction = tier === 'genesung' ? Math.max(level, conMod) : conMod;
       const adrenalinDamageReduced = await reduceAdrenalinDamage(actor, adrenalinDamageReduction);
       if (adrenalinDamageReduced > 0) {
         lines.push(game.i18n.format('SKSK.Rest.AdrenalinDamageReduced', { amount: adrenalinDamageReduced }));
+      }
+    }
+  }
+
+  // Meditation, Adrenalin, Inspiration and Luck charges: what the tier (and the hours of the Pause) give back
+  // - helpers/chargeRestore.mjs (the Active Effect keys system.chargeRestoreBonus.* change it).
+  if (tier) {
+    const pauseHours = segments * SEGMENT_MINUTES / 60;
+    const newMeditationCharges = Math.min(actor.system.meditationCharges.max, meditationCharges + computeChargeRestore(actor, 'meditation', tier, pauseHours));
+    if (newMeditationCharges > meditationCharges) {
+      lines.push(game.i18n.format('SKSK.Rest.MeditationRestored', { amount: newMeditationCharges - meditationCharges }));
+      meditationCharges = newMeditationCharges;
+    }
+    for (const [resource, field, langKey] of [
+      ['adrenalin', 'adrenalinCharges', 'AdrenalinChargesRestored'],
+      ['inspiration', 'inspirationCharges', 'InspirationChargesRestored'],
+      ['luck', 'luckCharges', 'LuckChargesRestored'],
+    ]) {
+      const charges = actor.system[field];
+      const restored = Math.min(charges.max, charges.value + computeChargeRestore(actor, resource, tier, pauseHours));
+      if (restored > charges.value) {
+        updates[`system.${field}.value`] = restored;
+        lines.push(game.i18n.format(`SKSK.Rest.${langKey}`, { amount: restored - charges.value }));
       }
     }
   }

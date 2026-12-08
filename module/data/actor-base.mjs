@@ -242,6 +242,15 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       chargeResourceKeys.map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
 
+    // How many charges of each general resource a Pause gives back, added to the defaults (CHARGE_RESTORE_DEFAULTS in
+    // helpers/chargeRestore.mjs) - per Pause tier and per hour spent in a Pause; 999 = all charges. Purely Active
+    // Effect targets.
+    schema.chargeRestoreBonus = new fields.SchemaField(Object.fromEntries(
+      chargeResourceKeys.map(key => [key, new fields.SchemaField(Object.fromEntries(
+        ['erholung', 'anpassung', 'genesung', 'perHour'].map(tier => [tier, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+      ))])
+    ));
+
     // Actor-wide counterparts of the "movementBonuses" list's "bonus" mode
     // entries - purely Active Effect targets (a flat speed bonus per
     // movement type, plus one for every type at once). Keys hardcoded from

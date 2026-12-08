@@ -15,6 +15,12 @@ import { renderApplyDamageButton } from './damageApplication.mjs';
 import { collectAttackWeapons, promptAttackWeapons, hasAbilityNamed } from './weaponAttack.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
+import { getInspirationDieSize } from './inspiration.mjs';
+import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
+import { rollBarrierEntry } from './barrier.mjs';
+import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
+import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
+import { computePassiveManaRegenPerSegment } from './rest.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -225,6 +231,10 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
   }
 
+  // An ability that spends Inspiration charges (the Bard's schools): see useInspirationAbility.
+  const inspiration = index !== null ? item.system.abilities?.[index]?.inspirationUse : null;
+  if (inspiration?.enabled && inspiration.kind !== 'pay' && !ability.effectSpellUuid) return useInspirationAbility(actor, item, ability, inspiration);
+
   // A weapon attack ability (Barrage, Durchschuss, Herzschuss): normal weapon attacks with special rules.
   if (ability.weaponAttack?.enabled && !ability.effectSpellUuid) return useWeaponAttackAbility(actor, item, ability);
 
@@ -242,10 +252,14 @@ export async function useOnceAbility(actor, item, index = null) {
 
   // Settled by the spell logic (or below) at the moment the activation is
   // certain - after any prompt (e.g. the element choice) was answered.
+  // "pay": the ability only costs Inspiration charges besides its own price (its spell or text does the rest).
+  const payCharges = inspiration?.enabled ? Math.max(0, inspiration.charges) : 0;
   const pay = async () => {
+    if (payCharges > 0 && !hasInspirationCharges(actor, payCharges)) return null;
     const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
     if (paidLines === null) return null;
-    return [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
+    const chargeLines = payCharges > 0 ? await spendInspirationCharges(actor, payCharges) : [];
+    return [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines, ...chargeLines];
   };
   const onPaid = async () => {
     if (charges.has) {
@@ -279,6 +293,215 @@ export async function useOnceAbility(actor, item, index = null) {
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: after.current, max: after.max })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + chargeLine + descriptionHTML);
+}
+
+/**
+ * Whether the actor holds that many Inspiration charges (warns if not).
+ * @param {Actor} actor
+ * @param {number} amount
+ * @return {boolean}
+ */
+function hasInspirationCharges(actor, amount) {
+  if ((actor.system.inspirationCharges?.value ?? 0) >= amount) return true;
+  ui.notifications.warn(game.i18n.localize('SKSK.Inspiration.NotEnoughCharges'));
+  return false;
+}
+
+/**
+ * Spend Inspiration charges and credit the Inspiration skill with its usage FP.
+ * @param {Actor} actor
+ * @param {number} amount
+ * @return {Promise<string[]>}   The chat lines.
+ */
+async function spendInspirationCharges(actor, amount) {
+  const charges = actor.system.inspirationCharges;
+  await actor.update({ 'system.inspirationCharges.value': Math.max(0, charges.value - amount) });
+  const grant = await grantSkillUsageFp(actor, 'inspiration', 'inspirationUsed', amount);
+  return [
+    `<div class="sksk-roll-line">${game.i18n.format('SKSK.InspirationUse.Paid', { amount, left: Math.max(0, charges.value - amount), max: charges.max })}</div>`,
+    formatSkillFpGrantLine(grant),
+  ].filter(Boolean);
+}
+
+/** The "bonus" targets of an ability of the kind "bonus": the keys they set and how long they last. */
+const INSPIRATION_BONUS_TARGETS = Object.freeze({
+  weaponDamage: { keys: ['system.damageBonusAll'], untilUsed: true },
+  spellDamage: { keys: ['system.spellDamageBonusAll'], untilUsed: true },
+  spellAttack: { keys: ['system.spellAttackBonusAll'], untilUsed: true },
+  armorClass: { keys: ['system.customArmorClassBonus'], untilUsed: false },
+});
+
+/**
+ * Ask a whole number between 1 and max (the dice of an Inspiration ability).
+ * @param {string} name
+ * @param {number} max
+ * @return {Promise<number|null>}
+ */
+async function promptInspirationDice(name, max) {
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.format('SKSK.InspirationUse.PromptDice', { max })}</p>
+      <div class="form-group"><input type="number" name="dice" value="${max}" min="1" max="${max}" step="1" autofocus /></div>`,
+    buttons: [{
+      action: 'ok', label: game.i18n.localize('SKSK.ManaBoost.Confirm'), default: true,
+      callback: (event, button) => Math.max(1, Math.min(max, Math.floor(Number(button.form.elements.dice.value)) || 1)),
+    }],
+    rejectClose: false,
+  });
+}
+
+/**
+ * Use an ability that spends Inspiration charges (data/abilityResources.mjs#inspirationUse): the Bard's schools.
+ * The ability's own cost, charges and cooldown work as usual; on top of them the charges are paid and the
+ * kind of the ability does its effect - roll the die, gain RP or Mana, add the rolled value to the next
+ * attack/damage (or the armor class for a round), put extra damage on the next weapon attack, post a barrier
+ * to apply, or cast a spell without Mana. The die is the Inspiration die of the user's Inspiration skill level.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @param {{kind: string, charges: number, amount: string, targets: string, spell: string}} use
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useInspirationAbility(actor, item, ability, use) {
+  const name = ability.name;
+  const line = text => `<div class="sksk-roll-line">${text}</div>`;
+  const needsDie = ['roll', 'mana', 'bonus', 'extraDamage'].includes(use.kind);
+  const dieSize = getInspirationDieSize(actor);
+  if (needsDie && !dieSize) return ui.notifications.warn(game.i18n.localize('SKSK.Inspiration.NoLevel'));
+
+  // The prompts first: nothing is paid before the user has decided.
+  let dice = Math.max(0, use.charges);
+  if (use.kind === 'mana') {
+    const available = Math.floor(actor.system.inspirationCharges?.value ?? 0);
+    if (available < 1) return ui.notifications.warn(game.i18n.localize('SKSK.Inspiration.NotEnoughCharges'));
+    dice = await promptInspirationDice(name, Math.max(1, Math.min(available, use.charges > 0 ? use.charges : available)));
+    if (!dice) return;
+  }
+  let bonusTarget = null;
+  if (use.kind === 'bonus') {
+    const targets = String(use.targets).split(',').map(entry => entry.trim()).filter(entry => INSPIRATION_BONUS_TARGETS[entry]);
+    if (!targets.length) return ui.notifications.warn(game.i18n.format('SKSK.InspirationUse.NoTarget', { name }));
+    bonusTarget = targets.length === 1 ? targets[0] : await foundry.applications.api.DialogV2.wait({
+      window: { title: foundry.utils.escapeHTML(name) },
+      content: `<p>${game.i18n.localize('SKSK.InspirationUse.PromptTarget')}</p>`,
+      buttons: targets.map((target, position) => ({
+        action: target, label: game.i18n.localize(`SKSK.InspirationUse.Target.${target}`), default: position === 0, callback: () => target,
+      })),
+      rejectClose: false,
+    });
+    if (!bonusTarget) return;
+  }
+  let spell = null;
+  if (use.kind === 'spell') {
+    spell = actor.items.find(entry => entry.type === 'spell' && !isAbilitySpellCopy(entry) && entry.name === use.spell.trim());
+    if (!spell) return ui.notifications.warn(game.i18n.format('SKSK.InspirationUse.NoSpell', { name, spell: use.spell }));
+  }
+  if (dice > 0 && !hasInspirationCharges(actor, dice)) return;
+
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  const settle = async () => {
+    if (charges.has) {
+      await changeCharges(actor, ability, -1);
+      if (charges.used === 0) await startChargeClocks(ability);
+    }
+    if (combatActive && ability.cooldownRounds > 0) await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  };
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+
+  // A spell cast without Mana: the cast pays (its own AP cost and prompts), the dice and the ability follow with it.
+  if (spell) {
+    const { rollSpellItem } = await import('./spell-rolls.mjs');
+    const lines = [];
+    return rollSpellItem(spell, 0, 0, -1, [], null, 1, null, {
+      resource: '', amount: 0, ability: name,
+      onPaid: async () => {
+        lines.push(...await spendInspirationCharges(actor, dice));
+        await settle();
+      },
+      get line() { return lines.join(''); },
+    });
+  }
+
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
+  if (paidLines === null) return;
+  const chargeLines = dice > 0 ? await spendInspirationCharges(actor, dice) : [];
+  await settle();
+
+  let roll = null;
+  let resultHTML = '';
+  if (use.kind === 'roll') {
+    roll = await new Roll(`${Math.max(1, dice)}d${dieSize}`, actor.getRollData()).evaluate();
+    resultHTML = line(game.i18n.format('SKSK.InspirationUse.Rolled', { total: roll.total }));
+  } else if (use.kind === 'rp') {
+    const gain = Math.max(0, evaluateChargeFormula(use.amount, actor));
+    const rp = actor.system.reactionPoints;
+    await actor.update({ 'system.reactionPoints.value': rp.value + gain });
+    resultHTML = line(game.i18n.format('SKSK.InspirationUse.RpGained', { amount: gain }));
+  } else if (use.kind === 'mana') {
+    roll = await new Roll(`${dice}d${dieSize}`, actor.getRollData()).evaluate();
+    const regen = Math.max(0, computePassiveManaRegenPerSegment(actor));
+    const total = roll.total + dice * regen;
+    const mana = actor.system.mana;
+    const restored = Math.max(0, Math.min(mana.max, mana.value + total) - mana.value);
+    if (restored > 0) await actor.update({ 'system.mana.value': mana.value + restored });
+    resultHTML = line(game.i18n.format('SKSK.InspirationUse.ManaGained', { rolled: roll.total, regen: dice * regen, amount: restored }));
+  } else if (use.kind === 'bonus') {
+    roll = await new Roll(`1d${dieSize}`, actor.getRollData()).evaluate();
+    const value = roll.total;
+    const target = INSPIRATION_BONUS_TARGETS[bonusTarget];
+    const targetLabel = game.i18n.localize(`SKSK.InspirationUse.Target.${bonusTarget}`);
+    await placeInspirationEffect(actor, item, name, `${name}: +${value} (${targetLabel})`, target.keys.map(key => ({ key, mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: String(value) })), target.untilUsed
+      ? { value: 1, units: 'minutes', expiry: EXTRA_DAMAGE_USE_EVENT }
+      : { value: 1, units: 'rounds', expiry: 'turnStart' }, value);
+    resultHTML = line(game.i18n.format(target.untilUsed ? 'SKSK.InspirationUse.BonusUntilUsed' : 'SKSK.InspirationUse.BonusRound', { value, target: targetLabel }));
+  } else if (use.kind === 'extraDamage') {
+    const keys = MANA_BOOST_TARGETS[use.targets.trim()] ?? MANA_BOOST_TARGETS.weapons;
+    const formula = String(use.amount).replace(/@insp\b/g, String(dieSize));
+    await placeInspirationEffect(actor, item, name, `${name}: +${formula}`, keys.map(key => ({ key, mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE, value: formula })), { value: 1, units: 'minutes', expiry: EXTRA_DAMAGE_USE_EVENT }, 0);
+    resultHTML = line(game.i18n.format('SKSK.InspirationUse.ExtraDamage', { formula }));
+  } else if (use.kind === 'barrier') {
+    const barrier = await rollBarrierEntry(actor, { formula: use.amount }, { name, origin: item.uuid });
+    if (barrier) resultHTML = barrier.html + renderApplyDamageButton(actor, [barrier.entry]);
+  }
+
+  const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines, ...chargeLines];
+  const after = getChargeState(actor, readAbility(item, ability.index));
+  const chargeLine = after.has
+    ? line(game.i18n.format('SKSK.Ability.Charges.Remaining', { current: after.current, max: after.max }))
+    : '';
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), roll, 0, costLines.join('') + resultHTML + chargeLine + descriptionHTML);
+}
+
+/**
+ * Put the effect of an Inspiration ability on the actor (replacing an earlier one of the same ability). It carries the
+ * Mana-Verstärkung flag, so combat end, a rest and its expiry remove it like one.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {string} name   The ability's name.
+ * @param {string} label   The effect's name.
+ * @param {Array<{key: string, mode: number, value: string}>} changes
+ * @param {object} duration
+ * @param {number} amount
+ * @return {Promise<void>}
+ */
+async function placeInspirationEffect(actor, item, name, label, changes, duration, amount) {
+  const origin = `${item.uuid}#${name}`;
+  const old = actor.effects.filter(effect => effect.getFlag('sksk', 'manaBoost')?.origin === origin);
+  if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
+  await actor.createEmbeddedDocuments('ActiveEffect', [{
+    name: label,
+    img: item.img || 'icons/svg/aura.svg',
+    origin: item.uuid,
+    disabled: false,
+    transfer: false,
+    changes,
+    duration,
+    flags: { sksk: { manaBoost: { origin, amount, mana: 0, gainResource: '' } } },
+  }]);
 }
 
 /**

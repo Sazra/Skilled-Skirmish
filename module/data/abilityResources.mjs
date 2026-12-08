@@ -25,6 +25,15 @@
  *   formula, a d20 roll at most that gives the stacks (blank = always); stacks; ifHasStacks: stacks given
  *   without a roll if the target already has the status; ifHasAutoHit: such an attack always hits.
  *   helpers/attackStatus.mjs.
+ * - inspirationUse: the ability spends Inspiration charges (the "Inspirationswürfel" of the Bard), helpers/
+ *   abilityRolls.mjs#useInspirationAbility. enabled; kind: "pay" (only pays the charges, the ability does what
+ *   its spell/text says), "roll" (rolls the die and shows it), "rp" (gains RP: amount), "mana" (asks how many
+ *   dice, gains the rolled total + the regeneration bonus per die as Mana), "bonus" (rolls the die once and
+ *   adds it to the next roll(s) named in targets: weaponDamage, spellDamage, spellAttack - until used - or
+ *   armorClass for a round; several targets = the user chooses), "extraDamage" (extra damage until used: amount
+ *   is a dice formula, "@insp" = the die size, targets one of the Mana-Verstärkung targets), "barrier" (a barrier
+ *   of amount for the apply button), "spell" (casts the spell named in spell without Mana); charges: how many
+ *   dice one use costs (for "mana" the most dice).
  * - sneakSave: a hit from Concealment lets the target roll a saving throw (attribute, dc formula); on a failure
  *   the damage is dealt again (Todesstich). helpers/attackStatus.mjs.
  */
@@ -32,6 +41,7 @@
 export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt"]);
 export const RESOURCE_TRIGGER_EFFECTS = Object.freeze(["gain", "spend"]);
 export const ATTACK_STATUS_KINDS = Object.freeze(["any", "martialArts", "weapon"]);
+export const INSPIRATION_USE_KINDS = Object.freeze(["pay", "roll", "rp", "mana", "bonus", "extraDamage", "barrier", "spell"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -66,11 +76,19 @@ export function buildAbilityResourceFields(fields) {
       attribute: new fields.StringField({ required: true, blank: false, initial: "con" }),
       dc: new fields.StringField({ required: true, blank: true, initial: "" }),
     }),
+    inspirationUse: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      kind: new fields.StringField({ required: true, blank: false, initial: "pay", choices: INSPIRATION_USE_KINDS }),
+      charges: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 1 }),
+      amount: new fields.StringField({ required: true, blank: true, initial: "" }),
+      targets: new fields.StringField({ required: true, blank: true, initial: "" }),
+      spell: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
   };
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "" });

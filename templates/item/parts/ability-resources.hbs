@@ -67,6 +67,41 @@
   </div>
 </div>
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.InspirationUse.Hint'}}">{{localize 'SKSK.InspirationUse.Title'}}</label>
+<label class="checkbox" title="{{localize 'SKSK.InspirationUse.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.inspirationUse.enabled" {{checked entry.inspirationUse.enabled}} /> {{localize 'SKSK.InspirationUse.Enabled'}}</label>
+{{#if entry.inspirationUse.enabled}}
+<div class="grid grid-2col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.InspirationUse.KindLabel'}}</label>
+    <select name="system.abilities.{{index}}.inspirationUse.kind">
+      <option value="pay" {{#if (eq entry.inspirationUse.kind 'pay')}}selected{{/if}}>{{localize 'SKSK.InspirationUse.Kind.pay'}}</option>
+      <option value="roll" {{#if (eq entry.inspirationUse.kind 'roll')}}selected{{/if}}>{{localize 'SKSK.InspirationUse.Kind.roll'}}</option>
+      <option value="rp" {{#if (eq entry.inspirationUse.kind 'rp')}}selected{{/if}}>{{localize 'SKSK.InspirationUse.Kind.rp'}}</option>
+      <option value="mana" {{#if (eq entry.inspirationUse.kind 'mana')}}selected{{/if}}>{{localize 'SKSK.InspirationUse.Kind.mana'}}</option>
+      <option value="bonus" {{#if (eq entry.inspirationUse.kind 'bonus')}}selected{{/if}}>{{localize 'SKSK.InspirationUse.Kind.bonus'}}</option>
+      <option value="extraDamage" {{#if (eq entry.inspirationUse.kind 'extraDamage')}}selected{{/if}}>{{localize 'SKSK.InspirationUse.Kind.extraDamage'}}</option>
+      <option value="barrier" {{#if (eq entry.inspirationUse.kind 'barrier')}}selected{{/if}}>{{localize 'SKSK.InspirationUse.Kind.barrier'}}</option>
+      <option value="spell" {{#if (eq entry.inspirationUse.kind 'spell')}}selected{{/if}}>{{localize 'SKSK.InspirationUse.Kind.spell'}}</option>
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.InspirationUse.ChargesHint'}}">{{localize 'SKSK.InspirationUse.Charges'}}</label>
+    <input type="text" name="system.abilities.{{index}}.inspirationUse.charges" value="{{entry.inspirationUse.charges}}" data-dtype="Number" title="{{localize 'SKSK.InspirationUse.ChargesHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.InspirationUse.AmountHint'}}">{{localize 'SKSK.InspirationUse.Amount'}}</label>
+    <input type="text" name="system.abilities.{{index}}.inspirationUse.amount" value="{{entry.inspirationUse.amount}}" title="{{localize 'SKSK.InspirationUse.AmountHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.InspirationUse.TargetsHint'}}">{{localize 'SKSK.InspirationUse.Targets'}}</label>
+    <input type="text" name="system.abilities.{{index}}.inspirationUse.targets" value="{{entry.inspirationUse.targets}}" title="{{localize 'SKSK.InspirationUse.TargetsHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.InspirationUse.SpellHint'}}">{{localize 'SKSK.InspirationUse.Spell'}}</label>
+    <input type="text" name="system.abilities.{{index}}.inspirationUse.spell" value="{{entry.inspirationUse.spell}}" title="{{localize 'SKSK.InspirationUse.SpellHint'}}" />
+  </div>
+</div>
+{{/if}}
 {{#if hasResourceChoices}}
 <label class="resource-label" title="{{localize 'SKSK.AbilityResources.GrantedHint'}}">{{localize 'SKSK.AbilityResources.Granted'}}</label>
 <select name="system.abilities.{{index}}.grantedResources" multiple size="3">

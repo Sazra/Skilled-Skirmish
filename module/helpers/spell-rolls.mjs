@@ -1236,11 +1236,16 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 /**
  * Pay the resource points of a free cast (rollSpellItem's freeCast) once the cast itself is paid.
  * @param {Actor} actor
- * @param {{resource: string, amount: number, ability: string, onPaid?: function(): Promise<void>}} freeCast
+ * @param {{resource: string, amount: number, ability: string, onPaid?: function(): Promise<void>, line?: string}} freeCast
  * @param {Item} item   The spell.
  * @return {Promise<string>}   The chat line.
  */
 async function payFreeCast(actor, freeCast, item) {
+  // Without a resource (the Inspiration charges of the Bard) onPaid pays and "line" tells what was paid.
+  if (!freeCast.resource) {
+    await freeCast.onPaid?.();
+    return freeCast.line ?? '';
+  }
   const change = await changeResource(actor, freeCast.resource, -freeCast.amount);
   await freeCast.onPaid?.();
   return `<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.FreeSpellPaid', {

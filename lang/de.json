@@ -867,6 +867,12 @@
             "SearchPlaceholder": "Nach Label oder Schlüssel suchen...",
             "Copy": "Kopieren",
             "Copied": "Kopiert: {key}",
+            "ChargeRestore": {
+                "erholung": "Erholungspause",
+                "anpassung": "Anpassungspause",
+                "genesung": "Genesungspause",
+                "perHour": "pro Stunde in einer Pause"
+            },
             "Category": {
                 "Attributes": "Attribut-Boni",
                 "AttributesHint": "\"Base\" wird üblicherweise nur von benutzerdefinierten Status-Effekten geschrieben, nicht vom eigenen Effekte-Tab eines Items - für die Base-Stufe siehe stattdessen die attributeBonuses-Liste von Spezies/Talent.",
@@ -900,6 +906,8 @@
                 "SkillLevelHint": "Erhöht (oder senkt) die FERTIGKEITSSTUFE selbst direkt, z.B. \"system.skillLevelBonus.waterResistance\" mit Modus \"Add\" und Wert 5 für Wasserresistenz 5. Wird auf die fertige Stufe aufgeschlagen (0 bis Maximalstufe), verändert also weder Punkte noch Level-Up-XP und eignet sich für schaltbare/zeitweise Effekte. Bei binären Fertigkeiten (Absorption, Immunität, ...) schaltet jeder Wert ab 1 sie frei, bei Schwächen erhöht er die Stapelzahl.",
                 "ChargeBonus": "Ladungsboni",
                 "ChargeBonusHint": "Erhöhen das Maximum der Ressource - wie die Ladungsboni-Liste auf Spezies/Klasse/Talent: erst alle Flat-Werte zur Basis addieren, dann um die Summe der Prozent-Werte skalieren (50 = +50%, 100 = Verdopplung), gerundet.",
+                "ChargeRestore": "Ladungen bei Pausen wiederherstellen",
+                "ChargeRestoreHint": "Wie viele Ladungen eine Pause einer Ressource zurückgibt - zum Standardwert addiert (999 = alle Ladungen). Je Pausenstufe (die höhere gibt mindestens so viel wie die niedrigere) und zusätzlich je volle Stunde, die in einer Pause verbracht wurde.",
                 "SchoolCost": "Zauberkosten-Reduktion je Schule",
                 "SchoolCostHint": "Wie die Mana-/AP-Kostenreduktionen auf Items, aber als Effekt für alle Zauber dieser Schule bzw. Kategorie. Flat wird zuerst abgezogen, dann Prozent angewandt; negative Werte sind ein Aufschlag.",
                 "MovementBonus": "Bewegungsboni",
@@ -2003,6 +2011,47 @@
             "PromptFreeSpell": "Welchen Zauber wirkst du ohne Manakosten? Du zahlst {resource} in Höhe der Zauberstufe. Vorhanden: {value}.",
             "NoFreeSpell": "{name}: Kein bekannter Zauber hat eine Stufe von höchstens {value} {resource}.",
             "FreeSpellPaid": "{ability}: {spell} ohne Mana gewirkt, {amount} {resource} eingesetzt ({from} → {to})."
+        },
+        "InspirationUse": {
+            "Title": "Inspirationswürfel einsetzen",
+            "Hint": "Die Fähigkeit verbraucht Inspirationsladungen (Inspirationswürfel) und tut dann je nach Art etwas mit dem Würfel (Größe nach der Inspirationsstufe).",
+            "Enabled": "Inspirationswürfel einsetzen",
+            "Kind": {
+                "pay": "Nur bezahlen (Zauber/Text wirkt)",
+                "roll": "Würfel würfeln",
+                "rp": "RP gewinnen",
+                "mana": "Mana herstellen",
+                "bonus": "Wurf als Bonus",
+                "extraDamage": "Zusatzschaden bis Nutzung",
+                "barrier": "Barriere verteilen",
+                "spell": "Zauber ohne Mana wirken"
+            },
+            "Charges": "Würfel",
+            "ChargesHint": "Wie viele Inspirationsladungen eine Nutzung kostet. Bei „Mana herstellen“ die höchste Anzahl (0 = alle vorhandenen).",
+            "Amount": "Menge/Formel",
+            "AmountHint": "RP gewinnen: die RP. Zusatzschaden: die Würfelformel, „@insp“ = Würfelgröße, z. B. „4d6[mental]“. Barriere: die Formel der Barriere.",
+            "Targets": "Ziele",
+            "TargetsHint": "Bonus: eine oder mehrere (durch Komma getrennt) aus weaponDamage, spellDamage, spellAttack, armorClass - bei mehreren wählt der Nutzer. Zusatzschaden: eine Mana-Verstärkungs-Zielart (z. B. weapons, martialArtsAndWeapons).",
+            "Spell": "Zauber",
+            "SpellHint": "Der Name des bekannten Zaubers, der ohne Mana gewirkt wird.",
+            "Paid": "Inspirationswürfel: {amount} verbraucht ({left}/{max}).",
+            "PromptDice": "Wie viele Inspirationswürfel setzt du ein? (höchstens {max})",
+            "PromptTarget": "Wozu setzt du den Würfel ein?",
+            "NoTarget": "{name}: Es ist kein gültiges Ziel für den Bonus eingetragen.",
+            "NoSpell": "{name}: Der Zauber „{spell}“ ist nicht bekannt.",
+            "Rolled": "Inspirationswürfel: {total}.",
+            "RpGained": "RP +{amount}.",
+            "ManaGained": "Mana +{amount} (Würfel {rolled}, Regenerationsbonus {regen}).",
+            "BonusUntilUsed": "Bonus +{value} auf {target}, bis er genutzt wird.",
+            "BonusRound": "Bonus +{value} auf {target} bis zum nächsten eigenen Zug.",
+            "ExtraDamage": "Der nächste Waffenangriff verursacht zusätzlich {formula}.",
+            "Target": {
+                "weaponDamage": "Waffenschaden",
+                "spellDamage": "Zauberschaden",
+                "spellAttack": "Zauberangriffswurf",
+                "armorClass": "Rüstungsklasse (eine Runde)"
+            },
+            "KindLabel": "Art"
         },
         "AbilityLock": {
             "Blocked": "{name} kann gerade nicht genutzt werden: {category} sind gesperrt.",

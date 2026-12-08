@@ -89,6 +89,13 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         { label: `${label} (%)`, key: `system.chargeBonusPercent.${key}` },
       ];
     });
+    const chargeRestoreRows = Object.entries(CONFIG.SKSK.chargeResources).flatMap(([key, labelKey]) => {
+      const label = game.i18n.localize(labelKey);
+      return ['erholung', 'anpassung', 'genesung', 'perHour'].map(tier => ({
+        label: `${label} - ${game.i18n.localize(`SKSK.EffectKeyReference.ChargeRestore.${tier}`)}`,
+        key: `system.chargeRestoreBonus.${key}.${tier}`,
+      }));
+    });
     const schoolVocab = {
       ...CONFIG.SKSK.simpleMagicSchools, ...CONFIG.SKSK.advancedMagicSchools,
       ...CONFIG.SKSK.combinedMagicSchools, ...CONFIG.SKSK.systemlessMagicCategories,
@@ -319,6 +326,11 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         title: 'SKSK.EffectKeyReference.Category.ChargeBonus',
         hint: 'SKSK.EffectKeyReference.Category.ChargeBonusHint',
         rows: chargeRows,
+      },
+      {
+        title: 'SKSK.EffectKeyReference.Category.ChargeRestore',
+        hint: 'SKSK.EffectKeyReference.Category.ChargeRestoreHint',
+        rows: chargeRestoreRows,
       },
       {
         title: 'SKSK.EffectKeyReference.Category.SchoolCost',
