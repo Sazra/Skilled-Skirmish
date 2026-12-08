@@ -20,10 +20,18 @@
  *   within the radius suffer the damage of its Wounds, and the owner heals the damage dealt (Blutvortex).
  *   enabled; radius in metres; requires = the name of a self effect ability (Blutrage) that must be
  *   running, blank = none. helpers/woundBurst.mjs.
+ * - attackStatus: a hit gives the target stacks of a status (Schwere Hand: Benommenheit). kind: "any" (weapons
+ *   and Martial Arts), "martialArts" or "weapon"; status: the status id ("dazed", "restrained"); chance: a
+ *   formula, a d20 roll at most that gives the stacks (blank = always); stacks; ifHasStacks: stacks given
+ *   without a roll if the target already has the status; ifHasAutoHit: such an attack always hits.
+ *   helpers/attackStatus.mjs.
+ * - sneakSave: a hit from Concealment lets the target roll a saving throw (attribute, dc formula); on a failure
+ *   the damage is dealt again (Todesstich). helpers/attackStatus.mjs.
  */
 
 export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt"]);
 export const RESOURCE_TRIGGER_EFFECTS = Object.freeze(["gain", "spend"]);
+export const ATTACK_STATUS_KINDS = Object.freeze(["any", "martialArts", "weapon"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -44,11 +52,25 @@ export function buildAbilityResourceFields(fields) {
       radius: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 10 }),
       requires: new fields.StringField({ required: true, blank: true, initial: "" }),
     }),
+    attackStatus: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      kind: new fields.StringField({ required: true, blank: false, initial: "any", choices: ATTACK_STATUS_KINDS }),
+      status: new fields.StringField({ required: true, blank: true, initial: "dazed" }),
+      chance: new fields.StringField({ required: true, blank: true, initial: "" }),
+      stacks: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 1 }),
+      ifHasStacks: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
+      ifHasAutoHit: new fields.BooleanField({ initial: false }),
+    }),
+    sneakSave: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      attribute: new fields.StringField({ required: true, blank: false, initial: "con" }),
+      dc: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
   };
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "" });

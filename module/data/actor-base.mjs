@@ -949,6 +949,12 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.concentrationBlocked = new fields.BooleanField({ initial: false });
     // While a switch is true the actor cannot USE (activate) the abilities of that kind - helpers/abilityLock.mjs.
     // Blutritus sets "bloodline". Targetable by Active Effects (ADD true).
+    // Seen from the DEFENDER: while above 0, attacks against this actor get no Vorteil (a Nachteil stays) -
+    // helpers/rollRecommendation.mjs#recommendAttackMode (Unglaubliche Gewandheit).
+    schema.attackedNoAdvantage = new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 });
+    // While true no mental status (Bezaubert, Angst) can be put on the actor (Gedankenlose Raserei) - sksk.mjs
+    // preCreateActiveEffect.
+    schema.mentalImmunity = new fields.BooleanField({ initial: false });
     schema.abilityLock = new fields.SchemaField({
       class: new fields.BooleanField({ initial: false }),
       species: new fields.BooleanField({ initial: false }),

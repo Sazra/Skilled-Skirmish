@@ -149,6 +149,9 @@ const DROPPED_CORE_STATUS_IDS = new Set([
  */
 export const STATUS_MOVEMENT_REQUIREMENTS = { fly: 'flying', hover: 'hovering', burrow: 'digging' };
 
+/** The mental status effects: an actor with system.mentalImmunity cannot get them (sksk.mjs preCreateActiveEffect). */
+export const MENTAL_STATUSES = Object.freeze(['charmed', 'feared']);
+
 /**
  * Register every status effect definition into Foundry's own
  * CONFIG.statusEffects (id/name/img only) so they show up as normal

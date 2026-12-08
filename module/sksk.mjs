@@ -30,7 +30,7 @@ import {
   computeMainSpeciesBaseDays, computeSubMultiplierProduct, computePermanentLifeManaTotal, recalculateDaysFromBaseline,
 } from './helpers/longevity.mjs';
 import {
-  ensurePredefinedStatusEffects, registerConfigStatusEffects, STATUS_MOVEMENT_REQUIREMENTS, handleCombatTurnStart, handleCombatTurnEnd,
+  ensurePredefinedStatusEffects, registerConfigStatusEffects, STATUS_MOVEMENT_REQUIREMENTS, MENTAL_STATUSES, handleCombatTurnStart, handleCombatTurnEnd,
   activateActiveManaCore, deactivateActiveManaCore, handleConcentrationEnded,
 } from './helpers/statusEffects.mjs';
 import { clampSingleAttributeSelection } from './helpers/models.mjs';
@@ -226,6 +226,13 @@ Hooks.once('ready', async function () {
   // the actor has the matching movement speed (helpers/movement.mjs).
   Hooks.on('preCreateActiveEffect', (effect, data, options, userId) => {
     if (!(effect.parent instanceof Actor)) return;
+    // Mental statuses cannot be put on a mentally immune actor (Gedankenlose Raserei).
+    if (effect.parent.system.mentalImmunity && MENTAL_STATUSES.some(statusId => effect.statuses.has(statusId))) {
+      if (game.user.id === userId) {
+        ui.notifications.info(game.i18n.format('SKSK.StatusEffect.MentalImmune', { name: effect.parent.name }));
+      }
+      return false;
+    }
     for (const [statusId, movementType] of Object.entries(STATUS_MOVEMENT_REQUIREMENTS)) {
       if (!effect.statuses.has(statusId)) continue;
       if ((computeMovementSpeeds(effect.parent)[movementType] ?? 0) > 0) continue;

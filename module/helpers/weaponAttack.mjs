@@ -102,6 +102,29 @@ export function renderWeaponSaveHTML(attacker, name, save, entries, killSkillKey
 }
 
 /**
+ * The saving-throw button of a sneak attack (Todesstich, helpers/attackStatus.mjs#findSneakSave): on a failed
+ * save the target takes the damage of the attack a second time (an apply button with the same entries),
+ * on a success nothing more happens. Handled by rollWeaponSaveFromChat.
+ * @param {Actor} attacker
+ * @param {string} name   The ability's name.
+ * @param {{attribute: string, dc: number}} save
+ * @param {Array<{damageType: string, amount: number}>} entries   The damage the attack dealt.
+ * @param {string|null} killSkillKey
+ * @return {string}
+ */
+export function renderSneakSaveHTML(attacker, name, save, entries, killSkillKey) {
+  const attribute = game.i18n.localize(CONFIG.SKSK.attributes[save.attribute] ?? save.attribute);
+  const payload = encodeURIComponent(JSON.stringify({
+    attackerUuid: attacker?.uuid ?? null, name, attribute: save.attribute, dc: save.dc, failKills: false,
+    successMultiplier: 0, repeatOnFail: true, entries, killSkillKey,
+  }));
+  return `<div class="sksk-roll-line">${game.i18n.format('SKSK.SneakSave.Info', { name: foundry.utils.escapeHTML(name), attribute, dc: save.dc })}</div>
+    <button type="button" class="sksk-roll-save" data-action="rollWeaponSave" data-payload="${payload}">
+      ${game.i18n.format('SKSK.WeaponAttack.SaveButton', { attribute, dc: save.dc })}
+    </button>`;
+}
+
+/**
  * Handle a click on the saving-throw button of a weapon attack: the clicking user's selected token (the
  * target) rolls 1d20 + the attribute modifier against the DC and gets the fitting result button - the kill
  * button on a failure, the multiplied damage on a success.
@@ -127,7 +150,13 @@ export async function rollWeaponSaveFromChat(button) {
   const outcome = wrapCriticalInline(game.i18n.localize(outcomeKey), criticalType);
 
   let resultHTML;
-  if (success) {
+  if (success && data.repeatOnFail) {
+    resultHTML = `<div class="sksk-roll-line">${game.i18n.localize('SKSK.SneakSave.Succeeded')}</div>`;
+  } else if (data.repeatOnFail) {
+    // Todesstich: the damage of the attack is dealt once more.
+    resultHTML = `<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.SneakSave.Failed')}</strong></div>`
+      + renderApplyDamageButton(attacker, data.entries, data.killSkillKey);
+  } else if (success) {
     resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.SaveSucceeded', { multiplier: data.successMultiplier })}</div>`
       + renderApplyDamageButton(attacker, multiplyEntries(data.entries, data.successMultiplier), data.killSkillKey);
   } else if (data.failKills) {

@@ -116,5 +116,7 @@ export function recommendAttackMode(attacker, { comparisonType = 'armorClass', k
       score += sum(system.weaponAttackAdvantageAll, killSkillKey ? system.weaponAttackAdvantage?.[killSkillKey] : 0);
     }
   }
+  // Unglaubliche Gewandheit: no Vorteil against the defender - what would give one counts for nothing.
+  if (defender?.system?.attackedNoAdvantage > 0 && score > 0) score = 0;
   return recommendationFromScore(score);
 }

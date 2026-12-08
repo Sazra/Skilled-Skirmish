@@ -20,6 +20,53 @@
 <label class="resource-label" title="{{localize 'SKSK.WoundBurst.RequiresHint'}}">{{localize 'SKSK.WoundBurst.Requires'}}</label>
 <input type="text" name="system.abilities.{{index}}.woundBurst.requires" value="{{entry.woundBurst.requires}}" title="{{localize 'SKSK.WoundBurst.RequiresHint'}}" />
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.AttackStatus.Hint'}}">{{localize 'SKSK.AttackStatus.Title'}}</label>
+<label class="checkbox" title="{{localize 'SKSK.AttackStatus.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.attackStatus.enabled" {{checked entry.attackStatus.enabled}} /> {{localize 'SKSK.AttackStatus.Enabled'}}</label>
+{{#if entry.attackStatus.enabled}}
+<div class="grid grid-2col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.AttackStatus.Kind'}}</label>
+    <select name="system.abilities.{{index}}.attackStatus.kind">
+      <option value="any" {{#if (eq entry.attackStatus.kind 'any')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindAny'}}</option>
+      <option value="martialArts" {{#if (eq entry.attackStatus.kind 'martialArts')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindMartialArts'}}</option>
+      <option value="weapon" {{#if (eq entry.attackStatus.kind 'weapon')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindWeapon'}}</option>
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.AttackStatus.StatusHint'}}">{{localize 'SKSK.AttackStatus.Status'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackStatus.status" value="{{entry.attackStatus.status}}" title="{{localize 'SKSK.AttackStatus.StatusHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.AttackStatus.ChanceHint'}}">{{localize 'SKSK.AttackStatus.Chance'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackStatus.chance" value="{{entry.attackStatus.chance}}" title="{{localize 'SKSK.AttackStatus.ChanceHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.AttackStatus.Stacks'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackStatus.stacks" value="{{entry.attackStatus.stacks}}" data-dtype="Number" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.AttackStatus.IfHasStacksHint'}}">{{localize 'SKSK.AttackStatus.IfHasStacks'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackStatus.ifHasStacks" value="{{entry.attackStatus.ifHasStacks}}" data-dtype="Number" title="{{localize 'SKSK.AttackStatus.IfHasStacksHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="checkbox" title="{{localize 'SKSK.AttackStatus.IfHasAutoHitHint'}}"><input type="checkbox" name="system.abilities.{{index}}.attackStatus.ifHasAutoHit" {{checked entry.attackStatus.ifHasAutoHit}} /> {{localize 'SKSK.AttackStatus.IfHasAutoHit'}}</label>
+  </div>
+</div>
+{{/if}}
+<label class="resource-label" title="{{localize 'SKSK.SneakSave.Hint'}}">{{localize 'SKSK.SneakSave.Title'}}</label>
+<label class="checkbox" title="{{localize 'SKSK.SneakSave.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.sneakSave.enabled" {{checked entry.sneakSave.enabled}} /> {{localize 'SKSK.SneakSave.Enabled'}}</label>
+{{#if entry.sneakSave.enabled}}
+<div class="grid grid-2col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.SneakSave.Attribute'}}</label>
+    <input type="text" name="system.abilities.{{index}}.sneakSave.attribute" value="{{entry.sneakSave.attribute}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.SneakSave.DcHint'}}">{{localize 'SKSK.SneakSave.Dc'}}</label>
+    <input type="text" name="system.abilities.{{index}}.sneakSave.dc" value="{{entry.sneakSave.dc}}" title="{{localize 'SKSK.SneakSave.DcHint'}}" />
+  </div>
+</div>
+{{/if}}
 {{#if hasResourceChoices}}
 <label class="resource-label" title="{{localize 'SKSK.AbilityResources.GrantedHint'}}">{{localize 'SKSK.AbilityResources.Granted'}}</label>
 <select name="system.abilities.{{index}}.grantedResources" multiple size="3">

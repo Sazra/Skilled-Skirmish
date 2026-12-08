@@ -29,6 +29,8 @@ import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abi
 import { buildAttackContext } from './conditions.mjs';
 import { readAbility } from './abilityCharges.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
+import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel } from './attackStatus.mjs';
+import { renderSneakSaveHTML } from './weaponAttack.mjs';
 
 /**
  * Tactic level 10's own flat AC bonus (see helpers/flanking.mjs) - a
@@ -739,12 +741,19 @@ async function evaluateHitAgainstDefender({
   // misses regardless of any target's stat, same as with a real defender.
   // The roll must EXCEED AC/MR (at least +1), unlike a saving throw against a
   // DC, where meeting it is enough.
-  const hit = defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure';
+  // Schwere Hand/Raufbold: a target with that status is always hit.
+  const attackKind = classifyAttack({ comparisonType, killSkillKey, damageDice });
+  const statusAutoHit = comparisonType === 'armorClass' ? findAttackStatusAutoHit(attacker, defender, attackKind) : null;
+  const hit = statusAutoHit ? true : (defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure');
+  let assassinated = false;
   let extraHTML = defenderFlanks
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.FlankingDefenseBonus', { bonus: FLANKING_AC_BONUS, defender: defender.name })}</div>`
     : '';
   if (!defender) {
     extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.NoDefenderForcedHit')}</div>`;
+  }
+  if (statusAutoHit) {
+    extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackStatus.AutoHit', { name: foundry.utils.escapeHTML(statusAutoHit.name), defender: foundry.utils.escapeHTML(defender.name), status: statusLabel(statusAutoHit.status) })}</div>`;
   }
   if (ignoredSpellAc > 0) {
     extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponProperty.AntimagicIgnoresSpellAc', { bonus: ignoredSpellAc })}</div>`;
@@ -799,6 +808,7 @@ async function evaluateHitAgainstDefender({
   // weapon skill's "weaponAttack" already granted unconditionally at roll
   // time - see helpers/actions.mjs.
   if (hit && damageDice.length && attacker && getStatusStacks(attacker, 'concealed') > 0) {
+    assassinated = true;
     const assassinationType = damageDice[0].damageType;
     const assassinationRoll = await rollAssassinationBonusDamage(attacker);
     const typeLabel = game.i18n.localize(CONFIG.SKSK.damageTypes[assassinationType] ?? assassinationType);
@@ -829,6 +839,14 @@ async function evaluateHitAgainstDefender({
   } else if (keepsConcealment && hit && attacker && getStatusStacks(attacker, 'concealed') > 0) {
     // Only a recommendation - the GM decides.
     extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.WeaponProperty.ConcealedRecommendation')}</div>`;
+  }
+
+  // Schwere Hand and the like: stacks of a status for the target.
+  let statusApplications = [];
+  if (hit && defender && comparisonType === 'armorClass') {
+    const statusResult = await rollAttackStatuses(attacker, defender, attackKind);
+    statusApplications = statusResult.applications;
+    extraHTML += statusResult.lines.join('');
   }
 
   if (hit) {
@@ -874,7 +892,7 @@ async function evaluateHitAgainstDefender({
     ? (damageDice.find(d => d.stunStacks)?.stunStacks ?? 0)
     : 0;
 
-  return { hit, criticalType, line, fpHTML, title, stunStacks, usedEffectIds: marked.effectIds };
+  return { hit, criticalType, line, fpHTML, title, stunStacks, usedEffectIds: marked.effectIds, statusApplications, assassinated };
 }
 
 /**
@@ -968,7 +986,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     }
   }
 
-  const { hit, line, fpHTML, title, stunStacks, usedEffectIds } = await evaluateHitAgainstDefender({
+  const { hit, line, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
     defender: evalDefender, attacker, mode,
     rollA, rollB, critA, critB,
     comparisonType: button.dataset.comparisonType, damageDice, killSkillKey,
@@ -984,7 +1002,13 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     await recordHitEvaluation(messageId ? game.messages.get(messageId) : null, evalDefender.uuid, button.dataset.comparisonType, hit);
   }
 
-  const stunHTML = stunStacks && evalDefender ? await applyCritStun(evalDefender, stunStacks) : '';
+  const stunHTML = (stunStacks && evalDefender ? await applyCritStun(evalDefender, stunStacks) : '')
+    + (evalDefender ? await applyAttackStatuses(evalDefender, statusApplications) : '');
+  // Todesstich: the saving throw is only mentioned here - the damage buttons sit on the attack's own card.
+  const sneak = hit && assassinated ? findSneakSave(attacker) : null;
+  const sneakHTML = sneak
+    ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.SneakSave.ManualNote', { name: foundry.utils.escapeHTML(sneak.name), attribute: game.i18n.localize(CONFIG.SKSK.attributes[sneak.attribute] ?? sneak.attribute), dc: sneak.dc })}</div>`
+    : '';
 
   // A missed weapon attack may be turned into a hit (Zielsicher, see helpers/abilityTriggers.mjs).
   const forceHitHTML = !hit && button.dataset.comparisonType === 'armorClass'
@@ -996,7 +1020,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     : '';
 
   const content = `<div class="sksk-chat-card sksk-action-card">`
-    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + markerHTML + forceHitHTML
+    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + markerHTML + forceHitHTML
     + `</div>`;
 
   const messageData = {
@@ -1248,7 +1272,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     }
   }
 
-  const { hit, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds } = await evaluateHitAgainstDefender({
+  const { hit, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
     defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit,
   });
   const line = reactionHTML + evaluationLine + await consumeMarkerEffects(defender, usedEffectIds, true);
@@ -1256,11 +1280,15 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   let damageHTML = '';
   // This runs where the defender can be written to (the owner, or the GM via the relay).
   if (stunStacks) damageHTML += await applyCritStun(defender, stunStacks, true);
+  damageHTML += await applyAttackStatuses(defender, statusApplications, true);
   if (hit) {
     if (damageEntries.length || techniqueItemUuid || wounds) {
       const { lines } = await applyResolvedDamageEntries(defender, attacker, damageEntries, killSkillKey, techniqueItemUuid, wounds);
-      damageHTML = lines.join('');
+      damageHTML += lines.join('');
     }
+    // Todesstich: a hit from Concealment - the target saves or takes the damage a second time.
+    const sneak = assassinated && damageEntries.length ? findSneakSave(attacker) : null;
+    if (sneak) damageHTML += renderSneakSaveHTML(attacker, sneak.name, sneak, damageEntries, killSkillKey);
   } else if (comparisonType === 'magicResistance' && !defender.system.improvedMagicResistance) {
     const halved = halveDamageEntries(damageEntries);
     if (halved.length) {
@@ -1440,6 +1468,28 @@ async function applyCritStun(defender, stacks, direct = false) {
   }
   return `<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.WeaponProperty.StunningApplied', { defender: defender.name, stacks })}</div>`;
 }
+/**
+ * The status stacks a hit gives by an ability's attackStatus rule (helpers/attackStatus.mjs): applied at once if
+ * the current user may write to the defender (or `direct`), otherwise handed to the active GM.
+ * @param {Actor} defender
+ * @param {Array<{status: string, stacks: number}>} applications
+ * @param {boolean} [direct=false]
+ * @return {Promise<string>}   The chat lines.
+ */
+async function applyAttackStatuses(defender, applications, direct = false) {
+  let html = '';
+  for (const { status, stacks } of applications ?? []) {
+    if (direct || defender.isOwner) {
+      await increaseStatusStacks(defender, status, stacks);
+    } else if (!requestGmAction('addStatusStacks', { defenderUuid: defender.uuid, statusId: status, stacks })) {
+      html += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply')}</div>`;
+      continue;
+    }
+    html += `<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.AttackStatus.StacksGiven', { defender: foundry.utils.escapeHTML(defender.name), stacks, status: statusLabel(status) })}</div>`;
+  }
+  return html;
+}
+
 registerGmRelayAction('addStatusStacks', async (data) => {
   const defender = await fromUuid(data.defenderUuid);
   if (defender) await increaseStatusStacks(defender, data.statusId, data.stacks);

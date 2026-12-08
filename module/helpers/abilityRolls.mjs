@@ -566,7 +566,7 @@ async function useSelfEffectAbility(actor, item, ability) {
     resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
   }
   const damage = await placeSelfEffect(actor, item, name, effect, lifeReduction);
-  resultLines.push(line(game.i18n.format('SKSK.SelfEffect.Applied', { name, minutes: effect.minutes, damage: damage || '-' })));
+  resultLines.push(line(game.i18n.format(effect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : 'SKSK.SelfEffect.Applied', { name, minutes: effect.minutes, damage: damage || '-' })));
   const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`

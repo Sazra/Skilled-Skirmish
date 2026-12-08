@@ -1938,7 +1938,9 @@
         "NothingToPay": "{name}: No way to pay is possible.",
         "LifePaid": "Paid: {amount} Life (the maximum Life drops by the same amount for the duration).",
         "Applied": "{name} lasts {minutes} minutes: extra damage {damage} per hit. Using it again ends the effect.",
-        "Ended": "{name} has ended."
+        "Ended": "{name} has ended.",
+        "UntilTurn": "Until your next turn",
+        "AppliedTurn": "{name} lasts until the start of your next turn. Using it again ends the effect."
     },
     "ResourceUse": {
         "Title": "Use a resource",
@@ -2010,6 +2012,42 @@
             "talent": "Talents",
             "bloodline": "Bloodlines"
         }
+    },
+    "AttackStatus": {
+        "Title": "Status on hit",
+        "Hint": "A hit with this kind of attack gives the target stacks of a status (after a d20 roll against a formula). If the target already has the status the ability can instead give more stacks without a roll and the attack always hits.",
+        "Enabled": "Status on hit",
+        "Kind": "Attacks",
+        "KindAny": "Weapons and Martial Arts",
+        "KindMartialArts": "Martial Arts only (unarmed)",
+        "KindWeapon": "Weapons only",
+        "Status": "Status",
+        "StatusHint": "The id of the status effect, e.g. dazed or restrained.",
+        "Chance": "Roll (formula)",
+        "ChanceHint": "A d20 roll of at most this formula (e.g. @attributes.str.mod) gives the stacks. Blank = always.",
+        "Stacks": "Stacks",
+        "IfHasStacks": "Stacks if already present",
+        "IfHasStacksHint": "If the target already has the status, the hit gives this many more stacks without a roll. 0 = none.",
+        "IfHasAutoHit": "Always hits if already present",
+        "IfHasAutoHitHint": "A target that already has the status is always hit by these attacks.",
+        "Applied": "{name}: {defender} gets {stacks} × {status}.",
+        "AlreadyHas": "{name}: {defender} already has {status}: {stacks} more stack(s).",
+        "RollSuccess": "{name}: d20 = {roll} (at most {limit}): {defender} gets {stacks} × {status}.",
+        "RollFailure": "{name}: d20 = {roll} (at most {limit} needed): no effect.",
+        "AutoHit": "{name}: {defender} has {status} - the attack hits automatically.",
+        "StacksGiven": "{defender}: +{stacks} {status}."
+    },
+    "SneakSave": {
+        "Title": "Saving throw on a sneak attack",
+        "Hint": "A hit from Concealment lets the target roll a saving throw. On a failure the damage of the attack is dealt a second time.",
+        "Enabled": "Saving throw on a sneak attack",
+        "Attribute": "Saving throw attribute",
+        "Dc": "DC (formula)",
+        "DcHint": "e.g. 8 + @attributes.dex.mod + @skills.assassination",
+        "Info": "{name}: the target rolls a saving throw: {attribute} against DC {dc}. On a failure the damage is dealt a second time.",
+        "Succeeded": "Saving throw succeeded: no extra damage.",
+        "Failed": "Saving throw failed: the damage is dealt a second time.",
+        "ManualNote": "{name}: the target rolls {attribute} against DC {dc}. On a failure the damage is doubled."
     },
     "AttributePointRule": {
         "Title": "Attribute points (ability)",
@@ -2777,6 +2815,7 @@
       "TurnStartBeginsMale": "Begins his turn.",
       "TurnStartBeginsFemale": "Begins her turn.",
       "NegativeLifeOverflow": "{amount} of that overflows into Negative Life",
+      "MentalImmune": "{name} is immune to mental status effects.",
       "ConcentrationBlocked": "{name} cannot hold Concentration.",
       "ConcentrationCheck": "Concentration check (DC {dc})",
       "RestrainedCheck": "Strength check (DC {dc})",

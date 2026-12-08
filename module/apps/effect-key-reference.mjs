@@ -184,6 +184,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Schadensbonus: alle Zauber', key: 'system.spellDamageBonusAll' },
           { label: 'Verbesserte Magieresistenz (Schalter)', key: 'system.improvedMagicResistance' },
           { label: 'Konzentration nicht möglich (Schalter)', key: 'system.concentrationBlocked' },
+          { label: 'Angriffe auf dieses Ziel haben keinen Vorteil (Zahl über 0 = an)', key: 'system.attackedNoAdvantage' },
+          { label: 'Immun gegen mentale Statuseffekte: Bezaubert, Angst (Schalter)', key: 'system.mentalImmunity' },
           { label: 'Fähigkeiten gesperrt: Klassenfähigkeiten (Schalter)', key: 'system.abilityLock.class' },
           { label: 'Fähigkeiten gesperrt: Speziesfähigkeiten (Schalter)', key: 'system.abilityLock.species' },
           { label: 'Fähigkeiten gesperrt: Talente, auch Blutlinien (Schalter)', key: 'system.abilityLock.talent' },

@@ -1938,7 +1938,9 @@
             "NothingToPay": "{name}: Es ist keine Zahlungsart möglich.",
             "LifePaid": "Gezahlt: {amount} Leben (das maximale Leben sinkt für die Dauer um denselben Betrag).",
             "Applied": "{name} wirkt {minutes} Minuten: Zusatzschaden {damage} pro Treffer. Ein weiterer Einsatz beendet den Effekt.",
-            "Ended": "{name} ist beendet."
+            "Ended": "{name} ist beendet.",
+            "UntilTurn": "Bis zum nächsten eigenen Zug",
+            "AppliedTurn": "{name} wirkt bis zum Beginn deines nächsten Zuges. Ein weiterer Einsatz beendet den Effekt."
         },
         "ResourceUse": {
             "Title": "Ressource einsetzen",
@@ -2010,6 +2012,42 @@
                 "talent": "Talente",
                 "bloodline": "Blutlinien"
             }
+        },
+        "AttackStatus": {
+            "Title": "Status bei Treffer",
+            "Hint": "Ein Treffer mit dieser Art von Angriff gibt dem Ziel Stapel eines Statuseffekts (nach einem W20-Wurf gegen eine Formel). Hat das Ziel den Status schon, kann die Fähigkeit stattdessen ohne Wurf weitere Stapel geben und der Angriff trifft immer.",
+            "Enabled": "Status bei Treffer",
+            "Kind": "Angriffe",
+            "KindAny": "Waffen und Kampfkunst",
+            "KindMartialArts": "Nur Kampfkunst (unbewaffnet)",
+            "KindWeapon": "Nur Waffen",
+            "Status": "Status",
+            "StatusHint": "Die Kennung des Statuseffekts, z. B. dazed (Benommenheit) oder restrained (Festgehalten).",
+            "Chance": "Wurf (Formel)",
+            "ChanceHint": "Ein W20-Wurf, der höchstens so hoch ist wie diese Formel (z. B. @attributes.str.mod), gibt die Stapel. Leer = immer.",
+            "Stacks": "Stapel",
+            "IfHasStacks": "Stapel, wenn schon vorhanden",
+            "IfHasStacksHint": "Hat das Ziel den Status schon, gibt der Treffer ohne Wurf so viele weitere Stapel. 0 = keine.",
+            "IfHasAutoHit": "Trifft immer, wenn schon vorhanden",
+            "IfHasAutoHitHint": "Ein Ziel, das den Status schon hat, wird von diesen Angriffen immer getroffen.",
+            "Applied": "{name}: {defender} erhält {stacks} × {status}.",
+            "AlreadyHas": "{name}: {defender} hat schon {status}: {stacks} weiterer Stapel.",
+            "RollSuccess": "{name}: W20 = {roll} (höchstens {limit}): {defender} erhält {stacks} × {status}.",
+            "RollFailure": "{name}: W20 = {roll} (höchstens {limit} nötig): kein Effekt.",
+            "AutoHit": "{name}: {defender} hat {status} - der Angriff trifft automatisch.",
+            "StacksGiven": "{defender}: +{stacks} {status}."
+        },
+        "SneakSave": {
+            "Title": "Rettungswurf bei Tarnangriff",
+            "Hint": "Ein Treffer aus der Tarnung lässt das Ziel einen Rettungswurf würfeln. Misslingt er, wird der Schaden des Angriffs ein zweites Mal verursacht.",
+            "Enabled": "Rettungswurf bei Tarnangriff",
+            "Attribute": "Attribut des Rettungswurfs",
+            "Dc": "SG (Formel)",
+            "DcHint": "z. B. 8 + @attributes.dex.mod + @skills.assassination",
+            "Info": "{name}: Rettungswurf des Ziels: {attribute} gegen SG {dc}. Misslingt er, wird der Schaden ein zweites Mal verursacht.",
+            "Succeeded": "Rettungswurf geschafft: kein zusätzlicher Schaden.",
+            "Failed": "Rettungswurf misslungen: der Schaden wird ein zweites Mal verursacht.",
+            "ManualNote": "{name}: Das Ziel würfelt {attribute} gegen SG {dc}. Misslingt der Wurf, wird der Schaden verdoppelt."
         },
         "AttributePointRule": {
             "Title": "Attributspunkte (Fähigkeit)",
@@ -2777,6 +2815,7 @@
             "TurnStartBeginsMale": "Beginnt seinen Zug.",
             "TurnStartBeginsFemale": "Beginnt ihren Zug.",
             "NegativeLifeOverflow": "{amount} davon geht in das negative Leben über",
+            "MentalImmune": "{name} ist immun gegen mentale Statuseffekte.",
             "ConcentrationBlocked": "{name} kann keine Konzentration halten.",
             "ConcentrationCheck": "Konzentrations-Check (SG {dc})",
             "RestrainedCheck": "Stärke-Check (SG {dc})",
