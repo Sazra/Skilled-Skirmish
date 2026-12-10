@@ -55,12 +55,52 @@ function collectSkillFpGainBonusEntries(actor, skillKey) {
     }
   }
   for (const effect of actor.effects) {
-    if (effect.disabled) continue;
+    if (effect.disabled || effect.isSuppressed) continue;
     for (const entry of effect.getFlag('sksk', 'fpGainBonuses') ?? []) {
       if (entry.skill === skillKey) entries.push(entry);
     }
   }
   return entries;
+}
+
+/**
+ * Whether the actor's skill already stands at its maximum level.
+ * @param {Actor} actor
+ * @param {string} skillKey
+ * @return {boolean}
+ */
+function isSkillAtMaxLevel(actor, skillKey) {
+  const maxLevel = findSkillDefinition(skillKey)?.maxLevel;
+  return Number.isFinite(maxLevel) && getActorSkillLevel(actor, skillKey) >= maxLevel;
+}
+
+/**
+ * The extra percentage on every Seelenmacht (Soul Power) gain: the multiplicative fpGainBonuses entries of
+ * active effects that carry "soulPowerAtMax" (Dämon Seelenwuchs) count for Seelenmacht instead of their skill
+ * once that skill is at its maximum level.
+ * @param {Actor} actor
+ * @return {number}   The percent, 0 if none.
+ */
+function getSoulPowerGainPercent(actor) {
+  let percent = 0;
+  for (const effect of actor.effects) {
+    if (effect.disabled || effect.isSuppressed) continue;
+    for (const entry of effect.getFlag('sksk', 'fpGainBonuses') ?? []) {
+      if (entry.soulPowerAtMax && entry.bonusType === 'multiplicative' && isSkillAtMaxLevel(actor, entry.skill)) percent += Number(entry.amount) || 0;
+    }
+  }
+  return percent;
+}
+
+/**
+ * Seelenmacht gains scaled by getSoulPowerGainPercent.
+ * @param {Actor} actor
+ * @param {number} amount
+ * @return {number}
+ */
+function applySoulPowerGainBonus(actor, amount) {
+  const percent = getSoulPowerGainPercent(actor);
+  return percent ? Math.floor(amount * (1 + percent / 100)) : amount;
 }
 
 /**
@@ -90,7 +130,9 @@ function collectSkillFpGainBonusEntries(actor, skillKey) {
  * @return {number}
  */
 function applySkillFpGainBonus(actor, skillKey, baseAmount, flatCount = 1) {
-  const entries = collectSkillFpGainBonusEntries(actor, skillKey);
+  // An entry that turns into a Seelenmacht bonus at the maximum level (Seelenwuchs) no longer counts for the skill.
+  const maxed = isSkillAtMaxLevel(actor, skillKey);
+  const entries = collectSkillFpGainBonusEntries(actor, skillKey).filter(entry => !(maxed && entry.soulPowerAtMax));
   if (!entries.length) return baseAmount;
   if (entries.some(e => e.bonusType === 'forceZero')) return 0;
 
@@ -149,7 +191,7 @@ export function applyTrainingFpGainBonus(actor, skillKey, hours, rate) {
  * @return {{amount: number, soulPower: boolean}}
  */
 export function resolveTrainingFpDestination(actor, skillKey, amount) {
-  if (skillKey === 'soulforce' && getActorSkillLevel(actor, 'soulforce') >= 5) return { amount, soulPower: true };
+  if (skillKey === 'soulforce' && getActorSkillLevel(actor, 'soulforce') >= 5) return { amount: applySoulPowerGainBonus(actor, amount), soulPower: true };
   return { amount: capResistanceGain(actor, skillKey, amount), soulPower: false };
 }
 
@@ -211,6 +253,7 @@ export async function grantSkillUsageFp(actor, skillKey, trigger, multiplier = 1
   // alone, since redirecting a Seelenmacht->FP trade straight back into
   // Seelenmacht would be a nonsensical no-op loop.
   if (skillKey === 'soulforce' && trigger !== 'soulPowerTraded' && getActorSkillLevel(actor, 'soulforce') >= 5) {
+    amount = applySoulPowerGainBonus(actor, amount);
     const currentPower = actor.system.soulPower.value;
     await actor.update({ 'system.soulPower.value': currentPower + amount });
     return { label: game.i18n.localize('SKSK.Resource.SoulPower'), amount };

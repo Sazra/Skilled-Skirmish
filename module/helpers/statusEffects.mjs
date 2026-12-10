@@ -1706,23 +1706,27 @@ async function handleLifeRegenTurnStart(actor) {
 }
 
 /**
- * system.manaCostPerRound / system.lifeCostPerRound (Active Effect targets): Mana (down to 0) and Life
- * (paid like damage) lost at the start of every one of this actor's own Combat turns.
+ * system.manaCostPerRound / system.lifeCostPerRound (Active Effect targets): Mana and Life lost at the start of
+ * every one of this actor's own Combat turns. Mana beyond 0 is taken from the Life; Life is paid like damage, so
+ * once it is 0 the rest comes off the Negative Life.
  * @param {Actor} actor
  * @return {Promise<string[]>}   Description lines for what was paid.
  */
 async function handleRoundCostTurnStart(actor) {
   const lines = [];
-  const manaCost = actor.system.manaCostPerRound ?? 0;
+  const manaCost = Math.max(0, actor.system.manaCostPerRound ?? 0);
+  let lifeCost = Math.max(0, actor.system.lifeCostPerRound ?? 0);
   if (manaCost > 0) {
+    // What the Mana cannot pay comes off the Life instead.
     const mana = actor.system.mana;
-    const newValue = Math.max(0, mana.value - manaCost);
-    if (newValue !== mana.value) {
-      await actor.update({ 'system.mana.value': newValue });
-      lines.push(game.i18n.format('SKSK.StatusEffect.TurnStartManaCost', { amount: mana.value - newValue }));
+    const paid = Math.min(mana.value, manaCost);
+    if (paid > 0) {
+      await actor.update({ 'system.mana.value': mana.value - paid });
+      lines.push(game.i18n.format('SKSK.StatusEffect.TurnStartManaCost', { amount: paid }));
     }
+    lifeCost += manaCost - paid;
   }
-  const lifeCost = actor.system.lifeCostPerRound ?? 0;
+  // Life is paid like damage: what it cannot pay comes off the Negative Life.
   if (lifeCost > 0) {
     await applyLifeChange(actor, -lifeCost);
     lines.push(game.i18n.format('SKSK.StatusEffect.TurnStartLifeCost', { amount: lifeCost }));
