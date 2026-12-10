@@ -2,6 +2,7 @@ import { isAbilityChosen } from './abilityChoice.mjs';
 import { postActionChatCard, rollWeaponItem } from './actions.mjs';
 import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
 import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes } from './selfEffect.mjs';
+import { getActorSkillLevel } from './skills.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import {
   readAbility, updateAbility, getChargeState, changeCharges, startChargeClocks, recoverChargesOnTurnStart,
@@ -608,6 +609,32 @@ async function useFreeSpellAbility(actor, ability) {
 }
 
 /**
+ * The elements of the simple magic schools the actor has at least on level 1 (resourceUse damageType "known").
+ * @param {Actor} actor
+ * @return {string[]}
+ */
+function knownSchoolElements(actor) {
+  return Object.keys(CONFIG.SKSK.simpleMagicSchools)
+    .filter(key => CONFIG.SKSK.damageTypes[key] && getActorSkillLevel(actor, key) >= 1);
+}
+
+/**
+ * Evaluate a formula of an ability ("L" = the level) with the actor's roll data plus extra variables.
+ * @param {string} formula
+ * @param {Actor} actor
+ * @param {object} [extra]
+ * @return {number}   0 for an invalid formula.
+ */
+function evaluateAbilityFormula(formula, actor, extra = {}) {
+  try {
+    const total = new Roll(String(formula).replace(/\bL\b/g, '@lvl'), { ...actor.getRollData(), ...extra }).evaluateSync({ strict: false }).total;
+    return Number.isFinite(total) ? total : 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
+/**
  * Use an ability that spends or gains a custom resource (data/resourceUse.mjs): "heal"/"damage"/"barrier"
  * ask how many points to spend (or which cure), pay them and post an apply button for points x rate;
  * "manaToResource" asks how much Mana to give up for Mana x rate points, "manaToLife" the same for Life,
@@ -637,7 +664,10 @@ async function useResourceAbility(actor, item, ability) {
   let gained = 0;
   let choice = null;
   let damageType = null;
-  if (use.kind === 'manaToResource' || use.kind === 'manaToLife') {
+  if (use.kind === 'gain') {
+    // No dialog: the ability gives `rate` points for its own cost (Essenz erschaffen).
+    gained = Math.floor(rate);
+  } else if (use.kind === 'manaToResource' || use.kind === 'manaToLife') {
     const room = found && found.max > 0 ? found.max - found.value : Infinity;
     const useful = Number.isFinite(room) ? Math.ceil(room / rate) : Infinity;
     const max = Math.max(0, Math.min(Math.floor(actor.system.mana?.value ?? 0) - ability.manaCost, useful));
@@ -652,7 +682,7 @@ async function useResourceAbility(actor, item, ability) {
     if (found.value <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoPoints', { name, resource: found.name }));
     let elements = [];
     if (use.kind === 'damage') {
-      elements = use.damageType ? [use.damageType] : patronElements(actor);
+      elements = use.damageType === 'known' ? knownSchoolElements(actor) : (use.damageType ? [use.damageType] : patronElements(actor));
       if (!elements.length) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoElement', { name }));
     }
     const effect = { healHitDice: 'heal', resourceToMana: 'mana', cure: 'heal', restoreRegen: 'regen', healNegativeLife: 'negativeLife' }[use.kind] ?? use.kind;
@@ -681,11 +711,13 @@ async function useResourceAbility(actor, item, ability) {
     await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
   }
 
-  const change = found ? await changeResource(actor, use.resource, use.kind === 'manaToResource' ? gained : -spent) : null;
+  const change = found ? await changeResource(actor, use.resource, (use.kind === 'manaToResource' || use.kind === 'gain') ? gained : -spent) : null;
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   const values = { resource: foundry.utils.escapeHTML(found?.name ?? ''), from: change?.from ?? 0, to: change?.to ?? 0 };
   let resultHTML;
-  if (use.kind === 'manaToResource') {
+  if (use.kind === 'gain') {
+    resultHTML = line(game.i18n.format('SKSK.ResourceUse.Gained', { ...values, amount: (change?.to ?? 0) - (change?.from ?? 0) }));
+  } else if (use.kind === 'manaToResource') {
     resultHTML = line(game.i18n.format('SKSK.ResourceUse.ManaConverted', { ...values, mana: manaGiven }));
   } else if (use.kind === 'manaToLife') {
     resultHTML = line(game.i18n.format('SKSK.ResourceUse.ManaToLife', { mana: manaGiven, amount: gained }))
@@ -714,9 +746,24 @@ async function useResourceAbility(actor, item, ability) {
       if (restored > 0) await actor.update({ 'system.mana.value': mana.value + restored });
       resultHTML = rollHTML + line(game.i18n.format('SKSK.ResourceUse.ResourceToMana', { ...values, spent, amount: restored }));
     } else {
+      // A flat bonus (damage) and a saving throw line (the targets roll it themselves).
+      let extraHTML = '';
+      if (use.kind === 'damage') {
+        const schoolLevel = getActorSkillLevel(actor, damageType) || 0;
+        const bonus = String(use.bonus ?? '').trim() ? Math.floor(evaluateAbilityFormula(use.bonus, actor, { school: schoolLevel })) : 0;
+        if (bonus) {
+          amount += bonus;
+          extraHTML += line(game.i18n.format('SKSK.ResourceUse.BonusLine', { bonus }));
+        }
+        if (String(use.saveDc ?? '').trim()) {
+          const dc = Math.floor(evaluateAbilityFormula(use.saveDc, actor, { school: schoolLevel }));
+          const attribute = use.saveAttribute ? game.i18n.localize(CONFIG.SKSK.attributes[use.saveAttribute] ?? use.saveAttribute) : '';
+          extraHTML += line(game.i18n.format('SKSK.ResourceUse.SaveLine', { dc, attribute }));
+        }
+      }
       const entryType = use.kind === 'heal' ? 'life' : (use.kind === 'barrier' ? 'barrier' : (use.kind === 'healHitDice' ? 'hitDice' : (use.kind === 'healNegativeLife' ? 'negativeLife' : damageType)));
       const typeLabel = use.kind === 'damage' ? ` (${game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType)})` : '';
-      resultHTML = rollHTML + line(game.i18n.format(`SKSK.ResourceUse.Result.${use.kind}`, { ...values, amount, spent, type: typeLabel }))
+      resultHTML = rollHTML + extraHTML + line(game.i18n.format(`SKSK.ResourceUse.Result.${use.kind}`, { ...values, amount, spent, type: typeLabel }))
         + renderApplyDamageButton(actor, [{ damageType: entryType, amount }]);
     }
   }

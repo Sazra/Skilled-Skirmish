@@ -198,6 +198,21 @@
   </div>
   {{/if}}
 </div>
+{{#if (eq entry.resourceUse.kind "damage")}}
+<div class="grid grid-2col">
+  <div class="grid-span-1" title="{{localize 'SKSK.ResourceUse.BonusHint'}}">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.Bonus'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.bonus" value="{{entry.resourceUse.bonus}}" />
+  </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.ResourceUse.SaveHint'}}">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.SaveDc'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.saveDc" value="{{entry.resourceUse.saveDc}}" />
+    <select name="system.abilities.{{index}}.resourceUse.saveAttribute">
+      {{selectOptions resourceUseSaveAttributeChoices selected=entry.resourceUse.saveAttribute localize=true}}
+    </select>
+  </div>
+</div>
+{{/if}}
 {{/unless}}
 {{#if (or (eq entry.resourceUse.kind "heal") (eq entry.resourceUse.kind "cure"))}}
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>

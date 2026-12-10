@@ -19,7 +19,14 @@
  * - rate: a formula (decimals allowed, "L" = the level): the effect per point spent, or for
  *   "manaToResource" the points gained per Mana. Blank = 1. With dice ("1d4", "1d(4+2*min(floor(L/6),4))")
  *   every point rolls them: the points x dice, rolled when used.
- * - damageType: for "damage": a damage type; blank = an element of the user's Patron.
+ * - damageType: for "damage": a damage type; blank = an element of the user's Patron; "known" = the elements of
+ *   the simple magic schools the user has at least on level 1 (Kampfalchemist: Elementare Bombe).
+ * - bonus: for "damage": a formula added once to the damage ("@school" = the user's level in the chosen element's
+ *   magic school, "@lvl", "@attributes.wil.mod", "@skills.<skill>").
+ * - saveDc: for "damage": a formula; with it the chat card names a saving throw DC (half the damage on a success)
+ *   of the attribute saveAttribute. Nothing is rolled for the targets.
+ * - "gain" (no dialog): the ability gives its user `rate` points of the resource (a formula, "@skills.alchemy * 2"),
+ *   paid by the ability's own cost - Essenz erschaffen (IE).
  * - cures: for "heal", extra effects with a fixed price, one per line as "Name=Cost"
  *   ("Einfache Krankheit=5"); they only post a note in the chat.
  *
@@ -28,7 +35,7 @@
  * - amount: a formula for the points ("1", "L / 2").
  */
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -41,6 +48,9 @@ export function buildResourceUseField(fields) {
     rate: new fields.StringField({ required: true, blank: true, initial: "1" }),
     damageType: new fields.StringField({ required: true, blank: true, initial: "" }),
     cures: new fields.StringField({ required: true, blank: true, initial: "" }),
+    bonus: new fields.StringField({ required: true, blank: true, initial: "" }),
+    saveDc: new fields.StringField({ required: true, blank: true, initial: "" }),
+    saveAttribute: new fields.StringField({ required: true, blank: true, initial: "" }),
   });
 }
 
@@ -56,5 +66,5 @@ export function buildResourceCostField(fields) {
 }
 
 /** The blank values of the fields (a Class's spelled-out default entries need them). */
-export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "" });
+export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", saveDc: "", saveAttribute: "" });
 export const RESOURCE_COST_DEFAULTS = Object.freeze({ resource: "", amount: "1" });

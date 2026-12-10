@@ -3465,3 +3465,68 @@ span.sksk-critical-failure {
 .sksk-resources-config .resource-recovery-rule input[type='number'] {
   flex: 0 0 48px;
 }
+
+/* Aurastabilität under the Aura attribute (helpers/attributes.mjs#computeAuraStability). */
+.sksk .aura-stability {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10px;
+}
+
+.sksk .aura-stability-blocked {
+  width: 24px;
+  height: 16px;
+  text-align: center;
+  font-size: 10px;
+}
+
+/* Runen Bottom-Bar widget (helpers/runes.mjs) - docked like the Elementarladungen bar; if both are shown it sits below it. */
+.sksk.actor .runes-bar {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 2;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--sksk-sheet-bg);
+  border: 2px solid var(--color-border-dark, #000);
+  border-radius: 4px;
+}
+
+.sksk.actor .elemental-charges-bar:not(.elemental-charges-bar-hidden) ~ .runes-bar {
+  top: calc(100% + 64px);
+}
+
+.sksk.actor .runes-bar-hidden {
+  display: none;
+}
+
+.sksk .rune-slot {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: bold;
+  background: var(--sksk-field-idle-bg);
+  border: 2px solid light-dark(#000, #fff);
+  color: var(--color-text-primary);
+}
+
+.sksk .rune-slot-filled {
+  cursor: pointer;
+  background: #5b3f8f;
+  color: #fff;
+}
+
+.sksk .rune-slot-level {
+  pointer-events: none;
+}

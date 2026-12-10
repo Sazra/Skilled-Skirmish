@@ -32,7 +32,8 @@ export async function changeResource(actor, key, delta) {
   const resources = foundry.utils.deepClone(actor._source.system.customResources ?? []);
   const entry = resources[found.index];
   if (!entry) return null;
-  const from = entry.value ?? 0;
+  // The prepared value: a decayed resource (decayMinutes) already reads 0.
+  const from = found.value ?? entry.value ?? 0;
   const to = Math.max(0, found.max > 0 ? Math.min(found.max, from + delta) : from + delta);
   if (to !== from) {
     entry.value = to;

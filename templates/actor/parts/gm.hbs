@@ -67,6 +67,10 @@
         {{/each}}
       </div>
     </div>
+    <label class="casting-method-option" title="{{localize 'SKSK.GM.RunesEnabledHint'}}">
+      <input type="checkbox" name="system.runesEnabled" {{checked system.runesEnabled}} />
+      {{localize 'SKSK.GM.RunesEnabled'}}
+    </label>
     <label class="casting-method-option" title="{{localize 'SKSK.GM.EnduranceAffectsHoveringHint'}}">
       <input type="checkbox" name="system.enduranceAffectsHovering" {{checked system.enduranceAffectsHovering}} />
       {{localize 'SKSK.GM.EnduranceAffectsHovering'}}

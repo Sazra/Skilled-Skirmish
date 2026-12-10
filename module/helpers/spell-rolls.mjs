@@ -29,6 +29,7 @@ import {
 } from './criticalRolls.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine, grantFlatSkillFp, checkReflexActionTrigger, getSkillFpRate } from './skillFp.mjs';
 import { registerElementalCharge } from './elementalCharges.mjs';
+import { registerRune } from './runes.mjs';
 import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup } from './damageApplication.mjs';
@@ -745,6 +746,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // Reflektierend (Reflective armor) only reflects the damage of real spells -
   // not that of an ability's effect spell (see helpers/abilitySpell.mjs).
   const reflectFlag = actor && !isAbilitySpellCopy(item) ? { reflectable: true } : {};
+  // The spell's magic school rides on its damage entries (resource triggers with a schools filter, Blutmal).
+  const schoolFlag = extraSchool && !isAbilitySpellCopy(item) ? { school: extraSchool } : {};
   const rollDamageWithTechnique = async (damage) => {
     // A Barrier entry is no damage: no technique bonus, no extra damage, and
     // it does not count as "an attack/damage was rolled" for "Bis Nutzung".
@@ -762,7 +765,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
     const applyTech = technique && !techniqueDamageApplied;
     const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null);
-    Object.assign(entry, reflectFlag);
+    Object.assign(entry, reflectFlag, schoolFlag);
     let fullHTML = html;
     if (applyTech) {
       const adjusted = await applyTechniqueBonusDamage(entry.amount, technique, actor?.getRollData());
@@ -773,7 +776,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     damageRolled = true;
     dealtTypes.add(entry.damageType);
     const extra = await rollExtraDamage(actor, { kind: 'spell', damageType: entry.damageType, school: extraSchool }, {
-      entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag }, used: usedEffects,
+      entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag }, used: usedEffects,
     });
     return { html: fullHTML + extra.html, entry, extras: extra.entries, reroll };
   };
@@ -1449,6 +1452,9 @@ async function paySpellCast(item, ctx) {
       parts.push(negativeLifeOverflowHTML(actor, paidLife?.negativeLifeDelta ?? 0));
     }
 
+    // Runenzeichen leave a rune (Intarsal, helpers/runes.mjs) - not the Echowirkung of a rune itself.
+    if (!abilityOptions) await registerRune(actor, item);
+
     // Mana regained for casting a spell of a school (Active Effect keys
     // system.manaGainOnCast...BySchool, e.g. Wiederholte Erkenntnis) - not for
     // an ability's own effect spell.
@@ -1759,7 +1765,9 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   best ??= { label: '', value: 0, attributeKey: null };
 
   const dc = contestTotal ?? computeSavingThrowValue(save, casterItem.actor, overchargeCount, dcBonus, casterItem.system);
-  const formula = applyD20Malus(`1d20 + ${best.value}`, rollingActor, best.attributeKey);
+  // Saves against a spell get the flat bonus of the key system.saveBonusVsMagic (Runenaura).
+  const magicBonus = casterItem.type === 'spell' ? (rollingActor.system.saveBonusVsMagic ?? 0) : 0;
+  const formula = applyD20Malus(`1d20 + ${best.value + magicBonus}`, rollingActor, best.attributeKey);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
   const { roll, criticalType, doubleCritical } = result;
   const success = resolveCheckSuccess(roll.total, dc, criticalType);

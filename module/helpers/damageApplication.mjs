@@ -97,15 +97,15 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school } = entry;
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
     const flags = pickFlags(entry);
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -574,10 +574,11 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const damageDealt = damageDealtFrom({ lifeDelta, negativeLifeDelta });
   // Resource triggers (data/abilityResources.mjs): the defender took damage, the attacker dealt it.
   if (damageDealt > 0) {
-    lines.push(...await triggerResources(defender, 'damageTaken', damageDealt));
+    const schools = [...new Set(entries.map(entry => entry.school).filter(Boolean))];
+    lines.push(...await triggerResources(defender, 'damageTaken', damageDealt, { defender: attacker, schools }));
     if (attacker && attacker !== defender) {
       const attackKind = options.attackKind ?? classifyDamageKind(entries, killSkillKey);
-      lines.push(...await triggerResources(attacker, attackKind === 'spell' ? 'damageDealt' : 'weaponDamageDealt', damageDealt));
+      lines.push(...await triggerResources(attacker, attackKind === 'spell' ? 'damageDealt' : 'weaponDamageDealt', damageDealt, { defender, schools }));
       if (woundedBefore && attackKind !== 'spell' && !options.noSpecials) lines.push(...await runWoundBurst(attacker, defender));
     }
   }

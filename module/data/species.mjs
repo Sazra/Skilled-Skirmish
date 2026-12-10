@@ -34,6 +34,9 @@ export default class SKSKSpecies extends SKSKItemBase {
     // of 8 is enforced separately below in validateJoint, since it depends
     // on speciesType.
     schema.aura = new fields.NumberField({ ...requiredInteger, initial: 10, min: 0, max: 20 });
+    // Aurastabilität this species brings (the actor's sum, helpers/attributes.mjs#computeAuraStability). The
+    // Charaktererstellung lists it per race (base Aura + stability = 20). A sub-species may carry a correction (negative).
+    schema.auraStability = new fields.NumberField({ ...requiredInteger, initial: 0, min: -20, max: 20 });
 
     // Base Lebenszeit (Longevity) - a Main Species' own value is in years
     // (a character's starting longevity, see data/actor-base.mjs#longevity,

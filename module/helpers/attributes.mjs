@@ -16,6 +16,24 @@ export function computeSpeciesAura(actor) {
 }
 
 /**
+ * The Aurastabilität of an actor: the stability its Species bring (a sub-species may carry a correction), plus the effect key system.auraStability.bonus (negative =
+ * reduced by an item, temporarily or for good). `blocked` is what the owner chose to block (Runenaura:
+ * system.auraStability.canBlock), limited to the free stability; the Aura value rises by it
+ * (data/actor-base.mjs#prepareDerivedData).
+ * @param {Actor} actor
+ * @return {{max: number, blocked: number, available: number}}
+ */
+export function computeAuraStability(actor) {
+  const fromSpecies = actor.items
+    .filter(i => i.type === 'species')
+    .reduce((sum, i) => sum + (i.system.auraStability ?? 0), 0);
+  const max = Math.max(0, fromSpecies + (actor.system.auraStability?.bonus ?? 0));
+  const wanted = actor.system.auraStability?.canBlock ? Math.max(0, actor.system.auraStability?.blocked ?? 0) : 0;
+  const blocked = Math.min(wanted, max);
+  return { max, blocked, available: max - blocked };
+}
+
+/**
  * The bonus a single attribute's own roll gets from the "Verbessert X"
  * skills (CONFIG.SKSK.skills.attribute/special) - these have no skill
  * check of their own (see helpers/skillRolls.mjs#getSkillCheckDefinition),
@@ -327,5 +345,5 @@ export function getAttributeMaxBreakdown(actor, attributeKey) {
  */
 export function computePassivePerception(actor) {
   const perceptionValue = actor.system.attributes?.per?.baseValue ?? 0;
-  return perceptionValue + Math.floor(getActorSkillLevel(actor, 'observation') / 2);
+  return perceptionValue + Math.floor(getActorSkillLevel(actor, 'observation') / 2) + (actor.system.passivePerceptionBonus ?? 0);
 }

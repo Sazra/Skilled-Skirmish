@@ -19,6 +19,11 @@
     <input type="text" name="system.aura" value="{{system.aura}}" data-dtype="Number" />
   </div>
 
+  <div class="resource">
+    <label class="resource-label" title="{{localize 'SKSK.AuraStability.SpeciesHint'}}">{{localize 'SKSK.AuraStability.Label'}}</label>
+    <input type="text" name="system.auraStability" value="{{system.auraStability}}" data-dtype="Number" />
+  </div>
+
   {{#if (eq system.speciesType "sub")}}
   <div class="resource">
     <label class="resource-label">Base Longevity Multiplier</label>

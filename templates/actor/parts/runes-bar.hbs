@@ -1,0 +1,12 @@
+{{!-- Runen Bottom-Bar widget (Intarsal, opt-in via runesEnabled - GM tab or an Active Effect), docked below the
+     sheet like the Elementarladungen bar. One round slot per point of Willenskraft's modifier, filled by every
+     Runenzeichen spell cast - see helpers/runes.mjs. A PART renders exactly one root element, so the
+     disabled case is hidden via a CSS class. --}}
+<div class="runes-bar{{#unless runeSlots.length}} runes-bar-hidden{{/unless}}{{#unless runesEnabled}} runes-bar-hidden{{/unless}}">
+  {{#each runeSlots as |slot slotIndex|}}
+  <div class="rune-slot {{slot.cssClass}}{{#if slot.name}} rune-slot-filled{{/if}}"
+    {{#if slot.name}}data-tooltip="{{slot.label}}" data-action="useRune" data-index="{{slotIndex}}"{{/if}}>
+    {{#if slot.name}}<span class="rune-slot-level">{{slot.abbr}}</span>{{/if}}
+  </div>
+  {{/each}}
+</div>

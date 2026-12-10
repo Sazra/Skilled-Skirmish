@@ -33,6 +33,18 @@
                     data-action="addAttributePoint" data-attribute-key="{{key}}" data-tooltip="{{bonusFlags.pointTooltip}}">+</a>
                 {{/if}}
             </div>
+            {{#if (eq key "aur")}}
+            {{#if (gt ../../system.auraStability.max 0)}}
+            <div class="aura-stability" data-tooltip="{{localize 'SKSK.AuraStability.Tooltip'}}">
+                <span class="aura-stability-label">{{localize 'SKSK.AuraStability.Short'}}</span>
+                <span class="aura-stability-value">{{../../system.auraStability.available}}/{{../../system.auraStability.max}}</span>
+                {{#if ../../system.auraStability.canBlock}}
+                <input type="text" name="system.auraStability.blocked" value="{{../../system.auraStability.blocked}}" data-dtype="Number"
+                    class="aura-stability-blocked" data-tooltip="{{localize 'SKSK.AuraStability.BlockedTooltip'}}" />
+                {{/if}}
+            </div>
+            {{/if}}
+            {{/if}}
         </div>
         {{/with}}
         {{/each}}

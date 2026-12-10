@@ -12,6 +12,9 @@
  * recovery: [{mode, interval, direction, amountFormula}], fpExchange: {enabled, skill, rate}}.
  * - fpExchange: whether the resource can be exchanged for FP of a skill during a long rest, and at
  *   how many FP per point (helpers/resourceExchange.mjs).
+ * - decayMinutes: > 0 = the whole value is lost this many minutes (world time) after the resource last increased
+ *   (Instabile Essenz: 1). Read lazily (applyResourceDefinitions) and written away on a time change
+ *   (removeDecayedResources); the increase time is recorded by decayGainHook (preUpdateActor).
  * - maxFormula: like the charge formulas of abilities ("L" = level,
  *   "@attributes.con.mod", "@skills.<skill>", floor()/min()/...); blank = no
  *   maximum.
@@ -120,6 +123,63 @@ export function applyResourceDefinitions(system) {
     const def = definitions.find(candidate => candidate.id === entry.definitionId);
     if (!def) continue;
     entry.max = Math.max(0, evaluateResourceFormula(def.maxFormula, actor));
+    // A decaying resource (Instabile Essenz) reads 0 once its time is up.
+    if (isResourceDecayed(entry, def)) entry.value = 0;
+  }
+}
+
+/**
+ * Whether a decaying resource's time is up (its value is lost).
+ * @param {{value: number, lastGainTime?: number}} entry
+ * @param {object} def
+ * @return {boolean}
+ */
+function isResourceDecayed(entry, def) {
+  const minutes = Number(def?.decayMinutes) || 0;
+  if (minutes <= 0 || !(entry.value > 0)) return false;
+  return (game.time.worldTime - (entry.lastGainTime ?? 0)) >= minutes * 60;
+}
+
+/**
+ * preUpdateActor: record the time of every increase of a decaying resource (whichever way it came about), so the
+ * decay clock restarts.
+ * @param {Actor} actor
+ * @param {object} changes
+ */
+export function recordResourceGains(actor, changes) {
+  const next = foundry.utils.getProperty(changes, 'system.customResources');
+  if (!Array.isArray(next) || !next.length) return;
+  const before = actor._source.system.customResources ?? [];
+  for (const [index, entry] of next.entries()) {
+    const def = entry?.definitionId ? getResourceDefinition(entry.definitionId) : null;
+    if (!def || !(Number(def.decayMinutes) > 0)) continue;
+    const old = before[index];
+    if ((entry.value ?? 0) > (old?.value ?? 0)) entry.lastGainTime = game.time.worldTime;
+  }
+}
+
+/**
+ * On a change of the world time (GM): write the lost value of decayed resources into the actors.
+ * @return {Promise<void>}
+ */
+export async function removeDecayedResources() {
+  const definitions = getResourceDefinitions().filter(def => Number(def.decayMinutes) > 0);
+  if (!definitions.length) return;
+  const actors = new Set(game.actors.contents);
+  for (const token of canvas.scene?.tokens ?? []) if (token.actor) actors.add(token.actor);
+  for (const actor of actors) {
+    const source = actor._source.system.customResources ?? [];
+    const decayed = source.some(entry => {
+      const def = entry.definitionId ? definitions.find(candidate => candidate.id === entry.definitionId) : null;
+      return def && isResourceDecayed(entry, def);
+    });
+    if (!decayed) continue;
+    const resources = foundry.utils.deepClone(source);
+    for (const entry of resources) {
+      const def = entry.definitionId ? definitions.find(candidate => candidate.id === entry.definitionId) : null;
+      if (def && isResourceDecayed(entry, def)) entry.value = 0;
+    }
+    await actor.update({ 'system.customResources': resources });
   }
 }
 
@@ -348,6 +408,12 @@ export function registerResourceHooks() {
   Hooks.on('updateActor', (actor, changes, options, userId) => {
     if (userId !== game.user.id || !foundry.utils.hasProperty(changes, 'system.resources.level.value')) return;
     syncGrantedResources(actor);
+  });
+
+  // Decaying resources (decayMinutes): note every increase, and write the lost value away as the time passes.
+  Hooks.on('preUpdateActor', (actor, changes) => recordResourceGains(actor, changes));
+  Hooks.on('updateWorldTime', () => {
+    if (game.user.id === game.users.activeGM?.id) removeDecayedResources();
   });
 
   // Called from the 'ready' hook, so the world is open already.

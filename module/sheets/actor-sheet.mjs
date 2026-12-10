@@ -40,6 +40,7 @@ import { daysToBreakdown, applyPendingLongevityGrowth, adjustLongevity, resetLon
 import { getArmorClassBreakdown, getMagicResistanceBreakdown, computeArmorPieceBonus } from '../helpers/defense.mjs';
 import { isDurabilityEnabled } from '../helpers/materials.mjs';
 import { prepareElementalChargeSlots, consumeElementalCharge } from '../helpers/elementalCharges.mjs';
+import { prepareRuneSlots, useRune, isRunesEnabled } from '../helpers/runes.mjs';
 import { computeWeaponAttackBonus } from '../helpers/attackRolls.mjs';
 import { addHandSwitchInfo, toggleHeldOneHanded } from '../helpers/weaponProperties.mjs';
 import { getToolbarAvailability } from '../helpers/toolbar.mjs';
@@ -154,6 +155,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       toggleSpellSustaining: SKSKActorSheet.#toggleSpellSustaining,
       toggleSpellFavorite: SKSKActorSheet.#toggleSpellFavorite,
       consumeElementalCharge: SKSKActorSheet.#consumeElementalCharge,
+      useRune: SKSKActorSheet.#useRune,
       deleteItem: SKSKActorSheet.#deleteItem,
       create: SKSKActorSheet.#onEffectAction,
       edit: SKSKActorSheet.#onEffectAction,
@@ -384,6 +386,9 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     },
     elementalChargesBar: {
       template: "systems/sksk/templates/actor/parts/elemental-charges-bar.hbs",
+    },
+    runesBar: {
+      template: "systems/sksk/templates/actor/parts/runes-bar.hbs",
     },
     resources: {
       template: "systems/sksk/templates/actor/parts/resources.hbs",
@@ -653,6 +658,9 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // Elementarladungen Bottom-Bar widget - see helpers/elementalCharges.mjs.
     context.elementalChargesEnabled = actor.system.elementalChargesEnabled;
     context.elementalChargeSlots = prepareElementalChargeSlots(actor);
+    // Runen Bottom-Bar widget - see helpers/runes.mjs.
+    context.runesEnabled = isRunesEnabled(actor);
+    context.runeSlots = prepareRuneSlots(actor);
     // GM tab: one AP-cost input per Einfache Magieschule.
     context.elementalChargeSchools = Object.entries(CONFIG.SKSK.simpleMagicSchools)
       .map(([key, label]) => ({ key, label }));
@@ -1948,6 +1956,17 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
   static async #consumeElementalCharge(event, target) {
     if (!this.isEditable) return;
     await consumeElementalCharge(this.actor, Number(target.dataset.index), event.shiftKey);
+  }
+
+  /**
+   * Click on a rune in the bottom bar: use it (see helpers/runes.mjs#useRune).
+   * @param {PointerEvent} event
+   * @param {HTMLElement} target
+   * @private
+   */
+  static async #useRune(event, target) {
+    if (!this.isEditable) return;
+    await useRune(this.actor, Number(target.dataset.index));
   }
 
   /**

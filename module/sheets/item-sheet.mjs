@@ -540,6 +540,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       // The weapon attack rules (data/weaponAttack.mjs).
       context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', any: 'SKSK.WeaponAttack.Kind.any' };
       context.weaponAttackAttributeChoices = { ...CONFIG.SKSK.attributes };
+      context.resourceUseSaveAttributeChoices = { '': 'SKSK.ResourceUse.NoSave', ...CONFIG.SKSK.attributes };
       // The use of a custom resource (data/resourceUse.mjs).
       context.resourceUseKindChoices = {
         none: 'SKSK.ResourceUse.Kind.none',
@@ -554,9 +555,11 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         restoreRegen: 'SKSK.ResourceUse.Kind.restoreRegen',
         healNegativeLife: 'SKSK.ResourceUse.Kind.healNegativeLife',
         freeSpell: 'SKSK.ResourceUse.Kind.freeSpell',
+        gain: 'SKSK.ResourceUse.Kind.gain',
       };
       context.resourceUseDamageTypeChoices = {
         '': 'SKSK.ResourceUse.PatronElement',
+        known: 'SKSK.ResourceUse.KnownElements',
         ...Object.fromEntries(Object.entries(CONFIG.SKSK.damageTypes).map(([key, label]) => [key, label])),
       };
       // "once" abilities: the triggered use (helpers/abilityTriggers.mjs).

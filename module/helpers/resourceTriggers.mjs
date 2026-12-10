@@ -7,7 +7,7 @@
 import { isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
-import { applyLifeChange } from './statusEffects.mjs';
+import { applyLifeChange, getStatusStacks } from './statusEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 
 /**
@@ -51,19 +51,53 @@ function evaluateTriggerFormula(formula, actor, amount) {
 }
 
 /**
+ * The magic school keys of an actor's Blutlinien-Talente: the skills they give levels in.
+ * @param {Actor} actor
+ * @return {Set<string>}
+ */
+function bloodlineSchools(actor) {
+  const schools = new Set();
+  for (const item of actor.items) {
+    if (item.type !== 'talent' || item.system.talentType !== 'bloodline') continue;
+    for (const bonus of item.system.skillBonuses ?? []) if (bonus.skill) schools.add(bonus.skill);
+  }
+  return schools;
+}
+
+/**
+ * Whether a trigger row's own filters (targetStatus, schools) hold for the damage that set it off.
+ * @param {object} trigger
+ * @param {Actor} actor   The owner of the ability.
+ * @param {{defender?: Actor|null, schools?: string[]}} context
+ * @return {boolean}
+ */
+function matchesTriggerContext(trigger, actor, context) {
+  const status = String(trigger.targetStatus ?? '').trim();
+  if (status && !(context.defender && getStatusStacks(context.defender, status) > 0)) return false;
+  const wanted = String(trigger.schools ?? '').split(',').map(key => key.trim()).filter(Boolean);
+  if (!wanted.length) return true;
+  const allowed = new Set(wanted.filter(key => key !== 'bloodline'));
+  if (wanted.includes('bloodline')) for (const key of bloodlineSchools(actor)) allowed.add(key);
+  return (context.schools ?? []).some(key => allowed.has(key));
+}
+
+/**
  * Run the resource triggers of an event for the actor.
  * @param {Actor|null} actor   The actor whose abilities are looked at.
  * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"} event
  * @param {number} amount   The killed creature's level / the damage.
+ * @param {{defender?: Actor|null, schools?: string[]}} [context]   The creature on the other side and the magic
+ *   schools of the spell the damage came from - for the rows with a targetStatus/schools filter.
  * @return {Promise<string[]>}   Chat lines.
  */
-export async function runResourceTriggers(actor, event, amount) {
+export async function runResourceTriggers(actor, event, amount, context = {}) {
   const lines = [];
   if (!actor || !(amount > 0)) return lines;
   // A weapon hit is damage dealt as well.
   const events = event === 'weaponDamageDealt' ? ['weaponDamageDealt', 'damageDealt'] : [event];
   for (const eventKey of events) {
     for (const { name, trigger } of findResourceTriggers(actor, eventKey)) {
+      if (!matchesTriggerContext(trigger, actor, context)) continue;
       const resource = findResource(actor, trigger.resource);
       if (!resource) continue;
       let points = evaluateTriggerFormula(trigger.amount || '@amount', actor, amount);
@@ -91,19 +125,23 @@ export async function runResourceTriggers(actor, event, amount) {
  * @param {Actor|null} actor
  * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"} event
  * @param {number} amount
+ * @param {{defender?: Actor|null, schools?: string[]}} [context]   See runResourceTriggers.
  * @return {Promise<string[]>}
  */
-export async function triggerResources(actor, event, amount) {
+export async function triggerResources(actor, event, amount, context = {}) {
   if (!actor || !(amount > 0)) return [];
-  if (actor.isOwner) return runResourceTriggers(actor, event, amount);
-  if (findResourceTriggers(actor, event).length) requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount });
+  if (actor.isOwner) return runResourceTriggers(actor, event, amount, context);
+  if (findResourceTriggers(actor, event).length) {
+    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [] });
+  }
   return [];
 }
 
 registerGmRelayAction('resourceTriggers', async (data) => {
   const actor = await fromUuid(data.actorUuid);
   if (!actor) return;
-  const lines = await runResourceTriggers(actor, data.event, data.amount);
+  const defender = data.defenderUuid ? await fromUuid(data.defenderUuid) : null;
+  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [] });
   if (lines.length) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sksk-chat-card sksk-action-card">${lines.join('')}</div>` });
   }

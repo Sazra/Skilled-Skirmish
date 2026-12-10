@@ -37,6 +37,10 @@
         <label class="resource-label" title="{{localize 'SKSK.Resource.Definition.MaxFormulaHint'}}">{{localize 'SKSK.Resource.Definition.MaxFormula'}}</label>
         <input type="text" name="definitions.{{index}}.maxFormula" value="{{def.maxFormula}}" placeholder="10 + @attributes.con.mod" />
       </div>
+      <div class="resource">
+        <label class="resource-label" title="{{localize 'SKSK.Resource.Definition.DecayMinutesHint'}}">{{localize 'SKSK.Resource.Definition.DecayMinutes'}}</label>
+        <input type="number" name="definitions.{{index}}.decayMinutes" value="{{def.decayMinutes}}" min="0" step="1" />
+      </div>
     </div>
 
     <div class="resource">

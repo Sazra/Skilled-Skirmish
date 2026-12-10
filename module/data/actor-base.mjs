@@ -1,7 +1,7 @@
 import { computeSkillBonusTotals, evaluateSkillFormula, getSkillLevel } from '../helpers/skills.mjs';
 import {
   computeUnlimitedAttributeBonus, computeAttributeMax, computeAttributeDistributionCap,
-  computeBaseAttributeBonus, computeSpecialAttributeBonus, computeModifierAttributeBonus,
+  computeBaseAttributeBonus, computeSpecialAttributeBonus, computeModifierAttributeBonus, computeAuraStability,
 } from '../helpers/attributes.mjs';
 import { computeNpcAttributeThresholdBonuses } from '../helpers/attributeBonuses.mjs';
 import { computeAttributePool, computeNpcAttributePlan } from '../helpers/attributePoints.mjs';
@@ -693,6 +693,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // Abschnitte of each "segments" recovery rule not yet adding up to a
       // whole interval (runtime state, indexed like the rules).
       recoveryCarry: new fields.ArrayField(new fields.NumberField({ required: true, nullable: false, initial: 0 })),
+      // game.time.worldTime (seconds) at the last increase of a resource whose definition decays (decayMinutes,
+      // helpers/resourceDefinitions.mjs): the whole value is gone once that long has passed since.
+      lastGainTime: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
       // Whether this resource can be spent instead of Mana - see helpers/
       // customResources.mjs#getManaAlternativeResources/
       // computeManaAlternativeCoverage, chosen at spell-cast time via the
@@ -1173,6 +1176,39 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       lastChargeTime: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
     });
 
+    // Runen (Intarsal) - an opt-in Bottom-Bar widget (templates/actor/parts/runes-bar.hbs, helpers/runes.mjs): every
+    // spell cast with the casting method Runenzeichen leaves a rune (at most Willenskraft's modifier of them, the
+    // oldest is replaced; each lasts as many rounds as the Constitution modifier). Switch also an Active Effect target.
+    schema.runesEnabled = new fields.BooleanField({ initial: false });
+    schema.runes = new fields.SchemaField({
+      slots: new fields.ArrayField(new fields.SchemaField({
+        spellId: new fields.StringField({ required: true, blank: true, initial: "" }),
+        name: new fields.StringField({ required: true, blank: true, initial: "" }),
+        level: new fields.NumberField({ ...requiredInteger, initial: 1, min: 0 }),
+        element: new fields.StringField({ required: true, blank: true, initial: "" }),
+        school: new fields.StringField({ required: true, blank: true, initial: "" }),
+        time: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
+      }), { initial: [] }),
+      // Derived: Willenskraft's modifier / Constitution's modifier in rounds (helpers/runes.mjs).
+      maxSlots: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      lifetimeRounds: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
+    // Aurastabilität: the stability of the actor's Aura (the Species' own values add up, data/species.mjs). Items can
+    // lower it for a while or for good (the Active Effect key system.auraStability.bonus, negative); where
+    // "canBlock" is on (Runenaura), the owner may block part of the free stability (system.auraStability.blocked)
+    // and the Aura value rises by what is blocked. max/available are derived (helpers/attributes.mjs#computeAuraStability).
+    schema.auraStability = new fields.SchemaField({
+      bonus: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      canBlock: new fields.BooleanField({ initial: false }),
+      blocked: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      max: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      available: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
+    // A flat bonus to saving throws against spells (Runenaura: +2), helpers/spell-rolls.mjs#resolveAndRollSavingThrow.
+    schema.saveBonusVsMagic = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // A flat bonus to the passive Perception (helpers/attributes.mjs#computePassivePerception).
+    schema.passivePerceptionBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+
     const attributeKeys = Object.keys(CONFIG.SKSK.attributes);
     const attributesSchema = {};
     for (const attribute of attributeKeys) {
@@ -1327,6 +1363,14 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     const ruleState = pool?.state ?? npcPlan?.state ?? null;
     this.attributeRuleState = ruleState;
 
+    // Aurastabilität (helpers/attributes.mjs#computeAuraStability): the blocked part raises the Aura.
+    if (this.parent) {
+      const stability = computeAuraStability(this.parent);
+      this.auraStability.max = stability.max;
+      this.auraStability.blocked = stability.blocked;
+      this.auraStability.available = stability.available;
+    }
+
     for (const key in this.attributes) {
       if (!this.attributes[key]) continue;
       const attribute = this.attributes[key];
@@ -1342,7 +1386,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // helpers/attributes.mjs#computeBaseAttributeBonus - is a genuine,
       // permanent stat increase, so it folds into baseValue alongside the
       // NPC's own dynamic threshold bonus, same as rawValue itself would.
-      const baseBonus = this.parent ? computeBaseAttributeBonus(this.parent, key) : 0;
+      const baseBonus = (this.parent ? computeBaseAttributeBonus(this.parent, key) : 0) + (key === 'aur' ? (this.auraStability?.blocked ?? 0) : 0);
       // Spezial-tier (Item/Armor/Weapon/Technique/Spell's own "Effects" tab
       // + custom Status Effects' specialAttributeBonuses rows) folds into
       // value on top of baseValue, but never into baseValue itself - see
@@ -1402,6 +1446,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // Depends on Willenskraft's own mod, just computed in the attributes
       // loop above - see helpers/elementalCharges.mjs.
       this.elementalCharges.maxSlots = Math.max(0, this.attributes.wil?.mod ?? 0);
+      // Runen (helpers/runes.mjs): Willenskraft's modifier slots, Constitution's modifier rounds each.
+      this.runes.maxSlots = Math.max(0, this.attributes.wil?.mod ?? 0);
+      this.runes.lifetimeRounds = Math.max(0, this.attributes.con?.mod ?? 0);
       // Name/abbreviation/maximum of the resources granted by Resource definitions.
       applyResourceDefinitions(this);
     }
@@ -1466,6 +1513,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
 
     // The number of the actor's Blutlinien-Talente ("@bloodlines" in formulas).
     data.bloodlines = this.parent?.items?.filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length ?? 0;
+
+    // "@auraStability.available" / ".max" / ".blocked" (Runenaura: Mana per turn = the available Aurastabilität).
+    data.auraStability = { max: this.auraStability?.max ?? 0, available: this.auraStability?.available ?? 0, blocked: this.auraStability?.blocked ?? 0 };
 
     // "@fx.<name>" = 1 while the self effect of the actor's ability of that name runs (0 otherwise); the name
     // is written in lower case without special characters ("@fx.blutrage").

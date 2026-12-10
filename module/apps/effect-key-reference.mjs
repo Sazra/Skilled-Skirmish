@@ -157,6 +157,11 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         title: 'SKSK.EffectKeyReference.Category.Misc',
         rows: [
           { label: 'Natural Material Bonus', key: 'system.naturalMaterialBonus.bonus' },
+          { label: 'Rettungswürfe gegen Zauber (flat)', key: 'system.saveBonusVsMagic' },
+          { label: 'Passive Wahrnehmung (flat)', key: 'system.passivePerceptionBonus' },
+          { label: 'Aurastabilität: Bonus (negativ = verringert, temporär oder dauerhaft)', key: 'system.auraStability.bonus' },
+          { label: 'Aurastabilität: darf blockiert werden (Schalter, Runenaura)', key: 'system.auraStability.canBlock' },
+          { label: 'Runen-Widget (Schalter, Intarsal)', key: 'system.runesEnabled' },
           { label: 'Mana Cost Reduction (%)', key: 'system.manaCostReductionPercent' },
           { label: 'Mana Cost Reduction (flat)', key: 'system.manaCostReductionFlat' },
           { label: 'Manakosten dürfen unter 1 fallen (Schalter)', key: 'system.manaCostAllowBelowOne' },

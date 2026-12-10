@@ -182,6 +182,14 @@
       <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.heal" value="{{trigger.heal}}"
         placeholder="{{localize 'SKSK.AbilityResources.HealPlaceholder'}}" title="{{localize 'SKSK.AbilityResources.HealHint'}}" />
     </div>
+    <div class="item-name">
+      <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.targetStatus" value="{{trigger.targetStatus}}"
+        placeholder="{{localize 'SKSK.AbilityResources.TargetStatusPlaceholder'}}" title="{{localize 'SKSK.AbilityResources.TargetStatusHint'}}" />
+    </div>
+    <div class="item-name">
+      <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.schools" value="{{trigger.schools}}"
+        placeholder="{{localize 'SKSK.AbilityResources.SchoolsPlaceholder'}}" title="{{localize 'SKSK.AbilityResources.SchoolsHint'}}" />
+    </div>
     <div class="item-controls">
       <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"
         data-parent-index="{{../index}}" data-field="resourceTriggers" data-index="{{ti}}"><i class="fas fa-trash"></i></a>
