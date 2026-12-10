@@ -39,8 +39,8 @@ function capResistanceGain(actor, skillKey, amount) {
  * Every fpGainBonuses entry targeting the given skill, gathered from both
  * delivery paths: an owned item's own system.fpGainBonuses array (item.mjs/
  * weapon.mjs/armor.mjs/species.mjs/class.mjs/talent.mjs/soulPath.mjs), and
- * any active (non-disabled) ActiveEffect on the actor carrying a
- * flags.sksk.fpGainBonuses array - the latter is how a custom Status Effect
+ * any active (non-disabled, not suppressed) ActiveEffect on the actor - also the ones an owned
+ * Class/Species/Talent transfers to it - carrying a flags.sksk.fpGainBonuses array - the latter is how a custom Status Effect
  * delivers the same bonus shape, pre-scaled by its own stack count at
  * application time (see helpers/statusEffects.mjs#setStatusStacks).
  * @param {Actor} actor
@@ -54,7 +54,7 @@ function collectSkillFpGainBonusEntries(actor, skillKey) {
       if (entry.skill === skillKey) entries.push(entry);
     }
   }
-  for (const effect of actor.effects) {
+  for (const effect of actor.allApplicableEffects?.() ?? actor.effects) {
     if (effect.disabled || effect.isSuppressed) continue;
     for (const entry of effect.getFlag('sksk', 'fpGainBonuses') ?? []) {
       if (entry.skill === skillKey) entries.push(entry);
@@ -83,7 +83,7 @@ function isSkillAtMaxLevel(actor, skillKey) {
  */
 function getSoulPowerGainPercent(actor) {
   let percent = 0;
-  for (const effect of actor.effects) {
+  for (const effect of actor.allApplicableEffects?.() ?? actor.effects) {
     if (effect.disabled || effect.isSuppressed) continue;
     for (const entry of effect.getFlag('sksk', 'fpGainBonuses') ?? []) {
       if (entry.soulPowerAtMax && entry.bonusType === 'multiplicative' && isSkillAtMaxLevel(actor, entry.skill)) percent += Number(entry.amount) || 0;
