@@ -1930,6 +1930,8 @@
         "Hint": "Using it puts a timed effect on the user (extra damage for the attacks, a lower maximum Life if paid with Life). A second use ends it. It also ends when its time is up and on a rest.",
         "Enabled": "Self effect",
         "Minutes": "Duration (minutes)",
+        "MinutesFormula": "or formula (minutes)",
+        "MinutesFormulaHint": "Instead of the fixed minutes: a formula, L = level, e.g. floor(L / 2) * 60 for Level/2 hours. Blank = fixed minutes.",
         "Damage": "Extra damage per hit",
         "DamageHint": "A formula with the damage type in square brackets, e.g. (1 + @bloodlines)d(4 + 2 * min(floor(@lvl / 6), 4))[aether]. @bloodlines = number of Blutlinien talents, @lvl = level. Blank = no extra damage.",
         "LifeCost": "Life price (formula)",
@@ -1966,7 +1968,8 @@
             "cure": "Only cures with a fixed price",
             "restoreRegen": "Restore hit dice",
             "healNegativeLife": "Heal Negative Life",
-            "freeSpell": "Cast a spell without Mana"
+            "freeSpell": "Cast a spell without Mana",
+            "absorbLife": "Absorb the target's Life"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {
@@ -1976,6 +1979,10 @@
             "healHitDice": "{spent} {resource} → heals {amount} hit dice of the target ({resource}: {from} → {to}). Use the button to apply it to the targets.",
             "healNegativeLife": "{amount} Negative Life ({resource}: {from} → {to}). Use the button to apply it to the targets."
         },
+        "AbsorbNoTarget": "{name}: Target a creature.",
+        "AbsorbNotOwner": "{name}: You do not own {target}.",
+        "AbsorbNoLife": "{name}: {target} has no Life left.",
+        "Absorbed": "{target} loses {amount} Life, you heal {gained} Life.",
         "Resource": "Abbreviation of the resource",
         "Rate": "Effect per point",
         "RateHint": "A formula (decimals allowed, L = level): Life/damage/Barrier per point spent, for \"Turn Mana into the resource\" the points per Mana. Blank = 1.",
@@ -2914,6 +2921,9 @@
       "NpcNegativeLifeOverflow": "Overflows into negative Life.",
       "TurnStartManaGain": "Mana +{amount} from {status}",
       "TurnStartManaRegen": "Mana +{amount} from turn-start Mana regeneration",
+      "TurnStartLifeRegen": "Life +{amount} from Life regeneration at turn start",
+      "TurnStartManaCost": "Mana -{amount} from ongoing Mana cost per round",
+      "TurnStartLifeCost": "Life -{amount} from ongoing Life cost per round",
       "TurnStartManaLoss": "Mana -{amount} from {status}",
       "ElementalChargeLifeHeal": "{amount} healing from Elemental Charges (Life Magic)",
       "NeedsMovementSpeed": "{actor} has no \"{type}\" speed - the status cannot be set.",

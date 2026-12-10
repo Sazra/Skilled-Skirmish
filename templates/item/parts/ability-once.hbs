@@ -97,6 +97,7 @@
   <div class="grid-span-1">
     <label class="resource-label">{{localize 'SKSK.SelfEffect.Minutes'}}</label>
     <input type="text" name="system.abilities.{{index}}.selfEffect.minutes" value="{{entry.selfEffect.minutes}}" data-dtype="Number" />
+    <input type="text" name="system.abilities.{{index}}.selfEffect.minutesFormula" value="{{entry.selfEffect.minutesFormula}}" placeholder="{{localize 'SKSK.SelfEffect.MinutesFormula'}}" title="{{localize 'SKSK.SelfEffect.MinutesFormulaHint'}}" />
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.untilTurn" {{checked entry.selfEffect.untilTurn}} /> {{localize 'SKSK.SelfEffect.UntilTurn'}}</label>
   </div>
   {{/if}}

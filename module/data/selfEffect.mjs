@@ -9,6 +9,7 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  *
  * - enabled: the ability is such a self effect (it has no linked spell then).
  * - minutes: how long it lasts (minutes of world time); it also ends on a rest.
+ * - minutesFormula: instead of minutes, a formula in minutes ("L" = the level; "floor(L / 2) * 60" = Level/2 hours).
  * - untilTurn: instead of minutes it lasts until the start of the user's next turn (Rücksichtsloser Angriff).
  * - target: which attacks the extra damage applies to (data/manaBoost.mjs#MANA_BOOST_TARGETS).
  * - damage: the extra damage formula of every hit, with a "[type]" flavor ("(1 + @bloodlines)d4[aether]");
@@ -33,6 +34,7 @@ export function buildSelfEffectField(fields) {
   return new fields.SchemaField({
     enabled: new fields.BooleanField({ initial: false }),
     minutes: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 5 }),
+    minutesFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
     untilTurn: new fields.BooleanField({ initial: false }),
     target: new fields.StringField({ required: true, blank: false, initial: "martialArtsAndWeapons", choices: Object.keys(MANA_BOOST_TARGETS) }),
     damage: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -44,4 +46,4 @@ export function buildSelfEffectField(fields) {
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, untilTurn: false, target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "" });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", untilTurn: false, target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "" });

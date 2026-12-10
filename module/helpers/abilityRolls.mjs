@@ -1,7 +1,7 @@
 import { isAbilityChosen } from './abilityChoice.mjs';
 import { postActionChatCard, rollWeaponItem } from './actions.mjs';
 import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
-import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect } from './selfEffect.mjs';
+import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes } from './selfEffect.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import {
   readAbility, updateAbility, getChargeState, changeCharges, startChargeClocks, recoverChargesOnTurnStart,
@@ -622,6 +622,7 @@ async function useResourceAbility(actor, item, ability) {
   const use = ability.resourceUse;
   const name = ability.name;
   if (use.kind === 'freeSpell') return useFreeSpellAbility(actor, ability);
+  if (use.kind === 'absorbLife') return useAbsorbLifeAbility(actor, item, ability);
   // "manaToLife" has no resource of its own.
   const noResource = use.kind === 'manaToLife';
   const found = noResource ? null : findResource(actor, use.resource);
@@ -727,6 +728,46 @@ async function useResourceAbility(actor, item, ability) {
 }
 
 /**
+ * "absorbLife" (Beschwörer Lebensbindung): the user takes the current Life of the targeted creature (one of
+ * its own summons): the target drops to 0 Life, the user heals by that amount. The target has to be owned
+ * by whoever uses the ability (a summon is a party member). The ability's own cost and charges work as usual.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useAbsorbLifeAbility(actor, item, ability) {
+  const name = ability.name;
+  const target = [...(game.user.targets ?? [])].map(token => token.actor).find(other => other && other !== actor);
+  if (!target) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.AbsorbNoTarget', { name }));
+  if (!target.isOwner) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.AbsorbNotOwner', { name, target: target.name }));
+  const amount = Math.max(0, Math.floor(target.system.life?.value ?? 0));
+  if (amount <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.AbsorbNoLife', { name, target: target.name }));
+
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
+  if (paidLines === null) return;
+  if (charges.has) {
+    await changeCharges(actor, ability, -1);
+    if (charges.used === 0) await startChargeClocks(ability);
+  }
+  if (combatActive && ability.cooldownRounds > 0) {
+    await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  }
+
+  await applyLifeChange(target, -amount);
+  const { lifeDelta } = await applyLifeChange(actor, amount);
+  const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
+  const resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.Absorbed', { target: foundry.utils.escapeHTML(target.name), amount, gained: lifeDelta })}</div>`;
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + descriptionHTML);
+}
+
+/**
  * Use an ability that is a self effect (data/selfEffect.mjs, Blutritus): a second use ends the running
  * effect; otherwise the user pays Life (paid like damage, the maximum Life drops by it for the
  * duration - refused if that would set it to 0) or, if the ability allows it and the user has enough,
@@ -789,7 +830,7 @@ async function useSelfEffectAbility(actor, item, ability) {
     resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
   }
   const damage = await placeSelfEffect(actor, item, name, effect, lifeReduction);
-  resultLines.push(line(game.i18n.format(effect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : 'SKSK.SelfEffect.Applied', { name, minutes: effect.minutes, damage: damage || '-' })));
+  resultLines.push(line(game.i18n.format(effect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : 'SKSK.SelfEffect.Applied', { name, minutes: selfEffectMinutes(actor, effect), damage: damage || '-' })));
   const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`

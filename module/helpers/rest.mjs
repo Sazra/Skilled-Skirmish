@@ -507,11 +507,14 @@ export async function applyRest(actor, options) {
   // Effects that heal Life/Mana at the start of a turn also run outside of
   // Combat: with Calendaria the passing world time does that (helpers/
   // calendarIntegration.mjs), without it the time of this Pause/waiting does -
-  // once per 10 minutes, the Elementarladungen once per minute. A segment is
+  // once per 10 minutes (the out-of-combat keys per 10/30/60 minutes), the
+  // Elementarladungen once per minute. A segment is
   // SEGMENT_MINUTES (30) minutes.
   if (!isCalendariaActive()) {
     lines.push(...await applyElapsedRegen(actor, {
       tenMinuteTicks: Math.floor(segments * SEGMENT_MINUTES / 10),
+      thirtyMinuteTicks: Math.floor(segments * SEGMENT_MINUTES / 30),
+      sixtyMinuteTicks: Math.floor(segments * SEGMENT_MINUTES / 60),
       minuteTicks: segments * SEGMENT_MINUTES,
     }));
   }

@@ -1930,6 +1930,8 @@
             "Hint": "Der Einsatz legt einen zeitlich begrenzten Effekt auf den Nutzer (Zusatzschaden für seine Angriffe, bei Zahlung mit Leben weniger maximales Leben). Ein zweiter Einsatz beendet ihn. Er endet auch nach Ablauf der Zeit und bei einer Pause.",
             "Enabled": "Selbsteffekt",
             "Minutes": "Dauer (Minuten)",
+            "MinutesFormula": "oder Formel (Minuten)",
+            "MinutesFormulaHint": "Statt der festen Minuten: Formel, L = Level, z. B. floor(L / 2) * 60 für Level/2 Stunden. Leer = feste Minuten.",
             "Damage": "Zusatzschaden pro Treffer",
             "DamageHint": "Formel mit Schadenstyp in eckigen Klammern, z. B. (1 + @bloodlines)d(4 + 2 * min(floor(@lvl / 6), 4))[aether]. @bloodlines = Anzahl der Blutlinien-Talente, @lvl = Level. Leer = kein Zusatzschaden.",
             "LifeCost": "Lebenspreis (Formel)",
@@ -1966,7 +1968,8 @@
                 "cure": "Nur Heilungen mit festem Preis",
                 "restoreRegen": "Trefferwürfel wiederherstellen",
                 "healNegativeLife": "Negatives Leben heilen",
-                "freeSpell": "Zauber ohne Mana wirken"
+                "freeSpell": "Zauber ohne Mana wirken",
+                "absorbLife": "Leben des Ziels absorbieren"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
@@ -1976,6 +1979,10 @@
                 "healHitDice": "{spent} {resource} → heilt {amount} Trefferwürfel des Ziels ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden.",
                 "healNegativeLife": "{amount} negatives Leben ({resource}: {from} → {to}). Mit dem Knopf auf die Ziele anwenden."
             },
+            "AbsorbNoTarget": "{name}: Wähle eine Kreatur als Ziel.",
+            "AbsorbNotOwner": "{name}: Du besitzt {target} nicht.",
+            "AbsorbNoLife": "{name}: {target} hat kein Leben mehr.",
+            "Absorbed": "{target} verliert {amount} Leben, du heilst {gained} Leben.",
             "Resource": "Kürzel der Ressource",
             "Rate": "Wirkung pro Punkt",
             "RateHint": "Formel (Dezimalzahlen erlaubt, L = Level): Leben/Schaden/Barriere pro ausgegebenem Punkt, bei \"Mana in Ressource umwandeln\" die Punkte pro Mana. Leer = 1.",
@@ -2914,6 +2921,9 @@
             "NpcNegativeLifeOverflow": "Läuft über ins negative Leben.",
             "TurnStartManaGain": "Mana +{amount} durch {status}",
             "TurnStartManaRegen": "Mana +{amount} durch Manaregeneration zu Zugbeginn",
+            "TurnStartLifeRegen": "Leben +{amount} durch Lebensregeneration zu Zugbeginn",
+            "TurnStartManaCost": "Mana -{amount} durch laufende Manakosten pro Runde",
+            "TurnStartLifeCost": "Leben -{amount} durch laufende Lebenskosten pro Runde",
             "TurnStartManaLoss": "Mana -{amount} durch {status}",
             "ElementalChargeLifeHeal": "{amount} Heilung durch Elementarladungen (Lebensmagie)",
             "NeedsMovementSpeed": "{actor} hat keine Geschwindigkeit für „{type}“ – der Status kann nicht gesetzt werden.",

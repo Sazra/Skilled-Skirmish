@@ -1297,7 +1297,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
 
     // General tab's Charakter/Daten dropdown (templates/actor/parts/
     // character.hbs) - see getActorSizeCategory.
-    context.sizeCategory = getActorSizeCategory(actor);
+    context.sizeCategory = actor.system.sizeCategory || 'medium';
     context.sizeCategoryChoices = CONFIG.SKSK.sizeCategories;
 
     context.passivePerception = computePassivePerception(actor);

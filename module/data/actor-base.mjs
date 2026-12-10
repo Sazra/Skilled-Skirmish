@@ -701,6 +701,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // brand new actor with no Species yet) falls back to "medium" - see
     // helpers/movement.mjs#getActorSizeCategory.
     schema.sizeCategory = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Active Effect target: raises (or lowers) the effective size category by
+    // that many steps (Bestie's Spitze der Nahrungskette) - at most Gigantisch
+    // when growing; the stored sizeCategory above stays the base value.
+    schema.sizeCategoryStep = new fields.NumberField({ ...requiredInteger, initial: 0 });
 
     // Base movement speeds (in meters), one per CONFIG.SKSK.movementTypes -
     // shown as a horizontal list on the General tab. See
@@ -827,6 +831,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // negative), summonSlotsMultiplier applied after; floored, never below
     // 0. See helpers/summoning.mjs#computeSummonSlots.
     schema.summonSlotsBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // The slot count is at least this many (Beschwörer: 2/3/4/5/6 bound Elementare).
+    schema.summonSlotsMinimum = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.summonSlotsMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     // Totem's own list of totem slots - resized (padded/truncated) to the
     // current slot count whenever apps/totem-dialog.mjs renders, see
@@ -921,6 +927,30 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // that heals Life/Mana at turn start it is also counted outside of
     // Combat, once per 10 minutes - see helpers/passiveRegen.mjs.
     schema.manaRegenTurnStart = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Mana regained OUTSIDE of Combat, once per 10 / 30 / 60 minutes (30 = the
+    // base interval, the length of a Pause segment). If any of the three is
+    // above 0 they replace manaRegenTurnStart for the out-of-combat ticks
+    // (Druid's Naturstrom: Level + 10 per 10 minutes, but only Level / 5 per
+    // round). With Calendaria the passing world time drives them, without it
+    // the time of a Pause - see helpers/passiveRegen.mjs.
+    schema.manaRegenOutOfCombat = new fields.SchemaField({
+      min10: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      min30: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      min60: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
+    // The same for Life: lifeRegenTurnStart is regained at the start of this
+    // actor's own Combat turn, outside of Combat the lifeRegenOutOfCombat
+    // amounts per 10 / 30 / 60 minutes (replacing it there if any is set).
+    schema.lifeRegenTurnStart = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.lifeRegenOutOfCombat = new fields.SchemaField({
+      min10: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      min30: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      min60: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
+    // Mana / Life lost at the start of every one of this actor's own Combat
+    // turns (an ongoing cost, e.g. a monster form). Life is lost like damage.
+    schema.manaCostPerRound = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.lifeCostPerRound = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
 
     // Vorteil/Nachteil EMPFEHLUNGEN (never forced - the roll dialog only
     // marks the mode these point to, the player can still pick any): every

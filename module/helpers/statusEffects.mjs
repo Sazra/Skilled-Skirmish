@@ -1693,6 +1693,44 @@ async function handleManaRegenTurnStart(actor) {
 }
 
 /**
+ * system.lifeRegenTurnStart (an Active Effect target): Life regained at the start of this actor's own
+ * Combat turn. Outside of Combat helpers/passiveRegen.mjs counts it (or the out-of-combat keys).
+ * @param {Actor} actor
+ * @return {Promise<string[]>}   Description lines for the Life gained.
+ */
+async function handleLifeRegenTurnStart(actor) {
+  const amount = actor.system.lifeRegenTurnStart ?? 0;
+  if (amount <= 0) return [];
+  const { lifeDelta } = await applyLifeChange(actor, amount);
+  return lifeDelta > 0 ? [game.i18n.format('SKSK.StatusEffect.TurnStartLifeRegen', { amount: lifeDelta })] : [];
+}
+
+/**
+ * system.manaCostPerRound / system.lifeCostPerRound (Active Effect targets): Mana (down to 0) and Life
+ * (paid like damage) lost at the start of every one of this actor's own Combat turns.
+ * @param {Actor} actor
+ * @return {Promise<string[]>}   Description lines for what was paid.
+ */
+async function handleRoundCostTurnStart(actor) {
+  const lines = [];
+  const manaCost = actor.system.manaCostPerRound ?? 0;
+  if (manaCost > 0) {
+    const mana = actor.system.mana;
+    const newValue = Math.max(0, mana.value - manaCost);
+    if (newValue !== mana.value) {
+      await actor.update({ 'system.mana.value': newValue });
+      lines.push(game.i18n.format('SKSK.StatusEffect.TurnStartManaCost', { amount: mana.value - newValue }));
+    }
+  }
+  const lifeCost = actor.system.lifeCostPerRound ?? 0;
+  if (lifeCost > 0) {
+    await applyLifeChange(actor, -lifeCost);
+    lines.push(game.i18n.format('SKSK.StatusEffect.TurnStartLifeCost', { amount: lifeCost }));
+  }
+  return lines;
+}
+
+/**
  * Drains manaCost from CURRENT mana, once per Combat turn start, for every
  * sustaining Spell Item on this actor whose manaCostPerRound is set (see
  * data/spell.mjs#sustaining/manaCostPerRound/upkeep) - same per-round-
@@ -1975,7 +2013,7 @@ export async function handleCombatTurnStart(actor, round) {
   const pathAbilityLines = await handlePathAbilityTurnStart(actor);
   const abilityLines = await handleAbilityTurnStart(actor);
   const barrierLines = await handleBarrierTurnStart(actor);
-  const manaRegenLines = await handleManaRegenTurnStart(actor);
+  const manaRegenLines = [...await handleManaRegenTurnStart(actor), ...await handleLifeRegenTurnStart(actor), ...await handleRoundCostTurnStart(actor)];
 
   const totalDamage = poison.damage + frostbite.damage + wound.damage + custom.damage;
   const descriptionLines = [

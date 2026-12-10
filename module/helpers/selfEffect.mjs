@@ -1,5 +1,6 @@
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { findResource, parseCures } from './resourceUse.mjs';
+import { evaluateChargeFormula } from './abilityCharges.mjs';
 
 /**
  * Selbsteffekt (data/selfEffect.mjs): an ability of the type "once" whose use puts a timed Active
@@ -9,6 +10,17 @@ import { findResource, parseCures } from './resourceUse.mjs';
  */
 
 export const SELF_EFFECT_FLAG = 'selfEffect';
+
+/**
+ * How many minutes a self effect lasts for this actor (its formula if it has one, else the fixed minutes).
+ * @param {Actor} actor
+ * @param {object} selfEffect   data/selfEffect.mjs
+ * @return {number}
+ */
+export function selfEffectMinutes(actor, selfEffect) {
+  const fromFormula = String(selfEffect.minutesFormula ?? '').trim() ? evaluateChargeFormula(selfEffect.minutesFormula, actor) : 0;
+  return fromFormula > 0 ? fromFormula : selfEffect.minutes;
+}
 
 /**
  * A name as a key of the roll data ("@fx.blutrage"): lower case letters and digits only.
@@ -113,7 +125,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     disabled: false,
     transfer: false,
     changes,
-    duration: selfEffect.untilTurn ? { value: 1, units: 'rounds', expiry: 'turnStart' } : { value: selfEffect.minutes, units: 'minutes' },
+    duration: selfEffect.untilTurn ? { value: 1, units: 'rounds', expiry: 'turnStart' } : { value: selfEffectMinutes(actor, selfEffect), units: 'minutes' },
     flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction } } },
   }]);
 

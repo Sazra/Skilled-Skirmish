@@ -5,7 +5,9 @@ import { applyLongevityDelta } from './longevity.mjs';
 import { recoverChargesOnDayChange, postChargeLines } from './abilityCharges.mjs';
 import { isCombatActive } from './statusEffects.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
-import { applyElapsedRegen, hasPassiveRegen, MINUTE_SECONDS, TEN_MINUTE_SECONDS } from './passiveRegen.mjs';
+import {
+  applyElapsedRegen, hasPassiveRegen, MINUTE_SECONDS, TEN_MINUTE_SECONDS, THIRTY_MINUTE_SECONDS, SIXTY_MINUTE_SECONDS,
+} from './passiveRegen.mjs';
 
 /**
  * Whether the optional "Calendaria" module (github.com/Sayshal/calendaria)
@@ -107,24 +109,33 @@ let pendingTechniqueSeconds = 0;
 /** Same idea for the out-of-Combat Life/Mana regeneration (helpers/passiveRegen.mjs). */
 let pendingMinuteSeconds = 0;
 let pendingTenMinuteSeconds = 0;
+let pendingThirtyMinuteSeconds = 0;
+let pendingSixtyMinuteSeconds = 0;
 
 /**
  * World time passed outside of Combat: effects that heal Life/Mana at turn
- * start count once per 10 minutes, the Elementarladungen once per minute.
+ * start count once per 10 minutes (the out-of-combat keys once per 10, 30 or
+ * 60 minutes), the Elementarladungen once per minute.
  * @param {number} seconds
  * @return {Promise<void>}
  */
 async function tickRegenForElapsedTime(seconds) {
   pendingMinuteSeconds += seconds;
   pendingTenMinuteSeconds += seconds;
+  pendingThirtyMinuteSeconds += seconds;
+  pendingSixtyMinuteSeconds += seconds;
   const minuteTicks = Math.floor(pendingMinuteSeconds / MINUTE_SECONDS);
   const tenMinuteTicks = Math.floor(pendingTenMinuteSeconds / TEN_MINUTE_SECONDS);
+  const thirtyMinuteTicks = Math.floor(pendingThirtyMinuteSeconds / THIRTY_MINUTE_SECONDS);
+  const sixtyMinuteTicks = Math.floor(pendingSixtyMinuteSeconds / SIXTY_MINUTE_SECONDS);
   pendingMinuteSeconds -= minuteTicks * MINUTE_SECONDS;
   pendingTenMinuteSeconds -= tenMinuteTicks * TEN_MINUTE_SECONDS;
-  if (minuteTicks < 1 && tenMinuteTicks < 1) return;
+  pendingThirtyMinuteSeconds -= thirtyMinuteTicks * THIRTY_MINUTE_SECONDS;
+  pendingSixtyMinuteSeconds -= sixtyMinuteTicks * SIXTY_MINUTE_SECONDS;
+  if (minuteTicks < 1 && tenMinuteTicks < 1 && thirtyMinuteTicks < 1 && sixtyMinuteTicks < 1) return;
   for (const actor of getTechniqueTickActors()) {
     if (!hasPassiveRegen(actor)) continue;
-    await postChargeLines(actor, await applyElapsedRegen(actor, { tenMinuteTicks, minuteTicks }));
+    await postChargeLines(actor, await applyElapsedRegen(actor, { tenMinuteTicks, thirtyMinuteTicks, sixtyMinuteTicks, minuteTicks }));
   }
 }
 

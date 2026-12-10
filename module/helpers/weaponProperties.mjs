@@ -1,4 +1,5 @@
 import { getNearestTargetDistance } from './tokenDistance.mjs';
+import { getActorSizeCategory } from './movement.mjs';
 
 /**
  * Gameplay of the Weapon/Armor Model and Material properties (see CONFIG.SKSK.
@@ -191,7 +192,7 @@ const GIANT_SLAYER_FACTORS = { huge: 1.25, gigantic: 1.5, titanic: 2 };
  * @return {number}   1 for a creature smaller than Huge.
  */
 export function getGiantSlayerFactor(defender) {
-  return GIANT_SLAYER_FACTORS[defender.system.sizeCategory] ?? 1;
+  return GIANT_SLAYER_FACTORS[getActorSizeCategory(defender)] ?? 1;
 }
 
 /**

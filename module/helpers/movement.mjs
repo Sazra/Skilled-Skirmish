@@ -185,5 +185,13 @@ export function getMainSpeciesItem(actor) {
  * @return {string}
  */
 export function getActorSizeCategory(actor) {
-  return actor.system.sizeCategory || 'medium';
+  const base = actor.system.sizeCategory || 'medium';
+  const step = actor.system.sizeCategoryStep ?? 0;
+  if (!step) return base;
+  const order = Object.keys(CONFIG.SKSK.sizeCategories);
+  const from = order.indexOf(base);
+  if (from < 0) return base;
+  // Growing stops at Gigantisch (a creature already bigger does not grow further, nor shrink).
+  const cap = Math.max(from, order.indexOf('gigantic'));
+  return order[Math.max(0, Math.min(step > 0 ? cap : order.length - 1, from + step))];
 }
