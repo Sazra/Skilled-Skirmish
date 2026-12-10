@@ -34,6 +34,7 @@
  */
 
 import { changeResource } from './resourceUse.mjs';
+import { collectConditionalDamage } from './attackBonus.mjs';
 
 /** The custom Active Effect expiry event "Bis Nutzung" (until used). */
 export const EXTRA_DAMAGE_USE_EVENT = 'used';
@@ -165,9 +166,11 @@ async function evaluateExtraFormula(formula, rollData, defaultType) {
  *   (e.g. {ignoresBarrier: true}).
  * @param {Set<string>} [options.used]   Collects the ids of the effects that
  *   contributed (see consumeUsedEffects).
+ * @param {object|null} [options.attackContext]   The attack (conditions.mjs#buildAttackContext): abilities with
+ *   an attackBonus whose conditions hold for it add their Zusatzschaden (helpers/attackBonus.mjs).
  * @return {Promise<{html: string, entries: Array<{damageType: string, amount: number}>}>}
  */
-export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null } = {}) {
+export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null, attackContext = null } = {}) {
   const result = { html: '', entries: [] };
   if (!actor) return result;
 
@@ -203,6 +206,22 @@ export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null
         }
       }
       result.html += `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${game.i18n.localize('SKSK.Roll.ExtraDamage')}</strong> (${foundry.utils.escapeHTML(effect.name)})</div>${await evaluated.roll.render()}${lines.join('')}`;
+    }
+  }
+
+  // Abilities with an attackBonus whose conditions hold for this very attack (Zeichen des Fanatikers).
+  if (attackContext) {
+    for (const { name, formula } of await collectConditionalDamage(actor, attackContext)) {
+      const evaluated = await evaluateExtraFormula(formula, rollData, ctx.damageType);
+      if (!evaluated) continue;
+      const lines = [];
+      for (const [damageType, total] of evaluated.amounts) {
+        const amount = Math.max(0, total);
+        result.entries.push({ damageType, amount, ...entryFlags });
+        const label = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
+        lines.push(`<div class="sksk-roll-line">${label}: <strong>${amount}</strong></div>`);
+      }
+      result.html += `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${game.i18n.localize('SKSK.Roll.ExtraDamage')}</strong> (${foundry.utils.escapeHTML(name)})</div>${await evaluated.roll.render()}${lines.join('')}`;
     }
   }
   return result;

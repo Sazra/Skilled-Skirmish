@@ -2891,6 +2891,10 @@
                 "Downgrade": "Absenken (Maximum)"
             },
             "KeyChangesHint": "Beliebige Effekt-Schlüssel (siehe Effekt-Schlüssel-Referenz), solange der Status aktiv ist. „Addieren“ wird mit der Stapelanzahl multipliziert, „Multiplizieren“ pro Stapel potenziert; Überschreiben, Anheben und Absenken gelten unverändert.",
+            "MaxStacks": "Max. Stapel",
+            "MaxStacksHint": "Höchste Stapelanzahl dieses Status, 0 = unbegrenzt.",
+            "DurationMinutes": "Dauer (Minuten)",
+            "DurationMinutesHint": "Der Status endet nach so vielen Minuten Weltzeit; jeder neue Stapel setzt die Zeit neu. 0 = dauerhaft.",
             "AddKeyChange": "Schlüssel hinzufügen",
             "RemoveKeyChange": "Schlüssel entfernen",
             "TurnStartTicks": "Effekte zu Zugbeginn (pro Stapel)",
@@ -3264,6 +3268,41 @@
             "spell": "Zauber",
             "technique": "Technik",
             "soulPath": "Seelenpfad"
+        },
+        "DamagePercent": {
+            "Line": "Prozentualer Schadensmodifikator ({percent} %): {amount}"
+        },
+        "Curse": {
+            "GroundArmorClassReduction": "Fluch: Grund-AC gesenkt (nicht unter 5)",
+            "MagicResistanceReduction": "Fluch: Magieresistenz gesenkt (nicht unter 10)"
+        },
+        "AttackBonus": {
+            "Title": "Angriffsbonus (bedingt)",
+            "Enabled": "Gibt Waffen-/Kampfkunstangriffen einen Bonus, solange die Bedingungen für den Angriff gelten",
+            "Hint": "Gilt nur für den einzelnen Angriff, wenn ALLE Bedingungen der Fähigkeit stimmen (auch Angriffsprüfungen wie \"Ziel hat Status\"). Trefferbonus und/oder Zusatzschaden.",
+            "Hit": "Trefferbonus",
+            "HitHint": "Formel, z. B. 1 + floor(@lvl / 6)",
+            "Damage": "Zusatzschaden",
+            "DamageHint": "Würfelformel, z. B. (1 + floor(@lvl / 6))d6[patron]. [patron] = ein Element des Patrons (mehrere: Auswahl), ohne Patron die Schadensart des Angriffs. Würfel brauchen Klammern vor dem d."
+        },
+        "StatusGain": {
+            "Title": "Gewinn durch Status (Fluchvampirismus)",
+            "Enabled": "Erhält Mana oder Leben, wenn ein Angriff Stapel eines Status gibt",
+            "Hint": "Immer wenn ein Angriff dieser Kreatur einem Ziel Stapel eines der genannten Status gibt, erhält sie Mana oder Leben.",
+            "Statuses": "Status (IDs)",
+            "StatusesHint": "Status-IDs mit Komma getrennt, leer = jeder Status",
+            "Kind": "Gewinn",
+            "KindChoice": "Wahl des Nutzers",
+            "Mana": "Mana",
+            "Life": "Leben",
+            "Amount": "Menge (Formel, mind. 1)",
+            "Prompt": "Ein Fluch wurde aufgelegt. Du erhältst {amount}: Mana oder Leben?",
+            "ManaLine": "{name}: +{amount} Mana",
+            "LifeLine": "{name}: +{amount} Leben"
+        },
+        "CombinedOverride": {
+            "RequiresOption": "nur mit Option…",
+            "RequiresOptionHint": "Name einer Option dieser Klasse (z. B. \"Element: Sturm\"): der Zugang gilt nur, solange diese Option gewählt ist. Leer = immer."
         }
     }
 }

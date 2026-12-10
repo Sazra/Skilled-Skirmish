@@ -160,6 +160,9 @@ export default class SKSKClass extends SKSKItemBase {
     schema.combinedSchoolOverrides = new fields.ArrayField(new fields.SchemaField({
       combinedSchool: new fields.StringField({ required: true, blank: false, initial: "stormancy" }),
       baseFormula: new fields.StringField({ required: true, blank: true, initial: "0" }),
+      // The name of a chosen option of this class (an ability option, e.g. Elementar "Element: Sturm"): the
+      // override only counts while that option is chosen. Blank = always.
+      requiresOption: new fields.StringField({ required: true, blank: true, initial: "" }),
       attributeBonuses: new fields.ArrayField(new fields.SchemaField({
         attribute: new fields.StringField({ required: true, blank: false, initial: "wil" }),
         useModifier: new fields.BooleanField({ initial: true }),

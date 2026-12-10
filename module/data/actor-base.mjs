@@ -420,6 +420,36 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
 
+    // Percent damage bonus per damage type ("system.damagePercent.fire" = 50 makes every fire damage
+    // instance of this actor - weapon, Martial Arts, spell - deal 50% more, Elementarstärkung), see
+    // helpers/damagePercent.mjs. Summed, rounded down.
+    schema.damagePercent = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+    // Bonus to the saving-throw DC of this actor's SPELLS, per magic school or damage element (the
+    // target's saves are that much harder, Elementarstärkung): "system.saveDcBonus.schools.fire",
+    // "system.saveDcBonus.elements.fire". The better of the school and the best element of the spell
+    // counts. helpers/spells.mjs#computeSaveDcBonusFor.
+    schema.saveDcBonus = new fields.SchemaField({
+      schools: new fields.SchemaField(Object.fromEntries([
+        'fire', 'water', 'earth', 'air', 'life', 'death', 'light', 'nature', 'dark', 'trickery',
+        'martialArts', 'bardic', 'space', 'time', 'blood', 'divination',
+        'stormancy', 'chaomancy', 'demomancy', 'drakomancy', 'necromancy', 'miracles',
+        'feymancy', 'geomancy', 'biomancy', 'cryomancy', 'witchery',
+      ].map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })]))),
+      elements: new fields.SchemaField(Object.fromEntries(
+        Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+      )),
+    });
+    // Every spell damage of this actor is halved while this is above 0 (Fluch der magischen Impotenz).
+    schema.spellDamageHalved = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Lowers the ground AC (base AC + Constitution modifier) but never below 5 (Fluch der morschen
+    // Knochen) and the Magic Resistance but never below 10 (Fluch der schwachen Aura): a reduction
+    // only counts as far as the value stays at or above that floor (a value already below the floor
+    // is left alone). helpers/defense.mjs.
+    schema.groundArmorClassReduction = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.magicResistanceReduction = new fields.NumberField({ ...requiredInteger, initial: 0 });
+
     // Zusatzschaden (extra damage) - Active Effect targets holding a flat
     // number or dice formula (e.g. "system.extraDamage.weapons" = "1d6[fire]"),
     // rolled as its own damage on top of the attack/spell it applies to. The

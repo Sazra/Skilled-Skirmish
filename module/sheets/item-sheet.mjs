@@ -947,7 +947,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         context.savingThrowValues = (item.system.savingThrows ?? []).map(
           entry => entry.contest
             ? computeSavingThrowBonusSum(entry, item.actor)
-            : computeSavingThrowValue(entry, item.actor)
+            : computeSavingThrowValue(entry, item.actor, 0, 0, item.system)
         );
         context.damageBonusValues = (item.system.damages ?? []).map(
           entry => computeDamageBonus(entry, item.actor)

@@ -252,6 +252,31 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.damageBonus.'),
       },
       {
+        title: 'Prozentualer Schaden (Elementarstärkung)',
+        hint: 'Erhöht jeden Schadenseintrag dieser Schadensart (Waffe, Kampfkunst, Zauber) um diesen Prozentsatz, abgerundet. 50 = +50 %.',
+        rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.damagePercent.'),
+      },
+      {
+        title: 'Rettungswurf-DC der eigenen Zauber',
+        hint: 'Erhöht den DC der Rettungswürfe, die Zauber dieses Zaubernden verursachen. Zählt der bessere Wert aus Magieschule und bestem Schadenselement des Zaubers.',
+        rows: [
+          ...vocabRows(CONFIG.SKSK.simpleMagicSchools, 'system.saveDcBonus.schools.'),
+          ...vocabRows(CONFIG.SKSK.advancedMagicSchools, 'system.saveDcBonus.schools.'),
+          ...vocabRows(CONFIG.SKSK.combinedMagicSchools, 'system.saveDcBonus.schools.'),
+          ...Object.entries(CONFIG.SKSK.damageTypes).map(([key, labelKey]) => ({
+            label: game.i18n.localize(labelKey), key: `system.saveDcBonus.elements.${key}`,
+          })),
+        ],
+      },
+      {
+        title: 'Flüche (senken Verteidigungswerte)',
+        rows: [
+          { label: 'Grund-AC senken (nicht unter 5), pro Stapel', key: 'system.groundArmorClassReduction' },
+          { label: 'Magieresistenz senken (nicht unter 10), pro Stapel', key: 'system.magicResistanceReduction' },
+          { label: 'Zauberschaden halbiert (Wert über 0 = aktiv)', key: 'system.spellDamageHalved' },
+        ],
+      },
+      {
         // Zusatzschaden - formula/number values, see helpers/extraDamage.mjs.
         title: 'SKSK.EffectKeyReference.Category.ExtraDamage',
         hint: 'SKSK.EffectKeyReference.Category.ExtraDamageHint',

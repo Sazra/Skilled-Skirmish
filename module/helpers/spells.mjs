@@ -1,5 +1,6 @@
 import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
+import { evaluateCondition } from './conditions.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
 
@@ -47,10 +48,30 @@ function sumBonuses(attributeBonuses, skillBonuses, actor) {
  *   (see computeExtraCostEffects).
  * @return {number}
  */
-export function computeSavingThrowValue(savingThrow, actor, overchargeCount = 0, extraDcBonus = 0) {
+export function computeSavingThrowValue(savingThrow, actor, overchargeCount = 0, extraDcBonus = 0, spellSystem = null) {
   return (savingThrow.baseValue ?? 0) + overchargeCount + extraDcBonus
     + sumBonuses(savingThrow.attributeBonuses, savingThrow.skillBonuses, actor)
-    + (actor ? getElementalDarkSaveDcBonus(actor) : 0);
+    + (actor ? getElementalDarkSaveDcBonus(actor) : 0)
+    + computeSaveDcBonusFor(actor, spellSystem);
+}
+
+/**
+ * The extra saving-throw DC the caster's Active Effects give a spell (system.saveDcBonus.schools.<school> and
+ * system.saveDcBonus.elements.<damageType>, e.g. Elementarstärkung): the better of the spell's school and the
+ * best element among its damages.
+ * @param {Actor|null} actor
+ * @param {object|null} spellSystem   The spell's system data (null: no bonus).
+ * @return {number}
+ */
+export function computeSaveDcBonusFor(actor, spellSystem) {
+  const bonus = actor?.system?.saveDcBonus;
+  if (!bonus || !spellSystem) return 0;
+  let school = null;
+  if (spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced') school = spellSystem.magicSchool;
+  else if (spellSystem.spellType === 'combined') school = spellSystem.combinedSchool;
+  const schoolValue = school ? (bonus.schools?.[school] ?? 0) : 0;
+  const elementValue = Math.max(0, ...(spellSystem.damages ?? []).map(damage => bonus.elements?.[damage.damageType] ?? 0));
+  return Math.max(schoolValue, elementValue);
 }
 
 /**
@@ -185,6 +206,8 @@ function findBestCombinedSchoolOverride(actor, combinedSchool) {
     if (!COMBINED_SCHOOL_OVERRIDE_ITEM_TYPES.includes(item.type)) continue;
     for (const override of item.system.combinedSchoolOverrides ?? []) {
       if (override.combinedSchool !== combinedSchool) continue;
+      // Only while the named option of the class is chosen (Elementar: Sturm).
+      if (override.requiresOption && !evaluateCondition(actor, { check: 'abilityChosen', param: override.requiresOption, operator: 'eq', value: 1 })) continue;
       const level = computeCombinedSchoolOverrideLevel(override, actor);
       if (!best || level > best.level) best = { level, source: override };
     }

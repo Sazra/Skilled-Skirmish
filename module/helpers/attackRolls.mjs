@@ -29,7 +29,7 @@ import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abi
 import { buildAttackContext } from './conditions.mjs';
 import { readAbility } from './abilityCharges.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
-import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel } from './attackStatus.mjs';
+import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel, applyStatusGains } from './attackStatus.mjs';
 import { renderSneakSaveHTML } from './weaponAttack.mjs';
 
 /**
@@ -1003,7 +1003,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
   }
 
   const stunHTML = (stunStacks && evalDefender ? await applyCritStun(evalDefender, stunStacks) : '')
-    + (evalDefender ? await applyAttackStatuses(evalDefender, statusApplications) : '');
+    + (evalDefender ? await applyAttackStatuses(evalDefender, statusApplications, false, attacker) : '');
   // Todesstich: the saving throw is only mentioned here - the damage buttons sit on the attack's own card.
   const sneak = hit && assassinated ? findSneakSave(attacker) : null;
   const sneakHTML = sneak
@@ -1280,7 +1280,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   let damageHTML = '';
   // This runs where the defender can be written to (the owner, or the GM via the relay).
   if (stunStacks) damageHTML += await applyCritStun(defender, stunStacks, true);
-  damageHTML += await applyAttackStatuses(defender, statusApplications, true);
+  damageHTML += await applyAttackStatuses(defender, statusApplications, true, attacker);
   if (hit) {
     if (damageEntries.length || techniqueItemUuid || wounds) {
       const { lines } = await applyResolvedDamageEntries(defender, attacker, damageEntries, killSkillKey, techniqueItemUuid, wounds);
@@ -1474,10 +1474,12 @@ async function applyCritStun(defender, stacks, direct = false) {
  * @param {Actor} defender
  * @param {Array<{status: string, stacks: number}>} applications
  * @param {boolean} [direct=false]
+ * @param {Actor|null} [attacker]   Its statusGain abilities (Fluchvampirismus) fire for the statuses given.
  * @return {Promise<string>}   The chat lines.
  */
-async function applyAttackStatuses(defender, applications, direct = false) {
+async function applyAttackStatuses(defender, applications, direct = false, attacker = null) {
   let html = '';
+  const given = [];
   for (const { status, stacks } of applications ?? []) {
     if (direct || defender.isOwner) {
       await increaseStatusStacks(defender, status, stacks);
@@ -1486,7 +1488,10 @@ async function applyAttackStatuses(defender, applications, direct = false) {
       continue;
     }
     html += `<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.AttackStatus.StacksGiven', { defender: foundry.utils.escapeHTML(defender.name), stacks, status: statusLabel(status) })}</div>`;
+    given.push(status);
   }
+  // Fluchvampirismus: the attacker gains Mana or Life for the statuses it just gave.
+  html += await applyStatusGains(attacker, given);
   return html;
 }
 

@@ -2891,6 +2891,10 @@
         "Downgrade": "Downgrade (maximum)"
       },
       "KeyChangesHint": "Any effect keys (see the Effect Key Reference) while the status is active. \"Add\" is multiplied by the stack count, \"Multiply\" is raised to the stack count; Override, Upgrade and Downgrade apply unchanged.",
+      "MaxStacks": "Max. stacks",
+      "MaxStacksHint": "Highest stack count of this status, 0 = unlimited.",
+      "DurationMinutes": "Duration (minutes)",
+      "DurationMinutesHint": "The status ends after this many minutes of world time; every new stack restarts the time. 0 = permanent.",
       "AddKeyChange": "Add key",
       "RemoveKeyChange": "Remove key",
       "TurnStartTicks": "Turn Start Effects (per stack)",
@@ -3264,6 +3268,41 @@
       "spell": "Spell",
       "technique": "Technique",
       "soulPath": "Soul Path"
+    },
+    "DamagePercent": {
+      "Line": "Percent damage modifier ({percent}%): {amount}"
+    },
+    "Curse": {
+      "GroundArmorClassReduction": "Curse: ground AC lowered (not below 5)",
+      "MagicResistanceReduction": "Curse: Magic Resistance lowered (not below 10)"
+    },
+    "AttackBonus": {
+      "Title": "Attack bonus (conditional)",
+      "Enabled": "Gives weapon/Martial Arts attacks a bonus while the conditions hold for the attack",
+      "Hint": "Applies to the single attack only if ALL conditions of the ability hold (also attack checks like \"target has status\"). Hit bonus and/or extra damage.",
+      "Hit": "Hit bonus",
+      "HitHint": "Formula, e.g. 1 + floor(@lvl / 6)",
+      "Damage": "Extra damage",
+      "DamageHint": "Dice formula, e.g. (1 + floor(@lvl / 6))d6[patron]. [patron] = an element of the Patron (several: you choose), without a Patron the attack's damage type. Dice need parentheses before the d."
+    },
+    "StatusGain": {
+      "Title": "Gain from statuses (Curse vampirism)",
+      "Enabled": "Gains Mana or Life when an attack gives stacks of a status",
+      "Hint": "Whenever an attack of this creature gives a target stacks of one of the listed statuses it gains Mana or Life.",
+      "Statuses": "Statuses (ids)",
+      "StatusesHint": "Status ids separated by commas, empty = any status",
+      "Kind": "Gain",
+      "KindChoice": "User's choice",
+      "Mana": "Mana",
+      "Life": "Life",
+      "Amount": "Amount (formula, at least 1)",
+      "Prompt": "A curse was placed. You gain {amount}: Mana or Life?",
+      "ManaLine": "{name}: +{amount} Mana",
+      "LifeLine": "{name}: +{amount} Life"
+    },
+    "CombinedOverride": {
+      "RequiresOption": "only with option…",
+      "RequiresOptionHint": "Name of an option of this class (e.g. \"Element: Storm\"): the access only counts while that option is chosen. Empty = always."
     }
   }
 }

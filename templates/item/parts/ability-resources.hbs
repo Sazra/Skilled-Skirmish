@@ -53,6 +53,50 @@
   </div>
 </div>
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.StatusGain.Hint'}}">{{localize 'SKSK.StatusGain.Title'}}</label>
+<label class="checkbox" title="{{localize 'SKSK.StatusGain.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.statusGain.enabled" {{checked entry.statusGain.enabled}} /> {{localize 'SKSK.StatusGain.Enabled'}}</label>
+{{#if entry.statusGain.enabled}}
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.StatusGain.StatusesHint'}}">{{localize 'SKSK.StatusGain.Statuses'}}</label>
+    <input type="text" name="system.abilities.{{index}}.statusGain.statuses" value="{{entry.statusGain.statuses}}" title="{{localize 'SKSK.StatusGain.StatusesHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.StatusGain.Kind'}}</label>
+    <select name="system.abilities.{{index}}.statusGain.kind">
+      <option value="choice" {{#if (eq entry.statusGain.kind 'choice')}}selected{{/if}}>{{localize 'SKSK.StatusGain.KindChoice'}}</option>
+      <option value="mana" {{#if (eq entry.statusGain.kind 'mana')}}selected{{/if}}>{{localize 'SKSK.StatusGain.Mana'}}</option>
+      <option value="life" {{#if (eq entry.statusGain.kind 'life')}}selected{{/if}}>{{localize 'SKSK.StatusGain.Life'}}</option>
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.StatusGain.Amount'}}</label>
+    <input type="text" name="system.abilities.{{index}}.statusGain.amount" value="{{entry.statusGain.amount}}" />
+  </div>
+</div>
+{{/if}}
+<label class="resource-label" title="{{localize 'SKSK.AttackBonus.Hint'}}">{{localize 'SKSK.AttackBonus.Title'}}</label>
+<label class="checkbox" title="{{localize 'SKSK.AttackBonus.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.attackBonus.enabled" {{checked entry.attackBonus.enabled}} /> {{localize 'SKSK.AttackBonus.Enabled'}}</label>
+{{#if entry.attackBonus.enabled}}
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.AttackStatus.Kind'}}</label>
+    <select name="system.abilities.{{index}}.attackBonus.kind">
+      <option value="any" {{#if (eq entry.attackBonus.kind 'any')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindAny'}}</option>
+      <option value="martialArts" {{#if (eq entry.attackBonus.kind 'martialArts')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindMartialArts'}}</option>
+      <option value="weapon" {{#if (eq entry.attackBonus.kind 'weapon')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindWeapon'}}</option>
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.AttackBonus.HitHint'}}">{{localize 'SKSK.AttackBonus.Hit'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackBonus.hit" value="{{entry.attackBonus.hit}}" title="{{localize 'SKSK.AttackBonus.HitHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.AttackBonus.DamageHint'}}">{{localize 'SKSK.AttackBonus.Damage'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackBonus.damage" value="{{entry.attackBonus.damage}}" title="{{localize 'SKSK.AttackBonus.DamageHint'}}" />
+  </div>
+</div>
+{{/if}}
 <label class="resource-label" title="{{localize 'SKSK.SneakSave.Hint'}}">{{localize 'SKSK.SneakSave.Title'}}</label>
 <label class="checkbox" title="{{localize 'SKSK.SneakSave.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.sneakSave.enabled" {{checked entry.sneakSave.enabled}} /> {{localize 'SKSK.SneakSave.Enabled'}}</label>
 {{#if entry.sneakSave.enabled}}

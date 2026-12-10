@@ -136,6 +136,9 @@ export class SKSKStatusEffectsConfig extends HandlebarsApplicationMixin(Applicat
         description,
       };
       // Freely chosen Active Effect keys - allowed on every status effect.
+      // Optional cap on the stacks and lifetime of the status (0 = none); a lifetime runs in world time.
+      result.maxStacks = Math.max(0, Math.floor(Number(entry.maxStacks) || 0));
+      result.durationMinutes = Math.max(0, Number(entry.durationMinutes) || 0);
       result.keyChanges = Object.values(entry.keyChanges ?? {}).map(row => ({
         key: String(row.key ?? '').trim(),
         mode: Number(row.mode) || 2,

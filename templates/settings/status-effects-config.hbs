@@ -30,10 +30,18 @@
           {{/if}}
         </summary>
         <div class="settings-entry-body flexcol">
-          <div class="grid grid-2col">
+          <div class="grid grid-3col">
             <div class="grid-span-1">
               <label class="resource-label">{{localize 'SKSK.StatusEffect.Icon'}}</label>
               <input type="text" name="statusEffects.{{index}}.img" value="{{entry.img}}" placeholder="icons/svg/aura.svg" />
+            </div>
+            <div class="grid-span-1">
+              <label class="resource-label" title="{{localize 'SKSK.StatusEffect.MaxStacksHint'}}">{{localize 'SKSK.StatusEffect.MaxStacks'}}</label>
+              <input type="text" name="statusEffects.{{index}}.maxStacks" value="{{entry.maxStacks}}" data-dtype="Number" title="{{localize 'SKSK.StatusEffect.MaxStacksHint'}}" />
+            </div>
+            <div class="grid-span-1">
+              <label class="resource-label" title="{{localize 'SKSK.StatusEffect.DurationMinutesHint'}}">{{localize 'SKSK.StatusEffect.DurationMinutes'}}</label>
+              <input type="text" name="statusEffects.{{index}}.durationMinutes" value="{{entry.durationMinutes}}" data-dtype="Number" title="{{localize 'SKSK.StatusEffect.DurationMinutesHint'}}" />
             </div>
           </div>
 

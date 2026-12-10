@@ -13,7 +13,7 @@
 import { isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
-import { getStatusStacks, getStatusEffectDefinitions } from './statusEffects.mjs';
+import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange } from './statusEffects.mjs';
 
 /**
  * Whether an attack of this kind (classifyAttack) is one a rule of that kind applies to.
@@ -31,7 +31,7 @@ export function attackKindMatches(ruleKind, attackKind) {
 /**
  * The ability entries of the actor (Class/Species) that count now and have the field enabled.
  * @param {Actor|null} actor
- * @param {"attackStatus"|"sneakSave"} field
+ * @param {"attackStatus"|"sneakSave"|"statusGain"} field
  * @return {Array<{name: string, data: object}>}
  */
 function activeEntries(actor, field) {
@@ -113,6 +113,45 @@ export async function rollAttackStatuses(attacker, defender, attackKind) {
     }
   }
   return { applications, lines };
+}
+
+/**
+ * The statusGain rules (Fluchvampirismus) of the attacker's abilities that match a status that was just
+ * applied: the attacker gains Mana or Life.
+ * @param {Actor|null} attacker
+ * @param {string[]} statusIds   The statuses the attack gave stacks of.
+ * @return {Promise<string>}   The chat lines.
+ */
+export async function applyStatusGains(attacker, statusIds) {
+  if (!attacker || !statusIds?.length) return '';
+  let html = '';
+  for (const { name, data } of activeEntries(attacker, 'statusGain')) {
+    const listed = String(data.statuses ?? '').split(',').map(id => id.trim()).filter(Boolean);
+    if (listed.length && !statusIds.some(id => listed.includes(id))) continue;
+    const amount = Math.max(1, Math.floor(evaluateChargeFormula(String(data.amount || '1'), attacker)));
+    let kind = data.kind;
+    if (kind === 'choice') {
+      kind = await foundry.applications.api.DialogV2.wait({
+        window: { title: foundry.utils.escapeHTML(name) },
+        content: `<p>${game.i18n.format('SKSK.StatusGain.Prompt', { amount })}</p>`,
+        buttons: [
+          { action: 'mana', label: game.i18n.localize('SKSK.StatusGain.Mana'), default: true, callback: () => 'mana' },
+          { action: 'life', label: game.i18n.localize('SKSK.StatusGain.Life'), callback: () => 'life' },
+        ],
+        rejectClose: false,
+      }) ?? 'mana';
+    }
+    const values = { name: foundry.utils.escapeHTML(name), amount };
+    if (kind === 'life') {
+      await applyLifeChange(attacker, amount);
+      html += `<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusGain.LifeLine', values)}</div>`;
+    } else {
+      const mana = attacker.system.mana;
+      await attacker.update({ 'system.mana.value': Math.min(mana.max, mana.value + amount) });
+      html += `<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusGain.ManaLine', values)}</div>`;
+    }
+  }
+  return html;
 }
 
 /**

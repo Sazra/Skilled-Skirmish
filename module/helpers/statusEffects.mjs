@@ -483,6 +483,11 @@ export function getStatusStacks(actor, id) {
 export async function setStatusStacks(actor, id, stacks) {
   let clamped = Math.max(0, Math.round(stacks));
   if (id === 'exhaustion') clamped = Math.min(clamped, 10);
+  // A status definition may cap its stacks (Fluch der Starrheit: 5) and give them a lifetime (Flüche: 1 minute).
+  const limits = getStatusEffectDefinitions().find(d => d.id === id);
+  const maxStacks = Math.max(0, Math.floor(Number(limits?.maxStacks) || 0));
+  if (maxStacks > 0) clamped = Math.min(clamped, maxStacks);
+  const durationMinutes = Math.max(0, Number(limits?.durationMinutes) || 0);
   const effect = getStatusEffect(actor, id);
 
   if (clamped <= 0) {
@@ -506,12 +511,18 @@ export async function setStatusStacks(actor, id, stacks) {
     .filter(row => row.skill)
     .map(row => ({ ...row, amount: (Number(row.amount) || 0) * clamped }));
 
+  // A status with a lifetime: every new stack refreshes the time (the expired effect is removed again by
+  // helpers/manaBoost.mjs#removeExpiredBoostEffects, flag statusDuration).
+  const lifetime = durationMinutes > 0 ? { value: durationMinutes, units: 'minutes' } : null;
   if (effect) {
-    await effect.update({ name, disabled: false, changes, 'flags.sksk.stacks': clamped, 'flags.sksk.fpGainBonuses': fpGainBonuses });
+    const update = { name, disabled: false, changes, 'flags.sksk.stacks': clamped, 'flags.sksk.fpGainBonuses': fpGainBonuses };
+    if (lifetime) Object.assign(update, { duration: lifetime, 'start.time': game.time.worldTime, 'flags.sksk.statusDuration': true });
+    await effect.update(update);
   } else {
     await actor.createEmbeddedDocuments('ActiveEffect', [{
       name, img: def?.img || 'icons/svg/aura.svg', statuses: [id],
-      origin: actor.uuid, flags: { sksk: { stacks: clamped, fpGainBonuses } }, changes,
+      origin: actor.uuid, flags: { sksk: { stacks: clamped, fpGainBonuses, ...(lifetime ? { statusDuration: true } : {}) } }, changes,
+      ...(lifetime ? { duration: lifetime } : {}),
     }]);
   }
 

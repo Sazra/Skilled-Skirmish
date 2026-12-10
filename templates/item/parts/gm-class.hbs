@@ -53,6 +53,10 @@
             <input type="text" name="system.combinedSchoolOverrides.{{index}}.baseFormula"
               value="{{entry.baseFormula}}" placeholder="e.g. L / 2" />
           </div>
+          <div class="item-name">
+            <input type="text" name="system.combinedSchoolOverrides.{{index}}.requiresOption"
+              value="{{entry.requiresOption}}" placeholder="{{localize 'SKSK.CombinedOverride.RequiresOption'}}" title="{{localize 'SKSK.CombinedOverride.RequiresOptionHint'}}" />
+          </div>
           {{#if ../combinedSchoolOverrideValues}}
           <div class="item-name computed-total">= {{lookup ../combinedSchoolOverrideValues index}}</div>
           {{/if}}

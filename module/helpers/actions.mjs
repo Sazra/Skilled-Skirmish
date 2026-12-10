@@ -33,6 +33,8 @@ import {
 } from "./damageReroll.mjs";
 import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects } from "./extraDamage.mjs";
+import { applyDamageFactor } from "./damagePercent.mjs";
+import { computeConditionalHitBonus } from "./attackBonus.mjs";
 
 /**
  * The intended target's flanking result (see helpers/flanking.mjs) for an
@@ -214,10 +216,17 @@ export async function rollWeaponItem(item, options = {}) {
   let rolls = null;
   let flank = { flanking: false };
   let attackBlockIndex = -1;
+  let conditionalContext = null;
   if (actor) {
     flank = resolveAttackFlanking(actor);
     const flankBonus = flank.flanking ? getActorSkillLevel(actor, 'tactic') : 0;
-    const attackBonus = computeWeaponAttackBonus(actor, item, { distant }) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus;
+    // Abilities with an attackBonus (Zeichen des Fanatikers): Trefferbonus while their attack conditions hold.
+    conditionalContext = buildAttackContext({
+      attacker: actor, kind: classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice }), weapon: item,
+      defender: resolveAttackDefender(actor), damageTypes: [damageType],
+    });
+    const attackBonus = computeWeaponAttackBonus(actor, item, { distant }) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
+      + computeConditionalHitBonus(actor, conditionalContext);
     attackBlockIndex = parts.length;
     if (autoHit) {
       // Durchschuss: no attack roll, the attack always hits.
@@ -267,7 +276,11 @@ export async function rollWeaponItem(item, options = {}) {
     const damageFormula = applyTechniqueDiceIncrease(damageFormulaBase, technique);
     const rollTwice = actor ? hasRollTwiceWeapon(actor) : false;
     const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(damageFormula, item.getRollData(), rollTwice);
-    const { total, line } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData());
+    const { total: techniqueTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData());
+    // Percent modifiers (Elementarstärkung) on the main damage.
+    const percentResult = applyDamageFactor(actor, damageType, techniqueTotal, 'weapon');
+    const total = percentResult.amount;
+    const line = techniqueLine + percentResult.line;
     const damageBlockId = foundry.utils.randomID();
     const rerollContext = actor ? buildAttackContext({
       attacker: actor, kind: classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice }), weapon: item,
@@ -284,7 +297,7 @@ export async function rollWeaponItem(item, options = {}) {
     rerollSpec = { entry: mainEntry, damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
     // Zusatzschaden from Active Effects (helpers/extraDamage.mjs) - its own
     // roll and entries, so defenses treat it separately.
-    const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion') }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects });
+    const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion') }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects, attackContext: conditionalContext });
     parts.push(extraDamage.html);
     damageEntries.push(...extraDamage.entries);
     applyButtonIndex = parts.length;
@@ -493,7 +506,11 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const technique = followUp ? null : await consumePrimedTechnique(actor, 'martialArts');
   const flank = resolveAttackFlanking(actor);
   const flankBonus = flank.flanking ? getActorSkillLevel(actor, 'tactic') : 0;
-  const attackBonus = computeMartialArtsAttackBonus(actor, attack) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus;
+  const conditionalContext = buildAttackContext({
+    attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType],
+  });
+  const attackBonus = computeMartialArtsAttackBonus(actor, attack) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
+    + computeConditionalHitBonus(actor, conditionalContext);
   const rolls = await rollAttackPair(attackBonus, actor);
   let attackHTML = `${await renderAttackPairHTML(rolls, 'armorClass', actor, {
     damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
@@ -514,12 +531,16 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const formula = applyTechniqueDiceIncrease(formulaBase, technique);
   const rollTwice = hasRollTwiceWeapon(actor);
   const { total: rollTotal, html: renderedRoll, pickedRoll } = await rollPossiblyDoubledDamage(formula, actor.getRollData(), rollTwice);
-  const { total: damageTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, actor.getRollData());
+  const { total: techniqueTotal, line: techniqueBonusLine } = await applyTechniqueBonusDamage(rollTotal, technique, actor.getRollData());
+  // Percent modifiers (Elementarstärkung) on the main damage.
+  const percentResult = applyDamageFactor(actor, attack.damageType, techniqueTotal, 'martialArts');
+  const damageTotal = percentResult.amount;
+  const techniqueLine = techniqueBonusLine + percentResult.line;
   const mainEntry = { damageType: attack.damageType, amount: damageTotal, melee: true };
   const damageEntries = [mainEntry];
   // Zusatzschaden from Active Effects (helpers/extraDamage.mjs).
   const usedEffects = new Set();
-  const extraDamage = await rollExtraDamage(actor, { kind: 'martialArts', damageType: attack.damageType }, { entryFlags: { melee: true }, used: usedEffects });
+  const extraDamage = await rollExtraDamage(actor, { kind: 'martialArts', damageType: attack.damageType }, { entryFlags: { melee: true }, used: usedEffects, attackContext: conditionalContext });
   damageEntries.push(...extraDamage.entries);
   const damageBlockId = foundry.utils.randomID();
   const rerollContext = buildAttackContext({ attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType] });

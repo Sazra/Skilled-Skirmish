@@ -1,0 +1,98 @@
+/**
+ * Conditional attack bonuses of Class/Species abilities (data/abilityResources.mjs "attackBonus"): while the
+ * ability counts and ALL its conditions hold for the attack at hand - including the attack checks such as
+ * "target has the status Zeichen des Jägers" (helpers/conditions.mjs, scope attack) - the attack gets
+ *
+ * - hit: a Trefferbonus (formula, @lvl etc.), added to the attack roll of a weapon or Martial Arts attack;
+ * - damage: Zusatzschaden (a dice formula, "(1 + floor(@lvl / 6))d6[patron]"), rolled as its own damage like
+ *   the extra-damage keys (helpers/extraDamage.mjs). The flavor "[patron]" stands for an element of the
+ *   actor's Patron (a Patron with several elements: the user picks one); without a Patron the damage type of
+ *   the attack counts.
+ *
+ * Used by Fanatiker "Zeichen des Fanatikers" (extra damage and hit bonus against marked creatures).
+ */
+
+import { isAbilityAvailable } from './abilityChoice.mjs';
+import { evaluateConditions } from './conditions.mjs';
+import { evaluateChargeFormula } from './abilityCharges.mjs';
+import { attackKindMatches } from './attackStatus.mjs';
+import { patronElements } from './manaBoost.mjs';
+
+/**
+ * The ability entries of the actor that give a bonus to this attack.
+ * @param {Actor|null} actor
+ * @param {object} attackContext   See conditions.mjs#buildAttackContext.
+ * @return {Array<{name: string, data: object}>}
+ */
+function applicableEntries(actor, attackContext) {
+  const found = [];
+  if (!actor || !attackContext) return found;
+  for (const item of actor.items) {
+    if (item.type !== 'class' && item.type !== 'species') continue;
+    (item.system.abilities ?? []).forEach((entry, index) => {
+      const data = entry.attackBonus;
+      if (!data?.enabled || !isAbilityAvailable(actor, item, index)) return;
+      if (!attackKindMatches(data.kind, attackContext.kind)) return;
+      if (!evaluateConditions(actor, entry.conditions, { attack: attackContext })) return;
+      found.push({ name: entry.name || item.name, data });
+    });
+  }
+  return found;
+}
+
+/**
+ * The Trefferbonus the actor's abilities give this attack.
+ * @param {Actor|null} actor
+ * @param {object} attackContext
+ * @return {number}
+ */
+export function computeConditionalHitBonus(actor, attackContext) {
+  let total = 0;
+  for (const { data } of applicableEntries(actor, attackContext)) {
+    const formula = String(data.hit ?? '').trim();
+    if (formula) total += evaluateChargeFormula(formula, actor);
+  }
+  return total;
+}
+
+/**
+ * Ask which Patron element a "[patron]" extra damage uses (only if there are several).
+ * @param {string} name
+ * @param {string[]} elements
+ * @return {Promise<string|null>}
+ */
+async function pickPatronElement(name, elements) {
+  const options = elements.map(key => `<option value="${key}">${foundry.utils.escapeHTML(game.i18n.localize(CONFIG.SKSK.damageTypes[key]))}</option>`).join('');
+  const picked = await foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<div class="form-group"><label>${game.i18n.localize('SKSK.ManaBoost.DamageType')}</label><select name="element">${options}</select></div>`,
+    buttons: [{
+      action: 'ok', label: game.i18n.localize('SKSK.ManaBoost.Confirm'), default: true,
+      callback: (event, button) => button.form.elements.element.value,
+    }],
+    rejectClose: false,
+  });
+  return picked ?? elements[0];
+}
+
+/**
+ * The extra-damage formulas the actor's abilities add to this attack, "[patron]" already replaced by an element
+ * of the Patron (or removed - the attack's damage type counts then).
+ * @param {Actor|null} actor
+ * @param {object} attackContext
+ * @return {Promise<Array<{name: string, formula: string}>>}
+ */
+export async function collectConditionalDamage(actor, attackContext) {
+  const result = [];
+  for (const { name, data } of applicableEntries(actor, attackContext)) {
+    let formula = String(data.damage ?? '').trim();
+    if (!formula) continue;
+    if (/\[patron\]/i.test(formula)) {
+      const elements = patronElements(actor);
+      const element = elements.length > 1 ? await pickPatronElement(name, elements) : (elements[0] ?? null);
+      formula = element ? formula.replace(/\[patron\]/gi, `[${element}]`) : formula.replace(/\[patron\]/gi, '');
+    }
+    result.push({ name, formula });
+  }
+  return result;
+}

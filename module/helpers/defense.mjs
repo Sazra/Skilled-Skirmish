@@ -137,6 +137,24 @@ export function getDurabilityAffectedArmor(actor) {
   return wornArmor ? [wornArmor, ...shields] : shields;
 }
 
+/** The floors below which a curse (groundArmorClassReduction / magicResistanceReduction) lowers nothing. */
+const GROUND_ARMOR_CLASS_FLOOR = 5;
+const MAGIC_RESISTANCE_FLOOR = 10;
+
+/**
+ * How much of a reduction really counts: it stops at the floor, and a value that is already at or below the
+ * floor is not lowered at all.
+ * @param {number} value
+ * @param {number} reduction
+ * @param {number} floor
+ * @return {number}
+ */
+function reductionAboveFloor(value, reduction, floor) {
+  const wanted = Number(reduction) || 0;
+  if (wanted <= 0) return 0;
+  return Math.max(0, Math.min(wanted, value - floor));
+}
+
 /**
  * The shared building blocks behind computeArmorClass and
  * getArmorClassBreakdown (the tooltip shown over the AC label on the actor
@@ -168,6 +186,8 @@ function computeArmorClassComponents(actor) {
 
   const groundArmorClass = (system.baseArmorClass ?? 0) + (system.attributes?.con?.mod ?? 0);
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.GroundArmorClass'), perLevel: null, value: groundArmorClass });
+  const groundReduction = reductionAboveFloor(groundArmorClass, system.groundArmorClassReduction, GROUND_ARMOR_CLASS_FLOOR);
+  if (groundReduction) rows.push({ label: game.i18n.localize('SKSK.Curse.GroundArmorClassReduction'), perLevel: null, value: -groundReduction });
 
   const lightArmor = getEquippedArmorByType(actor, 'lightArmor')[0] ?? null;
   const heavyArmor = getEquippedArmorByType(actor, 'heavyArmor')[0] ?? null;
@@ -230,6 +250,11 @@ function computeMagicResistanceComponents(actor) {
   // The Elementarist ability's own Wasser-Ladungen bonus - see
   // helpers/elementalChargeEffects.mjs.
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.ElementalChargeBonus'), perLevel: null, value: getElementalWaterResistanceBonus(actor) });
+
+  // Fluch der schwachen Aura: lowers the Magic Resistance, but not below 10.
+  const subtotal = Math.round(rows.reduce((sum, row) => sum + row.value, 0));
+  const reduction = reductionAboveFloor(subtotal, system.magicResistanceReduction, MAGIC_RESISTANCE_FLOOR);
+  if (reduction) rows.push({ label: game.i18n.localize('SKSK.Curse.MagicResistanceReduction'), perLevel: null, value: -reduction });
 
   return { rows, total: Math.round(rows.reduce((sum, row) => sum + row.value, 0)) };
 }

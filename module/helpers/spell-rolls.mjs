@@ -39,6 +39,7 @@ import {
 import { formatRollCardHeading } from './rollCard.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { wrapRerollIcons } from './luck.mjs';
+import { getDamageFactor } from './damagePercent.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { buildAttackContext } from './conditions.mjs';
 import { isAreaSpell } from './reactions.mjs';
@@ -534,11 +535,20 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   const barrierFlag = spellSystem?.ignoresBarrier ? { ignoresBarrier: true } : {};
   let amount = rollTotal;
   let overchargeHTML = '';
-  const overchargeMultiplier = overchargeCount > 0
+  const overchargeOnly = overchargeCount > 0
     ? (100 + getOverchargeSettings(spellSystem).damagePercent * overchargeCount) / 100 : null;
+  // Percent modifiers of the caster (Elementarstärkung +50%, Fluch der magischen Impotenz halves) - not for Barrier/Mana.
+  const percentFactor = isBarrier || isRestore ? 1 : getDamageFactor(actor, damage.damageType, 'spell');
+  const overchargeMultiplier = overchargeOnly || percentFactor !== 1 ? (overchargeOnly ?? 1) * percentFactor : null;
   if (overchargeMultiplier) {
     amount = Math.floor(amount * overchargeMultiplier);
-    overchargeHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.OverchargeDamage', { amount })}</div>`;
+    overchargeHTML = overchargeOnly
+      ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.OverchargeDamage', { amount })}</div>`
+      : '';
+    if (percentFactor !== 1) {
+      const percent = Math.round((percentFactor - 1) * 100);
+      overchargeHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.DamagePercent.Line', { percent: `${percent > 0 ? '+' : ''}${percent}`, amount })}</div>`;
+    }
   }
   const postAdjust = overchargeMultiplier ? { type: 'multiplier', value: overchargeMultiplier } : { type: 'delta', value: 0 };
   const blockId = foundry.utils.randomID();
@@ -618,7 +628,7 @@ async function renderSavingThrowButton(save, index, item, overchargeCount = 0, d
       ${game.i18n.format('SKSK.Spell.Roll.ContestButton', { label, total: casterRoll.total })}
     </button>`;
   }
-  const dc = computeSavingThrowValue(save, item.actor, overchargeCount, dcBonus);
+  const dc = computeSavingThrowValue(save, item.actor, overchargeCount, dcBonus, item.system);
   return `<button type="button" class="sksk-roll-save" data-action="rollSavingThrow"
     data-item-uuid="${item.uuid}" data-save-index="${index}" data-overcharge="${overchargeCount}" data-dc-bonus="${dcBonus}" data-variants="${variantAttribute(item)}">
     ${label} (DC ${dc})
@@ -1748,7 +1758,7 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   }
   best ??= { label: '', value: 0, attributeKey: null };
 
-  const dc = contestTotal ?? computeSavingThrowValue(save, casterItem.actor, overchargeCount, dcBonus);
+  const dc = contestTotal ?? computeSavingThrowValue(save, casterItem.actor, overchargeCount, dcBonus, casterItem.system);
   const formula = applyD20Malus(`1d20 + ${best.value}`, rollingActor, best.attributeKey);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
   const { roll, criticalType, doubleCritical } = result;
@@ -1855,7 +1865,7 @@ async function renderSpellEffectSaveButtonHTML(item, savingThrowIndex, overcharg
       ${game.i18n.format('SKSK.Spell.RollEffectSavingThrowContest', { label, total: casterRoll.total })}
     </button>`;
   }
-  const dc = computeSavingThrowValue(save, item.actor, overchargeCount, dcBonus);
+  const dc = computeSavingThrowValue(save, item.actor, overchargeCount, dcBonus, item.system);
   return `<button type="button" class="sksk-roll-hit-eval" data-action="rollSpellEffectSave"
     data-item-uuid="${item.uuid}" data-save-index="${savingThrowIndex}" data-overcharge="${overchargeCount}" data-dc-bonus="${dcBonus}" ${extraAttrs}>
     ${game.i18n.format('SKSK.Spell.RollEffectSavingThrow', { label, dc })}

@@ -210,7 +210,7 @@ async function removeExpiredBoostEffects() {
   const actors = new Set(game.actors.contents);
   for (const token of canvas.scene?.tokens ?? []) if (token.actor) actors.add(token.actor);
   for (const actor of actors) {
-    const ids = actor.effects.filter(effect => (effect.getFlag('sksk', FLAG) || effect.getFlag('sksk', 'selfEffect')) && isBoostExpired(effect)).map(effect => effect.id);
+    const ids = actor.effects.filter(effect => (effect.getFlag('sksk', FLAG) || effect.getFlag('sksk', 'selfEffect') || effect.getFlag('sksk', 'statusDuration')) && isBoostExpired(effect)).map(effect => effect.id);
     if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
   }
 }
