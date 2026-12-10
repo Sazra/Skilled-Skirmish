@@ -11,7 +11,7 @@ import { ensureAbilitySpell, isAbilitySpellCopy } from './abilitySpell.mjs';
 import { abilityLockedOrWarn } from './abilityLock.mjs';
 import { recoverResources, evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { conditionsMetOrWarn } from './conditions.mjs';
-import { findResource, changeResource, parseCures, evaluateRate, rateHasDice, rollRate, promptResourceSpend, promptManaToResource, promptFreeSpell } from './resourceUse.mjs';
+import { findResource, changeResource, parseCures, evaluateRate, rateHasDice, rollRate, simplifyRate, promptResourceSpend, promptManaToResource, promptFreeSpell } from './resourceUse.mjs';
 import { renderApplyDamageButton } from './damageApplication.mjs';
 import { collectAttackWeapons, promptAttackWeapons, hasAbilityNamed } from './weaponAttack.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
@@ -657,7 +657,7 @@ async function useResourceAbility(actor, item, ability) {
   const diceRate = rateHasDice(use.rate);
   const rate = diceRate ? 1 : evaluateRate(use.rate, actor);
   if (!diceRate && rate <= 0 && use.kind !== 'cure') return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoRate', { name }));
-  const rateLabel = diceRate ? String(use.rate).trim() : rate;
+  const rateLabel = diceRate ? simplifyRate(use.rate, actor) : rate;
 
   let spent = 0;
   let manaGiven = 0;

@@ -81,6 +81,37 @@ export function rateHasDice(formula) {
 }
 
 /**
+ * A dice rate with its data filled in and the computed die sizes worked out ("1d(4 + 2 * min(1, floor(@lvl / 12)))"
+ * becomes "1d6" at level 12), so the roll shows plain dice.
+ * @param {string} formula
+ * @param {Actor} actor
+ * @return {string}
+ */
+export function simplifyRate(formula, actor) {
+  let text = String(formula ?? '').replace(/\bL\b/g, '@lvl');
+  try {
+    text = Roll.replaceFormulaData(text, actor.getRollData(), { missing: '0' });
+    let result = '';
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === 'd' && text[i + 1] === '(' && /[\d)]/.test(text[i - 1] ?? '')) {
+        let depth = 0;
+        let end = i + 1;
+        for (; end < text.length; end++) {
+          if (text[end] === '(') depth++;
+          else if (text[end] === ')' && --depth === 0) break;
+        }
+        const faces = Math.max(1, Math.floor(Roll.safeEval(text.slice(i + 2, end))));
+        result += `d${faces}`;
+        i = end;
+      } else result += text[i];
+    }
+    return result;
+  } catch (error) {
+    return text;
+  }
+}
+
+/**
  * Roll a dice rate once per point.
  * @param {string} formula   The rate per point ("1d4").
  * @param {number} points
@@ -88,7 +119,7 @@ export function rateHasDice(formula) {
  * @return {Promise<{total: number, roll: Roll}>}
  */
 export async function rollRate(formula, points, actor) {
-  const text = String(formula).replace(/\bL\b/g, '@lvl');
+  const text = simplifyRate(formula, actor);
   const sum = Array.from({ length: Math.max(1, points) }, () => `(${text})`).join(' + ');
   const roll = await new Roll(sum, actor.getRollData()).evaluate();
   return { total: Math.max(0, Math.floor(roll.total)), roll };

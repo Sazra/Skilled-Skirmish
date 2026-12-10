@@ -1452,8 +1452,9 @@ async function paySpellCast(item, ctx) {
       parts.push(negativeLifeOverflowHTML(actor, paidLife?.negativeLifeDelta ?? 0));
     }
 
-    // Runenzeichen leave a rune (Intarsal, helpers/runes.mjs) - not the Echowirkung of a rune itself.
-    if (!abilityOptions) await registerRune(actor, item);
+    // Runenzeichen leave a rune (Intarsal, helpers/runes.mjs). The Echowirkung of a rune is paid by payAbilityCast
+    // instead, so it never gets here.
+    await registerRune(actor, item);
 
     // Mana regained for casting a spell of a school (Active Effect keys
     // system.manaGainOnCast...BySchool, e.g. Wiederholte Erkenntnis) - not for
