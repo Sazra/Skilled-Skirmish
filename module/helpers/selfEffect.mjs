@@ -32,6 +32,40 @@ export function selfEffectSlug(name) {
 }
 
 /**
+ * A name as a key of "@choice.<name>": lower case, accents dropped (ä -> a), letters and digits only.
+ * @param {string} name
+ * @return {string}
+ */
+export function choiceSlug(name) {
+  return String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * "@choice.<ability>" in formulas: which option of a choice ability the actor has taken - the 1-based place
+ * of the chosen option among the options of its parent ("@choice.damonischerrang" = 1/2/3 for the Dämon's
+ * Rang), 0 if none is chosen. Classes and Species.
+ * @param {Actor} actor
+ * @return {Object<string, number>}
+ */
+export function getChoiceRollData(actor) {
+  const choice = {};
+  for (const item of actor?.items ?? []) {
+    if (item.type !== 'class' && item.type !== 'species') continue;
+    const abilities = item.system.abilities ?? [];
+    abilities.forEach((entry, index) => {
+      const parentIndex = entry.optionOf ?? -1;
+      if (parentIndex < 0 || !abilities[parentIndex]) return;
+      const key = choiceSlug(abilities[parentIndex].name || item.name);
+      if (!(key in choice)) choice[key] = 0;
+      if (!entry.chosen) return;
+      const place = abilities.slice(0, index).filter(other => (other.optionOf ?? -1) === parentIndex).length + 1;
+      choice[key] = place;
+    });
+  }
+  return choice;
+}
+
+/**
  * Whether the actor carries the running effect of a self effect ability (by the ability's name).
  * @param {Actor} actor
  * @param {string} name

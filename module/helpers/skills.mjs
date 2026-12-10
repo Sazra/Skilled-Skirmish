@@ -273,10 +273,13 @@ export function evaluateSkillFormula(formula, rollData) {
  * @param {number} value
  * @return {number} The numeric result, or 0 if the formula is empty/invalid.
  */
-export function evaluateBonusFormula(formula, value) {
+export function evaluateBonusFormula(formula, value, actor = null) {
   if (!formula) return 0;
   try {
-    return evaluateArithmetic(formula.replace(/@value/g, String(value)));
+    // "@choice.<ability>" (the number of an option the actor has chosen, e.g. the Dämon's Rang) is allowed too.
+    const choice = actor?.getRollData?.().choice ?? {};
+    const text = formula.replace(/@choice\.(\w+)/g, (match, key) => String(choice[key] ?? 0));
+    return evaluateArithmetic(text.replace(/@value/g, String(value)));
   } catch (e) {
     return 0;
   }

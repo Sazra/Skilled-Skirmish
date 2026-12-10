@@ -11,7 +11,7 @@ import { computeMaxMana } from '../helpers/mana.mjs';
 import { computeMaxActionPoints, computeMaxReactionPoints } from '../helpers/points.mjs';
 import { computeNaturalMaterialBonus, computeArmorClass, computeMagicResistance } from '../helpers/defense.mjs';
 import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
-import { selfEffectSlug, isSelfEffectRunning } from '../helpers/selfEffect.mjs';
+import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
 import {
   computeMaxMeditationCharges, computeMaxRegenerationCharges,
   computeMaxInspirationCharges, computeMaxAdrenalinCharges, computeMaxLuckCharges,
@@ -1446,6 +1446,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         : ((item.type === 'class' || item.type === 'species') ? (item.system.abilities ?? []).filter(entry => entry.selfEffect?.enabled).map(entry => entry.name || item.name) : []);
       for (const name of names) data.fx[selfEffectSlug(name)] = isSelfEffectRunning(this.parent, name) ? 1 : 0;
     }
+
+    // "@choice.<name of a choice ability>" = the 1-based number of the chosen option (0 = none), e.g.
+    // "@choice.damonischerrang" for the Dämon's Rang (accents dropped, lower case, letters and digits only).
+    data.choice = this.parent ? getChoiceRollData(this.parent) : {};
 
     return data;
   }

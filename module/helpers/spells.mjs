@@ -21,12 +21,12 @@ function sumBonuses(attributeBonuses, skillBonuses, actor) {
     const attribute = actor.system.attributes?.[entry.attribute];
     if (!attribute) continue;
     const raw = entry.useModifier ? attribute.mod : attribute.value;
-    total += evaluateBonusFormula(entry.formula, raw);
+    total += evaluateBonusFormula(entry.formula, raw, actor);
   }
 
   for (const entry of skillBonuses ?? []) {
     const level = getActorSkillLevel(actor, entry.skill);
-    total += evaluateBonusFormula(entry.formula, level);
+    total += evaluateBonusFormula(entry.formula, level, actor);
   }
 
   return total;
