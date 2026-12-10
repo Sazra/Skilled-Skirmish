@@ -3250,24 +3250,6 @@
       "UseStatusConsumed": "Is being consumed",
       "ChargesRemaining": "{actor} uses 1 charge. {value} charges remain.",
       "ChargesDepleted": "{actor} uses 1 charge. All of this item's charges are used up."
-    }
-  },
-  "TYPES": {
-    "Actor": {
-      "character": "Character",
-      "npc": "NPC"
-    },
-    "Item": {
-      "item": "Item",
-      "feature": "Feature",
-      "talent": "Talent",
-      "weapon": "Weapon",
-      "armor": "Armor",
-      "class": "Class",
-      "species": "Species",
-      "spell": "Spell",
-      "technique": "Technique",
-      "soulPath": "Soul Path"
     },
     "DamagePercent": {
       "Line": "Percent damage modifier ({percent}%): {amount}"
@@ -3303,6 +3285,24 @@
     "CombinedOverride": {
       "RequiresOption": "only with option…",
       "RequiresOptionHint": "Name of an option of this class (e.g. \"Element: Storm\"): the access only counts while that option is chosen. Empty = always."
+    }
+  },
+  "TYPES": {
+    "Actor": {
+      "character": "Character",
+      "npc": "NPC"
+    },
+    "Item": {
+      "item": "Item",
+      "feature": "Feature",
+      "talent": "Talent",
+      "weapon": "Weapon",
+      "armor": "Armor",
+      "class": "Class",
+      "species": "Species",
+      "spell": "Spell",
+      "technique": "Technique",
+      "soulPath": "Soul Path"
     }
   }
 }

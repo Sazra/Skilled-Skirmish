@@ -3250,24 +3250,6 @@
             "UseStatusConsumed": "Wird verbraucht",
             "ChargesRemaining": "{actor} nutzt 1 Ladung. Es sind noch {value} Ladungen übrig.",
             "ChargesDepleted": "{actor} nutzt 1 Ladung. Es sind alle Ladungen dieses Gegenstands verbraucht."
-        }
-    },
-    "TYPES": {
-        "Actor": {
-            "character": "Charakter",
-            "npc": "NPC"
-        },
-        "Item": {
-            "item": "Gegenstand",
-            "feature": "Eigenschaft",
-            "talent": "Talent",
-            "class": "Klasse",
-            "species": "Spezies",
-            "armor": "Rüstung",
-            "weapon": "Waffe",
-            "spell": "Zauber",
-            "technique": "Technik",
-            "soulPath": "Seelenpfad"
         },
         "DamagePercent": {
             "Line": "Prozentualer Schadensmodifikator ({percent} %): {amount}"
@@ -3303,6 +3285,24 @@
         "CombinedOverride": {
             "RequiresOption": "nur mit Option…",
             "RequiresOptionHint": "Name einer Option dieser Klasse (z. B. \"Element: Sturm\"): der Zugang gilt nur, solange diese Option gewählt ist. Leer = immer."
+        }
+    },
+    "TYPES": {
+        "Actor": {
+            "character": "Charakter",
+            "npc": "NPC"
+        },
+        "Item": {
+            "item": "Gegenstand",
+            "feature": "Eigenschaft",
+            "talent": "Talent",
+            "class": "Klasse",
+            "species": "Spezies",
+            "armor": "Rüstung",
+            "weapon": "Waffe",
+            "spell": "Zauber",
+            "technique": "Technik",
+            "soulPath": "Seelenpfad"
         }
     }
 }
