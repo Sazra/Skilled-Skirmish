@@ -575,10 +575,11 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Resource triggers (data/abilityResources.mjs): the defender took damage, the attacker dealt it.
   if (damageDealt > 0) {
     const schools = [...new Set(entries.map(entry => entry.school).filter(Boolean))];
-    lines.push(...await triggerResources(defender, 'damageTaken', damageDealt, { defender: attacker, schools }));
+    const attackKind = options.attackKind ?? classifyDamageKind(entries, killSkillKey);
+    const kinds = [attackKind, ...(entries.some(entry => entry.infusion) ? ['infusion'] : [])];
+    lines.push(...await triggerResources(defender, 'damageTaken', damageDealt, { defender: attacker, schools, kinds }));
     if (attacker && attacker !== defender) {
-      const attackKind = options.attackKind ?? classifyDamageKind(entries, killSkillKey);
-      lines.push(...await triggerResources(attacker, attackKind === 'spell' ? 'damageDealt' : 'weaponDamageDealt', damageDealt, { defender, schools }));
+      lines.push(...await triggerResources(attacker, attackKind === 'spell' ? 'damageDealt' : 'weaponDamageDealt', damageDealt, { defender, schools, kinds }));
       if (woundedBefore && attackKind !== 'spell' && !options.noSpecials) lines.push(...await runWoundBurst(attacker, defender));
     }
   }

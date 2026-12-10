@@ -1925,6 +1925,8 @@
             "HealHint": "Optional: Leben, das der Charakter dafür erhält. @amount = die tatsächlich gewonnenen/verlorenen Punkte, z. B. @skills.health * @amount.",
             "TargetStatusPlaceholder": "Nur Ziel mit Status",
             "TargetStatusHint": "Optional: Status-ID (z. B. bloodMark). Der Auslöser wirkt nur, wenn die andere Kreatur diesen Status hat.",
+            "AttackKindsPlaceholder": "Nur Angriffsart",
+            "AttackKindsHint": "Optional: Angriffsarten, mit Komma getrennt: martialArts (unbewaffnet), meleeWeapon, rangedWeapon, spell, infusion (Waffe mit der Eigenschaft Infusion). Der Auslöser wirkt nur bei Schaden eines solchen Angriffs.",
             "SchoolsPlaceholder": "Nur Zauber der Schulen",
             "SchoolsHint": "Optional: Schlüssel von Magieschulen, mit Komma getrennt (z. B. blood, witchery). Der Auslöser wirkt nur bei Schaden eines Zaubers dieser Schulen. \"bloodline\" steht für die Schulen, in denen die Blutlinien-Talente des Charakters Fertigkeitsstufen geben.",
             "Event": {

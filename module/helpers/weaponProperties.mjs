@@ -14,7 +14,7 @@ import { getActorSizeCategory } from './movement.mjs';
  *   damage to Barrier), giantSlayer (Riesenfäller), rending (Abreißend),
  *   silvered (Versilbert: double damage to creatures weak to silver),
  *   shattering (Zerschmetternd), melee (a melee attack - Stachlig) and
- *   reflectable (damage of a real spell - Reflektierend).
+ *   reflectable (damage of a real spell - Reflektierend) and infusion (damage of an Infusion weapon).
  * - HIT flags ride on the attack's damageDice entries, for the moment the
  *   hit is evaluated: antimagic (ignores AC bonuses from spells),
  *   keepsConcealment (Versteckt) and stunStacks (Betäubend).
@@ -23,7 +23,7 @@ import { getActorSizeCategory } from './movement.mjs';
 /** The distance (m) up to which an attack counts as a melee attack. */
 export const ATTACK_MELEE_RANGE = 2;
 
-export const ENTRY_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable'];
+export const ENTRY_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable', 'infusion'];
 
 /** The entry flags that also belong on bonus damage rolled at hit evaluation (Brutal, Attentat). */
 export const BONUS_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered'];
@@ -89,6 +89,8 @@ export function buildWeaponFlags(weapon) {
     ...(has('silvered') ? { silvered: true } : {}),
     ...(has('shattering') ? { shattering: true } : {}),
     ...(!has('ranged') ? { melee: true } : {}),
+    // Marks the damage of an Infusion weapon (resource triggers with an attackKinds filter, Explosive Hiebe).
+    ...(has('infusion') ? { infusion: true } : {}),
   };
   const dice = {
     ...entry,

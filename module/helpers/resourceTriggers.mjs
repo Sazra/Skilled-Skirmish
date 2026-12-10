@@ -68,12 +68,14 @@ function bloodlineSchools(actor) {
  * Whether a trigger row's own filters (targetStatus, schools) hold for the damage that set it off.
  * @param {object} trigger
  * @param {Actor} actor   The owner of the ability.
- * @param {{defender?: Actor|null, schools?: string[]}} context
+ * @param {{defender?: Actor|null, schools?: string[], kinds?: string[]}} context
  * @return {boolean}
  */
 function matchesTriggerContext(trigger, actor, context) {
   const status = String(trigger.targetStatus ?? '').trim();
   if (status && !(context.defender && getStatusStacks(context.defender, status) > 0)) return false;
+  const kinds = String(trigger.attackKinds ?? '').split(',').map(key => key.trim()).filter(Boolean);
+  if (kinds.length && !(context.kinds ?? []).some(kind => kinds.includes(kind))) return false;
   const wanted = String(trigger.schools ?? '').split(',').map(key => key.trim()).filter(Boolean);
   if (!wanted.length) return true;
   const allowed = new Set(wanted.filter(key => key !== 'bloodline'));
@@ -86,8 +88,8 @@ function matchesTriggerContext(trigger, actor, context) {
  * @param {Actor|null} actor   The actor whose abilities are looked at.
  * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"} event
  * @param {number} amount   The killed creature's level / the damage.
- * @param {{defender?: Actor|null, schools?: string[]}} [context]   The creature on the other side and the magic
- *   schools of the spell the damage came from - for the rows with a targetStatus/schools filter.
+ * @param {{defender?: Actor|null, schools?: string[], kinds?: string[]}} [context]   The creature on the other side, the magic
+ *   schools of the spell the damage came from and the kinds of the attack - for the rows with a targetStatus/schools/attackKinds filter.
  * @return {Promise<string[]>}   Chat lines.
  */
 export async function runResourceTriggers(actor, event, amount, context = {}) {
@@ -125,14 +127,14 @@ export async function runResourceTriggers(actor, event, amount, context = {}) {
  * @param {Actor|null} actor
  * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"} event
  * @param {number} amount
- * @param {{defender?: Actor|null, schools?: string[]}} [context]   See runResourceTriggers.
+ * @param {{defender?: Actor|null, schools?: string[], kinds?: string[]}} [context]   See runResourceTriggers.
  * @return {Promise<string[]>}
  */
 export async function triggerResources(actor, event, amount, context = {}) {
   if (!actor || !(amount > 0)) return [];
   if (actor.isOwner) return runResourceTriggers(actor, event, amount, context);
   if (findResourceTriggers(actor, event).length) {
-    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [] });
+    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [], kinds: context.kinds ?? [] });
   }
   return [];
 }
@@ -141,7 +143,7 @@ registerGmRelayAction('resourceTriggers', async (data) => {
   const actor = await fromUuid(data.actorUuid);
   if (!actor) return;
   const defender = data.defenderUuid ? await fromUuid(data.defenderUuid) : null;
-  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [] });
+  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [], kinds: data.kinds ?? [] });
   if (lines.length) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sksk-chat-card sksk-action-card">${lines.join('')}</div>` });
   }

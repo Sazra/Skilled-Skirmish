@@ -21,6 +21,9 @@
  *   - schools: optional, comma separated magic school keys ("blood, witchery") - the row only fires if the damage
  *     comes from a spell of one of them. The word "bloodline" stands for the schools the owner's Blutlinien-Talente
  *     give skill levels in.
+ *   - attackKinds: optional, comma separated kinds of attack ("martialArts, infusion", also meleeWeapon, rangedWeapon,
+ *     spell) - the row only fires for damage of such an attack; "infusion" = a weapon with the Infusion property
+ *     (Explosive Hiebe).
  * - woundBurst: a hit with a weapon or Martial Arts on a wounded creature makes every wounded creature
  *   within the radius suffer the damage of its Wounds, and the owner heals the damage dealt (Blutvortex).
  *   enabled; radius in metres; requires = the name of a self effect ability (Blutrage) that must be
@@ -70,6 +73,7 @@ export function buildAbilityResourceFields(fields) {
       heal: new fields.StringField({ required: true, blank: true, initial: "" }),
       targetStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
       schools: new fields.StringField({ required: true, blank: true, initial: "" }),
+      attackKinds: new fields.StringField({ required: true, blank: true, initial: "" }),
     })),
     woundBurst: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
@@ -117,4 +121,4 @@ export function buildAbilityResourceFields(fields) {
 export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }) });
 
 /** A new row of an ability's resource triggers. */
-export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "" });
+export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "" });

@@ -1925,6 +1925,8 @@
         "HealHint": "Optional: Life the character regains for it. @amount = the points really gained/lost, e.g. @skills.health * @amount.",
         "TargetStatusPlaceholder": "Only target with status",
         "TargetStatusHint": "Optional: status id (e.g. bloodMark). The trigger only fires if the other creature has this status.",
+        "AttackKindsPlaceholder": "Only attack kind",
+        "AttackKindsHint": "Optional: kinds of attack, comma separated: martialArts (unarmed), meleeWeapon, rangedWeapon, spell, infusion (a weapon with the Infusion property). The trigger only fires for damage of such an attack.",
         "SchoolsPlaceholder": "Only spells of schools",
         "SchoolsHint": "Optional: magic school keys, comma separated (e.g. blood, witchery). The trigger only fires for damage of a spell of these schools. \"bloodline\" stands for the schools the character's Blutlinien-Talente give skill levels in.",
         "Event": {
