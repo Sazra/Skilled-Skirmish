@@ -30,6 +30,17 @@
         </summary>
         <div class="settings-entry-body flexcol">
 
+          <div class="grid grid-2col">
+            <label class="casting-method-option">
+              <input type="checkbox" name="deities.{{index}}.canBePatron" {{checked deity.canBePatron}} />
+              {{localize 'SKSK.Deity.CanBePatron'}}
+            </label>
+            <label class="casting-method-option">
+              <input type="checkbox" name="deities.{{index}}.canBePactPartner" {{checked deity.canBePactPartner}} />
+              {{localize 'SKSK.Deity.CanBePactPartner'}}
+            </label>
+          </div>
+
           <label class="resource-label">{{localize 'SKSK.Deity.Description'}}</label>
           <textarea name="deities.{{index}}.description" rows="2">{{deity.description}}</textarea>
 
@@ -121,6 +132,54 @@
             </div>
             {{else}}
             <p class="hint">{{localize 'SKSK.Deity.NoDeeds'}}</p>
+            {{/each}}
+          </div>
+
+          <div class="resource">
+            <label class="resource-label" title="{{localize 'SKSK.Deity.CombatRatingsHint'}}">
+              {{localize 'SKSK.Deity.CombatRatings'}}
+              <a class="item-control" data-action="addRating" data-deity-index="{{index}}" data-field="combatRatings"
+                title="{{localize 'SKSK.CombatStrength.AddRating'}}">
+                <i class="fas fa-plus"></i>
+              </a>
+            </label>
+            {{#each deity.combatRatings as |entry ratingIndex|}}
+            <div class="grid grid-3col deity-rating-row">
+              <select name="deities.{{index}}.combatRatings.{{ratingIndex}}.target">
+                {{selectOptions ../../combatRatingTargetChoices selected=entry.target localize=true}}
+              </select>
+              <select name="deities.{{index}}.combatRatings.{{ratingIndex}}.tier">
+                {{selectOptions ../../combatRatingTierChoices selected=entry.tier localize=true}}
+              </select>
+              <a class="item-control item-delete" data-action="removeRating" data-deity-index="{{index}}"
+                data-field="combatRatings" data-index="{{ratingIndex}}" title="Remove">
+                <i class="fas fa-trash"></i>
+              </a>
+            </div>
+            {{/each}}
+          </div>
+
+          <div class="resource">
+            <label class="resource-label" title="{{localize 'SKSK.Deity.PactCombatRatingsHint'}}">
+              {{localize 'SKSK.Deity.PactCombatRatings'}}
+              <a class="item-control" data-action="addRating" data-deity-index="{{index}}" data-field="pactCombatRatings"
+                title="{{localize 'SKSK.CombatStrength.AddRating'}}">
+                <i class="fas fa-plus"></i>
+              </a>
+            </label>
+            {{#each deity.pactCombatRatings as |entry ratingIndex|}}
+            <div class="grid grid-3col deity-rating-row">
+              <select name="deities.{{index}}.pactCombatRatings.{{ratingIndex}}.target">
+                {{selectOptions ../../combatRatingTargetChoices selected=entry.target localize=true}}
+              </select>
+              <select name="deities.{{index}}.pactCombatRatings.{{ratingIndex}}.tier">
+                {{selectOptions ../../combatRatingTierChoices selected=entry.tier localize=true}}
+              </select>
+              <a class="item-control item-delete" data-action="removeRating" data-deity-index="{{index}}"
+                data-field="pactCombatRatings" data-index="{{ratingIndex}}" title="Remove">
+                <i class="fas fa-trash"></i>
+              </a>
+            </div>
             {{/each}}
           </div>
 

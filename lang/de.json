@@ -304,7 +304,13 @@
             "Abilities": "Patron-Fähigkeiten",
             "AbilityNumber": "Fähigkeit",
             "AbilityCount": "Anzahl Fähigkeiten pro Patron",
-            "AbilityCountHint": "Gilt für alle Patrone gleichermaßen - jeder Patron besitzt genau diese Anzahl an nummerierten Fähigkeiten, die Glaubensklassen über einen Fähigkeits-Index referenzieren können."
+            "AbilityCountHint": "Gilt für alle Patrone gleichermaßen - jeder Patron besitzt genau diese Anzahl an nummerierten Fähigkeiten, die Glaubensklassen über einen Fähigkeits-Index referenzieren können.",
+            "CanBePatron": "Als Patron wählbar",
+            "CanBePactPartner": "Als Paktpartner wählbar",
+            "CombatRatings": "Kampfstärke als Patron",
+            "CombatRatingsHint": "Einschätzungen für die Kampfstärke, solange diese Gottheit als Patron oder Zusatzpatron gewählt ist.",
+            "PactCombatRatings": "Kampfstärke als Paktpartner",
+            "PactCombatRatingsHint": "Einschätzungen für die Kampfstärke, solange diese Gottheit als Paktpartner oder Zusatzpaktpartner gewählt ist."
         },
         "SkillFpConfig": {
             "Skill": "Fertigkeit",
@@ -652,6 +658,10 @@
             "TotemSlotsBonusHint": "Eine feste Anpassung (positiv oder negativ) an Totems eigener Listenplatz-Anzahl (siehe der Totem-Button im Kopfbereich), zusätzlich zur Stufe der Fertigkeit Totem - wird vor dem Multiplikator unten angewendet.",
             "TotemSlotsMultiplier": "Totemplätze-Multiplikator",
             "TotemSlotsMultiplierHint": "Multipliziert (Totem-Fertigkeitsstufe + der Bonus oben) - abgerundet, nie unter 0. Standardmäßig 1 (keine Änderung).",
+            "PatronSlotsPactPartner": "Paktpartner-Plätze",
+            "PatronSlotsExtraPatron": "Zusatzpatron-Plätze",
+            "PatronSlotsExtraPactPartner": "Zusatzpaktpartner-Plätze",
+            "PatronSlotsHint": "Zusätzliche Plätze für die Wahl in der Religion (Patron-Fenster), zusätzlich zu denen aus Spezies, Klassen und Talenten. Der erste Patron ist immer vorhanden.",
             "SoulforceMeditationCombatFpEnabled": "Seelenstärke: FP für Meditation im Kampf",
             "SoulforceMeditationCombatFpEnabledHint": "Ob das Nutzen eines Meditationswürfels während eines aktiven Kampfes zusätzlich Seelenstärkes eigenes \"Genutzter Meditationswürfel im Kampf\"-FP gewährt (weiterhin skaliert mit der eigenen konfigurierten Rate dieses Triggers in den Fertigkeitsnutzungs-FP-Einstellungen). Standardmäßig aus. Von Active Effects ansteuerbar.",
             "SoulPowerResourceEnabled": "Seelenstärke: Seelenmacht-Ressource anzeigen",
@@ -1226,6 +1236,17 @@
             "Title": "Religion",
             "Patron": "Patron",
             "NoPatron": "Kein Patron",
+            "NoPactPartner": "Kein Paktpartner",
+            "Gunst": "Gunst",
+            "GunstPoints": "Gunst-Punkte (eigene Fertigkeit dieses Zusatzpatrons)",
+            "GunstPending": "Ausstehende FP",
+            "PrayerFor": "Gebet für",
+            "Kind": {
+                "patron": "Patron",
+                "pactPartner": "Paktpartner",
+                "extraPatron": "Zusatzpatron",
+                "extraPactPartner": "Zusatzpaktpartner"
+            },
             "PrayerHours": "Gebets-Stunden",
             "ConfirmPrayer": "Gebets-FP vergeben",
             "PrayerTitle": "Gebet",

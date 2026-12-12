@@ -292,6 +292,21 @@
         <input type="text" name="system.totemSlotsMultiplier" value="{{data.system.totemSlotsMultiplier}}" data-dtype="Number" />
       </div>
     </div>
+
+    <div class="grid grid-3col" title="{{localize 'SKSK.GM.PatronSlotsHint'}}">
+      <div class="grid-span-1">
+        <label class="resource-label">{{localize 'SKSK.GM.PatronSlotsPactPartner'}}</label>
+        <input type="text" name="system.patronSlots.pactPartner" value="{{data.system.patronSlots.pactPartner}}" data-dtype="Number" />
+      </div>
+      <div class="grid-span-1">
+        <label class="resource-label">{{localize 'SKSK.GM.PatronSlotsExtraPatron'}}</label>
+        <input type="text" name="system.patronSlots.extraPatron" value="{{data.system.patronSlots.extraPatron}}" data-dtype="Number" />
+      </div>
+      <div class="grid-span-1">
+        <label class="resource-label">{{localize 'SKSK.GM.PatronSlotsExtraPactPartner'}}</label>
+        <input type="text" name="system.patronSlots.extraPactPartner" value="{{data.system.patronSlots.extraPactPartner}}" data-dtype="Number" />
+      </div>
+    </div>
   </details>
 
   {{#if attributePointRows}}

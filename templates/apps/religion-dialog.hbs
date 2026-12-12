@@ -1,33 +1,56 @@
 <div class="sksk-religion-dialog flexcol">
+  {{#each slots as |slot|}}
   <div class="resource">
-    <label class="resource-label">{{localize 'SKSK.Religion.Patron'}}</label>
-    <select data-religion-field="patronId">
-      {{selectOptions patronChoices selected=patronId}}
+    <label class="resource-label">{{slot.label}}</label>
+    <select data-religion-slot="{{slot.kind}}" data-slot-index="{{slot.index}}">
+      {{selectOptions slot.choices selected=slot.deityId}}
     </select>
   </div>
+  {{/each}}
 
-  {{#if patron}}
+  {{#each patrons as |patron|}}
   <div class="resource">
-    <label class="resource-label">{{localize 'SKSK.Deity.Description'}}</label>
+    {{#if ../showPatronNames}}<label class="resource-label">{{patron.name}}</label>{{/if}}
     <p class="hint">{{patron.description}}</p>
-  </div>
-
-  <div class="resource">
-    <label class="resource-label">{{localize 'SKSK.Deity.Domains'}}</label>
     <p class="hint">
-      {{#if domains.length}}{{#each domains}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}
+      <strong>{{localize 'SKSK.Religion.Gunst'}}:</strong> {{patron.gunstLevel}}
+    </p>
+    {{#if patron.isExtra}}
+    <div class="resource">
+      <label class="resource-label">{{localize 'SKSK.Religion.GunstPoints'}}</label>
+      <input type="text" data-religion-points="{{patron.index}}" value="{{patron.points}}" data-dtype="Number" />
+      {{#if patron.gain}}<p class="hint">{{localize 'SKSK.Religion.GunstPending'}}: {{patron.gain}}</p>{{/if}}
+    </div>
+    {{/if}}
+    <p class="hint">
+      <strong>{{localize 'SKSK.Deity.Domains'}}:</strong>
+      {{#if patron.domains.length}}{{#each patron.domains}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}
       {{else}}{{localize 'SKSK.Deity.NoDomains'}}{{/if}}
     </p>
-  </div>
-
-  <div class="resource">
-    <label class="resource-label">{{localize 'SKSK.Deity.Elements'}}</label>
     <p class="hint">
-      {{#if elementLabels.length}}{{#each elementLabels}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}
+      <strong>{{localize 'SKSK.Deity.Elements'}}:</strong>
+      {{#if patron.elementLabels.length}}{{#each patron.elementLabels}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}
       {{else}}{{localize 'SKSK.Religion.NoElements'}}{{/if}}
     </p>
   </div>
+  {{/each}}
 
+  {{#each pactPartners as |partner|}}
+  <div class="resource">
+    <label class="resource-label">{{partner.name}}</label>
+    <p class="hint">{{partner.description}}</p>
+  </div>
+  {{/each}}
+
+  {{#if hasPatron}}
+  {{#if showPatronNames}}
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Religion.PrayerFor'}}</label>
+    <select data-religion-field="prayerKey">
+      {{selectOptions prayerChoices selected=prayerKey}}
+    </select>
+  </div>
+  {{/if}}
   <div class="resource">
     <label class="resource-label">{{localize 'SKSK.Religion.PrayerHours'}}</label>
     <input type="text" data-religion-field="hours" value="{{hours}}" data-dtype="Number" />

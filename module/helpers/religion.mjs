@@ -1,4 +1,4 @@
-import { getActorSkillLevel } from './skills.mjs';
+import { getActorSkillLevel, getSkillLevel } from './skills.mjs';
 
 /**
  * The Religion (Patrone/Glaube) system's shared logic - resolving an
@@ -6,7 +6,9 @@ import { getActorSkillLevel } from './skills.mjs';
  * "deities" setting (see helpers/settings.mjs, apps/deities-config.mjs),
  * and computing the roll/damage bonuses a Patron's favored skills/elements
  * grant. "Glaube" (the existing `faith` skill) is the governing stat for
- * every bonus here - there is no separate "Gunst" skill.
+ * every bonus here - there is no separate "Gunst" skill. The main Patron
+ * uses the actor's own Glaube skill; every Zusatzpatron slot has its own
+ * Gunst level (system.religion.extraFaith, points + pending gain per slot).
  */
 
 /**
@@ -27,12 +29,164 @@ export function getDeityById(id) {
 }
 
 /**
- * The actor's own chosen Patron (system.religion.patronId), or null.
+ * The kinds of deity choice an actor can have. "patron" (exactly one) and "extraPatron" give the Patron
+ * bonuses below; "pactPartner" / "extraPactPartner" are the partners of a Paktgebundener (they give no
+ * Patron bonuses, only their own abilities and Kampfstärke ratings). Slots for every kind but "patron" come
+ * from the actor's system.patronSlots (effect keys of species/classes/talents).
+ */
+export const DEITY_KINDS = ['patron', 'pactPartner', 'extraPatron', 'extraPactPartner'];
+
+/** The system.religion field each kind is stored in ("patron" is a single id, the others id arrays). */
+const KIND_FIELDS = {
+  patron: 'patronId',
+  pactPartner: 'pactPartnerIds',
+  extraPatron: 'extraPatronIds',
+  extraPactPartner: 'extraPactPartnerIds',
+};
+
+/**
+ * @param {string} kind
+ * @returns {string} the field name under system.religion
+ */
+export function getDeityKindField(kind) {
+  return KIND_FIELDS[kind];
+}
+
+/**
+ * Whether a kind is one of the Patron kinds (gives Patron bonuses) - the others are pact partners.
+ * @param {string} kind
+ * @returns {boolean}
+ */
+export function isPatronKind(kind) {
+  return kind === 'patron' || kind === 'extraPatron';
+}
+
+/**
+ * Whether a deity may be chosen for a kind: Patron kinds need "canBePatron" (on unless switched off),
+ * pact partner kinds need "canBePactPartner" (off unless switched on).
+ * @param {object} deity
+ * @param {string} kind
+ * @returns {boolean}
+ */
+export function canDeityServeAs(deity, kind) {
+  return isPatronKind(kind) ? deity?.canBePatron !== false : !!deity?.canBePactPartner;
+}
+
+/**
+ * How many slots the actor has per kind: one Patron, the rest from system.patronSlots.
+ * @param {Actor} actor
+ * @returns {{patron: number, pactPartner: number, extraPatron: number, extraPactPartner: number}}
+ */
+export function getDeitySlotCounts(actor) {
+  const slots = actor?.system?.patronSlots ?? {};
+  const count = key => Math.max(0, Math.floor(Number(slots[key]) || 0));
+  return { patron: 1, pactPartner: count('pactPartner'), extraPatron: count('extraPatron'), extraPactPartner: count('extraPactPartner') };
+}
+
+/**
+ * Every slot the actor has, in kind order, with the deity chosen in it (null while empty or if the chosen
+ * deity no longer exists).
+ * @param {Actor} actor
+ * @returns {Array<{kind: string, index: number, deityId: string, deity: object|null}>}
+ */
+export function getActorDeitySlots(actor) {
+  const counts = getDeitySlotCounts(actor);
+  const religion = actor?.system?.religion ?? {};
+  const slots = [];
+  for (const kind of DEITY_KINDS) {
+    const stored = kind === 'patron' ? [religion.patronId ?? ''] : (religion[KIND_FIELDS[kind]] ?? []);
+    for (let index = 0; index < counts[kind]; index++) {
+      const deityId = stored[index] ?? '';
+      slots.push({ kind, index, deityId, deity: getDeityById(deityId) });
+    }
+  }
+  return slots;
+}
+
+/**
+ * The actor's own main Patron (system.religion.patronId), or null.
  * @param {Actor} actor
  * @returns {object|null}
  */
 export function getActorPatron(actor) {
   return getDeityById(actor?.system.religion?.patronId);
+}
+
+/**
+ * Every Patron the actor has chosen: the main Patron and the Zusatzpatrone.
+ * @param {Actor} actor
+ * @returns {Array<{kind: string, deity: object}>}
+ */
+export function getActorPatrons(actor) {
+  return getActorDeitySlots(actor).filter(slot => slot.deity && isPatronKind(slot.kind)).map(({ kind, index, deity }) => ({ kind, index, deity }));
+}
+
+/**
+ * The Gunst records of the actor's Zusatzpatron slots (points and pending gain each), one per slot, padded
+ * with empty ones - a pure read.
+ * @param {Actor} actor
+ * @returns {Array<{points: number, gain: number}>}
+ */
+export function getExtraFaithList(actor) {
+  const stored = actor?.system?.religion?.extraFaith ?? [];
+  return Array.from({ length: getDeitySlotCounts(actor).extraPatron }, (_, i) => ({
+    points: Math.max(0, Number(stored[i]?.points) || 0),
+    gain: Math.max(0, Number(stored[i]?.gain) || 0),
+  }));
+}
+
+/**
+ * The Gunst (faith) level of one Patron slot: the main Patron uses the actor's Glaube skill, every
+ * Zusatzpatron slot its own level from its own points (same 10-level progression as the skill).
+ * @param {Actor} actor
+ * @param {string} kind    "patron" or "extraPatron".
+ * @param {number} [index] Slot index within its kind.
+ * @returns {number}
+ */
+export function getPatronGunstLevel(actor, kind, index = 0) {
+  if (kind !== 'extraPatron') return getActorSkillLevel(actor, 'faith');
+  return getSkillLevel(getExtraFaithList(actor)[index]?.points ?? 0, 10, 0);
+}
+
+/**
+ * The pending Gunst gain of Zusatzpatrone that a Pause would integrate (see helpers/rest.mjs), with
+ * the levels before and after and the full list as it would be written back.
+ * @param {Actor} actor
+ * @returns {{entries: Array<{index: number, beforeLevel: number, afterLevel: number}>, list: Array<{points: number, gain: number}>}}
+ */
+export function computeExtraFaithIntegration(actor) {
+  const current = getExtraFaithList(actor);
+  const entries = [];
+  const list = current.map((record, index) => {
+    if (record.gain <= 0) return record;
+    entries.push({
+      index,
+      beforeLevel: getSkillLevel(record.points, 10, 0),
+      afterLevel: getSkillLevel(record.points + record.gain, 10, 0),
+    });
+    return { points: record.points + record.gain, gain: 0 };
+  });
+  return { entries, list };
+}
+
+/**
+ * Every deity the actor has chosen in any slot, once per (deity, Patron/pact partner role) - the sources
+ * of Kampfstärke ratings.
+ * @param {Actor} actor
+ * @returns {Array<{role: "patron"|"pactPartner", deity: object}>}
+ */
+export function getActorRatedDeities(actor) {
+  const seen = new Set();
+  const result = [];
+  for (const { kind, deity } of getActorDeitySlots(actor)) {
+    if (!deity) continue;
+    const role = isPatronKind(kind) ? 'patron' : 'pactPartner';
+    const key = `${role}:${deity.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ role, deity });
+  }
+  return result;
 }
 
 /**
@@ -66,43 +220,67 @@ export function isPatronElement(patron, damageType) {
 }
 
 /**
+ * What a Patron slot is worth for the actor: that slot's own Gunst level (see getPatronGunstLevel), scaled
+ * by the actor's patronBonus (effect keys: mainMultiplier/mainFlat for the main Patron, extraMultiplier/
+ * extraFlat for Zusatzpatrone; multiplier 1 and flat 0 by default). Floored, never below 0.
+ * @param {Actor} actor
+ * @param {string} kind   A Patron kind.
+ * @param {number} [index] Slot index within its kind.
+ * @returns {number}
+ */
+export function getPatronBonusLevel(actor, kind, index = 0) {
+  const bonus = actor?.system?.patronBonus ?? {};
+  const prefix = kind === 'extraPatron' ? 'extra' : 'main';
+  const multiplier = Number(bonus[`${prefix}Multiplier`] ?? 1);
+  const flat = Number(bonus[`${prefix}Flat`] ?? 0);
+  return Math.max(0, Math.floor(getPatronGunstLevel(actor, kind, index) * multiplier) + flat);
+}
+
+/**
+ * The highest Patron bonus among the actor's Patrons for which the predicate holds (0 if none).
+ * @param {Actor} actor
+ * @param {(deity: object) => boolean} matches
+ * @returns {number}
+ */
+function bestPatronBonus(actor, matches) {
+  let best = 0;
+  for (const { kind, index, deity } of getActorPatrons(actor)) {
+    if (matches(deity)) best = Math.max(best, getPatronBonusLevel(actor, kind, index));
+  }
+  return best;
+}
+
+/**
  * The flat roll bonus a check/attack roll of the given skill gets from the
- * actor's own chosen Patron - equal to their Glaube (faith) skill level if
- * that skill is one of the Patron's favored skills, otherwise 0.
+ * actor's Patrons - their Glaube (faith) bonus level (see getPatronBonusLevel) if that skill is one of a
+ * Patron's favored skills, the highest of all matching Patrons (never added up), otherwise 0.
  * @param {Actor} actor
  * @param {string} skillKey
  * @returns {number}
  */
 export function computePatronRollBonus(actor, skillKey) {
-  if (!isPatronSkill(getActorPatron(actor), skillKey)) return 0;
-  return getActorSkillLevel(actor, 'faith');
+  return bestPatronBonus(actor, deity => isPatronSkill(deity, skillKey));
 }
 
 /**
  * The flat damage bonus a weapon/spell damage roll gets from the actor's
- * own chosen Patron - equal to their Glaube (faith) skill level if either
- * the roll's skill (weaponType/magicSchool/combinedSchool) is one of the
- * Patron's favored skills, OR (only if the skill didn't already match) the
- * roll's damage type is one of the Patron's favored elements. Never both -
- * a skill+element match on the same roll grants the bonus exactly once.
+ * Patrons - the Glaube bonus level (see getPatronBonusLevel) if either the roll's skill (weaponType/
+ * magicSchool/combinedSchool) is one of a Patron's favored skills, OR (only if the skill didn't already
+ * match) the roll's damage type is one of the Patron's favored elements. The highest of all matching Patrons
+ * - never added up, and a skill+element match on the same roll grants the bonus exactly once.
  * @param {Actor} actor
  * @param {{skillKey?: string, damageType?: string}} options
  * @returns {number}
  */
 export function computePatronDamageBonus(actor, { skillKey, damageType } = {}) {
-  const patron = getActorPatron(actor);
-  if (!patron) return 0;
-  if (isPatronSkill(patron, skillKey) || isPatronElement(patron, damageType)) {
-    return getActorSkillLevel(actor, 'faith');
-  }
-  return 0;
+  return bestPatronBonus(actor, deity => isPatronSkill(deity, skillKey) || isPatronElement(deity, damageType));
 }
 
 /**
  * The highest combined-magic-school-override level any of the actor's
- * "active" Patrons (their own Religion choice, plus every owned
+ * "active" Patrons (their own Religion choice incl. Zusatzpatrone, plus every owned
  * Glaubensklasse Class item's own effective Patron) grants for the given
- * combined school - equal to the actor's Glaube skill level wherever a
+ * combined school - equal to the actor's Glaube bonus level wherever a
  * matching Patron is found, or null if none grants that school at all.
  * Mirrors helpers/spells.mjs#getCombinedSchoolOverrideLevel's own
  * "highest across every source" convention.
@@ -111,10 +289,12 @@ export function computePatronDamageBonus(actor, { skillKey, damageType } = {}) {
  * @returns {number|null}
  */
 export function getActivePatronCombinedSchoolLevel(actor, combinedSchool) {
-  const patrons = [getActorPatron(actor)];
+  const levels = getActorPatrons(actor)
+    .filter(({ deity }) => deity.combinedSchoolOverride === combinedSchool)
+    .map(({ kind, index }) => getPatronBonusLevel(actor, kind, index));
   for (const item of actor?.items ?? []) {
-    if (item.type === 'class' && item.system.isFaithClass) patrons.push(getEffectiveClassPatron(actor, item));
+    if (item.type !== 'class' || !item.system.isFaithClass) continue;
+    if (getEffectiveClassPatron(actor, item)?.combinedSchoolOverride === combinedSchool) levels.push(getPatronBonusLevel(actor, 'patron'));
   }
-  const matches = patrons.some(patron => patron && patron.combinedSchoolOverride === combinedSchool);
-  return matches ? getActorSkillLevel(actor, 'faith') : null;
+  return levels.length ? Math.max(...levels) : null;
 }

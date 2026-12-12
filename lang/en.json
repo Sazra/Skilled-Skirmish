@@ -304,7 +304,13 @@
       "Abilities": "Patron Abilities",
       "AbilityNumber": "Ability",
       "AbilityCount": "Number of Abilities per Deity",
-      "AbilityCountHint": "Applies to every Deity equally - each Deity has exactly this many numbered abilities, which Glaubensklassen (faith classes) can reference by ability index."
+      "AbilityCountHint": "Applies to every Deity equally - each Deity has exactly this many numbered abilities, which Glaubensklassen (faith classes) can reference by ability index.",
+      "CanBePatron": "Can be chosen as Patron",
+      "CanBePactPartner": "Can be chosen as Pact Partner",
+      "CombatRatings": "Combat strength as Patron",
+      "CombatRatingsHint": "Combat strength ratings while this deity is chosen as Patron or Additional Patron.",
+      "PactCombatRatings": "Combat strength as Pact Partner",
+      "PactCombatRatingsHint": "Combat strength ratings while this deity is chosen as Pact Partner or Additional Pact Partner."
     },
     "SkillFpConfig": {
       "Skill": "Skill",
@@ -652,6 +658,10 @@
       "TotemSlotsBonusHint": "A flat adjustment (positive or negative) to Totem's own slot count (see the Totem header button), on top of the Totem skill's own level - applied before the multiplier below.",
       "TotemSlotsMultiplier": "Totem Slots Multiplier",
       "TotemSlotsMultiplierHint": "Multiplies (Totem skill level + the bonus above) - floored, never below 0. 1 by default (no change).",
+      "PatronSlotsPactPartner": "Pact Partner slots",
+      "PatronSlotsExtraPatron": "Additional Patron slots",
+      "PatronSlotsExtraPactPartner": "Additional Pact Partner slots",
+      "PatronSlotsHint": "Extra slots for the choices in the Religion window, on top of those from species, classes and talents. The first Patron is always there.",
       "SoulforceMeditationCombatFpEnabled": "Soulforce: FP for Meditation in Combat",
       "SoulforceMeditationCombatFpEnabledHint": "Whether using a Meditation die while a Combat is active also grants Soulforce's own \"Meditation Used in Combat\" FP (still scaled by that trigger's own configured rate in the Skill Usage FP settings). Off by default. Targetable by Active Effects.",
       "SoulPowerResourceEnabled": "Soulforce: Show Soul Power Resource",
@@ -1226,6 +1236,17 @@
       "Title": "Religion",
       "Patron": "Patron",
       "NoPatron": "No Patron",
+      "NoPactPartner": "No Pact Partner",
+      "Gunst": "Favor",
+      "GunstPoints": "Favor points (this additional Patron's own skill)",
+      "GunstPending": "Pending FP",
+      "PrayerFor": "Prayer for",
+      "Kind": {
+        "patron": "Patron",
+        "pactPartner": "Pact Partner",
+        "extraPatron": "Additional Patron",
+        "extraPactPartner": "Additional Pact Partner"
+      },
       "PrayerHours": "Prayer Hours",
       "ConfirmPrayer": "Grant Prayer FP",
       "PrayerTitle": "Prayer",

@@ -899,8 +899,38 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Glaubensklasse Class item can override this per-class (see
     // data/class.mjs#faithPatronId) - this field is only the actor's own
     // default/fallback Patron.
+    //
+    // Further deity choices (see helpers/religion.mjs#DEITY_KINDS): the arrays hold one deity id (or blank)
+    // per slot. Paktpartner and Zusatzpaktpartner belong to a Paktgebundener (they give no Patron bonuses),
+    // Zusatzpatrone give the Patron bonuses too. The slot counts below come from species/classes/talents
+    // via effect keys.
     schema.religion = new fields.SchemaField({
       patronId: new fields.StringField({ required: true, blank: true, initial: "" }),
+      pactPartnerIds: new fields.ArrayField(new fields.StringField({ required: true, blank: true, initial: "" })),
+      extraPatronIds: new fields.ArrayField(new fields.StringField({ required: true, blank: true, initial: "" })),
+      extraPactPartnerIds: new fields.ArrayField(new fields.StringField({ required: true, blank: true, initial: "" })),
+      // Each Zusatzpatron slot has its own Gunst (faith) skill: invested points and pending FP gain, one record
+      // per slot index (the main Patron uses the Glaube skill itself). See helpers/religion.mjs#getPatronGunstLevel.
+      extraFaith: new fields.ArrayField(new fields.SchemaField({
+        points: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+        gain: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      })),
+    });
+    // How many Paktpartner / Zusatzpatron / Zusatzpaktpartner slots the actor has (the main Patron is
+    // always one). Effect keys system.patronSlots.<kind> of species, classes and talents add to these.
+    schema.patronSlots = new fields.SchemaField({
+      pactPartner: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      extraPatron: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      extraPactPartner: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
+    // Adjusts what a Patron's bonuses are worth (helpers/religion.mjs#getPatronBonusLevel): the Glaube
+    // level times the multiplier plus the flat part, for the main Patron (main*) and for Zusatzpatrone
+    // (extra*). E.g. Niedere Gunst: extraMultiplier 0 and extraFlat 1.
+    schema.patronBonus = new fields.SchemaField({
+      mainMultiplier: new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 }),
+      mainFlat: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      extraMultiplier: new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 }),
+      extraFlat: new fields.NumberField({ ...requiredInteger, initial: 0 }),
     });
     // GM-tab tri-state override for whether "life"-type damage (Lebensmagie's
     // own healing spells - see helpers/spells.mjs) heals this actor instead

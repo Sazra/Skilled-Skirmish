@@ -1,4 +1,5 @@
 import { getSkillBonusChoices } from '../helpers/skills.mjs';
+import { getCombatRatingTargetChoices, getCombatRatingTierChoices } from '../helpers/combatStrength.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -44,6 +45,8 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
       removeDomain: SKSKDeitiesConfig.#removeDomain,
       addDeed: SKSKDeitiesConfig.#addDeed,
       removeDeed: SKSKDeitiesConfig.#removeDeed,
+      addRating: SKSKDeitiesConfig.#addRating,
+      removeRating: SKSKDeitiesConfig.#removeRating,
     },
   };
 
@@ -58,7 +61,12 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
   /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    context.deities = game.settings.get('sksk', 'deities') ?? [];
+    // Deities saved before the roles existed: Patron yes, Paktpartner no.
+    context.deities = (game.settings.get('sksk', 'deities') ?? []).map(deity => ({
+      ...deity, canBePatron: deity.canBePatron !== false, canBePactPartner: !!deity.canBePactPartner,
+    }));
+    context.combatRatingTargetChoices = getCombatRatingTargetChoices();
+    context.combatRatingTierChoices = getCombatRatingTierChoices();
     context.deityAbilityCount = game.settings.get('sksk', 'deityAbilityCount') ?? 3;
     context.elementChoices = Object.entries(CONFIG.SKSK.damageTypes)
       .filter(([key]) => key !== 'aether')
@@ -84,6 +92,7 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
 
     const toKeyArray = obj => Object.entries(obj ?? {}).filter(([, checked]) => checked).map(([key]) => key);
     const toValueArray = obj => Object.values(obj ?? {});
+    const toRatings = obj => toValueArray(obj).map(r => ({ target: r.target || 'attr:str', tier: r.tier || 'advantage' }));
 
     const deities = Object.entries(expanded.deities ?? {}).map(([index, d]) => {
       const abilities = toValueArray(d.abilities).map(a => ({ name: a.name ?? '', description: a.description ?? '' }));
@@ -97,6 +106,10 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
         elements: toKeyArray(d.elements),
         skills: toKeyArray(d.skills),
         combinedSchoolOverride: d.combinedSchoolOverride ?? '',
+        canBePatron: !!d.canBePatron,
+        canBePactPartner: !!d.canBePactPartner,
+        combatRatings: toRatings(d.combatRatings),
+        pactCombatRatings: toRatings(d.pactCombatRatings),
         domains: toValueArray(d.domains).map(v => v ?? ''),
         deeds: Object.entries(d.deeds ?? {}).map(([deedIndex, deed]) => ({
           id: existing[index]?.deeds?.[deedIndex]?.id ?? foundry.utils.randomID(),
@@ -118,7 +131,8 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
     const abilityCount = game.settings.get('sksk', 'deityAbilityCount') ?? 3;
     deities.push({
       id: foundry.utils.randomID(), name: '', description: '', elements: [], skills: [],
-      combinedSchoolOverride: '', domains: [], deeds: [],
+      combinedSchoolOverride: '', canBePatron: true, canBePactPartner: false,
+      combatRatings: [], pactCombatRatings: [], domains: [], deeds: [],
       abilities: Array.from({ length: abilityCount }, () => ({ name: '', description: '' })),
     });
     await game.settings.set('sksk', 'deities', deities);
@@ -169,6 +183,31 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
     const index = Number(target.dataset.index);
     const deities = foundry.utils.deepClone(game.settings.get('sksk', 'deities') ?? []);
     deities[deityIndex]?.deeds.splice(index, 1);
+    await game.settings.set('sksk', 'deities', deities);
+    this.render();
+  }
+
+  /**
+   * Add a Kampfstärke rating to a deity's own list ("combatRatings" while it serves as Patron,
+   * "pactCombatRatings" as Paktpartner - data-field says which).
+   * @private
+   */
+  static async #addRating(event, target) {
+    const deityIndex = Number(target.dataset.deityIndex);
+    const field = target.dataset.field;
+    const deities = foundry.utils.deepClone(game.settings.get('sksk', 'deities') ?? []);
+    if (!deities[deityIndex]) return;
+    deities[deityIndex][field] = [...(deities[deityIndex][field] ?? []), { target: 'attr:str', tier: 'advantage' }];
+    await game.settings.set('sksk', 'deities', deities);
+    this.render();
+  }
+
+  /** @private */
+  static async #removeRating(event, target) {
+    const deityIndex = Number(target.dataset.deityIndex);
+    const index = Number(target.dataset.index);
+    const deities = foundry.utils.deepClone(game.settings.get('sksk', 'deities') ?? []);
+    deities[deityIndex]?.[target.dataset.field]?.splice(index, 1);
     await game.settings.set('sksk', 'deities', deities);
     this.render();
   }

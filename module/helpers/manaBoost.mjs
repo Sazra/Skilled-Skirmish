@@ -3,7 +3,7 @@ import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
-import { getActorPatron } from './religion.mjs';
+import { getActorPatrons } from './religion.mjs';
 import { findResource } from './resourceUse.mjs';
 
 /**
@@ -79,13 +79,15 @@ export function computeStackCount(actor, name, boost) {
 }
 
 /**
- * The damage types the user may pick for a boost with "patronElement": the elements of the Patron.
+ * The damage types the user may pick for a boost with "patronElement": the elements of the Patrons
+ * (main Patron and Zusatzpatrone, each element once).
  * Empty without a Patron (the damage type of the attack counts then).
  * @param {Actor} actor
  * @return {string[]}
  */
 export function patronElements(actor) {
-  return (getActorPatron(actor)?.elements ?? []).filter(key => key in CONFIG.SKSK.damageTypes);
+  const elements = getActorPatrons(actor).flatMap(({ deity }) => deity.elements ?? []);
+  return [...new Set(elements)].filter(key => key in CONFIG.SKSK.damageTypes);
 }
 
 /**

@@ -1,6 +1,7 @@
 import {
   getSkillLabel, getActorSkillLevel, findSkillDefinition, getSkillPointThreshold, computeSkillBonusTotals,
 } from './skills.mjs';
+import { getExtraFaithList } from './religion.mjs';
 
 /**
  * Resistances' own special cap (the only skill category with one): pending
@@ -265,6 +266,27 @@ export async function grantSkillUsageFp(actor, skillKey, trigger, multiplier = 1
   const current = actor.system.skills?.[skillKey]?.gain ?? 0;
   await actor.update({ [`system.skills.${skillKey}.gain`]: current + amount });
   return { label: game.i18n.localize(getSkillLabel(skillKey)), amount };
+}
+
+/**
+ * The prayer FP of a Zusatzpatron slot: like grantSkillUsageFp's "prayer" grant for Glaube, but into the
+ * slot's own pending gain (system.religion.extraFaith, see helpers/religion.mjs#getExtraFaithList).
+ * @param {Actor} actor
+ * @param {number} index   The Zusatzpatron slot.
+ * @param {number} hours
+ * @return {Promise<{label: string, amount: number}|null>}
+ */
+export async function grantExtraPatronPrayerFp(actor, index, hours) {
+  if (!actor || actor.type !== 'character') return null;
+  let amount = Math.floor(getSkillFpRate('faith', 'prayer') * hours);
+  if (amount <= 0) return null;
+  amount = applySkillFpGainBonus(actor, 'faith', amount);
+  if (amount <= 0) return null;
+  const list = getExtraFaithList(actor);
+  if (!list[index]) return null;
+  list[index].gain += amount;
+  await actor.update({ 'system.religion.extraFaith': list });
+  return { label: game.i18n.localize(getSkillLabel('faith')), amount };
 }
 
 /**

@@ -1,13 +1,14 @@
-import { resolveRating, computeRatingPoints, DEFAULT_COMBAT_RATES } from './combatRatings.mjs';
-import { getActorSkillLevel } from './skills.mjs';
+import { resolveRating, computeRatingPoints, DEFAULT_COMBAT_RATES, COMBAT_RATING_TIERS } from './combatRatings.mjs';
+import { getActorSkillLevel, getSkillBonusChoices, findSkillDefinition } from './skills.mjs';
+import { getActorRatedDeities } from './religion.mjs';
 
 /**
  * Kampfstärke (combat strength) of an actor - a points score for simulation:
  * every attribute (by its modifier) and every leveled skill (by its level)
  * is worth "rate of its grade" points per attribute point/skill level, plus
  * a flat penalty per Nachteil stack. The grade of each attribute/skill comes
- * from the combatRatings of the actor's Class items, its Species and its
- * Talents (see data/combatRatings.mjs); how those marks combine, and the
+ * from the combatRatings of the actor's Class items, its Species, its
+ * Talents and its chosen Patrons/Paktpartner (see data/combatRatings.mjs); how those marks combine, and the
  * pure points maths, are in helpers/combatRatings.mjs. Nothing here changes
  * any game rule - it only reads.
  */
@@ -72,12 +73,37 @@ export function getCombatStrengthDisplay(actor) {
   };
 }
 
+/**
+ * The attributes and leveled skills a rating can target, as the grouped options of a select
+ * (value "attr:<key>"/"skill:<key>").
+ * @return {Array<{value: string, label: string, group?: string}>}
+ */
+export function getCombatRatingTargetChoices() {
+  return [
+    ...Object.entries(CONFIG.SKSK.attributes).map(([key, label]) => ({
+      value: `attr:${key}`, label, group: 'SKSK.CombatStrength.Attributes',
+    })),
+    ...getSkillBonusChoices()
+      .filter(choice => [5, 10].includes(findSkillDefinition(choice.value)?.maxLevel))
+      .map(choice => ({ ...choice, value: `skill:${choice.value}` })),
+  ];
+}
+
+/**
+ * The grades of a rating as select options.
+ * @return {Object<string, string>}
+ */
+export function getCombatRatingTierChoices() {
+  return Object.fromEntries(COMBAT_RATING_TIERS.map(tier => [tier, `SKSK.CombatStrength.Tier.${tier}`]));
+}
+
 const CLASS_ORDER = ['first', 'second', 'third', 'advanced'];
 
 /**
  * Every rating mark the actor's items give, per target ("attr:dex"/"skill:sword").
  * Class items come first (first class to advanced), then the Species, then
- * the Talents - the order is only for display, it never changes the result.
+ * the Talents, then the chosen deities (Patrons give their combatRatings, Paktpartner their
+ * pactCombatRatings; a deity counts once per role) - the order is only for display, it never changes the result.
  * @param {Actor} actor
  * @return {Map<string, Array<{tier: string, source: string, sourceType: string}>>}
  */
@@ -92,6 +118,12 @@ export function collectCombatRatingMarks(actor) {
     for (const rating of item.system.combatRatings ?? []) {
       if (!marks.has(rating.target)) marks.set(rating.target, []);
       marks.get(rating.target).push({ tier: rating.tier, source: item.name, sourceType: item.type });
+    }
+  }
+  for (const { role, deity } of getActorRatedDeities(actor)) {
+    for (const rating of (role === 'patron' ? deity.combatRatings : deity.pactCombatRatings) ?? []) {
+      if (!marks.has(rating.target)) marks.set(rating.target, []);
+      marks.get(rating.target).push({ tier: rating.tier, source: deity.name, sourceType: role });
     }
   }
   return marks;

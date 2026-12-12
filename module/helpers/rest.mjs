@@ -4,6 +4,7 @@ import {
 import { postActionChatCard, getRegenerationDieSizes } from './actions.mjs';
 import { getStatusStacks, decreaseStatusStacks, getAdrenalinDamage, reduceAdrenalinDamage } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantText } from './skillFp.mjs';
+import { computeExtraFaithIntegration } from './religion.mjs';
 import { countActiveSummons } from './summoning.mjs';
 import { isCalendariaDailySettlementEnabled, isCalendariaActive } from './calendarIntegration.mjs';
 import { recoverChargesOnRest } from './abilityCharges.mjs';
@@ -147,6 +148,10 @@ function computeSkillLevelUpXpTotal(actor) {
     const afterLevel = getSkillLevel((skillData.points ?? 0) + skillData.gain, def.maxLevel, bonus);
     total += computeSkillLevelUpXp(beforeLevel, afterLevel, def.maxLevel);
   }
+  // Every Zusatzpatron's own Gunst is a 10-level skill too.
+  for (const entry of computeExtraFaithIntegration(actor).entries) {
+    total += computeSkillLevelUpXp(entry.beforeLevel, entry.afterLevel, 10);
+  }
   return total;
 }
 
@@ -193,7 +198,7 @@ export function computeRestPreview(actor, state) {
 
   const skillIntegrationUnlocked = tier === 'anpassung' || tier === 'genesung';
   const skillIntegrationCount = skillIntegrationUnlocked
-    ? Object.values(actor.system.skills).filter(s => (s.gain ?? 0) > 0).length
+    ? Object.values(actor.system.skills).filter(s => (s.gain ?? 0) > 0).length + computeExtraFaithIntegration(actor).entries.length
     : 0;
   const skillLevelUpXpPreview = skillIntegrationUnlocked ? computeSkillLevelUpXpTotal(actor) : 0;
 
@@ -399,6 +404,12 @@ export async function applyRest(actor, options) {
             skillLevelUpXp += computeSkillLevelUpXp(beforeLevel, afterLevel, def.maxLevel);
           }
         }
+      }
+      const extraFaith = computeExtraFaithIntegration(actor);
+      if (extraFaith.entries.length) {
+        updates['system.religion.extraFaith'] = extraFaith.list;
+        integratedCount += extraFaith.entries.length;
+        for (const entry of extraFaith.entries) skillLevelUpXp += computeSkillLevelUpXp(entry.beforeLevel, entry.afterLevel, 10);
       }
       if (integratedCount > 0) lines.push(game.i18n.format('SKSK.Rest.SkillsIntegrated', { count: integratedCount }));
       if (skillLevelUpXp > 0) {

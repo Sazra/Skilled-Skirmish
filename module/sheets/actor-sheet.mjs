@@ -32,7 +32,7 @@ import { getClassAbilityLevels, actorHasAdvancedClass } from '../helpers/abiliti
 import {
   isAbilityChosen, isOptionEntry, getAbilityUnlockLevel, getChoiceLabel, openAbilityChoice,
 } from '../helpers/abilityChoice.mjs';
-import { getActorPatron, getEffectiveClassPatron, isPatronSkill } from '../helpers/religion.mjs';
+import { getActorPatrons, getEffectiveClassPatron, isPatronSkill } from '../helpers/religion.mjs';
 import { getLifeBreakdown, getNegativeLifeBreakdown } from '../helpers/life.mjs';
 import { getManaBreakdown } from '../helpers/mana.mjs';
 import { getBarrierTotal, renderBarrierTooltip } from '../helpers/barrier.mjs';
@@ -1170,10 +1170,10 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // level derived from entered points/formula, capped at the skill's max.
     const skillBonusTotals = computeSkillBonusTotals(actor);
 
-    // The actor's own chosen Patron (see helpers/religion.mjs) - resolved
+    // The actor's own chosen Patrons (see helpers/religion.mjs) - resolved
     // once here rather than per-skill, to mark favored skills with a prayer
     // icon (see templates/actor/parts/skills.hbs).
-    const actorPatron = getActorPatron(actor);
+    const actorPatrons = getActorPatrons(actor);
 
     const skillCategories = {};
     for (const [category, categorySkills] of Object.entries(CONFIG.SKSK.skills)) {
@@ -1198,7 +1198,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
           rollable: !!def.attributes?.length,
           // Marks a Patron-favored skill with a prayer icon - see helpers/
           // religion.mjs#isPatronSkill.
-          isPatronSkill: isPatronSkill(actorPatron, key),
+          isPatronSkill: actorPatrons.some(({ deity }) => isPatronSkill(deity, key)),
           // "Oder"-choice attribute-bonus thresholds this skill currently
           // has an unresolved, visible dropdown for - see
           // helpers/attributeBonuses.mjs#getVisibleAttributeBonusDropdowns.

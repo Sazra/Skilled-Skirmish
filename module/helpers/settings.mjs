@@ -314,7 +314,9 @@ export function registerSettings() {
   // GM-configurable list of Patrone (Deities) - see apps/deities-config.mjs
   // and helpers/religion.mjs. Each entry is a plain object: {id, name,
   // description, elements: [damageType], skills: [skillKey],
-  // combinedSchoolOverride, domains: [string], deeds: [{id, name, amount,
+  // combinedSchoolOverride, canBePatron (default true), canBePactPartner,
+  // combatRatings / pactCombatRatings (Kampfstärke as Patron / as Paktpartner),
+  // domains: [string], deeds: [{id, name, amount,
   // type}], abilities: [{name, description}, ...]} - the "abilities" array
   // is always kept exactly deityAbilityCount entries long (see below), so
   // every Deity offers the same fixed number of numbered Patron abilities

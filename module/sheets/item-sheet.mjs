@@ -4,8 +4,8 @@ import {
   onManageActiveEffect,
   prepareActiveEffectCategories,
 } from '../helpers/effects.mjs';
-import { getSkillBonusChoices, findSkillDefinition } from '../helpers/skills.mjs';
-import { COMBAT_RATING_TIERS } from '../helpers/combatRatings.mjs';
+import { getSkillBonusChoices } from '../helpers/skills.mjs';
+import { getCombatRatingTargetChoices, getCombatRatingTierChoices } from '../helpers/combatStrength.mjs';
 import { setSpellSustaining } from '../helpers/spell-rolls.mjs';
 import { getResourceDefinitions } from '../helpers/resourceDefinitions.mjs';
 import { RESOURCE_TRIGGER_EVENTS, RESOURCE_TRIGGER_EFFECTS, NEW_RESOURCE_TRIGGER } from '../data/abilityResources.mjs';
@@ -501,16 +501,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
     if (item.type === 'species' || item.type === 'class' || item.type === 'talent') {
       context.skillBonusChoices = getSkillBonusChoices();
       // Kampfstärke ratings (see helpers/combatStrength.mjs): attributes and leveled skills.
-      context.combatRatingTargetChoices = [
-        ...Object.entries(CONFIG.SKSK.attributes).map(([key, label]) => ({
-          value: `attr:${key}`, label, group: 'SKSK.CombatStrength.Attributes',
-        })),
-        ...context.skillBonusChoices
-          .filter(choice => [5, 10].includes(findSkillDefinition(choice.value)?.maxLevel))
-          .map(choice => ({ ...choice, value: `skill:${choice.value}` })),
-      ];
-      context.combatRatingTierChoices = Object.fromEntries(
-        COMBAT_RATING_TIERS.map(tier => [tier, `SKSK.CombatStrength.Tier.${tier}`]));
+      context.combatRatingTargetChoices = getCombatRatingTargetChoices();
+      context.combatRatingTierChoices = getCombatRatingTierChoices();
       context.abilityTypeChoices = CONFIG.SKSK.abilityTypes;
       context.damageRerollModeChoices = CONFIG.SKSK.damageRerollModes;
       // "once" abilities (Aktiv, einmaliger Effekt): how spent charges come back.
