@@ -1729,6 +1729,10 @@
                 "PickpocketDescription": "{name} versucht einen Taschendiebstahl."
             }
         },
+        "CombinedSchoolOverride": {
+            "FixedSkill": "Feste Fertigkeit",
+            "SkillGroupHint": "Statt der festen Fertigkeit: die Fertigkeit dieser Kategorie mit der n-höchsten Stufe (1 = höchste, 2 = zweithöchste). Beispiel Teknomant: Herstellung Rang 1 und Rang 2."
+        },
         "SkillCategory": {
             "Weapons": "Waffen",
             "Armors": "Rüstungen",

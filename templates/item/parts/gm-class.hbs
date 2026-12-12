@@ -122,6 +122,15 @@
                     {{selectOptions ../../skillBonusChoices selected=bonus.skill localize=true}}
                   </select>
                 </div>
+                <div class="item-name" title="{{localize 'SKSK.CombinedSchoolOverride.SkillGroupHint'}}">
+                  <select name="system.combinedSchoolOverrides.{{index}}.skillBonuses.{{bonusIndex}}.skillGroup">
+                    {{selectOptions ../../skillGroupChoices selected=bonus.skillGroup localize=true}}
+                  </select>
+                  {{#if bonus.skillGroup}}
+                  <input type="text" name="system.combinedSchoolOverrides.{{index}}.skillBonuses.{{bonusIndex}}.skillRank"
+                    value="{{bonus.skillRank}}" data-dtype="Number" />
+                  {{/if}}
+                </div>
                 <div class="item-name">
                   <input type="text"
                     name="system.combinedSchoolOverrides.{{index}}.skillBonuses.{{bonusIndex}}.formula"

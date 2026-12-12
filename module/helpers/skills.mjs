@@ -335,6 +335,23 @@ export function getActorSkillLevel(actor, skillKey) {
 }
 
 /**
+ * The skill a skill-bonus entry (see data/class.mjs#combinedSchoolOverrides) reads, with its level: the
+ * entry's fixed skill, or - if it names a skillGroup - the skillRank-th highest leveled skill of that
+ * category (ties keep the category's own order). No such skill gives {skill: null, level: 0}.
+ * @param {{skill: string, skillGroup?: string, skillRank?: number}} entry
+ * @param {Actor} actor
+ * @return {{skill: string|null, level: number}}
+ */
+export function resolveBonusSkill(entry, actor) {
+  if (!entry.skillGroup) return { skill: entry.skill, level: getActorSkillLevel(actor, entry.skill) };
+  const ranked = Object.entries(CONFIG.SKSK.skills[entry.skillGroup] ?? {})
+    .filter(([, def]) => def.maxLevel === 5 || def.maxLevel === 10)
+    .map(([key], order) => ({ skill: key, level: getActorSkillLevel(actor, key), order }))
+    .sort((a, b) => b.level - a.level || a.order - b.order);
+  return ranked[Math.max(1, entry.skillRank || 1) - 1] ?? { skill: null, level: 0 };
+}
+
+/**
  * Whether a binary (maxLevel 1) skill is currently active for an actor - a
  * Species/Talent/first-Class item's own skillBonuses grant of (at least) 1
  * on it (see computeSkillBonusTotals - e.g. Species' own default Lebens-

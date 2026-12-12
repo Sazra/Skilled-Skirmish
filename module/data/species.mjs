@@ -194,6 +194,11 @@ export default class SKSKSpecies extends SKSKItemBase {
       skillBonuses: new fields.ArrayField(new fields.SchemaField({
         skill: new fields.StringField({ required: true, blank: false, initial: "magicControl" }),
         formula: new fields.StringField({ required: true, blank: true, initial: "@value" }),
+        // Instead of the fixed skill above: the skillRank-th highest leveled skill of a skill category
+        // (CONFIG.SKSK.skillCategories, e.g. "production" - Teknomant: highest + next highest Herstellung).
+        // Blank = the fixed skill.
+        skillGroup: new fields.StringField({ required: true, blank: true, initial: "" }),
+        skillRank: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 1, min: 1 }),
       })),
     }));
 

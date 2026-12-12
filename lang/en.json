@@ -1710,6 +1710,10 @@
         "PickpocketDescription": "{name} attempts a pickpocket."
       }
     },
+    "CombinedSchoolOverride": {
+      "FixedSkill": "Fixed skill",
+      "SkillGroupHint": "Instead of the fixed skill: the skill of this category with the n-th highest level (1 = highest, 2 = second highest). Example Teknomant: Production rank 1 and rank 2."
+    },
     "SkillCategory": {
       "Weapons": "Weapons",
       "Armors": "Armor",

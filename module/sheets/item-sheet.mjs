@@ -644,6 +644,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.resourceTriggerEffectChoices = Object.fromEntries(RESOURCE_TRIGGER_EFFECTS.map(key => [key, `SKSK.AbilityResources.Effect.${key}`]));
       context.attributeChoices = CONFIG.SKSK.attributes;
       context.combinedSchoolChoices = CONFIG.SKSK.combinedMagicSchools;
+      context.skillGroupChoices = { '': 'SKSK.CombinedSchoolOverride.FixedSkill', ...CONFIG.SKSK.skillCategories };
       if (item.actor) {
         context.combinedSchoolOverrideValues = (item.system.combinedSchoolOverrides ?? []).map(
           entry => computeCombinedSchoolOverrideLevel(entry, item.actor)
@@ -1671,7 +1672,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
   static async #addSavingThrowSkillBonus(event, target) {
     const parentIndex = Number(target.dataset.index);
     await this.#addNestedArrayEntry('savingThrows', parentIndex, 'skillBonuses', {
-      skill: 'magicControl', formula: '@value',
+      skill: 'magicControl', formula: '@value', skillGroup: '', skillRank: 1,
     });
   }
 

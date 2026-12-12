@@ -1,4 +1,4 @@
-import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel } from './skills.mjs';
+import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, resolveBonusSkill } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { evaluateCondition } from './conditions.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel } from './religion.mjs';
@@ -26,7 +26,7 @@ function sumBonuses(attributeBonuses, skillBonuses, actor) {
   }
 
   for (const entry of skillBonuses ?? []) {
-    const level = getActorSkillLevel(actor, entry.skill);
+    const { level } = resolveBonusSkill(entry, actor);
     total += evaluateBonusFormula(entry.formula, level, actor);
   }
 
@@ -274,8 +274,8 @@ export function getCombinedSchoolOverrideTarget(actor, combinedSchool, spellLeve
     if (skill) candidates.push({ skill, contribution: evaluateBonusFormula(entry.formula, raw), level: getActorSkillLevel(actor, skill) });
   }
   for (const entry of best.source.skillBonuses ?? []) {
-    const level = getActorSkillLevel(actor, entry.skill);
-    candidates.push({ skill: entry.skill, contribution: evaluateBonusFormula(entry.formula, level), level });
+    const { skill, level } = resolveBonusSkill(entry, actor);
+    if (skill) candidates.push({ skill, contribution: evaluateBonusFormula(entry.formula, level), level });
   }
   if (!candidates.length) return null;
 
