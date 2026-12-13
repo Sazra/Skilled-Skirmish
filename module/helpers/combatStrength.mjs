@@ -1,5 +1,5 @@
 import { resolveRating, computeRatingPoints, DEFAULT_COMBAT_RATES, COMBAT_RATING_TIERS } from './combatRatings.mjs';
-import { getActorSkillLevel, getSkillBonusChoices, findSkillDefinition } from './skills.mjs';
+import { getActorSkillLevel, getSkillBonusChoices, findSkillDefinition, isActorSkillUnlocked } from './skills.mjs';
 import { getActorRatedDeities } from './religion.mjs';
 
 /**
@@ -18,6 +18,18 @@ export const DEFAULT_COMBAT_EXCLUSIONS = {
   skillCategories: ['production', 'misc'],
   attributes: ['app'],
 };
+
+/**
+ * Whether a skill takes part in the combat strength: the 5-/10-level skills, and the binary
+ * Immunity/Absorption skills (worth 1 level while unlocked).
+ * @param {string} category  The skill's category key.
+ * @param {{maxLevel?: number}} def
+ * @return {boolean}
+ */
+function isRatableSkill(category, def) {
+  if (def?.maxLevel === 5 || def?.maxLevel === 10) return true;
+  return def?.maxLevel === 1 && (category === 'immunity' || category === 'absorb');
+}
 
 /**
  * The world's points per grade (GM setting, see apps/combat-strength-config.mjs).
@@ -84,7 +96,7 @@ export function getCombatRatingTargetChoices() {
       value: `attr:${key}`, label, group: 'SKSK.CombatStrength.Attributes',
     })),
     ...getSkillBonusChoices()
-      .filter(choice => [5, 10].includes(findSkillDefinition(choice.value)?.maxLevel))
+      .filter(choice => isRatableSkill(skillCategoryOf(choice.value), findSkillDefinition(choice.value)))
       .map(choice => ({ ...choice, value: `skill:${choice.value}` })),
   ];
 }
@@ -95,6 +107,18 @@ export function getCombatRatingTargetChoices() {
  */
 export function getCombatRatingTierChoices() {
   return Object.fromEntries(COMBAT_RATING_TIERS.map(tier => [tier, `SKSK.CombatStrength.Tier.${tier}`]));
+}
+
+/**
+ * The category key a skill belongs to.
+ * @param {string} skillKey
+ * @return {string|null}
+ */
+function skillCategoryOf(skillKey) {
+  for (const [category, skills] of Object.entries(CONFIG.SKSK.skills)) {
+    if (skills[skillKey]) return category;
+  }
+  return null;
 }
 
 const CLASS_ORDER = ['first', 'second', 'third', 'advanced'];
@@ -162,9 +186,10 @@ export function computeCombatStrength(actor) {
   for (const [category, skills] of Object.entries(CONFIG.SKSK.skills)) {
     if (exclusions.skillCategories.includes(category)) continue;
     for (const [key, def] of Object.entries(skills)) {
-      if (seen.has(key) || (def.maxLevel !== 5 && def.maxLevel !== 10)) continue;
+      if (seen.has(key) || !isRatableSkill(category, def)) continue;
       seen.add(key);
-      addEntry(`skill:${key}`, game.i18n.localize(def.label), 'skill', getActorSkillLevel(actor, key));
+      const value = def.maxLevel === 1 ? (isActorSkillUnlocked(actor, key) ? 1 : 0) : getActorSkillLevel(actor, key);
+      addEntry(`skill:${key}`, game.i18n.localize(def.label), 'skill', value);
     }
   }
 

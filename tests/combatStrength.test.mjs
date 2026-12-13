@@ -9,6 +9,7 @@ globalThis.CONFIG = {
     skills: {
       weapons: { sword: { label: 'Sword', maxLevel: 10, attributes: ['str'] }, axe: { label: 'Axe', maxLevel: 10, attributes: ['str'] } },
       production: { alchemy: { label: 'Alchemy', maxLevel: 5, attributes: ['dex'] } },
+      immunity: { fireImmunity: { label: 'FireImmunity', maxLevel: 1 } },
     },
   },
 };
@@ -23,7 +24,7 @@ const makeActor = items => ({
   items,
   system: {
     attributes: { str: { mod: 3 }, dex: { mod: 2 }, app: { mod: 5 } },
-    skills: { sword: { points: 0 }, axe: { points: 0 }, alchemy: { points: 0 } },
+    skills: { sword: { points: 0 }, axe: { points: 0 }, alchemy: { points: 0 }, fireImmunity: { toggle: true } },
     skillLevelBonus: {},
   },
   getRollData: () => ({}),
@@ -31,8 +32,8 @@ const makeActor = items => ({
 
 test('an actor without items counts attributes and skill levels at the neutral rate', () => {
   const result = computeCombatStrength(makeActor([]));
-  // Str 3 + Dex 2; App is excluded by default, Alchemy (production) too.
-  assert.equal(result.total, 5);
+  // Str 3 + Dex 2 + the unlocked Fire Immunity (level 1); App is excluded by default, Alchemy (production) too.
+  assert.equal(result.total, 6);
 });
 
 test('ratings of class, species and talent combine; excluded targets do not count', () => {
@@ -50,4 +51,12 @@ test('ratings of class, species and talent combine; excluded targets do not coun
   assert.equal(row('attr:dex').points, 1);
   // App is excluded, so its Extremer Vorteil does not count.
   assert.equal(row('attr:app'), undefined);
+});
+
+test('an unlocked Immunity counts as level 1 and takes its rating', () => {
+  const actor = makeActor([item('class', 'Fighter', { classType: 'first', combatRatings: [{ target: 'skill:fireImmunity', tier: 'strong' }] })]);
+  const row = computeCombatStrength(actor).entries.find(entry => entry.target === 'skill:fireImmunity');
+  assert.equal(row.value, 1);
+  assert.equal(row.tier, 'strong');
+  assert.equal(row.points, 4);
 });
