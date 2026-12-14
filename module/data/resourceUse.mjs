@@ -27,6 +27,10 @@
  *   of the attribute saveAttribute. Nothing is rolled for the targets.
  * - "gain" (no dialog): the ability gives its user `rate` points of the resource (a formula, "@skills.alchemy * 2"),
  *   paid by the ability's own cost - Essenz erschaffen (IE).
+ * - "fullHeal" (no resource, no dialog): the user's Life is set to its maximum (the Negative Life stays as it is) and the
+ *   status effects that are not permanent (Wunden and effects from items stay) end - Zweiter Wind (Krieger).
+ * - "infuseWeapon" (no resource): a dagger or sword gets an elemental infusion until the next rest
+ *   (helpers/bladeInfusion.mjs) - Klingentänzer Infusion.
  * - cures: for "heal", extra effects with a fixed price, one per line as "Name=Cost"
  *   ("Einfache Krankheit=5"); they only post a note in the chat.
  *
@@ -35,7 +39,7 @@
  * - amount: a formula for the points ("1", "L / 2").
  */
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "infuseWeapon"]);
 
 /**
  * @param {object} fields   foundry.data.fields

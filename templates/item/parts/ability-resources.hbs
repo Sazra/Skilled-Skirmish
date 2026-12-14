@@ -85,6 +85,7 @@
       <option value="any" {{#if (eq entry.attackBonus.kind 'any')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindAny'}}</option>
       <option value="martialArts" {{#if (eq entry.attackBonus.kind 'martialArts')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindMartialArts'}}</option>
       <option value="weapon" {{#if (eq entry.attackBonus.kind 'weapon')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindWeapon'}}</option>
+      <option value="spell" {{#if (eq entry.attackBonus.kind 'spell')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindSpell'}}</option>
     </select>
   </div>
   <div class="grid-span-1">
@@ -193,6 +194,9 @@
     <div class="item-name">
       <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.attackKinds" value="{{trigger.attackKinds}}"
         placeholder="{{localize 'SKSK.AbilityResources.AttackKindsPlaceholder'}}" title="{{localize 'SKSK.AbilityResources.AttackKindsHint'}}" />
+    </div>
+    <div class="item-name">
+      <label title="{{localize 'SKSK.AbilityResources.RefundManaHint'}}"><input type="checkbox" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.refundMana" {{checked trigger.refundMana}} /> {{localize 'SKSK.AbilityResources.RefundMana'}}</label>
     </div>
     <div class="item-controls">
       <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"

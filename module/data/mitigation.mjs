@@ -16,6 +16,8 @@
  * - properties: effective item properties the item needs (comma separated, all).
  * - durabilityLoss: durability the item loses per use (with Durability on).
  * - zeroNote: a note for the chat card if no damage is left.
+ * - payMana: the user chooses how much Mana to sacrifice when using it (at most what the user has); the amount
+ *   formula can use "@mana" for it ("2 * @mana", Klingenschild).
  *
  * @param {object} fields   foundry.data.fields
  * @param {object} requiredInteger
@@ -32,11 +34,12 @@ export function buildMitigationField(fields, requiredInteger) {
     properties: new fields.StringField({ required: true, blank: true, initial: "" }),
     durabilityLoss: new fields.NumberField({ ...requiredInteger, initial: 1, min: 0 }),
     zeroNote: new fields.StringField({ required: true, blank: true, initial: "" }),
+    payMana: new fields.BooleanField({ initial: false }),
   });
 }
 
 /** The blank values of that field (see data/abilityOnce.mjs#REACTION_DEFAULTS). */
 export const MITIGATION_DEFAULTS = Object.freeze({
   mode: "flat", amount: "", damageTypes: Object.freeze([]), itemType: "none", weaponTypes: Object.freeze([]),
-  armorTypes: Object.freeze([]), properties: "", durabilityLoss: 1, zeroNote: "",
+  armorTypes: Object.freeze([]), properties: "", durabilityLoss: 1, zeroNote: "", payMana: false,
 });

@@ -17,6 +17,7 @@ import { collectAttackWeapons, promptAttackWeapons, hasAbilityNamed } from './we
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
 import { getInspirationDieSize } from './inspiration.mjs';
+import { chooseInfusion, setWeaponInfusion } from './bladeInfusion.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
@@ -650,6 +651,8 @@ async function useResourceAbility(actor, item, ability) {
   const name = ability.name;
   if (use.kind === 'freeSpell') return useFreeSpellAbility(actor, ability);
   if (use.kind === 'absorbLife') return useAbsorbLifeAbility(actor, item, ability);
+  if (use.kind === 'fullHeal') return useFullHealAbility(actor, item, ability);
+  if (use.kind === 'infuseWeapon') return useInfuseWeaponAbility(actor, item, ability);
   // "manaToLife" has no resource of its own.
   const noResource = use.kind === 'manaToLife';
   const found = noResource ? null : findResource(actor, use.resource);
@@ -808,6 +811,76 @@ async function useAbsorbLifeAbility(actor, item, ability) {
   const { lifeDelta } = await applyLifeChange(actor, amount);
   const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
   const resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.Absorbed', { target: foundry.utils.escapeHTML(target.name), amount, gained: lifeDelta })}</div>`;
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + descriptionHTML);
+}
+
+/**
+ * "infuseWeapon" (Klingentänzer Infusion): pick a dagger/sword and an element; the weapon carries it until the
+ * next rest (helpers/bladeInfusion.mjs). Costs what the ability says (10 Mana).
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useInfuseWeaponAbility(actor, item, ability) {
+  const name = ability.name;
+  const choice = await chooseInfusion(actor, name);
+  if (!choice) return;
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
+  if (paidLines === null) return;
+  if (charges.has) {
+    await changeCharges(actor, ability, -1);
+    if (charges.used === 0) await startChargeClocks(ability);
+  }
+  if (combatActive && ability.cooldownRounds > 0) {
+    await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  }
+  await setWeaponInfusion(choice.weapon, choice.element);
+  const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
+  const element = game.i18n.localize(`SKSK.BladeInfusion.Element.${choice.element}`);
+  const resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.BladeInfusion.Infused', { weapon: foundry.utils.escapeHTML(choice.weapon.name), element })}</div>`;
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML);
+}
+
+/**
+ * "fullHeal" (Krieger Zweiter Wind): the user's Life is set to its maximum and the status effects that are not
+ * permanent end (the Negative Life, Wunden and the effects of items stay). The ability's own cost and charges
+ * work as usual.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useFullHealAbility(actor, item, ability) {
+  const name = ability.name;
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
+  if (paidLines === null) return;
+  if (charges.has) {
+    await changeCharges(actor, ability, -1);
+    if (charges.used === 0) await startChargeClocks(ability);
+  }
+  if (combatActive && ability.cooldownRounds > 0) {
+    await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  }
+
+  const life = actor.system.life;
+  const healed = Math.max(0, life.max - life.value);
+  if (healed > 0) await actor.update({ 'system.life.value': life.max });
+  const ended = actor.effects.filter(effect => effect.statuses.size && !effect.transfer && !effect.statuses.has('wound'));
+  const endedNames = ended.map(effect => effect.name);
+  if (ended.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ended.map(effect => effect.id));
+  const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
+  const resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.FullHealed', { amount: healed, life: life.max })}</div>`
+    + (endedNames.length ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.StatusesEnded', { names: foundry.utils.escapeHTML(endedNames.join(', ')) })}</div>` : '');
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';

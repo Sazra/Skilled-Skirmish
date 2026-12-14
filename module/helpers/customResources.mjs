@@ -1,3 +1,6 @@
+import { getResourceDefinition } from './resourceDefinitions.mjs';
+import { getSpellSchool } from './spells.mjs';
+
 /**
  * "Zusätzliche Ressourcen als Mana-Alternative" - lets a custom resource
  * (data/actor-base.mjs#customResources) be spent instead of Mana, at either
@@ -14,18 +17,46 @@
  */
 
 /**
+ * The Mana alternative a custom resource entry stands for: its own settings, or - for an entry of a resource
+ * definition with "manaAlternative" (Kinetikenergie) - the definition's: 1 resource point = 1 Mana, for the
+ * spells and/or abilities the definition names, optionally only for the spells of some schools/categories.
+ * @param {object} entry
+ * @param {"spells"|"techniques"|"abilities"} usageType
+ * @param {Item|null} item
+ * @return {object|null}   An object shaped like a customResources entry with isManaAlternative, or null.
+ */
+export function effectiveManaAlternative(entry, usageType, item = null) {
+  if (entry.isManaAlternative) return entry;
+  const def = entry.definitionId ? getResourceDefinition(entry.definitionId) : null;
+  const alt = def?.manaAlternative;
+  if (!alt?.enabled) return null;
+  const usage = usageType === 'abilities' ? alt.abilities : alt.spells;
+  if (!usage) return null;
+  const schools = String(alt.schools ?? '').split(',').map(key => key.trim()).filter(Boolean);
+  if (schools.length && usageType !== 'abilities') {
+    if (!item || !schools.includes(getSpellSchool(item.system))) return null;
+  }
+  return {
+    ...entry, isManaAlternative: true, manaAlternativeMode: 'rate', manaAlternativeRateResource: 1, manaAlternativeRateMana: 1,
+    manaAlternativeForSpells: !!alt.spells, manaAlternativeForTechniques: !!alt.spells, manaAlternativeForAbilities: !!alt.abilities,
+  };
+}
+
+/**
  * Every one of an actor's custom resources currently eligible to substitute
  * for Mana on a given kind of action, paired with its own array index (the
  * stable-enough reference for a single request/response round-trip - see
  * the file-level comment on why no persistent id field is needed).
  * @param {Actor} actor
  * @param {"spells"|"techniques"|"abilities"} usageType
+ * @param {Item|null} [item]   The spell (for the school restriction of a definition's Mana alternative).
  * @return {Array<{index: number, resource: object}>}
  */
-export function getManaAlternativeResources(actor, usageType) {
+export function getManaAlternativeResources(actor, usageType, item = null) {
   const result = [];
-  (actor.system.customResources ?? []).forEach((resource, index) => {
-    if (!resource.isManaAlternative) return;
+  (actor.system.customResources ?? []).forEach((entry, index) => {
+    const resource = effectiveManaAlternative(entry, usageType, item);
+    if (!resource) return;
     if (resource.manaAlternativeMode === 'spellLevel') {
       if (usageType === 'spells') result.push({ index, resource });
       return;

@@ -185,6 +185,11 @@ export const CHECKS = {
     value: (actor, param, ctx) => (ctx.defender ? Number((ctx.defender.system.hitBonusAgainstAll ?? 0) > 0) : null),
   },
   targetFlanked: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.defender ? Number(!!ctx.flanked) : null) },
+  // The magic school of a spell attack (a spell of the school Kampfkunst, ...); weapon attacks have none.
+  attackSchool: {
+    group: 'attack', scope: 'attack', param: 'school', bool: true,
+    value: (actor, param, ctx) => (ctx.kind === 'spell' ? Number(ctx.school === param) : null),
+  },
   damageType: {
     group: 'attack', scope: 'attack', param: 'damageType', bool: true,
     value: (actor, param, ctx) => (ctx.damageTypes?.length ? Number(ctx.damageTypes.includes(param)) : null),
@@ -251,7 +256,7 @@ export function evaluateConditions(actor, conditions, ctx = {}) {
  * @param {boolean} [data.weaponKnown=true]   false if the weapon of the attack is not known here (an incoming attack).
  * @return {object}
  */
-export function buildAttackContext({ attacker, kind, weapon = null, defender = null, damageTypes = [], hit = null, crit, natural = null, weaponKnown = true }) {
+export function buildAttackContext({ attacker, kind, weapon = null, defender = null, damageTypes = [], hit = null, crit, natural = null, weaponKnown = true, school = null }) {
   let flanked = false;
   try {
     flanked = !!(attacker && defender && defender !== attacker && checkFlanking(attacker, defender).flanking);
@@ -264,7 +269,7 @@ export function buildAttackContext({ attacker, kind, weapon = null, defender = n
     weaponType: weapon ? weapon.system.weaponType : (kind === 'martialArts' ? 'martialArts' : null),
     twoHanded: weapon ? isHeldTwoHanded(attacker, weapon.system) : false,
     secondWeapon: weapon && attacker ? isSecondWeapon(attacker, weapon) : false,
-    defender, flanked, damageTypes, hit, crit, natural, weaponKnown,
+    defender, flanked, damageTypes, hit, crit, natural, weaponKnown, school,
   };
 }
 
@@ -432,6 +437,7 @@ export function getConditionChoices() {
       attribute: CONFIG.SKSK.attributes,
       creatureCategory: CONFIG.SKSK.creatureCategories,
       damageType: CONFIG.SKSK.damageTypes,
+      school: Object.fromEntries(Object.entries({ ...CONFIG.SKSK.skills.magicSchools, ...CONFIG.SKSK.combinedMagicSchools }).map(([key, def]) => [key, def?.label ?? def])),
       attackKind: Object.fromEntries(KINDS.map(kind => [kind, `SKSK.Ability.Reaction.Kind.${kind}`])),
       critKind: { success: 'SKSK.Condition.Crit.success', failure: 'SKSK.Condition.Crit.failure' },
     },

@@ -29,6 +29,7 @@ import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abi
 import { buildAttackContext } from './conditions.mjs';
 import { readAbility } from './abilityCharges.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
+import { triggerResources } from './resourceTriggers.mjs';
 import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel, applyStatusGains } from './attackStatus.mjs';
 import { renderSneakSaveHTML } from './weaponAttack.mjs';
 
@@ -856,6 +857,14 @@ async function evaluateHitAgainstDefender({
   }
   if (criticalType === 'success') {
     extraHTML += formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'precision', 'criticalHit'));
+  }
+
+  // Resource triggers of the event "attackRoll" (Kinetiker: KE in Höhe des Angriffswurfs).
+  if (attacker) {
+    const kinds = [attackKind, ...(damageDice.some(die => die.infusion) ? ['infusion'] : [])];
+    const schools = [...new Set(damageDice.map(die => die.school).filter(Boolean))];
+    const manaPaid = Math.max(0, ...damageDice.map(die => die.manaPaid ?? 0));
+    extraHTML += (await triggerResources(attacker, 'attackRoll', chosenTotal, { defender, schools, kinds, manaPaid })).join('');
   }
 
   const outcomeKey = criticalType === 'success' ? 'SKSK.AttackRoll.CriticalHit'

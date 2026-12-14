@@ -3530,3 +3530,52 @@ span.sksk-critical-failure {
 .sksk .rune-slot-level {
   pointer-events: none;
 }
+
+/* Extras Bottom-Bar (templates/actor/parts/extras-bar.hbs): fields of class abilities, e.g. Momentum - stacked under the other bars. */
+.sksk.actor .extras-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 2;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  background: var(--sksk-sheet-bg);
+  border: 2px solid var(--color-border-dark, #000);
+  border-radius: 4px;
+}
+
+.sksk.actor .extras-bar-hidden {
+  display: none;
+}
+
+.sksk .extras-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: bold;
+}
+
+.sksk .extras-field input {
+  width: 60px;
+  text-align: center;
+}
+
+.sksk .extras-spellbook {
+  flex-wrap: wrap;
+}
+
+.sksk .extras-chip {
+  width: auto;
+  padding: 2px 8px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.sksk .extras-chip-missing {
+  text-decoration: line-through;
+  opacity: 0.6;
+}

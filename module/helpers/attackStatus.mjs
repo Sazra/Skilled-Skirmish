@@ -22,6 +22,8 @@ import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange } from './
  * @return {boolean}
  */
 export function attackKindMatches(ruleKind, attackKind) {
+  // "spell" (only the conditional attack bonus knows it): the spell attacks, nothing else.
+  if (ruleKind === 'spell') return attackKind === 'spell';
   if (attackKind === 'spell') return false;
   if (ruleKind === 'martialArts') return attackKind === 'martialArts';
   if (ruleKind === 'weapon') return attackKind === 'meleeWeapon' || attackKind === 'rangedWeapon';

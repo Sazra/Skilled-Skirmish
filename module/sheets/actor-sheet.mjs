@@ -41,6 +41,7 @@ import { getArmorClassBreakdown, getMagicResistanceBreakdown, computeArmorPieceB
 import { isDurabilityEnabled } from '../helpers/materials.mjs';
 import { prepareElementalChargeSlots, consumeElementalCharge } from '../helpers/elementalCharges.mjs';
 import { prepareRuneSlots, useRune, isRunesEnabled } from '../helpers/runes.mjs';
+import { isSpellbookEnabled, prepareSpellbook, writeSpell, castFromSpellbook } from '../helpers/spellbook.mjs';
 import { computeWeaponAttackBonus } from '../helpers/attackRolls.mjs';
 import { addHandSwitchInfo, toggleHeldOneHanded } from '../helpers/weaponProperties.mjs';
 import { getToolbarAvailability } from '../helpers/toolbar.mjs';
@@ -156,6 +157,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       toggleSpellFavorite: SKSKActorSheet.#toggleSpellFavorite,
       consumeElementalCharge: SKSKActorSheet.#consumeElementalCharge,
       useRune: SKSKActorSheet.#useRune,
+      writeSpellbook: SKSKActorSheet.#writeSpellbook,
+      castSpellbook: SKSKActorSheet.#castSpellbook,
       deleteItem: SKSKActorSheet.#deleteItem,
       create: SKSKActorSheet.#onEffectAction,
       edit: SKSKActorSheet.#onEffectAction,
@@ -389,6 +392,9 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     },
     runesBar: {
       template: "systems/sksk/templates/actor/parts/runes-bar.hbs",
+    },
+    extrasBar: {
+      template: "systems/sksk/templates/actor/parts/extras-bar.hbs",
     },
     resources: {
       template: "systems/sksk/templates/actor/parts/resources.hbs",
@@ -661,6 +667,14 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // Runen Bottom-Bar widget - see helpers/runes.mjs.
     context.runesEnabled = isRunesEnabled(actor);
     context.runeSlots = prepareRuneSlots(actor);
+    // Extras Bottom-Bar (Momentum): stacked under the bars above, 56px each.
+    const barsAbove = (context.elementalChargesEnabled && context.elementalChargeSlots.length ? 1 : 0) + (context.runesEnabled && context.runeSlots.length ? 1 : 0);
+    context.momentumEnabled = !!actor.system.momentumEnabled;
+    context.momentum = actor.system.momentum ?? 0;
+    context.spellbookEnabled = isSpellbookEnabled(actor);
+    context.spellbook = prepareSpellbook(actor);
+    context.extrasVisible = context.momentumEnabled || context.spellbookEnabled;
+    context.extrasOffset = 8 + 56 * barsAbove;
     // GM tab: one AP-cost input per Einfache Magieschule.
     context.elementalChargeSchools = Object.entries(CONFIG.SKSK.simpleMagicSchools)
       .map(([key, label]) => ({ key, label }));
@@ -1956,6 +1970,28 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
   static async #consumeElementalCharge(event, target) {
     if (!this.isEditable) return;
     await consumeElementalCharge(this.actor, Number(target.dataset.index), event.shiftKey);
+  }
+
+  /**
+   * "Niederschreiben" in the extras bar: write a spell into the Zauberbuch (helpers/spellbook.mjs).
+   * @param {PointerEvent} event
+   * @param {HTMLElement} target
+   * @private
+   */
+  static async #writeSpellbook(event, target) {
+    if (!this.isEditable) return;
+    await writeSpell(this.actor);
+  }
+
+  /**
+   * Click on a spell of the Zauberbuch: cast it for 2 AP without Mana.
+   * @param {PointerEvent} event
+   * @param {HTMLElement} target
+   * @private
+   */
+  static async #castSpellbook(event, target) {
+    if (!this.isEditable) return;
+    await castFromSpellbook(this.actor, Number(target.dataset.index));
   }
 
   /**

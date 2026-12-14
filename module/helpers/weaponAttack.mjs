@@ -150,7 +150,12 @@ export async function rollWeaponSaveFromChat(button) {
   const outcome = wrapCriticalInline(game.i18n.localize(outcomeKey), criticalType);
 
   let resultHTML;
-  if (success && data.repeatOnFail) {
+  if (data.failNote) {
+    // A side effect without damage (the elemental infusion of a Klingentänzer).
+    resultHTML = success
+      ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.BladeInfusion.Resisted')}</div>`
+      : `<div class="sksk-roll-line"><strong>${foundry.utils.escapeHTML(data.failNote)}</strong></div>`;
+  } else if (success && data.repeatOnFail) {
     resultHTML = `<div class="sksk-roll-line">${game.i18n.localize('SKSK.SneakSave.Succeeded')}</div>`;
   } else if (data.repeatOnFail) {
     // Todesstich: the damage of the attack is dealt once more.

@@ -43,6 +43,22 @@
       </div>
     </div>
 
+    <div class="resource-grid">
+      <div class="resource">
+        <label class="resource-label" title="{{localize 'SKSK.Resource.Definition.ManaAlternativeHint'}}"><input type="checkbox" name="definitions.{{index}}.manaAlternative.enabled" {{checked def.manaAlternative.enabled}} /> {{localize 'SKSK.Resource.Definition.ManaAlternative'}}</label>
+      </div>
+      <div class="resource">
+        <label class="resource-label"><input type="checkbox" name="definitions.{{index}}.manaAlternative.spells" {{checked def.manaAlternative.spells}} /> {{localize 'SKSK.Resource.Definition.ManaAlternativeSpells'}}</label>
+      </div>
+      <div class="resource">
+        <label class="resource-label"><input type="checkbox" name="definitions.{{index}}.manaAlternative.abilities" {{checked def.manaAlternative.abilities}} /> {{localize 'SKSK.Resource.Definition.ManaAlternativeAbilities'}}</label>
+      </div>
+      <div class="resource">
+        <label class="resource-label" title="{{localize 'SKSK.Resource.Definition.ManaAlternativeSchoolsHint'}}">{{localize 'SKSK.Resource.Definition.ManaAlternativeSchools'}}</label>
+        <input type="text" name="definitions.{{index}}.manaAlternative.schools" value="{{def.manaAlternative.schools}}" placeholder="martialArts" />
+      </div>
+    </div>
+
     <div class="resource">
       <label class="resource-label">{{localize 'SKSK.Resource.Definition.Description'}}</label>
       <textarea name="definitions.{{index}}.description" rows="2">{{def.description}}</textarea>

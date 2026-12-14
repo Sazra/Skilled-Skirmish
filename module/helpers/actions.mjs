@@ -35,6 +35,7 @@ import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects } from "./extraDamage.mjs";
 import { applyDamageFactor } from "./damagePercent.mjs";
 import { computeConditionalHitBonus } from "./attackBonus.mjs";
+import { rollBladeInfusion, computeInfusionHitBonus } from "./bladeInfusion.mjs";
 
 /**
  * The intended target's flanking result (see helpers/flanking.mjs) for an
@@ -226,7 +227,7 @@ export async function rollWeaponItem(item, options = {}) {
       defender: resolveAttackDefender(actor), damageTypes: [damageType],
     });
     const attackBonus = computeWeaponAttackBonus(actor, item, { distant }) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
-      + computeConditionalHitBonus(actor, conditionalContext);
+      + computeConditionalHitBonus(actor, conditionalContext) + computeInfusionHitBonus(actor, item);
     attackBlockIndex = parts.length;
     if (autoHit) {
       // Durchschuss: no attack roll, the attack always hits.
@@ -300,6 +301,12 @@ export async function rollWeaponItem(item, options = {}) {
     const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion') }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects, attackContext: conditionalContext });
     parts.push(extraDamage.html);
     damageEntries.push(...extraDamage.entries);
+    // Klingentänzer: the elemental infusion of this weapon.
+    const infusion = actor ? await rollBladeInfusion(actor, item, { ...barrierFlag, ...weaponFlags.entry }) : null;
+    if (infusion) {
+      parts.push(infusion.html);
+      damageEntries.push(...infusion.entries);
+    }
     applyButtonIndex = parts.length;
     // With a saving throw (Herzschuss) the target's save decides what is applied.
     parts.push(savePlan

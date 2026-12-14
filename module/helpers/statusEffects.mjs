@@ -2013,6 +2013,8 @@ async function postCombatTurnStartCard(actor, descriptionLines, extraSections) {
  * @return {Promise<void>}
  */
 export async function handleCombatTurnStart(actor, round) {
+  // Momentum (Kinetiker): the distance moved is counted anew every turn.
+  if ((actor.system.momentum ?? 0) > 0) await actor.update({ 'system.momentum': 0 });
   const dazedLines = await handleActionPointsTurnStart(actor);
   const unstableSections = await handleUnstableTurnStart(actor);
 

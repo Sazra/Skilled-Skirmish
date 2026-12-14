@@ -19,6 +19,7 @@
   </div>
   {{/unless}}
 </div>
+<label class="resource-label" title="{{localize 'SKSK.Mitigation.PayManaHint'}}"><input type="checkbox" name="{{prefix}}.payMana" {{checked mitigation.payMana}} /> {{localize 'SKSK.Mitigation.PayMana'}}</label>
 <label class="resource-label" title="{{localize 'SKSK.Mitigation.DamageTypesHint'}}">{{localize 'SKSK.Mitigation.DamageTypes'}}</label>
 <select name="{{prefix}}.damageTypes" multiple size="4">
   {{selectOptions choices.damageTypes selected=mitigation.damageTypes localize=true}}

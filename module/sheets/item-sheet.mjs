@@ -548,6 +548,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         healNegativeLife: 'SKSK.ResourceUse.Kind.healNegativeLife',
         freeSpell: 'SKSK.ResourceUse.Kind.freeSpell',
         gain: 'SKSK.ResourceUse.Kind.gain',
+        absorbLife: 'SKSK.ResourceUse.Kind.absorbLife',
+        fullHeal: 'SKSK.ResourceUse.Kind.fullHeal',
+        infuseWeapon: 'SKSK.ResourceUse.Kind.infuseWeapon',
       };
       context.resourceUseDamageTypeChoices = {
         '': 'SKSK.ResourceUse.PatronElement',

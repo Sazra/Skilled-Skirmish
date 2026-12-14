@@ -97,13 +97,14 @@ export function mitigateEntries(entries, mitigation, amount) {
  * @param {string} formula
  * @param {Actor} actor
  * @param {Item|null} item
+ * @param {object} [extra]   More variables for the formula ("@mana": the sacrificed Mana).
  * @return {Promise<{value: number, rollHTML: string}>}
  */
-async function rollMitigationAmount(formula, actor, item) {
+async function rollMitigationAmount(formula, actor, item, extra = {}) {
   const text = String(formula ?? '').trim();
   if (!text) return { value: 0, rollHTML: '' };
   const materialBonus = item ? (item.system.materialAttackBonus ?? item.system.materialArmorBonus ?? 0) : 0;
-  const data = { ...actor.getRollData(), item: { materialBonus, name: item?.name ?? '' }, materialBonus };
+  const data = { ...actor.getRollData(), item: { materialBonus, name: item?.name ?? '' }, materialBonus, ...extra };
   try {
     const roll = await new Roll(text.replace(/\bL\b/g, '@lvl').replace(/\^/g, '**'), data).evaluate();
     return { value: Number.isFinite(roll.total) ? Math.max(0, Math.floor(roll.total)) : 0, rollHTML: await roll.render() };
@@ -111,6 +112,23 @@ async function rollMitigationAmount(formula, actor, item) {
     console.warn('sksk | invalid mitigation formula', text, error);
     return { value: 0, rollHTML: '' };
   }
+}
+
+/**
+ * Ask how much Mana to sacrifice (0 to the Mana the user has).
+ * @param {string} name   The ability.
+ * @param {number} available
+ * @return {Promise<number|null>}   null if the dialog was closed.
+ */
+async function promptSacrificedMana(name, available) {
+  const result = await foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.format('SKSK.Mitigation.ManaPrompt', { available })}</p><div class="form-group"><label>${game.i18n.localize('SKSK.Mitigation.ManaAmount')}</label><input type="number" name="mana" value="${available}" min="0" max="${available}" step="1" autofocus></div>`,
+    buttons: [{ action: 'ok', label: game.i18n.localize('SKSK.Mitigation.ManaConfirm'), default: true, callback: (event, button) => Number(button.form.elements.mana.value) }],
+    rejectClose: false,
+  });
+  if (result === null || result === undefined) return null;
+  return Math.max(0, Math.min(available, Math.floor(Number(result) || 0)));
 }
 
 /** The options the defender can pick from: every ready "mitigate" ability with each of its items. */
@@ -174,18 +192,26 @@ export async function offerDamageMitigation({ defender, attacker, entries, kind 
 
     const { ability, item } = options[choice];
     used.add(`${ability.item.uuid}#${ability.index}`);
+    const mitigation = ability.reaction.mitigation;
+    // Klingenschild: the user decides how much Mana to sacrifice (asked before anything is paid).
+    let sacrificed = 0;
+    if (mitigation.payMana) {
+      const available = Math.max(0, Math.floor(defender.system.mana?.value ?? 0));
+      sacrificed = await promptSacrificedMana(ability.name, available);
+      if (sacrificed === null) continue;
+    }
     const paidLines = await spendTriggerAbility(defender, ability);
     if (paidLines === null) continue;
-
-    const mitigation = ability.reaction.mitigation;
+    if (sacrificed > 0) await defender.update({ 'system.mana.value': defender.system.mana.value - sacrificed });
     const { value, rollHTML } = mitigation.mode === 'negate'
       ? { value: 0, rollHTML: '' }
-      : await rollMitigationAmount(mitigation.amount, defender, item);
+      : await rollMitigationAmount(mitigation.amount, defender, item, { mana: sacrificed });
     const result = mitigateEntries(current, mitigation, value);
     current = result.entries;
 
     lines.push(`<div class="sksk-roll-line"><strong>${foundry.utils.escapeHTML(game.i18n.format('SKSK.Mitigation.Used', { name: ability.name, defender: defender.name }))}</strong></div>`);
     lines.push(...onceAbilityCostLines(ability, isCombatActive() && !isActorsOwnTurn(defender)), ...paidLines);
+    if (mitigation.payMana) lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Mitigation.ManaSacrificed', { amount: sacrificed })}</div>`);
     if (rollHTML) lines.push(rollHTML);
     // NPCs report only the qualitative outcome, never the real amounts.
     if (defender.type === 'npc') {

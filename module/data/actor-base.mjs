@@ -1223,6 +1223,16 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       maxSlots: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       lifetimeRounds: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
     });
+    // Zauberbuch (Kampfmagier, helpers/spellbook.mjs): spells written into a book, at most 2 x Charakterlevel.
+    // The switch is also an Active Effect target.
+    schema.spellbookEnabled = new fields.BooleanField({ initial: false });
+    schema.spellbook = new fields.SchemaField({
+      entries: new fields.ArrayField(new fields.SchemaField({
+        spellId: new fields.StringField({ required: true, blank: true, initial: "" }),
+        name: new fields.StringField({ required: true, blank: true, initial: "" }),
+      }), { initial: [] }),
+      maxSlots: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
     // Aurastabilität: the stability of the actor's Aura (the Species' own values add up, data/species.mjs). Items can
     // lower it for a while or for good (the Active Effect key system.auraStability.bonus, negative); where
     // "canBlock" is on (Runenaura), the owner may block part of the free stability (system.auraStability.blocked)
@@ -1238,6 +1248,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.saveBonusVsMagic = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // A flat bonus to the passive Perception (helpers/attributes.mjs#computePassivePerception).
     schema.passivePerceptionBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+
+    // Momentum (Kinetiker): the metres moved this turn, entered by the player in the extras bar below the sheet
+    // ("@momentum" in formulas, helpers/momentum.mjs); reset at the start of the owner's turn.
+    schema.momentumEnabled = new fields.BooleanField({ initial: false });
+    schema.momentum = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
 
     const attributeKeys = Object.keys(CONFIG.SKSK.attributes);
     const attributesSchema = {};
@@ -1479,6 +1494,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // Runen (helpers/runes.mjs): Willenskraft's modifier slots, Constitution's modifier rounds each.
       this.runes.maxSlots = Math.max(0, this.attributes.wil?.mod ?? 0);
       this.runes.lifetimeRounds = Math.max(0, this.attributes.con?.mod ?? 0);
+      // Zauberbuch (helpers/spellbook.mjs): 2 spells per Charakterlevel.
+      this.spellbook.maxSlots = Math.max(0, 2 * (this.resources?.level?.value ?? 0));
       // Name/abbreviation/maximum of the resources granted by Resource definitions.
       applyResourceDefinitions(this);
     }
@@ -1543,6 +1560,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
 
     // The number of the actor's Blutlinien-Talente ("@bloodlines" in formulas).
     data.bloodlines = this.parent?.items?.filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length ?? 0;
+
+    // "@momentum" = the metres the actor moved this turn (entered by hand).
+    data.momentum = this.momentum ?? 0;
 
     // "@auraStability.available" / ".max" / ".blocked" (Runenaura: Mana per turn = the available Aurastabilität).
     data.auraStability = { max: this.auraStability?.max ?? 0, available: this.auraStability?.available ?? 0, blocked: this.auraStability?.blocked ?? 0 };

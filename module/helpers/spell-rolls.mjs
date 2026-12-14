@@ -31,7 +31,7 @@ import { grantSkillUsageFp, formatSkillFpGrantLine, grantFlatSkillFp, checkRefle
 import { registerElementalCharge } from './elementalCharges.mjs';
 import { registerRune } from './runes.mjs';
 import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
-import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
+import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative, effectiveManaAlternative } from './customResources.mjs';
 import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup } from './damageApplication.mjs';
 import {
   consumePrimedTechnique, applyTechniqueBonusDamage, applyTechniqueDiceIncrease,
@@ -43,6 +43,7 @@ import { wrapRerollIcons } from './luck.mjs';
 import { getDamageFactor } from './damagePercent.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { buildAttackContext } from './conditions.mjs';
+import { computeConditionalHitBonus } from './attackBonus.mjs';
 import { isAreaSpell } from './reactions.mjs';
 import {
   hasRollTwiceSpell, rollPossiblyDoubledDamage, renderDamageRerollOnesIcon, wrapDamageBlock, applyAutoRerollToBlock,
@@ -179,7 +180,7 @@ export async function chooseSpellCastOptions(actor, item) {
   const max = computeMaxOverchargeCount(actor);
   const extraTiers = item.system.extraManaCosts ?? [];
   const hasExtraTiers = extraTiers.length > 0;
-  const altResources = getManaAlternativeResources(actor, 'spells');
+  const altResources = getManaAlternativeResources(actor, 'spells', item);
   const hasAltResources = altResources.length > 0;
 
   let extraCostFieldHTML = '';
@@ -693,9 +694,10 @@ async function postSpellChatCard(item, parts, flavor = item.name) {
  *   werden" tier was paid (see data/spell.mjs#extraManaCosts) - gates any
  *   damages entry whose trigger is "extraCost" (see the "extraCost" damage
  *   loop below), independent of overchargeAutoEffects.
+ * @param {number} [manaPaid=0]   The Mana the cast cost (resource triggers of the attack roll can refund it).
  * @return {Promise<string[]>}
  */
-async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null) {
+async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0) {
   const actor = item.actor;
   const system = item.system;
   const parts = [];
@@ -748,6 +750,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const reflectFlag = actor && !isAbilitySpellCopy(item) ? { reflectable: true } : {};
   // The spell's magic school rides on its damage entries (resource triggers with a schools filter, Blutmal).
   const schoolFlag = extraSchool && !isAbilitySpellCopy(item) ? { school: extraSchool } : {};
+  // What the conditions of an ability's attackBonus (Kinetiker Momentum) see for this spell's attack.
+  const conditionalContext = (damageTypes = []) => {
+    if (!actor) return null;
+    const target = resolveClickDefender();
+    return buildAttackContext({ attacker: actor, kind: 'spell', defender: target && target !== actor ? target : null, damageTypes, school: getSpellSchool(system) });
+  };
   const rollDamageWithTechnique = async (damage) => {
     // A Barrier entry is no damage: no technique bonus, no extra damage, and
     // it does not count as "an attack/damage was rolled" for "Bis Nutzung".
@@ -777,6 +785,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     dealtTypes.add(entry.damageType);
     const extra = await rollExtraDamage(actor, { kind: 'spell', damageType: entry.damageType, school: extraSchool }, {
       entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag }, used: usedEffects,
+      attackContext: conditionalContext([entry.damageType]),
     });
     return { html: fullHTML + extra.html, entry, extras: extra.entries, reroll };
   };
@@ -823,8 +832,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const attackDamages = damages.filter(d => d.trigger === 'attack');
     const damageDice = attackDamages.map(damage => ({
       damageType: damage.damageType, dieSizes: getDamageDieSizes(damage.formula), ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}),
+      school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}),
     }));
-    const attackBonus = actor ? computeSpellAttackBonus(system, actor) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) : 0;
+    const attackBonus = actor ? computeSpellAttackBonus(system, actor) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
+      + computeConditionalHitBonus(actor, conditionalContext(attackDamages.map(damage => damage.damageType))) : 0;
     for (let i = 1; i <= attackCount; i++) {
       // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll, the spell hits.
       if (system.metaAutoHit) {
@@ -1200,10 +1211,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       const markerHTML = await consumeVariantMarkers(actor, found.markerIds);
       const entry = [`<div class="sksk-multicast-heading">${game.i18n.format('SKSK.Spell.Roll.MultiCastNumber', { number, total: castCount })}</div>`, renderVariantLines(item, found.indexes), markerHTML, cast.html, ...paid.parts];
       if (!paid.deferred) {
-        entry.push(...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element)));
+        entry.push(...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost)));
         if (castItem.system.metaDouble) {
           entry.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
-            ...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element)));
+            ...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost)));
         }
       }
       parts.push(`<div class="sksk-multicast-entry">${entry.join('')}</div>`);
@@ -1235,11 +1246,11 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (abilityOptions?.descriptionHTML) parts.push(abilityOptions.descriptionHTML);
   parts.push(...(await renderSpellInfoParts(castItem, ctx, !!abilityOptions)));
   if (!paid.deferred) {
-    parts.push(...(await renderSpellEffectParts(castItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, cast.element)));
+    parts.push(...(await renderSpellEffectParts(castItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0)));
     // Verdopple (Metamagie): the spell takes effect a second time.
     if (castItem.system.metaDouble) {
       parts.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
-        ...(await renderSpellEffectParts(castItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, cast.element)));
+        ...(await renderSpellEffectParts(castItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0)));
     }
   }
 
@@ -1426,7 +1437,8 @@ async function paySpellCast(item, ctx) {
     // which only ever showed the base cost. Whatever it doesn't cover falls
     // back to the normal Mana payment below.
     let manaCostAfterAltResource = manaCost;
-    const altResource = altResourceIndex >= 0 ? actor.system.customResources?.[altResourceIndex] : null;
+    const altEntry = altResourceIndex >= 0 ? actor.system.customResources?.[altResourceIndex] : null;
+    const altResource = altEntry ? effectiveManaAlternative(altEntry, 'spells', item) : null;
     if (altResource?.isManaAlternative) {
       const { resourcePointsSpent, manaCovered } = computeManaAlternativeCoverage(altResource, manaCost, system.spellLevel);
       if (resourcePointsSpent > 0) {

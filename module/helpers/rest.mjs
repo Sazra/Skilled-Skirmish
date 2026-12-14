@@ -1,6 +1,7 @@
 import {
   getActorSkillLevel, isActorSkillUnlocked, getSkillLevel, findSkillDefinition, computeSkillBonusTotals,
 } from './skills.mjs';
+import { clearInfusionsOnRest } from './bladeInfusion.mjs';
 import { postActionChatCard, getRegenerationDieSizes } from './actions.mjs';
 import { getStatusStacks, decreaseStatusStacks, getAdrenalinDamage, reduceAdrenalinDamage } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantText } from './skillFp.mjs';
@@ -512,6 +513,8 @@ export async function applyRest(actor, options) {
   // Calendaria - the "change of day" recovery after an Anpassungspause.
   lines.push(...await recoverChargesOnRest(actor, { segments, isBreak, tier, calendariaActive: isCalendariaActive() }));
   lines.push(...await recoverResources(actor, { mode: 'rest', segments, isBreak, tier, calendariaActive: isCalendariaActive() }));
+  // Klingentänzer: the elemental infusions of the weapons end with a long rest (from Level 12 an Erholungspause).
+  lines.push(...await clearInfusionsOnRest(actor, tier, actor.system.resources?.level?.value ?? 1));
   // A long rest: resources that can be exchanged for FP (helpers/resourceExchange.mjs).
   if (tier === 'anpassung' || tier === 'genesung') lines.push(...await offerResourceExchange(actor));
 

@@ -499,6 +499,12 @@
                 "StartFull": "Startet voll (Maximum)",
                 "MaxFormula": "Maximum (Formel)",
                 "MaxFormulaHint": "Leer = kein Maximum. L = Charakterlevel, @attributes.con.mod, @skills.<Fertigkeit>, floor()/min()/max() usw.",
+                "ManaAlternative": "Als Mana-Alternative einsetzbar (1 : 1)",
+                "ManaAlternativeHint": "Die Ressource kann statt Mana für Zauber und/oder Fähigkeiten bezahlt werden (1 Punkt = 1 Mana, der Rest wird mit Mana bezahlt).",
+                "ManaAlternativeSpells": "für Zauber",
+                "ManaAlternativeAbilities": "für Fähigkeiten",
+                "ManaAlternativeSchools": "Nur Zauber dieser Schulen",
+                "ManaAlternativeSchoolsHint": "Leer = alle Zauber. Sonst die Schul-/Kategorieschlüssel, getrennt durch Komma (z. B. martialArts für Kampfkunst).",
                 "DecayMinutes": "Verfall (Minuten)",
                 "DecayMinutesHint": "Leer/0 = kein Verfall. Sonst geht der ganze Wert verloren, wenn so viele Minuten Weltzeit seit der letzten Erhöhung vergangen sind (Instabile Essenz: 1).",
                 "Description": "Beschreibung",
@@ -554,6 +560,68 @@
                 "Dark": "DUN",
                 "Trickery": "TRI"
             }
+        },
+        "BladeInfusion": {
+            "Weapon": "Waffe",
+            "ElementLabel": "Element",
+            "Infuse": "Infundieren",
+            "NoWeapon": "{name}: Du hast keinen Dolch und kein Schwert.",
+            "NoElement": "{name}: Du beherrschst keine passende Magieschule (mindestens Stufe 1).",
+            "Infused": "{weapon} ist jetzt mit {element} infundiert.",
+            "Ended": "Die Infusion von {weapon} endet.",
+            "Damage": "Infusion: zusätzlicher Schaden ({element})",
+            "Heals": "Heilt verbündete Kreaturen im Radius von 2 m um {amount}.",
+            "Resisted": "Widerstanden.",
+            "Element": {
+                "air": "Luft",
+                "earth": "Erde",
+                "fire": "Feuer",
+                "water": "Wasser",
+                "light": "Himmlisch",
+                "dark": "Dunkel",
+                "life": "Leben",
+                "death": "Tod",
+                "trickery": "Trickkunst",
+                "nature": "Natur"
+            },
+            "Effect": {
+                "air": "Der Schaden geht vom Dolch aus in letzter Flugrichtung in einer Linie von {range} m.",
+                "earth": "Getroffene Kreaturen müssen einen Stärkewurf schaffen oder werden umgeworfen.",
+                "fire": "Getroffene Kreaturen müssen einen Konstitutionswurf schaffen oder erleiden eine kauterisierte Wunde.",
+                "water": "Der Schaden trifft alle Kreaturen im Radius von {radius} m um die Waffe.",
+                "light": "Getroffene Kreaturen müssen einen Konstitutionswurf schaffen oder erhalten Nachteil auf den nächsten Angriffswurf (stapelbar).",
+                "dark": "Der Schaden trifft Leben und im gleichen Maß das Mana des Ziels.",
+                "life": "Heilt im Radius von 2 m um die Waffe alle verbündeten Kreaturen. Kann für 1 AP auch ohne Angriff aktiviert werden.",
+                "death": "Getroffene Kreaturen müssen einen Konstitutionswurf schaffen oder haben Nachteil auf den nächsten Konstitutionswurf (stapelbar).",
+                "trickery": "Der Angriff erhält zusätzlich den Willenskraft-Modifikator als Trefferbonus.",
+                "nature": "Getroffene Kreaturen müssen einen Stärkewurf schaffen oder werden eine Runde festgehalten."
+            },
+            "Fail": {
+                "earth": "Umgeworfen.",
+                "fire": "Kauterisierte Wunde.",
+                "light": "Nachteil auf den nächsten Angriffswurf (stapelbar).",
+                "death": "Nachteil auf den nächsten Konstitutionswurf (stapelbar).",
+                "nature": "Eine Runde festgehalten."
+            }
+        },
+        "Spellbook": {
+            "Label": "Zauberbuch",
+            "Hint": "Aufgeschriebene Zauber: höchstens 2 × Charakterlevel. Ein Zauber aus dem Buch kostet kein Mana, nur 2 AP, und verschwindet danach aus dem Buch.",
+            "Write": "Niederschreiben",
+            "WriteHint": "Das Mana des Zaubers wird jetzt bezahlt. Das Schreiben dauert 3 Minuten pro AP des Zaubers. Veränderte Zauber (Metamagie) können nicht aufgeschrieben werden.",
+            "WriteTitle": "Zauber niederschreiben",
+            "Mana": "Mana",
+            "Full": "Das Zauberbuch ist voll.",
+            "NoSpell": "Es gibt keinen Zauber, den du niederschreiben kannst.",
+            "Heading": "Zauberbuch",
+            "Written": "{name} ins Zauberbuch geschrieben (Mana: {cost}). Das Schreiben dauert 3 Minuten pro AP des Zaubers.",
+            "CastHint": "Aus dem Buch wirken (2 AP, kein Mana)",
+            "CastName": "{name} (Zauberbuch)",
+            "SpellGone": "{name}: Der Zauber ist nicht mehr vorhanden."
+        },
+        "Momentum": {
+            "Label": "Momentum (m)",
+            "Hint": "Die in diesem Zug zurückgelegte Distanz in Metern. Wird zu Beginn deines Zuges auf 0 gesetzt."
         },
         "AuraStability": {
             "Label": "Aurastabilität",
@@ -1856,6 +1924,7 @@
                 "attackSecondWeapon": "Angriff mit der Zweitwaffe",
                 "targetCategory": "Ziel gehört zur Kreaturenart",
                 "targetStatus": "Ziel: Statuseffekt (Stapel)",
+                "attackSchool": "Zauberangriff: Magieschule",
                 "targetMarked": "Ziel ist markiert",
                 "targetFlanked": "Ziel wurde flankiert",
                 "damageType": "Angriff verursacht Schadensart",
@@ -1936,7 +2005,8 @@
         "ResourceTrigger": {
             "Gained": "{name} erhält {amount} {resource} ({ability}).",
             "Spent": "{name} verliert {amount} {resource} ({ability}).",
-            "Healed": "{name} heilt sich um {amount} Leben."
+            "Healed": "{name} heilt sich um {amount} Leben.",
+            "ManaRefunded": "{name} erhält {amount} Mana zurück ({resource}, {ability})."
         },
         "AbilityResources": {
             "Granted": "Gewährte Ressourcen",
@@ -1950,6 +2020,8 @@
             "HealHint": "Optional: Leben, das der Charakter dafür erhält. @amount = die tatsächlich gewonnenen/verlorenen Punkte, z. B. @skills.health * @amount.",
             "TargetStatusPlaceholder": "Nur Ziel mit Status",
             "TargetStatusHint": "Optional: Status-ID (z. B. bloodMark). Der Auslöser wirkt nur, wenn die andere Kreatur diesen Status hat.",
+            "RefundMana": "Mana zurück",
+            "RefundManaHint": "Nur für Gewinn beim Angriffswurf eines Zaubers: die Punkte erstatten zuerst das Mana, das der Zauber gekostet hat; die Ressource erhält nur den Rest.",
             "AttackKindsPlaceholder": "Nur Angriffsart",
             "AttackKindsHint": "Optional: Angriffsarten, mit Komma getrennt: martialArts (unbewaffnet), meleeWeapon, rangedWeapon, spell, infusion (Waffe mit der Eigenschaft Infusion). Der Auslöser wirkt nur bei Schaden eines solchen Angriffs.",
             "SchoolsPlaceholder": "Nur Zauber der Schulen",
@@ -1958,7 +2030,8 @@
                 "kill": "Tötet eine Kreatur",
                 "damageTaken": "Erleidet Schaden",
                 "weaponDamageDealt": "Verursacht Waffenschaden",
-                "damageDealt": "Verursacht Schaden"
+                "damageDealt": "Verursacht Schaden",
+                "attackRoll": "Würfelt einen Angriff (Wurf = Menge)"
             },
             "Effect": {
                 "gain": "Erhält",
@@ -2030,7 +2103,9 @@
                 "healNegativeLife": "Negatives Leben heilen",
                 "gain": "Ressource erhalten (feste Menge)",
                 "freeSpell": "Zauber ohne Mana wirken",
-                "absorbLife": "Leben des Ziels absorbieren"
+                "absorbLife": "Leben des Ziels absorbieren",
+                "fullHeal": "Leben voll heilen und Statuseffekte beenden",
+                "infuseWeapon": "Dolch/Schwert elementar infundieren"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
@@ -2057,6 +2132,8 @@
             "BonusLine": "Schadensbonus: +{bonus}",
             "SaveLine": "Rettungswurf {attribute}, DC {dc} (halber Schaden bei Erfolg)",
             "Gained": "{resource}: +{amount} ({from} → {to})",
+            "FullHealed": "Leben um {amount} geheilt (jetzt {life}).",
+            "StatusesEnded": "Beendete Statuseffekte: {names}.",
             "PatronElement": "Element des Patrons",
             "Cures": "Weitere Heilungen",
             "CuresHint": "Eine pro Zeile als \"Name=Kosten\", z. B. \"Einfache Krankheit=5\". Zur Wahl neben dem Heilen von Leben, nur Hinweis im Chat.",
@@ -2148,6 +2225,7 @@
             "KindAny": "Waffen und Kampfkunst",
             "KindMartialArts": "Nur Kampfkunst (unbewaffnet)",
             "KindWeapon": "Nur Waffen",
+            "KindSpell": "Nur Zauberangriffe",
             "Status": "Status",
             "StatusHint": "Die Kennung des Statuseffekts, z. B. dazed (Benommenheit) oder restrained (Festgehalten).",
             "Chance": "Wurf (Formel)",
@@ -2246,6 +2324,12 @@
             "TypesHint": "Nur ausgerüstete Items dieser Typen kommen infrage.",
             "Properties": "Benötigte Eigenschaften",
             "PropertiesHint": "Schlüssel von Waffen-/Rüstungseigenschaften, durch Komma getrennt. Das Item muss alle haben.",
+            "PayMana": "Variables Mana opfern (@mana)",
+            "PayManaHint": "Der Nutzer wählt beim Einsatz, wie viel Mana er opfert. Die Menge steht in der Formel als @mana zur Verfügung (z. B. 2 * @mana).",
+            "ManaPrompt": "Wie viel Mana wird geopfert? Verfügbar: {available}.",
+            "ManaAmount": "Mana",
+            "ManaConfirm": "Opfern",
+            "ManaSacrificed": "Geopfertes Mana: {amount}.",
             "ZeroNote": "Hinweis bei 0 Schaden",
             "ZeroNoteHint": "Dieser Text erscheint auf der Karte, wenn kein Schaden mehr übrig ist.",
             "DialogTitle": "Schaden mindern ({defender})",

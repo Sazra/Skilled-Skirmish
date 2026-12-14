@@ -7,7 +7,8 @@
  *   chosen school (helpers/resourceDefinitions.mjs#getGrantedDefinitionIds).
  * - resourceTriggers: rows that change a resource when something happens to the owner
  *   (helpers/resourceTriggers.mjs):
- *   - event: "kill" (the owner kills a creature - @amount = its level), "damageTaken" (the owner
+ *   - event: "attackRoll" (the owner's attack has been evaluated against a target - @amount = the attack roll that
+ *     counted, a hit or a miss), "kill" (the owner kills a creature - @amount = its level), "damageTaken" (the owner
  *     takes damage - @amount = the damage), "weaponDamageDealt" (the owner damages with a weapon or
  *     Martial Arts), "damageDealt" (any damage) - for the last two @amount = the damage dealt.
  *   - effect: "gain" (the resource rises by the amount) or "spend" (it falls by the amount, at most
@@ -22,8 +23,10 @@
  *     comes from a spell of one of them. The word "bloodline" stands for the schools the owner's Blutlinien-Talente
  *     give skill levels in.
  *   - attackKinds: optional, comma separated kinds of attack ("martialArts, infusion", also meleeWeapon, rangedWeapon,
- *     spell) - the row only fires for damage of such an attack; "infusion" = a weapon with the Infusion property
+ *     spell) - the row only fires for damage (or the attack roll) of such an attack; "infusion" = a weapon with the Infusion property
  *     (Explosive Hiebe).
+ *   - refundMana: for "gain" on the event "attackRoll" of a spell: the points first pay back the Mana the spell cost
+ *     (the Kinetiker's KE pay for his Kampfkunst spell); the resource only gets what is left.
  * - woundBurst: a hit with a weapon or Martial Arts on a wounded creature makes every wounded creature
  *   within the radius suffer the damage of its Wounds, and the owner heals the damage dealt (Blutvortex).
  *   enabled; radius in metres; requires = the name of a self effect ability (Blutrage) that must be
@@ -52,9 +55,9 @@
  *   the damage is dealt again (Todesstich). helpers/attackStatus.mjs.
  */
 
-export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt"]);
+export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt", "attackRoll"]);
 export const RESOURCE_TRIGGER_EFFECTS = Object.freeze(["gain", "spend"]);
-export const ATTACK_STATUS_KINDS = Object.freeze(["any", "martialArts", "weapon"]);
+export const ATTACK_STATUS_KINDS = Object.freeze(["any", "martialArts", "weapon", "spell"]);
 export const STATUS_GAIN_KINDS = Object.freeze(["choice", "mana", "life"]);
 export const INSPIRATION_USE_KINDS = Object.freeze(["pay", "roll", "rp", "mana", "bonus", "extraDamage", "barrier", "spell"]);
 
@@ -74,6 +77,7 @@ export function buildAbilityResourceFields(fields) {
       targetStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
       schools: new fields.StringField({ required: true, blank: true, initial: "" }),
       attackKinds: new fields.StringField({ required: true, blank: true, initial: "" }),
+      refundMana: new fields.BooleanField({ initial: false }),
     })),
     woundBurst: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
@@ -121,4 +125,4 @@ export function buildAbilityResourceFields(fields) {
 export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }) });
 
 /** A new row of an ability's resource triggers. */
-export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "" });
+export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false });

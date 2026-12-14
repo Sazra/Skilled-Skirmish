@@ -499,7 +499,13 @@
             "StartFull": "Starts full (maximum)",
             "MaxFormula": "Maximum (formula)",
             "MaxFormulaHint": "Empty = no maximum. L = character level, @attributes.con.mod, @skills.<skill>, floor()/min()/max() etc.",
-            "DecayMinutes": "Decay (minutes)",
+            "ManaAlternative": "Usable as a Mana alternative (1 : 1)",
+        "ManaAlternativeHint": "The resource can be paid instead of Mana for spells and/or abilities (1 point = 1 Mana, the rest is paid with Mana).",
+        "ManaAlternativeSpells": "for spells",
+        "ManaAlternativeAbilities": "for abilities",
+        "ManaAlternativeSchools": "Only spells of these schools",
+        "ManaAlternativeSchoolsHint": "Empty = all spells. Otherwise the school/category keys, separated by commas (e.g. martialArts).",
+        "DecayMinutes": "Decay (minutes)",
             "DecayMinutesHint": "Empty/0 = no decay. Otherwise the whole value is lost when this many minutes of world time have passed since it last increased (Instabile Essenz: 1).",
             "Description": "Description",
             "Recovery": "Recovery",
@@ -554,6 +560,68 @@
         "Dark": "DAR",
         "Trickery": "TRI"
       }
+    },
+    "BladeInfusion": {
+      "Weapon": "Weapon",
+      "ElementLabel": "Element",
+      "Infuse": "Infuse",
+      "NoWeapon": "{name}: You have no dagger or sword.",
+      "NoElement": "{name}: You have no fitting magic school (level 1 or higher).",
+      "Infused": "{weapon} is now infused with {element}.",
+      "Ended": "The infusion of {weapon} ends.",
+      "Damage": "Infusion: extra damage ({element})",
+      "Heals": "Heals allied creatures within 2 m by {amount}.",
+      "Resisted": "Resisted.",
+      "Element": {
+        "air": "Air",
+        "earth": "Earth",
+        "fire": "Fire",
+        "water": "Water",
+        "light": "Heavenly",
+        "dark": "Dark",
+        "life": "Life",
+        "death": "Death",
+        "trickery": "Trickery",
+        "nature": "Nature"
+      },
+      "Effect": {
+        "air": "The damage spreads from the dagger in its last direction of flight along a line of {range} m.",
+        "earth": "Hit creatures must pass a Strength save or are knocked prone.",
+        "fire": "Hit creatures must pass a Constitution save or suffer a cauterized wound.",
+        "water": "The damage hits all creatures within {radius} m of the weapon.",
+        "light": "Hit creatures must pass a Constitution save or get disadvantage on their next attack roll (stackable).",
+        "dark": "The damage hits Life and the same amount of Mana of the target.",
+        "life": "Heals all allied creatures within 2 m of the weapon. Can be activated for 1 AP without an attack.",
+        "death": "Hit creatures must pass a Constitution save or have disadvantage on their next Constitution save (stackable).",
+        "trickery": "The attack also gets the Willpower modifier as an attack bonus.",
+        "nature": "Hit creatures must pass a Strength save or are held for one round."
+      },
+      "Fail": {
+        "earth": "Knocked prone.",
+        "fire": "Cauterized wound.",
+        "light": "Disadvantage on the next attack roll (stackable).",
+        "death": "Disadvantage on the next Constitution save (stackable).",
+        "nature": "Held for one round."
+      }
+    },
+    "Spellbook": {
+      "Label": "Spellbook",
+      "Hint": "Written spells: at most 2 x character level. A spell from the book costs no Mana, only 2 AP, and then leaves the book.",
+      "Write": "Write",
+      "WriteHint": "The Mana of the spell is paid now. Writing takes 3 minutes per AP of the spell. Changed (metamagic) spells cannot be written.",
+      "WriteTitle": "Write a spell",
+      "Mana": "Mana",
+      "Full": "The spellbook is full.",
+      "NoSpell": "There is no spell you can write.",
+      "Heading": "Spellbook",
+      "Written": "{name} written into the spellbook (Mana: {cost}). Writing takes 3 minutes per AP of the spell.",
+      "CastHint": "Cast from the book (2 AP, no Mana)",
+      "CastName": "{name} (spellbook)",
+      "SpellGone": "{name}: The spell no longer exists."
+    },
+    "Momentum": {
+        "Label": "Momentum (m)",
+        "Hint": "The distance in metres moved this turn. Reset to 0 at the start of your turn."
     },
     "AuraStability": {
       "Label": "Aura Stability",
@@ -1856,6 +1924,7 @@
         "attackSecondWeapon": "Attack with the second weapon",
         "targetCategory": "Target belongs to creature category",
         "targetStatus": "Target: status effect (stacks)",
+        "attackSchool": "Spell attack: magic school",
         "targetMarked": "Target is marked",
         "targetFlanked": "Target was flanked",
         "damageType": "Attack deals damage type",
@@ -1936,7 +2005,8 @@
     "ResourceTrigger": {
         "Gained": "{name} gains {amount} {resource} ({ability}).",
         "Spent": "{name} loses {amount} {resource} ({ability}).",
-        "Healed": "{name} heals {amount} Life."
+        "Healed": "{name} heals {amount} Life.",
+        "ManaRefunded": "{name} regains {amount} Mana ({resource}, {ability})."
     },
     "AbilityResources": {
         "Granted": "Granted resources",
@@ -1950,6 +2020,8 @@
         "HealHint": "Optional: Life the character regains for it. @amount = the points really gained/lost, e.g. @skills.health * @amount.",
         "TargetStatusPlaceholder": "Only target with status",
         "TargetStatusHint": "Optional: status id (e.g. bloodMark). The trigger only fires if the other creature has this status.",
+        "RefundMana": "Refund Mana",
+        "RefundManaHint": "Only for gains on the attack roll of a spell: the points first pay back the Mana the spell cost; the resource only gets what is left.",
         "AttackKindsPlaceholder": "Only attack kind",
         "AttackKindsHint": "Optional: kinds of attack, comma separated: martialArts (unarmed), meleeWeapon, rangedWeapon, spell, infusion (a weapon with the Infusion property). The trigger only fires for damage of such an attack.",
         "SchoolsPlaceholder": "Only spells of schools",
@@ -1958,7 +2030,8 @@
             "kill": "Kills a creature",
             "damageTaken": "Takes damage",
             "weaponDamageDealt": "Deals weapon damage",
-            "damageDealt": "Deals damage"
+            "damageDealt": "Deals damage",
+            "attackRoll": "Rolls an attack (roll = amount)"
         },
         "Effect": {
             "gain": "Gains",
@@ -2030,7 +2103,9 @@
             "healNegativeLife": "Heal Negative Life",
             "gain": "Gain a resource (fixed amount)",
             "freeSpell": "Cast a spell without Mana",
-            "absorbLife": "Absorb the target's Life"
+            "absorbLife": "Absorb the target's Life",
+            "fullHeal": "Heal Life fully and end status effects",
+            "infuseWeapon": "Infuse a dagger/sword with an element"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {
@@ -2057,6 +2132,8 @@
         "BonusLine": "Damage bonus: +{bonus}",
         "SaveLine": "{attribute} saving throw, DC {dc} (half damage on a success)",
         "Gained": "{resource}: +{amount} ({from} → {to})",
+        "FullHealed": "Life healed by {amount} (now {life}).",
+        "StatusesEnded": "Status effects ended: {names}.",
         "PatronElement": "Element of the Patron",
         "Cures": "More cures",
         "CuresHint": "One per line as \"Name=Cost\", e.g. \"Simple disease=5\". A choice next to healing Life, only a note in the chat.",
@@ -2148,6 +2225,7 @@
         "KindAny": "Weapons and Martial Arts",
         "KindMartialArts": "Martial Arts only (unarmed)",
         "KindWeapon": "Weapons only",
+        "KindSpell": "Spell attacks only",
         "Status": "Status",
         "StatusHint": "The id of the status effect, e.g. dazed or restrained.",
         "Chance": "Roll (formula)",
@@ -2246,6 +2324,12 @@
       "TypesHint": "Only equipped items of these types qualify.",
       "Properties": "Required properties",
       "PropertiesHint": "Keys of weapon/armor properties, comma separated. The item needs all of them.",
+      "PayMana": "Sacrifice variable Mana (@mana)",
+      "PayManaHint": "The user chooses how much Mana to sacrifice when using it. The amount is available in the formula as @mana (e.g. 2 * @mana).",
+      "ManaPrompt": "How much Mana is sacrificed? Available: {available}.",
+      "ManaAmount": "Mana",
+      "ManaConfirm": "Sacrifice",
+      "ManaSacrificed": "Mana sacrificed: {amount}.",
       "ZeroNote": "Note at 0 damage",
       "ZeroNoteHint": "This text appears on the card when no damage is left.",
       "DialogTitle": "Reduce damage ({defender})",

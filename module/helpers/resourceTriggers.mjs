@@ -68,7 +68,7 @@ function bloodlineSchools(actor) {
  * Whether a trigger row's own filters (targetStatus, schools) hold for the damage that set it off.
  * @param {object} trigger
  * @param {Actor} actor   The owner of the ability.
- * @param {{defender?: Actor|null, schools?: string[], kinds?: string[]}} context
+ * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number}} context
  * @return {boolean}
  */
 function matchesTriggerContext(trigger, actor, context) {
@@ -86,9 +86,9 @@ function matchesTriggerContext(trigger, actor, context) {
 /**
  * Run the resource triggers of an event for the actor.
  * @param {Actor|null} actor   The actor whose abilities are looked at.
- * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"} event
- * @param {number} amount   The killed creature's level / the damage.
- * @param {{defender?: Actor|null, schools?: string[], kinds?: string[]}} [context]   The creature on the other side, the magic
+ * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"|"attackRoll"} event
+ * @param {number} amount   The killed creature's level / the damage / the attack roll.
+ * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number}} [context]   The creature on the other side, the magic
  *   schools of the spell the damage came from and the kinds of the attack - for the rows with a targetStatus/schools/attackKinds filter.
  * @return {Promise<string[]>}   Chat lines.
  */
@@ -104,6 +104,17 @@ export async function runResourceTriggers(actor, event, amount, context = {}) {
       if (!resource) continue;
       let points = evaluateTriggerFormula(trigger.amount || '@amount', actor, amount);
       if (trigger.effect === 'spend') points = Math.min(points, resource.value);
+      // refundMana (Kinetiker): the points of a spell attack pay the Mana the spell cost first - that much Mana
+      // comes back, the resource only gets what is left.
+      if (trigger.refundMana && trigger.effect === 'gain' && context.manaPaid > 0 && points > 0) {
+        const mana = actor.system.mana;
+        const refunded = Math.max(0, Math.min(points, context.manaPaid, mana.max - mana.value));
+        if (refunded > 0) {
+          await actor.update({ 'system.mana.value': mana.value + refunded });
+          points -= refunded;
+          lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceTrigger.ManaRefunded', { name: foundry.utils.escapeHTML(actor.name), amount: refunded, resource: foundry.utils.escapeHTML(resource.name), ability: foundry.utils.escapeHTML(name) })}</div>`);
+        }
+      }
       if (points <= 0) continue;
       const result = await changeResource(actor, trigger.resource, trigger.effect === 'spend' ? -points : points);
       if (!result) continue;
@@ -125,16 +136,16 @@ export async function runResourceTriggers(actor, event, amount, context = {}) {
  * Like runResourceTriggers, but for an actor the current user may not change the work goes to the
  * active GM (helpers/gmRelay.mjs) - the chat then gets no line for it.
  * @param {Actor|null} actor
- * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"} event
+ * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"|"attackRoll"} event
  * @param {number} amount
- * @param {{defender?: Actor|null, schools?: string[], kinds?: string[]}} [context]   See runResourceTriggers.
+ * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number}} [context]   See runResourceTriggers.
  * @return {Promise<string[]>}
  */
 export async function triggerResources(actor, event, amount, context = {}) {
   if (!actor || !(amount > 0)) return [];
   if (actor.isOwner) return runResourceTriggers(actor, event, amount, context);
   if (findResourceTriggers(actor, event).length) {
-    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [], kinds: context.kinds ?? [] });
+    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [], kinds: context.kinds ?? [], manaPaid: context.manaPaid ?? 0 });
   }
   return [];
 }
@@ -143,7 +154,7 @@ registerGmRelayAction('resourceTriggers', async (data) => {
   const actor = await fromUuid(data.actorUuid);
   if (!actor) return;
   const defender = data.defenderUuid ? await fromUuid(data.defenderUuid) : null;
-  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [], kinds: data.kinds ?? [] });
+  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [], kinds: data.kinds ?? [], manaPaid: data.manaPaid ?? 0 });
   if (lines.length) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sksk-chat-card sksk-action-card">${lines.join('')}</div>` });
   }

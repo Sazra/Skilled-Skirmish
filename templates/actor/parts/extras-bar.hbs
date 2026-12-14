@@ -1,0 +1,24 @@
+{{!-- Extras Bottom-Bar widget: small fields of class abilities that sit below the sheet, stacked under the
+     Elementarladungen and Runen bars (the offset comes from the context). Today: Momentum (Kinetiker), the metres
+     moved this turn, entered by the player. A PART renders exactly one root element, so the empty case is hidden
+     via a CSS class. --}}
+<div class="extras-bar{{#unless extrasVisible}} extras-bar-hidden{{/unless}}" style="top: calc(100% + {{extrasOffset}}px)">
+  {{#if momentumEnabled}}
+  <label class="extras-field" data-tooltip="{{localize 'SKSK.Momentum.Hint'}}">
+    <span>{{localize 'SKSK.Momentum.Label'}}</span>
+    <input type="number" name="system.momentum" value="{{momentum}}" min="0" step="1" />
+  </label>
+  {{/if}}
+  {{#if spellbookEnabled}}
+  <div class="extras-field extras-spellbook">
+    <span data-tooltip="{{localize 'SKSK.Spellbook.Hint'}}">{{localize 'SKSK.Spellbook.Label'}} {{spellbook.used}}/{{spellbook.max}}</span>
+    {{#each spellbook.entries as |entry|}}
+    <button type="button" class="extras-chip{{#if entry.missing}} extras-chip-missing{{/if}}" data-action="castSpellbook" data-index="{{entry.index}}"
+      data-tooltip="{{localize 'SKSK.Spellbook.CastHint'}}">{{entry.name}}{{#if entry.level}} ({{entry.level}}){{/if}}</button>
+    {{/each}}
+    {{#if (lt spellbook.used spellbook.max)}}
+    <button type="button" class="extras-chip" data-action="writeSpellbook" data-tooltip="{{localize 'SKSK.Spellbook.WriteHint'}}"><i class="fa-solid fa-pen"></i> {{localize 'SKSK.Spellbook.Write'}}</button>
+    {{/if}}
+  </div>
+  {{/if}}
+</div>
