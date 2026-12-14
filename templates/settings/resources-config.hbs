@@ -57,6 +57,14 @@
         <label class="resource-label" title="{{localize 'SKSK.Resource.Definition.ManaAlternativeSchoolsHint'}}">{{localize 'SKSK.Resource.Definition.ManaAlternativeSchools'}}</label>
         <input type="text" name="definitions.{{index}}.manaAlternative.schools" value="{{def.manaAlternative.schools}}" placeholder="martialArts" />
       </div>
+      <div class="resource">
+        <label class="resource-label" title="{{localize 'SKSK.Resource.Definition.ManaAlternativeMinLevelHint'}}">{{localize 'SKSK.Resource.Definition.ManaAlternativeSpellsMinLevel'}}</label>
+        <input type="number" name="definitions.{{index}}.manaAlternative.spellsMinLevel" value="{{def.manaAlternative.spellsMinLevel}}" min="0" step="1" />
+      </div>
+      <div class="resource">
+        <label class="resource-label" title="{{localize 'SKSK.Resource.Definition.ManaAlternativeMinLevelHint'}}">{{localize 'SKSK.Resource.Definition.ManaAlternativeAbilitiesMinLevel'}}</label>
+        <input type="number" name="definitions.{{index}}.manaAlternative.abilitiesMinLevel" value="{{def.manaAlternative.abilitiesMinLevel}}" min="0" step="1" />
+      </div>
     </div>
 
     <div class="resource">

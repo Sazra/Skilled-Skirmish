@@ -90,7 +90,7 @@ export class SKSKResourcesConfig extends HandlebarsApplicationMixin(ApplicationV
       startFull: !!def.startFull,
       maxFormula: String(def.maxFormula ?? '').trim(),
       decayMinutes: Math.max(0, Math.floor(Number(def.decayMinutes) || 0)),
-      manaAlternative: { enabled: !!def.manaAlternative?.enabled, spells: !!def.manaAlternative?.spells, abilities: !!def.manaAlternative?.abilities, schools: String(def.manaAlternative?.schools ?? '').trim() },
+      manaAlternative: { enabled: !!def.manaAlternative?.enabled, spells: !!def.manaAlternative?.spells, abilities: !!def.manaAlternative?.abilities, schools: String(def.manaAlternative?.schools ?? '').trim(), spellsMinLevel: Math.max(0, Math.floor(Number(def.manaAlternative?.spellsMinLevel) || 0)), abilitiesMinLevel: Math.max(0, Math.floor(Number(def.manaAlternative?.abilitiesMinLevel) || 0)) },
       fpExchange: { enabled: !!def.fpExchange?.enabled, skill: String(def.fpExchange?.skill ?? ''), rate: Math.max(0, Number(def.fpExchange?.rate) || 0) },
       recovery: Object.values(def.recovery ?? {}).map(rule => ({
         mode: RESOURCE_RECOVERY_MODES.includes(rule.mode) ? rule.mode : 'turnStart',
@@ -112,7 +112,7 @@ export class SKSKResourcesConfig extends HandlebarsApplicationMixin(ApplicationV
   static async #addDefinition() {
     const definitions = foundry.utils.deepClone(game.settings.get('sksk', 'resourceDefinitions') ?? []);
     definitions.push({
-      id: foundry.utils.randomID(), name: '', abbreviation: '', description: '', startValue: 0, startFull: false, maxFormula: '', decayMinutes: 0, manaAlternative: { enabled: false, spells: true, abilities: false, schools: '' }, fpExchange: { enabled: false, skill: '', rate: 1 }, recovery: [], perPoint: [],
+      id: foundry.utils.randomID(), name: '', abbreviation: '', description: '', startValue: 0, startFull: false, maxFormula: '', decayMinutes: 0, manaAlternative: { enabled: false, spells: true, abilities: false, schools: '', spellsMinLevel: 0, abilitiesMinLevel: 0 }, fpExchange: { enabled: false, skill: '', rate: 1 }, recovery: [], perPoint: [],
     });
     await game.settings.set('sksk', 'resourceDefinitions', definitions);
     this.render();

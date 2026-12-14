@@ -25,13 +25,16 @@ import { getSpellSchool } from './spells.mjs';
  * @param {Item|null} item
  * @return {object|null}   An object shaped like a customResources entry with isManaAlternative, or null.
  */
-export function effectiveManaAlternative(entry, usageType, item = null) {
+export function effectiveManaAlternative(entry, usageType, item = null, actor = null) {
   if (entry.isManaAlternative) return entry;
   const def = entry.definitionId ? getResourceDefinition(entry.definitionId) : null;
   const alt = def?.manaAlternative;
   if (!alt?.enabled) return null;
   const usage = usageType === 'abilities' ? alt.abilities : alt.spells;
   if (!usage) return null;
+  // From which character level on the resource may replace Mana for this usage (0 = always).
+  const minLevel = Number(usageType === 'abilities' ? alt.abilitiesMinLevel : alt.spellsMinLevel) || 0;
+  if (minLevel > 0 && actor && (actor.system.resources?.level?.value ?? 0) < minLevel) return null;
   const schools = String(alt.schools ?? '').split(',').map(key => key.trim()).filter(Boolean);
   if (schools.length && usageType !== 'abilities') {
     if (!item || !schools.includes(getSpellSchool(item.system))) return null;
@@ -55,7 +58,7 @@ export function effectiveManaAlternative(entry, usageType, item = null) {
 export function getManaAlternativeResources(actor, usageType, item = null) {
   const result = [];
   (actor.system.customResources ?? []).forEach((entry, index) => {
-    const resource = effectiveManaAlternative(entry, usageType, item);
+    const resource = effectiveManaAlternative(entry, usageType, item, actor);
     if (!resource) return;
     if (resource.manaAlternativeMode === 'spellLevel') {
       if (usageType === 'spells') result.push({ index, resource });

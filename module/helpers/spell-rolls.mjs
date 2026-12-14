@@ -834,6 +834,9 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       damageType: damage.damageType, dieSizes: getDamageDieSizes(damage.formula), ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}),
       school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}),
     }));
+    // A spell attack without damage of its own (it extends an unarmed attack, Kampfkunst) still carries its school and
+    // the Mana it cost to the attack roll's triggers (Kinetiker): a meta die without dice.
+    if (!damageDice.length) damageDice.push({ damageType: '', dieSizes: [], meta: true, school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}) });
     const attackBonus = actor ? computeSpellAttackBonus(system, actor) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
       + computeConditionalHitBonus(actor, conditionalContext(attackDamages.map(damage => damage.damageType))) : 0;
     for (let i = 1; i <= attackCount; i++) {
@@ -1438,7 +1441,7 @@ async function paySpellCast(item, ctx) {
     // back to the normal Mana payment below.
     let manaCostAfterAltResource = manaCost;
     const altEntry = altResourceIndex >= 0 ? actor.system.customResources?.[altResourceIndex] : null;
-    const altResource = altEntry ? effectiveManaAlternative(altEntry, 'spells', item) : null;
+    const altResource = altEntry ? effectiveManaAlternative(altEntry, 'spells', item, actor) : null;
     if (altResource?.isManaAlternative) {
       const { resourcePointsSpent, manaCovered } = computeManaAlternativeCoverage(altResource, manaCost, system.spellLevel);
       if (resourcePointsSpent > 0) {

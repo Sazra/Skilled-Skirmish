@@ -87,6 +87,8 @@ export async function collectConditionalDamage(actor, attackContext) {
   for (const { name, data } of applicableEntries(actor, attackContext)) {
     let formula = String(data.damage ?? '').trim();
     if (!formula) continue;
+    // A flat bonus that comes to nothing (Momentum 0) is no damage at all.
+    if (!/\d\s*d\s*[\d(]|\)\s*d\s*[\d(]|\bd\s*\(/i.test(formula) && evaluateChargeFormula(formula, actor) <= 0) continue;
     if (/\[patron\]/i.test(formula)) {
       const elements = patronElements(actor);
       const element = elements.length > 1 ? await pickPatronElement(name, elements) : (elements[0] ?? null);

@@ -808,7 +808,7 @@ async function evaluateHitAgainstDefender({
   // Fingerfertigkeit skill's own "assassinationAttack" FP, alongside the
   // weapon skill's "weaponAttack" already granted unconditionally at roll
   // time - see helpers/actions.mjs.
-  if (hit && damageDice.length && attacker && getStatusStacks(attacker, 'concealed') > 0) {
+  if (hit && damageDice.some(die => !die.meta) && attacker && getStatusStacks(attacker, 'concealed') > 0) {
     assassinated = true;
     const assassinationType = damageDice[0].damageType;
     const assassinationRoll = await rollAssassinationBonusDamage(attacker);
