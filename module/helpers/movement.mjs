@@ -117,12 +117,12 @@ export function computeMovementSpeeds(actor) {
   // Ausdauer's % speed bonus counts against the base speed only (what's
   // been established above: innate/Species base, replaced by any override),
   // never against the flat bonuses added next.
+  // The percent bonus of the Active Effect key system.movementPercentBonus.<type> (Steinerner Körper) counts the same way.
   const enduranceFactor = computeEnduranceSpeedFactor(actor);
-  if (enduranceFactor > 0) {
-    for (const key of Object.keys(speeds)) {
-      if (key === 'hovering' && !actor.system.enduranceAffectsHovering) continue;
-      speeds[key] += Math.round(speeds[key] * enduranceFactor);
-    }
+  for (const key of Object.keys(speeds)) {
+    const endurance = key === 'hovering' && !actor.system.enduranceAffectsHovering ? 0 : enduranceFactor;
+    const factor = endurance + (actor.system.movementPercentBonus?.[key] ?? 0) / 100;
+    if (factor > 0) speeds[key] += Math.round(speeds[key] * factor);
   }
 
   for (const entry of bonusEntries) {
@@ -140,6 +140,9 @@ export function computeMovementSpeeds(actor) {
   for (const key of Object.keys(speeds)) {
     speeds[key] += allBonus + (actor.system.movementBonus?.[key] ?? 0);
   }
+
+  // Wings (Leerenplünderer Mutation, Active Effect key system.flightFromWalking): flying is at least as fast as walking.
+  if ((actor.system.flightFromWalking ?? 0) > 0) speeds.flying = Math.max(speeds.flying, speeds.walking);
 
   if (unlockedTypes.size) {
     const minimums = SIZE_MOVEMENT_MINIMUMS[getActorSizeCategory(actor)] ?? SIZE_MOVEMENT_MINIMUMS.medium;

@@ -530,7 +530,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         allDamage: 'SKSK.ManaBoost.Target.allDamage',
       };
       // The weapon attack rules (data/weaponAttack.mjs).
-      context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', any: 'SKSK.WeaponAttack.Kind.any' };
+      context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', any: 'SKSK.WeaponAttack.Kind.any', martialArts: 'SKSK.WeaponAttack.Kind.martialArts' };
       context.weaponAttackAttributeChoices = { ...CONFIG.SKSK.attributes };
       context.resourceUseSaveAttributeChoices = { '': 'SKSK.ResourceUse.NoSave', ...CONFIG.SKSK.attributes };
       // The use of a custom resource (data/resourceUse.mjs).
@@ -551,6 +551,14 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         absorbLife: 'SKSK.ResourceUse.Kind.absorbLife',
         fullHeal: 'SKSK.ResourceUse.Kind.fullHeal',
         infuseWeapon: 'SKSK.ResourceUse.Kind.infuseWeapon',
+        damageRoll: 'SKSK.ResourceUse.Kind.damageRoll',
+        dodge: 'SKSK.ResourceUse.Kind.dodge',
+      };
+      context.resourceUseBoostTargetChoices = {
+        '': 'SKSK.ResourceUse.NoBoost',
+        martialArts: 'SKSK.ResourceUse.BoostTarget.martialArts',
+        weapons: 'SKSK.ResourceUse.BoostTarget.weapons',
+        martialArtsAndWeapons: 'SKSK.ResourceUse.BoostTarget.martialArtsAndWeapons',
       };
       context.resourceUseDamageTypeChoices = {
         '': 'SKSK.ResourceUse.PatronElement',

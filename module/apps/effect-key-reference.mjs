@@ -117,6 +117,10 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         label: game.i18n.localize(labelKey), key: `system.movementBonus.${key}`,
       })),
       { label: game.i18n.localize('SKSK.EffectKeyReference.Category.MovementBonusAll'), key: 'system.movementBonusAll' },
+      { label: 'Fluggeschwindigkeit mindestens so schnell wie das Laufen (Schalter, Zahl über 0 = an)', key: 'system.flightFromWalking' },
+      ...Object.entries(CONFIG.SKSK.movementTypes).map(([key, labelKey]) => ({
+        label: `${game.i18n.localize(labelKey)} (% der Basisgeschwindigkeit)`, key: `system.movementPercentBonus.${key}`,
+      })),
     ];
     const attributeMaxRows = Object.entries(CONFIG.SKSK.attributes).flatMap(([key, labelKey]) => {
       const label = game.i18n.localize(labelKey);

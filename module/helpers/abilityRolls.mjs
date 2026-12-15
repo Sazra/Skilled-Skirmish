@@ -1,5 +1,5 @@
-import { isAbilityChosen } from './abilityChoice.mjs';
-import { postActionChatCard, rollWeaponItem } from './actions.mjs';
+import { isAbilityChosen, isAbilityAvailable } from './abilityChoice.mjs';
+import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
 import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
 import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes } from './selfEffect.mjs';
 import { getActorSkillLevel } from './skills.mjs';
@@ -10,14 +10,15 @@ import {
 import { ensureAbilitySpell, isAbilitySpellCopy } from './abilitySpell.mjs';
 import { abilityLockedOrWarn } from './abilityLock.mjs';
 import { recoverResources, evaluateResourceFormula } from './resourceDefinitions.mjs';
-import { conditionsMetOrWarn } from './conditions.mjs';
+import { conditionsMetOrWarn, evaluateConditions } from './conditions.mjs';
 import { findResource, changeResource, parseCures, evaluateRate, rateHasDice, rollRate, simplifyRate, promptResourceSpend, promptManaToResource, promptFreeSpell } from './resourceUse.mjs';
 import { renderApplyDamageButton } from './damageApplication.mjs';
-import { collectAttackWeapons, promptAttackWeapons, hasAbilityNamed } from './weaponAttack.mjs';
+import { collectAttackWeapons, promptAttackWeapons, promptMartialArtsAttack, hasAbilityNamed } from './weaponAttack.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
 import { getInspirationDieSize } from './inspiration.mjs';
 import { chooseInfusion, setWeaponInfusion } from './bladeInfusion.mjs';
+import { refillBarrierAtTurnStart } from './livingBarrier.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
@@ -518,17 +519,29 @@ async function placeInspirationEffect(actor, item, name, label, changes, duratio
 async function useWeaponAttackAbility(actor, item, ability) {
   const wa = ability.weaponAttack;
   const name = ability.name;
-  const weapons = collectAttackWeapons(actor, wa);
-  if (!weapons.length) return ui.notifications.warn(game.i18n.format('SKSK.WeaponAttack.NoWeapon', { name }));
-  const chosen = await promptAttackWeapons(name, weapons);
-  if (!chosen?.length) return;
+  // "martialArts" (Leerenschläger Mutation): the actor's own unarmed attacks instead of weapons.
+  const martialArts = wa.weaponKind === 'martialArts';
+  let martialIndex = 0;
+  let chosen = [];
+  if (martialArts) {
+    const attacks = actor.system.martialArtsAttacks ?? [];
+    if (!attacks.length) return ui.notifications.warn(game.i18n.format('SKSK.WeaponAttack.NoMartialArts', { name }));
+    martialIndex = await promptMartialArtsAttack(name, attacks);
+    if (martialIndex === null || martialIndex === undefined) return;
+    chosen = [attacks[martialIndex]];
+  } else {
+    const weapons = collectAttackWeapons(actor, wa);
+    if (!weapons.length) return ui.notifications.warn(game.i18n.format('SKSK.WeaponAttack.NoWeapon', { name }));
+    chosen = await promptAttackWeapons(name, weapons);
+    if (!chosen?.length) return;
+  }
   const attacks = Math.max(1, evaluateChargeFormula(wa.attacksFormula, actor));
 
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
   const charges = getChargeState(actor, ability);
   // payWeaponAp (Durchschuss): the AP of the weapon(s) used, once per attack, on top of the ability's AP.
-  const weaponAp = wa.payWeaponAp
+  const weaponAp = wa.payWeaponAp && !martialArts
     ? Array.from({ length: attacks }, (unused, index) => chosen[index % chosen.length].system.useApCost ?? 0).reduce((sum, ap) => sum + ap, 0)
     : 0;
   const paidLines = await payAbilityCost(actor, ability.apCost + weaponAp, ability.rpCost, ability.manaCost, ability.resourceCost);
@@ -558,9 +571,12 @@ async function useWeaponAttackAbility(actor, item, ability) {
     damageStep: wa.damageStep,
     freeReload: hasAbilityNamed(actor, 'Revolverheld'),
     savePlan: wa.save?.enabled ? { ...wa.save, name } : null,
+    noCrit: !!wa.noCrit,
   };
   for (let index = 0; index < attacks; index++) {
-    await rollWeaponItem(chosen[index % chosen.length], options);
+    // Unarmed attacks are paid by the ability (free: no AP of their own).
+    if (martialArts) await rollMartialArtsAttack(actor, martialIndex, { followUp: name, free: true, noCrit: !!wa.noCrit });
+    else await rollWeaponItem(chosen[index % chosen.length], options);
   }
 }
 
@@ -653,6 +669,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'absorbLife') return useAbsorbLifeAbility(actor, item, ability);
   if (use.kind === 'fullHeal') return useFullHealAbility(actor, item, ability);
   if (use.kind === 'infuseWeapon') return useInfuseWeaponAbility(actor, item, ability);
+  if (use.kind === 'damageRoll') return useDamageRollAbility(actor, item, ability);
+  if (use.kind === 'dodge') return useDodgeAbility(actor, item, ability);
   // "manaToLife" has no resource of its own.
   const noResource = use.kind === 'manaToLife';
   const found = noResource ? null : findResource(actor, use.resource);
@@ -669,6 +687,7 @@ async function useResourceAbility(actor, item, ability) {
   let damageType = null;
   if (use.kind === 'gain') {
     // No dialog: the ability gives `rate` points for its own cost (Essenz erschaffen).
+    if (found.max > 0 && found.value >= found.max) return ui.notifications.warn(game.i18n.localize('SKSK.ResourceUse.ResourceFull'));
     gained = Math.floor(rate);
   } else if (use.kind === 'manaToResource' || use.kind === 'manaToLife') {
     const room = found && found.max > 0 ? found.max - found.value : Infinity;
@@ -719,7 +738,13 @@ async function useResourceAbility(actor, item, ability) {
   const values = { resource: foundry.utils.escapeHTML(found?.name ?? ''), from: change?.from ?? 0, to: change?.to ?? 0 };
   let resultHTML;
   if (use.kind === 'gain') {
-    resultHTML = line(game.i18n.format('SKSK.ResourceUse.Gained', { ...values, amount: (change?.to ?? 0) - (change?.from ?? 0) }));
+    resultHTML = line(game.i18n.format('SKSK.ResourceUse.Gained', { ...values, amount: (change?.to ?? 0) - (change?.from ?? 0) })) + renderAbilityNote(use.note, actor);
+    // An extra-damage boost for the next attack (Leerenschläger: the amplified unarmed attack).
+    if (use.boostTarget && String(use.bonus ?? '').trim()) {
+      const dice = Roll.replaceFormulaData(String(use.bonus).replace(/\bL\b/g, '@lvl'), actor.getRollData(), { missing: '0' });
+      await placeBoostEffect(actor, item, name, { target: use.boostTarget, stacking: false, gainResource: '' }, dice, 0, dice);
+      resultHTML += line(game.i18n.format('SKSK.ResourceUse.BoostPlaced', { amount: dice }));
+    }
   } else if (use.kind === 'manaToResource') {
     resultHTML = line(game.i18n.format('SKSK.ResourceUse.ManaConverted', { ...values, mana: manaGiven }));
   } else if (use.kind === 'manaToLife') {
@@ -885,6 +910,146 @@ async function useFullHealAbility(actor, item, ability) {
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + descriptionHTML);
+}
+
+/**
+ * Replace every "{formula}" of an ability note by the evaluated formula ("Reichweite: {10 + 4 * @leere} m").
+ * @param {string} template
+ * @param {Actor} actor
+ * @return {string}   Empty without a note.
+ */
+function renderAbilityNote(template, actor) {
+  const text = String(template ?? '').trim();
+  if (!text) return '';
+  const filled = text.replace(/\{([^}]+)\}/g, (match, formula) => String(Math.floor(evaluateAbilityFormula(formula, actor))));
+  return `<div class="sksk-roll-line">${foundry.utils.escapeHTML(filled)}</div>`;
+}
+
+/**
+ * Ask which damage type an ability uses (only if there are several).
+ * @param {string} name
+ * @param {string[]} elements
+ * @return {Promise<string|null>}
+ */
+async function promptDamageElement(name, elements) {
+  if (elements.length === 1) return elements[0];
+  const options = elements.map(key => `<option value="${key}">${foundry.utils.escapeHTML(game.i18n.localize(CONFIG.SKSK.damageTypes[key] ?? key))}</option>`).join('');
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<div class="form-group"><label>${game.i18n.localize('SKSK.ManaBoost.DamageType')}</label><select name="element">${options}</select></div>`,
+    buttons: [{ action: 'ok', label: game.i18n.localize('SKSK.ManaBoost.Confirm'), default: true, callback: (event, button) => button.form.elements.element.value }],
+    rejectClose: false,
+  });
+}
+
+/**
+ * Pay the cost of an ability that has no dialog of its own: AP/RP/Mana/resource price, the charge and the cooldown.
+ * @param {Actor} actor
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<string[]|null>}   The cost lines for the chat card, null if it could not be paid.
+ */
+async function payPlainAbility(actor, ability) {
+  const combatActive = isCombatActive();
+  const offTurn = !isActorsOwnTurn(actor);
+  const charges = getChargeState(actor, ability);
+  const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
+  if (paidLines === null) return null;
+  if (charges.has) {
+    await changeCharges(actor, ability, -1);
+    if (charges.used === 0) await startChargeClocks(ability);
+  }
+  if (combatActive && ability.cooldownRounds > 0) {
+    await updateAbility(ability, { roundsRemaining: ability.cooldownRounds });
+  }
+  return [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
+}
+
+/**
+ * "damageRoll" (Leerenmaid Mutation, Leerenplünderer Flügelschlag): `count` separate damage rolls without any attack
+ * roll or save, each with its own Apply Damage button (data/resourceUse.mjs).
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useDamageRollAbility(actor, item, ability) {
+  const use = ability.resourceUse;
+  const name = ability.name;
+  const elements = use.damageType === 'known' ? knownSchoolElements(actor) : (use.damageType ? [use.damageType] : patronElements(actor));
+  if (!elements.length) return ui.notifications.warn(game.i18n.format('SKSK.ResourceUse.NoElement', { name }));
+  const element = await promptDamageElement(name, elements);
+  if (!element) return;
+  const count = Math.max(1, Math.floor(evaluateAbilityFormula(use.count || '1', actor)));
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+
+  const typeLabel = game.i18n.localize(CONFIG.SKSK.damageTypes[element] ?? element);
+  const rollData = actor.getRollData();
+  let html = '';
+  for (let index = 1; index <= count; index++) {
+    let total = 0;
+    let rollHTML = '';
+    try {
+      const roll = await new Roll(String(use.rate || '0').replace(/\bL\b/g, '@lvl'), rollData).evaluate();
+      total = Math.max(0, roll.total);
+      rollHTML = await roll.render();
+    } catch (error) {
+      console.warn('sksk | damage roll failed', error);
+    }
+    html += rollHTML + `<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.RayLine', { number: index, count, amount: total, type: typeLabel })}</div>`
+      + renderApplyDamageButton(actor, [{ damageType: element, amount: total }]);
+  }
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + renderAbilityNote(use.note, actor) + html + descriptionHTML);
+}
+
+/**
+ * "dodge" (Leerenplünderer Ausweichen): the chat card names how many attacks get Disadvantage (formula `rate`) and the
+ * user gets the Reflexe usage points like with the Dodge action. The ability's own cost works as usual.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useDodgeAbility(actor, item, ability) {
+  const use = ability.resourceUse;
+  const name = ability.name;
+  const count = Math.max(0, Math.floor(evaluateAbilityFormula(use.rate || '1', actor)));
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  const fpGrant = await grantSkillUsageFp(actor, 'reflexes', 'dodgeUsed');
+  const resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.DodgeCount', { count })}</div>` + formatSkillFpGrantLine(fpGrant);
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + renderAbilityNote(use.note, actor) + descriptionHTML);
+}
+
+/**
+ * The free Dodge of the abilities of the kind "dodge" at the start of the owner's turn (Leerenplünderer Schutz): the
+ * attacks that get Disadvantage this round (formula `count`, "@leere") and the Reflexe usage point - only while the
+ * count is above 0.
+ * @param {Actor} actor
+ * @return {Promise<string[]>}   Lines for the turn-start card.
+ */
+async function dodgeTurnStartLines(actor) {
+  const lines = [];
+  for (const item of actor.items) {
+    if (item.type !== 'class' && item.type !== 'species') continue;
+    for (const [index, entry] of (item.system.abilities ?? []).entries()) {
+      if (entry.resourceUse?.kind !== 'dodge' || !String(entry.resourceUse.count ?? '').trim()) continue;
+      if (!isAbilityAvailable(actor, item, index) || !evaluateConditions(actor, entry.conditions)) continue;
+      const count = Math.max(0, Math.floor(evaluateAbilityFormula(entry.resourceUse.count, actor)));
+      if (count <= 0) continue;
+      lines.push(game.i18n.format('SKSK.ResourceUse.DodgeTurnStart', { name: entry.name || item.name, count }));
+      const fpGrant = await grantSkillUsageFp(actor, 'reflexes', 'dodgeUsed');
+      const fpLine = formatSkillFpGrantLine(fpGrant);
+      if (fpLine) lines.push(fpLine.replace(/<[^>]+>/g, ''));
+    }
+  }
+  return lines;
 }
 
 /**
@@ -1203,6 +1368,11 @@ export async function handleAbilityTurnStart(actor) {
 
   // Resources (Ressourcen-Definitionen) with a "turn start" recovery rule.
   lines.push(...await recoverResources(actor, { mode: 'turnStart' }));
+
+  // The free Dodge of the abilities of the kind "dodge" (Leerenplünderer Schutz).
+  lines.push(...await dodgeTurnStartLines(actor));
+  // Lebende Rüstung: the Barrier comes back at the start of the turn after it was used up.
+  lines.push(...await refillBarrierAtTurnStart(actor));
 
   return lines;
 }

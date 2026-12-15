@@ -53,6 +53,42 @@
   </div>
 </div>
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.BarrierGrant.Hint'}}">{{localize 'SKSK.BarrierGrant.Title'}}</label>
+<label class="checkbox" title="{{localize 'SKSK.BarrierGrant.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.barrierGrant.enabled" {{checked entry.barrierGrant.enabled}} /> {{localize 'SKSK.BarrierGrant.Enabled'}}</label>
+{{#if entry.barrierGrant.enabled}}
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.BarrierGrant.Amount'}}</label>
+    <input type="text" name="system.abilities.{{index}}.barrierGrant.amount" value="{{entry.barrierGrant.amount}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.BarrierGrant.OnRest'}}</label>
+    <select name="system.abilities.{{index}}.barrierGrant.onRest">
+      <option value="" {{#if (eq entry.barrierGrant.onRest '')}}selected{{/if}}>{{localize 'SKSK.BarrierGrant.Never'}}</option>
+      <option value="erholung" {{#if (eq entry.barrierGrant.onRest 'erholung')}}selected{{/if}}>{{localize 'SKSK.Rest.Tier.erholung'}}</option>
+      <option value="anpassung" {{#if (eq entry.barrierGrant.onRest 'anpassung')}}selected{{/if}}>{{localize 'SKSK.Rest.Tier.anpassung'}}</option>
+      <option value="genesung" {{#if (eq entry.barrierGrant.onRest 'genesung')}}selected{{/if}}>{{localize 'SKSK.Rest.Tier.genesung'}}</option>
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="checkbox" title="{{localize 'SKSK.BarrierGrant.TurnRefillHint'}}"><input type="checkbox" name="system.abilities.{{index}}.barrierGrant.turnRefill" {{checked entry.barrierGrant.turnRefill}} /> {{localize 'SKSK.BarrierGrant.TurnRefill'}}</label>
+  </div>
+</div>
+{{/if}}
+<label class="resource-label" title="{{localize 'SKSK.FreeOvercharge.Hint'}}">{{localize 'SKSK.FreeOvercharge.Title'}}</label>
+<label class="checkbox" title="{{localize 'SKSK.FreeOvercharge.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.freeOvercharge.enabled" {{checked entry.freeOvercharge.enabled}} /> {{localize 'SKSK.FreeOvercharge.Enabled'}}</label>
+{{#if entry.freeOvercharge.enabled}}
+<div class="grid grid-2col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.FreeOvercharge.Resource'}}</label>
+    <input type="text" name="system.abilities.{{index}}.freeOvercharge.resource" value="{{entry.freeOvercharge.resource}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.FreeOvercharge.Levels'}}</label>
+    <input type="text" name="system.abilities.{{index}}.freeOvercharge.levels" value="{{entry.freeOvercharge.levels}}" />
+  </div>
+</div>
+{{/if}}
 <label class="resource-label" title="{{localize 'SKSK.StatusGain.Hint'}}">{{localize 'SKSK.StatusGain.Title'}}</label>
 <label class="checkbox" title="{{localize 'SKSK.StatusGain.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.statusGain.enabled" {{checked entry.statusGain.enabled}} /> {{localize 'SKSK.StatusGain.Enabled'}}</label>
 {{#if entry.statusGain.enabled}}

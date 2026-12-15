@@ -1978,7 +1978,10 @@
             "Title": "Waffenangriff",
             "Hint": "Die Fähigkeit führt normale Waffenangriffe mit besonderen Regeln aus (Barrage, Durchschuss, Herzschuss).",
             "Enabled": "Waffenangriff",
-            "Kind": { "ranged": "Fernkampfwaffen (ausgerüstet)", "any": "Alle ausgerüsteten Waffen" },
+            "Kind": { "ranged": "Fernkampfwaffen (ausgerüstet)", "any": "Alle ausgerüsteten Waffen", "martialArts": "Eigene unbewaffnete Angriffe" },
+            "NoCrit": "Keine kritischen Treffer",
+            "PickAttack": "Unbewaffneter Angriff",
+            "NoMartialArts": "{name}: Es ist kein unbewaffneter Angriff angelegt.",
             "AttacksLabel": "Angriffe",
             "AttacksHint": "Formel für die Anzahl der Angriffe, z. B. 1 oder @attributes.dex.mod. Mehrere ausgerüstete Waffen wechseln sich ab.",
             "DamageStep": "Weniger Schaden pro Ziel",
@@ -2108,7 +2111,9 @@
                 "freeSpell": "Zauber ohne Mana wirken",
                 "absorbLife": "Leben des Ziels absorbieren",
                 "fullHeal": "Leben voll heilen und Statuseffekte beenden",
-                "infuseWeapon": "Dolch/Schwert elementar infundieren"
+                "infuseWeapon": "Dolch/Schwert elementar infundieren",
+                "damageRoll": "Schaden würfeln (ohne Angriffswurf)",
+                "dodge": "Ausweichen (Nachteil auf Angriffe)"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
@@ -2136,6 +2141,17 @@
             "SaveLine": "Rettungswurf {attribute}, DC {dc} (halber Schaden bei Erfolg)",
             "Gained": "{resource}: +{amount} ({from} → {to})",
             "FullHealed": "Leben um {amount} geheilt (jetzt {life}).",
+            "RayLine": "Strahl {number}/{count}: {amount} Schaden ({type}), trifft automatisch.",
+            "DodgeTurnStart": "{name}: Nachteil auf {count} Angriffe in dieser Runde.",
+            "BoostPlaced": "Der nächste passende Angriff verursacht zusätzlich {amount} Schaden.",
+            "Count": "Anzahl der Würfe / Angriffe",
+            "CountHint": "Schaden würfeln: wie viele getrennte Würfe (Formel, z. B. @leere). Ausweichen: die Angriffe, die jede Runde automatisch Nachteil bekommen (z. B. @leere).",
+            "Boost": "Zusatzschaden (Würfel) und Ziel",
+            "BoostHint": "Die Fähigkeit legt zusätzlich einen Effekt \"Bis Nutzung\" auf den Nutzer: Zusatzschaden (Würfelformel) auf den nächsten Angriff der gewählten Art.",
+            "NoBoost": "Kein Zusatzschaden",
+            "BoostTarget": { "martialArts": "Unbewaffnete Angriffe", "weapons": "Waffenangriffe", "martialArtsAndWeapons": "Unbewaffnet und Waffen" },
+            "Note": "Hinweiszeile",
+            "NoteHint": "Eine Zeile für die Chatkarte. Jede Formel in geschweiften Klammern wird berechnet, z. B. \"Reichweite: {10 + 4 * @leere} m\".",
             "StatusesEnded": "Beendete Statuseffekte: {names}.",
             "PatronElement": "Element des Patrons",
             "Cures": "Weitere Heilungen",
@@ -3423,6 +3439,27 @@
             "HitHint": "Formel, z. B. 1 + floor(@lvl / 6)",
             "Damage": "Zusatzschaden",
             "DamageHint": "Würfelformel, z. B. (1 + floor(@lvl / 6))d6[patron]. [patron] = ein Element des Patrons (mehrere: Auswahl), ohne Patron die Schadensart des Angriffs. Würfel brauchen Klammern vor dem d."
+        },
+        "BarrierGrant": {
+            "Title": "Eigene Barriere",
+            "Hint": "Die Fähigkeit gibt ihrem Besitzer selbst Barriere (Lebende Rüstung): nach einer Pause und am Zugbeginn erneut, wenn die Barriere durch Schaden auf 0 gefallen ist (kostet je eine Ladung der Fähigkeit).",
+            "Enabled": "Gibt Barriere",
+            "Amount": "Menge (Formel)",
+            "OnRest": "Nach mindestens",
+            "Never": "Nie nach einer Pause",
+            "TurnRefill": "Am Zugbeginn auffüllen",
+            "TurnRefillHint": "Nur wenn die Barriere seit dem letzten Mal durch Schaden auf 0 gefallen ist. Kostet eine Ladung."
+        },
+        "FreeOvercharge": {
+            "Title": "Kostenlose Überladung",
+            "Hint": "Beim Zaubern darf der Besitzer 1 Punkt einer Ressource annehmen und den Zauber dafür kostenlos überladen (ohne zusätzliche Mana-, AP- oder Dauerkosten).",
+            "Enabled": "Überladung gegen Ressource",
+            "Resource": "Ressource (Kürzel)",
+            "Levels": "Überladungsstufen (Formel)",
+            "Option": "{resource} annehmen: kostenlos {levels}× überladen",
+            "None": "Nicht nutzen",
+            "Deferred": "Die kostenlose Überladung gilt nur für Zauber, die sofort wirken – es wurde keine Leere angenommen.",
+            "Taken": "{name}: {resource} +1, kostenlos {levels}× überladen."
         },
         "StatusGain": {
             "Title": "Gewinn durch Status (Fluchvampirismus)",

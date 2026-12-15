@@ -66,6 +66,26 @@ export async function promptAttackWeapons(name, weapons) {
 }
 
 /**
+ * Ask which of the actor's own unarmed (Martial Arts) attacks an ability uses - no question with only one.
+ * @param {string} name
+ * @param {Array<{name: string}>} attacks   actor.system.martialArtsAttacks.
+ * @return {Promise<number|null>}   The index, null if the prompt was closed.
+ */
+export async function promptMartialArtsAttack(name, attacks) {
+  if (attacks.length === 1) return 0;
+  const options = attacks.map((attack, index) => `<option value="${index}">${foundry.utils.escapeHTML(attack.name || String(index + 1))}</option>`).join('');
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<div class="form-group"><label>${game.i18n.localize('SKSK.WeaponAttack.PickAttack')}</label><select name="attackIndex">${options}</select></div>`,
+    buttons: [{
+      action: 'ok', label: game.i18n.localize('SKSK.WeaponAttack.Confirm'), default: true,
+      callback: (event, button) => Number(button.form.elements.attackIndex.value),
+    }],
+    rejectClose: false,
+  });
+}
+
+/**
  * Multiply the amounts of damage entries.
  * @param {Array<{damageType: string, amount: number}>} entries
  * @param {number} factor

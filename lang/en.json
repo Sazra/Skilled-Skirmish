@@ -1978,7 +1978,10 @@
         "Title": "Weapon attack",
         "Hint": "The ability makes normal weapon attacks with special rules (Barrage, Piercing Shot, Heart Shot).",
         "Enabled": "Weapon attack",
-        "Kind": { "ranged": "Ranged weapons (equipped)", "any": "Every equipped weapon" },
+        "Kind": { "ranged": "Ranged weapons (equipped)", "any": "Every equipped weapon", "martialArts": "Own unarmed attacks" },
+        "NoCrit": "No critical hits",
+        "PickAttack": "Unarmed attack",
+        "NoMartialArts": "{name}: No unarmed attack is set up.",
         "AttacksLabel": "Attacks",
         "AttacksHint": "A formula for the number of attacks, e.g. 1 or @attributes.dex.mod. Several equipped weapons alternate.",
         "DamageStep": "Less damage per target",
@@ -2108,7 +2111,9 @@
             "freeSpell": "Cast a spell without Mana",
             "absorbLife": "Absorb the target's Life",
             "fullHeal": "Heal Life fully and end status effects",
-            "infuseWeapon": "Infuse a dagger/sword with an element"
+            "infuseWeapon": "Infuse a dagger/sword with an element",
+            "damageRoll": "Roll damage (no attack roll)",
+            "dodge": "Dodge (Disadvantage on attacks)"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {
@@ -2136,6 +2141,17 @@
         "SaveLine": "{attribute} saving throw, DC {dc} (half damage on a success)",
         "Gained": "{resource}: +{amount} ({from} → {to})",
         "FullHealed": "Life healed by {amount} (now {life}).",
+        "RayLine": "Ray {number}/{count}: {amount} damage ({type}), hits automatically.",
+        "DodgeTurnStart": "{name}: Disadvantage on {count} attacks this round.",
+        "BoostPlaced": "The next fitting attack deals {amount} extra damage.",
+        "Count": "Number of rolls / attacks",
+        "CountHint": "Roll damage: how many separate rolls (formula, e.g. @leere). Dodge: the attacks that automatically get Disadvantage every round (e.g. @leere).",
+        "Boost": "Extra damage (dice) and target",
+        "BoostHint": "The ability also puts a \"Bis Nutzung\" effect on its user: extra damage (dice formula) on the next attack of the chosen kind.",
+        "NoBoost": "No extra damage",
+        "BoostTarget": { "martialArts": "Unarmed attacks", "weapons": "Weapon attacks", "martialArtsAndWeapons": "Unarmed and weapons" },
+        "Note": "Note line",
+        "NoteHint": "A line for the chat card. Every formula in curly braces is evaluated, e.g. \"Range: {10 + 4 * @leere} m\".",
         "StatusesEnded": "Status effects ended: {names}.",
         "PatronElement": "Element of the Patron",
         "Cures": "More cures",
@@ -3423,6 +3439,27 @@
       "HitHint": "Formula, e.g. 1 + floor(@lvl / 6)",
       "Damage": "Extra damage",
       "DamageHint": "Dice formula, e.g. (1 + floor(@lvl / 6))d6[patron]. [patron] = an element of the Patron (several: you choose), without a Patron the attack's damage type. Dice need parentheses before the d."
+    },
+    "BarrierGrant": {
+        "Title": "Own Barrier",
+        "Hint": "The ability gives its owner Barrier by itself (Lebende Rüstung): after a Pause and again at the start of the turn once the Barrier has fallen to 0 by damage (each time costs one charge of the ability).",
+        "Enabled": "Gives Barrier",
+        "Amount": "Amount (formula)",
+        "OnRest": "After at least",
+        "Never": "Never after a Pause",
+        "TurnRefill": "Refill at turn start",
+        "TurnRefillHint": "Only if the Barrier has fallen to 0 by damage since the last time. Costs a charge."
+    },
+    "FreeOvercharge": {
+        "Title": "Free Überladung",
+        "Hint": "When casting, the owner may take 1 point of a resource to Überladen the spell for free (no extra Mana, AP or duration).",
+        "Enabled": "Überladung for a resource",
+        "Resource": "Resource (abbreviation)",
+        "Levels": "Überladung levels (formula)",
+        "Option": "Take {resource}: Überladen {levels}× for free",
+        "None": "Do not use",
+        "Deferred": "The free Überladung only works for spells that take effect at once - no point was taken.",
+        "Taken": "{name}: {resource} +1, Überladen {levels}× for free."
     },
     "StatusGain": {
       "Title": "Gain from statuses (Curse vampirism)",

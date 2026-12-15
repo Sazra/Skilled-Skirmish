@@ -261,6 +261,14 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
     schema.movementBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Above 0: the flying speed is at least the walking speed (Active Effect target; Leerenplünderer Mutation: wings).
+    schema.flightFromWalking = new fields.NumberField({ required: true, nullable: false, initial: 0 });
+    // A bonus in percent of the base speed per movement type (Active Effect target; Krieger der Natur: +60 % walking).
+    // Counted together with the Ausdauer bonus, see helpers/movement.mjs#computeMovementSpeeds.
+    schema.movementPercentBonus = new fields.SchemaField(Object.fromEntries(
+      ['walking', 'flying', 'hovering', 'swimming', 'climbing', 'digging']
+        .map(key => [key, new fields.NumberField({ required: true, nullable: false, initial: 0 })])
+    ));
 
     // Actor-wide counterparts of the "attributeMaxModifiers" list: a flat
     // adjustment (add/subtract - negative for subtract) and a multiplier

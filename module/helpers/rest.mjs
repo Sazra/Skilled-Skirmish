@@ -12,6 +12,7 @@ import { recoverChargesOnRest } from './abilityCharges.mjs';
 import { removeBoostEffects } from './manaBoost.mjs';
 import { removeSelfEffects } from './selfEffect.mjs';
 import { applyElapsedRegen } from './passiveRegen.mjs';
+import { grantBarrierOnRest } from './livingBarrier.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import { offerResourceExchange } from './resourceExchange.mjs';
 import { computeChargeRestore } from './chargeRestore.mjs';
@@ -515,6 +516,8 @@ export async function applyRest(actor, options) {
   lines.push(...await recoverResources(actor, { mode: 'rest', segments, isBreak, tier, calendariaActive: isCalendariaActive() }));
   // Klingentänzer: the elemental infusions of the weapons end with a long rest (from Level 12 an Erholungspause).
   lines.push(...await clearInfusionsOnRest(actor, tier, actor.system.resources?.level?.value ?? 1));
+  // Krieger der Natur: Lebende Rüstung gives its Barrier after a Pause.
+  lines.push(...await grantBarrierOnRest(actor, tier));
   // A long rest: resources that can be exchanged for FP (helpers/resourceExchange.mjs).
   if (tier === 'anpassung' || tier === 'genesung') lines.push(...await offerResourceExchange(actor));
 

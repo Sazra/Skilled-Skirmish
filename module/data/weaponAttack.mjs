@@ -5,7 +5,9 @@
  * ability entries and the Talent's own ability (prefixed "ability", see data/abilityOnce.mjs).
  *
  * - enabled: the ability is a weapon attack (it has no linked spell then).
- * - weaponKind: "ranged" = only equipped weapons with the Ranged property, "any" = every equipped weapon.
+ * - weaponKind: "ranged" = only equipped weapons with the Ranged property, "any" = every equipped weapon,
+ *   "martialArts" = the actor's own Martial Arts attacks (Leerenschläger Mutation: unarmed attacks).
+ * - noCrit: none of the attacks can hit critically.
  * - autoHit: no attack roll, the attack always hits (Durchschuss).
  * - attacksFormula: how many attacks, a formula like the charges formula ("1", "@attributes.dex.mod").
  *   With several equipped weapons the attacks alternate between them.
@@ -17,7 +19,7 @@
  *   0), on a success it takes successMultiplier x the damage (Herzschuss: DC 16 Konstitution, x3).
  */
 
-export const WEAPON_ATTACK_KINDS = Object.freeze(["ranged", "any"]);
+export const WEAPON_ATTACK_KINDS = Object.freeze(["ranged", "any", "martialArts"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -28,6 +30,7 @@ export function buildWeaponAttackField(fields) {
     enabled: new fields.BooleanField({ initial: false }),
     weaponKind: new fields.StringField({ required: true, blank: false, initial: "ranged", choices: WEAPON_ATTACK_KINDS }),
     autoHit: new fields.BooleanField({ initial: false }),
+    noCrit: new fields.BooleanField({ initial: false }),
     payWeaponAp: new fields.BooleanField({ initial: false }),
     attacksFormula: new fields.StringField({ required: true, blank: true, initial: "1" }),
     damageStep: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
@@ -43,6 +46,6 @@ export function buildWeaponAttackField(fields) {
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
 export const WEAPON_ATTACK_DEFAULTS = Object.freeze({
-  enabled: false, weaponKind: "ranged", autoHit: false, payWeaponAp: false, attacksFormula: "1", damageStep: 0,
+  enabled: false, weaponKind: "ranged", autoHit: false, noCrit: false, payWeaponAp: false, attacksFormula: "1", damageStep: 0,
   save: Object.freeze({ enabled: false, attribute: "con", dc: 16, failKills: true, successMultiplier: 3 }),
 });

@@ -51,6 +51,14 @@
  * - statusGain: whenever an attack of this creature gives a target stacks of one of the listed statuses (ids,
  *   comma separated, blank = any), the creature gains Mana or Life (kind: mana, life or choice = it picks), amount
  *   a formula, at least 1 (Fluchvampirismus). helpers/attackStatus.mjs#applyStatusGains.
+ * - barrierGrant: the ability gives its owner Barrier (helpers/livingBarrier.mjs, Krieger der Natur Lebende Rüstung): enabled; amount
+ *   a formula ("@lvl"); onRest: the lowest Pause ("erholung", "anpassung", "genesung") after which the Barrier is granted (not
+ *   stackable, blank = never); turnRefill: at the start of the owner's turn the Barrier is granted again if it fell to 0 by damage
+ *   since - each time costs one charge of the ability (chargesFormula / chargeRecovery of the ability).
+ * - freeOvercharge: the owner may take 1 point of the resource when casting a spell to Überladen it for free (no extra Mana,
+ *   AP or duration; helpers/spell-rolls.mjs#chooseSpellCastOptions, Leerenmaid): enabled; resource the abbreviation; levels a
+ *   formula for how many Überladungsstufen that gives ("min(1 + floor(@lvl / 6), 5)"). Together with a paid Überladung the total
+ *   is limited to the owner's maximum Überladung + 1.
  * - sneakSave: a hit from Concealment lets the target roll a saving throw (attribute, dc formula); on a failure
  *   the damage is dealt again (Todesstich). helpers/attackStatus.mjs.
  */
@@ -110,6 +118,17 @@ export function buildAbilityResourceFields(fields) {
       attribute: new fields.StringField({ required: true, blank: false, initial: "con" }),
       dc: new fields.StringField({ required: true, blank: true, initial: "" }),
     }),
+    barrierGrant: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      amount: new fields.StringField({ required: true, blank: true, initial: "@lvl" }),
+      onRest: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "erholung", "anpassung", "genesung"] }),
+      turnRefill: new fields.BooleanField({ initial: false }),
+    }),
+    freeOvercharge: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      resource: new fields.StringField({ required: true, blank: true, initial: "" }),
+      levels: new fields.StringField({ required: true, blank: true, initial: "1" }),
+    }),
     inspirationUse: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
       kind: new fields.StringField({ required: true, blank: false, initial: "pay", choices: INSPIRATION_USE_KINDS }),
@@ -122,7 +141,7 @@ export function buildAbilityResourceFields(fields) {
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false });

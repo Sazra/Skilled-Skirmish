@@ -9,6 +9,7 @@ import {
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
 import { changeResource } from './resourceUse.mjs';
+import { findFreeOvercharge } from './freeOvercharge.mjs';
 import { promptMetamagicChoice, placeMetamagicMarker, scaleDurationText } from './metamagic.mjs';
 import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rollRecommendation.mjs';
 import {
@@ -182,6 +183,11 @@ export async function chooseSpellCastOptions(actor, item) {
   const hasExtraTiers = extraTiers.length > 0;
   const altResources = getManaAlternativeResources(actor, 'spells', item);
   const hasAltResources = altResources.length > 0;
+  // Leerenmaid: take 1 Leere to Überladen the spell for free (helpers/freeOvercharge.mjs).
+  const freeOption = findFreeOvercharge(actor);
+  const freeFieldHTML = freeOption
+    ? `<div class="form-group"><label>${foundry.utils.escapeHTML(freeOption.name)}</label><select name="freeOvercharge"><option value="0">${game.i18n.localize('SKSK.FreeOvercharge.None')}</option><option value="1">${game.i18n.format('SKSK.FreeOvercharge.Option', { resource: foundry.utils.escapeHTML(freeOption.resourceName), levels: Math.min(freeOption.levels, max + 1) })}</option></select></div>`
+    : '';
 
   let extraCostFieldHTML = '';
   if (hasExtraTiers) {
@@ -265,6 +271,7 @@ export async function chooseSpellCastOptions(actor, item) {
     extraCostCounts: normalizeExtraCostCounts(item.system, extraCostCounts),
     altResourceIndex: hasAltResources ? Number(button.form?.elements?.altResourceIndex?.value ?? -1) : -1,
     castCount: readCastCount(button.form),
+    freeOvercharge: freeOption ? button.form?.elements?.freeOvercharge?.value === '1' : false,
     };
   };
 
@@ -284,7 +291,7 @@ export async function chooseSpellCastOptions(actor, item) {
   }
   return foundry.applications.api.DialogV2.wait({
     window: { title: game.i18n.format('SKSK.Spell.Roll.OverchargeTitle', { name: item.name }) },
-    content: `<p>${game.i18n.localize('SKSK.Spell.Roll.ChooseOverchargePrompt')}</p>${variableFieldHTML}${castCountFieldHTML}${extraCostFieldHTML}${altResourceFieldHTML}`,
+    content: `<p>${game.i18n.localize('SKSK.Spell.Roll.ChooseOverchargePrompt')}</p>${variableFieldHTML}${castCountFieldHTML}${extraCostFieldHTML}${altResourceFieldHTML}${freeFieldHTML}`,
     buttons,
     render: (event, dialog) => {
       const root = dialog?.element ?? event?.target?.element;
@@ -697,7 +704,7 @@ async function postSpellChatCard(item, parts, flavor = item.name) {
  * @param {number} [manaPaid=0]   The Mana the cast cost (resource triggers of the attack roll can refund it).
  * @return {Promise<string[]>}
  */
-async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0) {
+async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0, paidOvercharge = null) {
   const actor = item.actor;
   const system = item.system;
   const parts = [];
@@ -815,8 +822,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       .join(', ');
     parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.OverchargeRanges', { ranges: rangeLabel })}</div>`);
   }
-  if (overchargeCount > 0 && oc.durationText) {
-    parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.Roll.OverchargeDuration')}:</strong> ${formatOverchargeDuration(oc.durationText, overchargeCount)}</div>`);
+  // A free Überladung (Leerenmaid) does not lengthen the duration: only the paid ones do.
+  const durationOvercharge = paidOvercharge ?? overchargeCount;
+  if (durationOvercharge > 0 && oc.durationText) {
+    parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.Roll.OverchargeDuration')}:</strong> ${formatOverchargeDuration(oc.durationText, durationOvercharge)}</div>`);
   }
 
   if (actor && system.castingMethods?.ritual) {
@@ -1082,7 +1091,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
  *   points of the custom resource `resource` are spent. Only a single cast.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null) {
+export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false) {
   const actor = item.actor;
   const system = item.system;
 
@@ -1243,17 +1252,32 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (paid.aborted) return;
   parts.push(...paid.parts);
   if (freeCast) parts.push(await payFreeCast(actor, freeCast, item));
+  // Leerenmaid: 1 Leere for a free Überladung - the total is limited to the maximum Überladung + 1.
+  let freeLevels = 0;
+  if (useFreeOvercharge && actor && !abilityOptions && !freeCast) {
+    const option = findFreeOvercharge(actor);
+    if (option && paid.deferred) {
+      parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.FreeOvercharge.Deferred')}</div>`);
+    } else if (option) {
+      freeLevels = Math.max(0, Math.min(option.levels, computeMaxOverchargeCount(actor) + 1 - overchargeCount));
+      if (freeLevels > 0) {
+        await changeResource(actor, option.resource, 1);
+        parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.FreeOvercharge.Taken', { name: foundry.utils.escapeHTML(option.name), resource: foundry.utils.escapeHTML(option.resourceName), levels: freeLevels })}</div>`);
+      }
+    }
+  }
+  const effectOvercharge = overchargeCount + freeLevels;
   if (metaChoice !== null) parts.push(await placeMetamagicMarker(actor, item, metaChoice));
   parts.push(renderVariantLines(item, found.indexes), await consumeVariantMarkers(actor, found.markerIds));
   if (cast.html) parts.push(cast.html);
   if (abilityOptions?.descriptionHTML) parts.push(abilityOptions.descriptionHTML);
   parts.push(...(await renderSpellInfoParts(castItem, ctx, !!abilityOptions)));
   if (!paid.deferred) {
-    parts.push(...(await renderSpellEffectParts(castItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0)));
+    parts.push(...(await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount)));
     // Verdopple (Metamagie): the spell takes effect a second time.
     if (castItem.system.metaDouble) {
       parts.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
-        ...(await renderSpellEffectParts(castItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0)));
+        ...(await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount)));
     }
   }
 
@@ -2022,7 +2046,7 @@ export async function castSpellFromSheet(actor, item, shiftKey = false) {
     }
     const choice = await chooseSpellCastOptions(actor, item);
     if (!choice) return;
-    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount);
+    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge);
   }
   return item.roll();
 }

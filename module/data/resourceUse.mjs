@@ -31,6 +31,20 @@
  *   status effects that are not permanent (Wunden and effects from items stay) end - Zweiter Wind (Krieger).
  * - "infuseWeapon" (no resource): a dagger or sword gets an elemental infusion until the next rest
  *   (helpers/bladeInfusion.mjs) - Klingentänzer Infusion.
+ * - "damageRoll" (no resource, no dialog; Leerenmaid Mutation, Leerenplünderer Flügelschlag): the ability rolls
+ *   damage without any attack roll or saving throw - `count` separate rolls of the dice formula `rate` ("1d4 + @attributes.wil.mod",
+ *   "@leere d6"), each with its own Apply Damage button; damageType as for "damage" (a type, blank = an element of the Patron,
+ *   "known" = the elements of the user's simple magic schools: the user picks one). Paid by the ability's own cost.
+ * - "dodge" (no resource, no dialog; Leerenplünderer Ausweichen): a Dodge - the chat card names how many attacks get
+ *   Disadvantage (formula `rate`: "@leere + @skills.reflexes + 1") and the user gets the Reflexe usage Fertigkeitspunkte
+ *   like with the Dodge action. Also at the start of the user's own turn a short reminder with the free count for the round
+ *   (helpers/voidAbilities.mjs).
+ * - count: for "damageRoll": how many separate rolls (a formula, "@leere"); blank = 1.
+ * - note: an optional line for the chat card; every {formula} in it is replaced by the evaluated formula ("Reichweite:
+ *   {10 + 4 * @leere} m"). Kinds "gain", "damageRoll", "dodge".
+ * - boostTarget: for "gain" together with `bonus` (a dice formula, "(1 + min(floor(@lvl / 6), 4))d(4 + 2 * min(floor(@lvl / 6), 4))"):
+ *   the ability also puts a "Bis Nutzung" effect with that extra damage on its user for the next attack of the target kind
+ *   (one of the Mana-Verstärkung targets, helpers/manaBoost.mjs) - Leerenschläger verstärkter Angriff.
  * - cures: for "heal", extra effects with a fixed price, one per line as "Name=Cost"
  *   ("Einfache Krankheit=5"); they only post a note in the chat.
  *
@@ -39,7 +53,9 @@
  * - amount: a formula for the points ("1", "L / 2").
  */
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "infuseWeapon"]);
+import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
+
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -53,6 +69,9 @@ export function buildResourceUseField(fields) {
     damageType: new fields.StringField({ required: true, blank: true, initial: "" }),
     cures: new fields.StringField({ required: true, blank: true, initial: "" }),
     bonus: new fields.StringField({ required: true, blank: true, initial: "" }),
+    count: new fields.StringField({ required: true, blank: true, initial: "" }),
+    note: new fields.StringField({ required: true, blank: true, initial: "" }),
+    boostTarget: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", ...Object.keys(MANA_BOOST_TARGETS)] }),
     saveDc: new fields.StringField({ required: true, blank: true, initial: "" }),
     saveAttribute: new fields.StringField({ required: true, blank: true, initial: "" }),
   });
@@ -70,5 +89,5 @@ export function buildResourceCostField(fields) {
 }
 
 /** The blank values of the fields (a Class's spelled-out default entries need them). */
-export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", saveDc: "", saveAttribute: "" });
+export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", count: "", note: "", boostTarget: "", saveDc: "", saveAttribute: "" });
 export const RESOURCE_COST_DEFAULTS = Object.freeze({ resource: "", amount: "1" });

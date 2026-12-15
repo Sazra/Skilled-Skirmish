@@ -230,6 +230,7 @@ export async function grantBarrier(actor, { amount, stackable = false, duration 
 export async function reduceBarrier(actor, amount) {
   let left = Math.max(0, Math.floor(Number(amount) || 0));
   if (!left) return;
+  const hadBarrier = getBarrierTotal(actor) > 0;
   const layers = getBarrierLayers(actor).sort((a, b) => {
     if (a.stackable !== b.stackable) return a.stackable ? 1 : -1;
     if (a.seconds === b.seconds) return 0;
@@ -258,6 +259,8 @@ export async function reduceBarrier(actor, amount) {
     const manual = actor.system.barrier?.value ?? 0;
     await actor.update({ 'system.barrier.value': Math.max(0, manual - left) });
   }
+  // The Barrier is used up by damage: remembered for Lebende Rüstung (helpers/livingBarrier.mjs).
+  if (hadBarrier && getBarrierTotal(actor) === 0) await actor.setFlag('sksk', 'barrierDepleted', true);
 }
 
 /**
