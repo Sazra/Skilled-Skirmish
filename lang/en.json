@@ -2141,6 +2141,7 @@
         "SaveLine": "{attribute} saving throw, DC {dc} (half damage on a success)",
         "Gained": "{resource}: +{amount} ({from} → {to})",
         "FullHealed": "Life healed by {amount} (now {life}).",
+        "DamageLine": "{amount} damage ({type}), hits automatically.",
         "RayLine": "Ray {number}/{count}: {amount} damage ({type}), hits automatically.",
         "DodgeTurnStart": "{name}: Disadvantage on {count} attacks this round.",
         "BoostPlaced": "The next fitting attack deals {amount} extra damage.",

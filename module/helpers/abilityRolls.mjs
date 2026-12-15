@@ -636,6 +636,37 @@ function knownSchoolElements(actor) {
 }
 
 /**
+ * A dice formula with the actor's values filled in and every bracket next to a "d" worked out, so the chat shows "3d8"
+ * instead of "(1 + min(floor(12 / 6), 4))d(4 + 2 * ...)".
+ * @param {string} formula   "L" = the level.
+ * @param {Actor} actor
+ * @return {string}
+ */
+function resolveDiceFormula(formula, actor) {
+  const filled = Roll.replaceFormulaData(String(formula).replace(/\bL\b/g, '@lvl'), actor.getRollData(), { missing: '0' });
+  let out = '';
+  for (let i = 0; i < filled.length; i++) {
+    if (filled[i] === '(') {
+      let depth = 0;
+      let end = i;
+      for (; end < filled.length; end++) {
+        if (filled[end] === '(') depth++;
+        else if (filled[end] === ')' && --depth === 0) break;
+      }
+      const next = filled[end + 1];
+      if (end < filled.length && (next === 'd' || out.trimEnd().endsWith('d'))) {
+        const value = evaluateAbilityFormula(filled.slice(i + 1, end), actor);
+        out += String(Math.max(0, Math.floor(value)));
+        i = end;
+        continue;
+      }
+    }
+    out += filled[i];
+  }
+  return out;
+}
+
+/**
  * Evaluate a formula of an ability ("L" = the level) with the actor's roll data plus extra variables.
  * @param {string} formula
  * @param {Actor} actor
@@ -741,7 +772,7 @@ async function useResourceAbility(actor, item, ability) {
     resultHTML = line(game.i18n.format('SKSK.ResourceUse.Gained', { ...values, amount: (change?.to ?? 0) - (change?.from ?? 0) })) + renderAbilityNote(use.note, actor);
     // An extra-damage boost for the next attack (Leerenschläger: the amplified unarmed attack).
     if (use.boostTarget && String(use.bonus ?? '').trim()) {
-      const dice = Roll.replaceFormulaData(String(use.bonus).replace(/\bL\b/g, '@lvl'), actor.getRollData(), { missing: '0' });
+      const dice = resolveDiceFormula(use.bonus, actor);
       await placeBoostEffect(actor, item, name, { target: use.boostTarget, stacking: false, gainResource: '' }, dice, 0, dice);
       resultHTML += line(game.i18n.format('SKSK.ResourceUse.BoostPlaced', { amount: dice }));
     }
@@ -990,13 +1021,13 @@ async function useDamageRollAbility(actor, item, ability) {
     let total = 0;
     let rollHTML = '';
     try {
-      const roll = await new Roll(String(use.rate || '0').replace(/\bL\b/g, '@lvl'), rollData).evaluate();
+      const roll = await new Roll(resolveDiceFormula(use.rate || '0', actor), rollData).evaluate();
       total = Math.max(0, roll.total);
       rollHTML = await roll.render();
     } catch (error) {
       console.warn('sksk | damage roll failed', error);
     }
-    html += rollHTML + `<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.RayLine', { number: index, count, amount: total, type: typeLabel })}</div>`
+    html += rollHTML + `<div class="sksk-roll-line">${game.i18n.format(count > 1 ? 'SKSK.ResourceUse.RayLine' : 'SKSK.ResourceUse.DamageLine', { number: index, count, amount: total, type: typeLabel })}</div>`
       + renderApplyDamageButton(actor, [{ damageType: element, amount: total }]);
   }
   const descriptionHTML = ability.description

@@ -2141,6 +2141,7 @@
             "SaveLine": "Rettungswurf {attribute}, DC {dc} (halber Schaden bei Erfolg)",
             "Gained": "{resource}: +{amount} ({from} → {to})",
             "FullHealed": "Leben um {amount} geheilt (jetzt {life}).",
+            "DamageLine": "{amount} Schaden ({type}), trifft automatisch.",
             "RayLine": "Strahl {number}/{count}: {amount} Schaden ({type}), trifft automatisch.",
             "DodgeTurnStart": "{name}: Nachteil auf {count} Angriffe in dieser Runde.",
             "BoostPlaced": "Der nächste passende Angriff verursacht zusätzlich {amount} Schaden.",
