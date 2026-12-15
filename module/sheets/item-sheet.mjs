@@ -22,6 +22,7 @@ import {
   openableTechniqueEffect, ensureTechniqueTemplate,
 } from '../helpers/technique-rolls.mjs';
 import { getStatusEffectDefinitions } from '../helpers/statusEffects.mjs';
+import { SUMMON_KIND_LABELS } from '../data/summonKinds.mjs';
 import {
   togglePathAbility, getPathAbilityStatusLabel, getPathAbilityActionLabel,
 } from '../helpers/soulPathRolls.mjs';
@@ -553,6 +554,11 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         infuseWeapon: 'SKSK.ResourceUse.Kind.infuseWeapon',
         damageRoll: 'SKSK.ResourceUse.Kind.damageRoll',
         dodge: 'SKSK.ResourceUse.Kind.dodge',
+        breakEffect: 'SKSK.ResourceUse.Kind.breakEffect',
+        controlSpell: 'SKSK.ResourceUse.Kind.controlSpell',
+        consumeAll: 'SKSK.ResourceUse.Kind.consumeAll',
+        healFromUndead: 'SKSK.ResourceUse.Kind.healFromUndead',
+        commandUndead: 'SKSK.ResourceUse.Kind.commandUndead',
       };
       context.resourceUseBoostTargetChoices = {
         '': 'SKSK.ResourceUse.NoBoost',
@@ -827,6 +833,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.combinedSkillChoices = getSkillBonusChoices();
       context.rangeIndicatorChoices = CONFIG.SKSK.rangeIndicators;
       context.metamagicChoices = CONFIG.SKSK.metamagicTypes;
+      context.summonKindChoices = { '': 'SKSK.SummonKind.none', ...SUMMON_KIND_LABELS };
       context.overchargeEffectChoices = {
         scaling: 'SKSK.Spell.OverchargeEffectScaling',
         extraAttack: 'SKSK.Spell.OverchargeEffectExtraAttack',

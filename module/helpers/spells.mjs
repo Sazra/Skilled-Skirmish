@@ -416,6 +416,20 @@ export function getSpellSchool(spellSystem) {
 }
 
 /**
+ * The magic school keys a spell counts for (resource triggers of the event "spellCast"): its magic school (simple and
+ * advanced), or its combined school and the schools its prerequisite skills name (combined), or its category (systemless).
+ * @param {object} spellSystem
+ * @return {string[]}
+ */
+export function getSpellSchoolKeys(spellSystem) {
+  if (spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced') return [spellSystem.magicSchool].filter(Boolean);
+  if (spellSystem.spellType === 'combined') {
+    return [...new Set([spellSystem.combinedSchool, ...(spellSystem.combinedSkills ?? []).map(entry => entry.skill)].filter(Boolean))];
+  }
+  return [spellSystem.systemlessCategory].filter(Boolean);
+}
+
+/**
  * Whether a spell currently qualifies for the "prerequisites met" discount
  * bucket (as opposed to being uncastable, or - Simple/Advanced only -
  * castable purely via the level-shortfall leeway, which gets a surcharge

@@ -63,10 +63,10 @@ const ATTACK_MODES = [
  * A critical SUCCESS counts as an ordinary roll while the attack cannot hit
  * critically (a follow-up attack, e.g. Schlaghagel); a critical failure stays.
  * @param {"success"|"failure"|null} type
- * @param {boolean} noCrit
+ * @param {boolean|"fail"} noCrit   "fail": the attack cannot fail critically instead (Dualfusion).
  * @return {"success"|"failure"|null}
  */
-const suppressCrit = (type, noCrit) => (noCrit && type === 'success' ? null : type);
+const suppressCrit = (type, noCrit) => (noCrit === 'fail' ? (type === 'failure' ? null : type) : (noCrit && type === 'success' ? null : type));
 
 /**
  * Prompt for which of an Angriffswurf's two d20s counts - one button per

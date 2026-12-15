@@ -502,6 +502,8 @@
             "ManaAlternative": "Usable as a Mana alternative (1 : 1)",
         "ManaAlternativeHint": "The resource can be paid instead of Mana for spells and/or abilities (1 point = 1 Mana, the rest is paid with Mana).",
         "ManaAlternativeSpells": "for spells",
+        "ManaAlternativeSpellLevel": "Spells: 1 point per spell level instead of Mana",
+        "ManaAlternativeSpellLevelHint": "Spells cost as many points as their level and save all of the Mana of the spell. The points do not depend on extra Mana costs (spell above the own skill level, Overcharge and so on). For spells only, not abilities (Leihmacht).",
         "ManaAlternativeAbilities": "for abilities",
         "ManaAlternativeSchools": "Only spells of these schools",
         "ManaAlternativeSpellsMinLevel": "For spells from character level",
@@ -1332,7 +1334,57 @@
       "PatronSkill": "Patron skill - rolls get a bonus equal to the Faith skill level.",
       "NoPatronHint": "Choose a Patron first to pray or perform a deed."
     },
+    "SummonKind": {
+      "none": "None",
+      "elemental": "Elemental",
+      "undead": "Undead",
+      "demon": "Demon",
+      "beast": "Beast",
+      "construct": "Construct",
+      "other": "Other"
+    },
+    "ManaBurn": {
+      "Burned": "{name} loses {amount} Mana (Mana burn); the extra Aether damage equals the burned Mana."
+    },
+    "AttackResources": {
+      "Title": "Resources for the attack",
+      "Prompt": "Which resource should strengthen this attack? The chosen resource is used up completely.",
+      "None": "None",
+      "UseDamage": "{resource} ({points}): +{bonus} damage",
+      "UseHit": "{resource} ({points}): +{bonus} to the attack roll",
+      "UseBoth": "{damage} and {hit} (double bonus)",
+      "UsedDamage": "{name} uses {points} {resource}: +{bonus} damage.",
+      "UsedHit": "{name} uses {points} {resource}: +{bonus} to the attack roll.",
+      "ManaGained": "{name} gains {amount} Mana.",
+      "LifeGained": "{name} gains {amount} Life.",
+      "DualNoCritFail": "The attack cannot fail critically.",
+      "Exhaustion": "{name} gains {amount} level(s) of Exhaustion."
+    },
+    "MagicAbility": {
+      "NoEffects": "{name}: There is no effect on this creature that could be broken.",
+      "BreakPrompt": "Which spell or effect on this creature should be broken?",
+      "Broken": "{name} breaks the effect \"{effect}\".",
+      "ControlPrompt": "Spell control at {factor} % of the Mana cost. Enter the original Mana cost of the contested spell.",
+      "ControlMode": "Casting time",
+      "ControlReaction": "Reaction (3 RP, 25 % of the Mana cost)",
+      "ControlAp": "AP (the AP of the spell, 50 % of the Mana cost)",
+      "ControlMana": "Mana cost of the contested spell",
+      "ControlApCost": "AP of the contested spell (AP casting time only)",
+      "ControlNote": "Contest: Willpower + spell control against the owner of the spell. The outcome is settled by hand.",
+      "Absorbed": "{name} absorbs the Mana of the spell ({mana}) and heals {amount} Life.",
+      "NothingToConsume": "{name}: None of the resources is filled.",
+      "PerPointMana": "{per} Mana per point",
+      "PerPointLife": "{per} Life per point",
+      "ConsumePrompt": "Which resource should be used up completely?",
+      "Consumed": "{name} uses {points} {resource}.",
+      "UndeadPrompt": "How much Life should be absorbed from the controlled undead? Missing Life: {missing}. The undead lose the Life by hand.",
+      "UndeadAbsorbed": "{name} absorbs {amount} Life from the controlled undead and heals {gained} Life. The undead lose the Life by hand.",
+      "CommandNote": "Willpower roll: {total}. Contest against the Willpower of the undead (Aura 15 or higher: Advantage for the undead). The outcome is settled by hand."
+    },
     "SummoningDialog": {
+      "Kind": "Kind",
+      "Used": "Used",
+      "NoRoom": "No room left for another creature of this kind.",
       "Title": "Summoning",
       "Name": "Name",
       "Level": "Level",
@@ -2009,6 +2061,7 @@
         "KillApplied": "{name}: Life and Negative Life set to 0."
     },
     "ResourceTrigger": {
+      "HealedBy": "{name} heals {amount} Life ({ability}).",
         "Gained": "{name} gains {amount} {resource} ({ability}).",
         "Spent": "{name} loses {amount} {resource} ({ability}).",
         "Healed": "{name} heals {amount} Life.",
@@ -2037,7 +2090,8 @@
             "damageTaken": "Takes damage",
             "weaponDamageDealt": "Deals weapon damage",
             "damageDealt": "Deals damage",
-            "attackRoll": "Rolls an attack (roll = amount)"
+            "attackRoll": "Rolls an attack (roll = amount)",
+            "spellCast": "Casts a spell (amount = spell level)"
         },
         "Effect": {
             "gain": "Gains",
@@ -2113,7 +2167,12 @@
             "fullHeal": "Heal Life fully and end status effects",
             "infuseWeapon": "Infuse a dagger/sword with an element",
             "damageRoll": "Roll damage (no attack roll)",
-            "dodge": "Dodge (Disadvantage on attacks)"
+            "dodge": "Dodge (Disadvantage on attacks)",
+            "breakEffect": "Break a spell/effect on oneself",
+            "controlSpell": "Spell control with reduced cost",
+            "consumeAll": "Use up a resource completely (Mana/Life)",
+            "healFromUndead": "Absorb Life from controlled undead",
+            "commandUndead": "Command undead (Willpower roll)"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {
@@ -2679,6 +2738,8 @@
       "Mastered": "Mastered",
       "IsLostArt": "Lost Art",
       "IsForbiddenArt": "Forbidden Art",
+      "SummonKind": "Summoning kind",
+      "SummonKindHint": "The kind of creature the spell creates or binds. Abilities act on the kind (Beschwörer: half the upkeep for Elementals).",
       "ManaCostPerRound": "Mana Cost Per Round",
       "ManaCostPerRoundHint": "When on, the mana cost is automatically deducted from current mana at the start of every round of the caster's turn, as long as \"Sustaining\" is on - auto-deactivates on insufficient mana.",
       "Upkeep": "Upkeep",

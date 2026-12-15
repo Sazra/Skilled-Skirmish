@@ -408,6 +408,18 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
     entries = resolved;
   }
+  // Mana burn (Magiebrecher): a weapon / Martial Arts hit burns Mana of the target and adds that much Aether damage.
+  const burnLines = [];
+  if (!options.noSpecials && attacker && attacker !== defender && killSkillKey && (attacker.system.manaBurnLevelDivisor ?? 0) > 0
+    && (options.attackKind ?? classifyDamageKind(entries, killSkillKey)) !== 'spell'
+    && entries.some(entry => !['barrier', 'manaRestore', 'kill', 'hitDice', 'negativeLife', 'life'].includes(entry.damageType) && entry.amount > 0)) {
+    const burned = Math.min(Math.ceil((attacker.system.resources?.level?.value ?? 0) / attacker.system.manaBurnLevelDivisor), Math.max(0, defender.system.mana?.value ?? 0));
+    if (burned > 0) {
+      await defender.update({ 'system.mana.value': defender.system.mana.value - burned });
+      entries = [...entries, { damageType: 'aether', amount: burned, manaBurn: true }];
+      burnLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaBurn.Burned', { name: foundry.utils.escapeHTML(defender.name), amount: burned })}</div>`);
+    }
+  }
   // Damage mitigation (a "mitigate" ability of the defender): reduces the raw
   // entries before durability, Resistance and Barrier. Damage averted
   // completely also averts the wounds and the technique effect of that hit.
@@ -450,7 +462,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let barrierAbsorbed = 0;
   let healTotal = 0;
   let lifeDamage = 0;
-  const lines = [...hitDiceLines, ...mitigationLines];
+  const lines = [...hitDiceLines, ...burnLines, ...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.

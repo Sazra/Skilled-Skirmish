@@ -40,7 +40,7 @@ export function effectiveManaAlternative(entry, usageType, item = null, actor = 
     if (!item || !schools.includes(getSpellSchool(item.system))) return null;
   }
   return {
-    ...entry, isManaAlternative: true, manaAlternativeMode: 'rate', manaAlternativeRateResource: 1, manaAlternativeRateMana: 1,
+    ...entry, isManaAlternative: true, manaAlternativeMode: alt.spellLevel ? 'spellLevel' : 'rate', manaAlternativeRateResource: 1, manaAlternativeRateMana: 1,
     manaAlternativeForSpells: !!alt.spells, manaAlternativeForTechniques: !!alt.spells, manaAlternativeForAbilities: !!alt.abilities,
   };
 }

@@ -24,6 +24,7 @@ import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
+import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility } from './magicAbilities.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -673,7 +674,7 @@ function resolveDiceFormula(formula, actor) {
  * @param {object} [extra]
  * @return {number}   0 for an invalid formula.
  */
-function evaluateAbilityFormula(formula, actor, extra = {}) {
+export function evaluateAbilityFormula(formula, actor, extra = {}) {
   try {
     const total = new Roll(String(formula).replace(/\bL\b/g, '@lvl'), { ...actor.getRollData(), ...extra }).evaluateSync({ strict: false }).total;
     return Number.isFinite(total) ? total : 0;
@@ -702,6 +703,11 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'infuseWeapon') return useInfuseWeaponAbility(actor, item, ability);
   if (use.kind === 'damageRoll') return useDamageRollAbility(actor, item, ability);
   if (use.kind === 'dodge') return useDodgeAbility(actor, item, ability);
+  if (use.kind === 'breakEffect') return useBreakEffectAbility(actor, item, ability);
+  if (use.kind === 'controlSpell') return useControlSpellAbility(actor, item, ability);
+  if (use.kind === 'consumeAll') return useConsumeAllAbility(actor, item, ability);
+  if (use.kind === 'healFromUndead') return useHealFromUndeadAbility(actor, item, ability);
+  if (use.kind === 'commandUndead') return useCommandUndeadAbility(actor, item, ability);
   // "manaToLife" has no resource of its own.
   const noResource = use.kind === 'manaToLife';
   const found = noResource ? null : findResource(actor, use.resource);
@@ -949,7 +955,7 @@ async function useFullHealAbility(actor, item, ability) {
  * @param {Actor} actor
  * @return {string}   Empty without a note.
  */
-function renderAbilityNote(template, actor) {
+export function renderAbilityNote(template, actor) {
   const text = String(template ?? '').trim();
   if (!text) return '';
   const filled = text.replace(/\{([^}]+)\}/g, (match, formula) => String(Math.floor(evaluateAbilityFormula(formula, actor))));
@@ -979,7 +985,7 @@ async function promptDamageElement(name, elements) {
  * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
  * @return {Promise<string[]|null>}   The cost lines for the chat card, null if it could not be paid.
  */
-async function payPlainAbility(actor, ability) {
+export async function payPlainAbility(actor, ability) {
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
   const charges = getChargeState(actor, ability);

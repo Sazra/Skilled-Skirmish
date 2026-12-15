@@ -502,6 +502,8 @@
                 "ManaAlternative": "Als Mana-Alternative einsetzbar (1 : 1)",
                 "ManaAlternativeHint": "Die Ressource kann statt Mana für Zauber und/oder Fähigkeiten bezahlt werden (1 Punkt = 1 Mana, der Rest wird mit Mana bezahlt).",
                 "ManaAlternativeSpells": "für Zauber",
+                "ManaAlternativeSpellLevel": "Zauber: 1 Punkt je Zauberstufe statt Mana",
+                "ManaAlternativeSpellLevelHint": "Für Zauber zahlt man so viele Punkte wie die Zauberstufe und spart dafür das gesamte Mana des Zaubers. Die Punkte hängen nicht von Mana-Mehrkosten ab (Zauber über der eigenen Fertigkeitsstufe, Überladung usw.). Nur für Zauber, nicht für Fähigkeiten (Leihmacht).",
                 "ManaAlternativeAbilities": "für Fähigkeiten",
                 "ManaAlternativeSchools": "Nur Zauber dieser Schulen",
                 "ManaAlternativeSpellsMinLevel": "Für Zauber ab Charakterlevel",
@@ -1332,7 +1334,57 @@
             "PatronSkill": "Patron-Fertigkeit - Würfe erhalten einen Bonus gleich der Fertigkeitsstufe von Glaube.",
             "NoPatronHint": "Wähle zuerst einen Patron, um beten oder eine Tat vollführen zu können."
         },
+        "SummonKind": {
+            "none": "Keine",
+            "elemental": "Elementar",
+            "undead": "Untoter",
+            "demon": "Dämon",
+            "beast": "Bestie",
+            "construct": "Konstrukt",
+            "other": "Sonstige"
+        },
+        "ManaBurn": {
+            "Burned": "{name} verliert {amount} Mana (Mana verbrennen); der zusätzliche Ätherschaden entspricht dem verbrannten Mana."
+        },
+        "AttackResources": {
+            "Title": "Ressourcen für den Angriff",
+            "Prompt": "Welche Ressource soll diesen Angriff verstärken? Die gewählte Ressource wird komplett aufgebraucht.",
+            "None": "Keine",
+            "UseDamage": "{resource} ({points}): +{bonus} Schaden",
+            "UseHit": "{resource} ({points}): +{bonus} auf den Angriffswurf",
+            "UseBoth": "{damage} und {hit} (doppelter Bonus)",
+            "UsedDamage": "{name} verbraucht {points} {resource}: +{bonus} Schaden.",
+            "UsedHit": "{name} verbraucht {points} {resource}: +{bonus} auf den Angriffswurf.",
+            "ManaGained": "{name} erhält {amount} Mana.",
+            "LifeGained": "{name} erhält {amount} Leben.",
+            "DualNoCritFail": "Der Angriff kann nicht kritisch fehlschlagen.",
+            "Exhaustion": "{name} erhält {amount} Erschöpfungsstufe(n)."
+        },
+        "MagicAbility": {
+            "NoEffects": "{name}: Auf dieser Kreatur liegt kein Effekt, der gebrochen werden könnte.",
+            "BreakPrompt": "Welcher Zauber oder Effekt auf dieser Kreatur soll gebrochen werden?",
+            "Broken": "{name} bricht den Effekt „{effect}“.",
+            "ControlPrompt": "Zauberkontrolle zu {factor} % der Manakosten. Trage die ursprünglichen Manakosten des umkämpften Zaubers ein.",
+            "ControlMode": "Wirkzeit",
+            "ControlReaction": "Reaktion (3 RP, 25 % der Manakosten)",
+            "ControlAp": "AP (AP des Zaubers, 50 % der Manakosten)",
+            "ControlMana": "Manakosten des umkämpften Zaubers",
+            "ControlApCost": "AP des umkämpften Zaubers (nur bei AP-Wirkzeit)",
+            "ControlNote": "Wettstreit: Willenskraft + Zauberkontrolle gegen den Besitzer des Zaubers. Der Ausgang wird von Hand geklärt.",
+            "Absorbed": "{name} absorbiert das Mana des Zaubers ({mana}) und heilt {amount} Leben.",
+            "NothingToConsume": "{name}: Keine der Ressourcen ist gefüllt.",
+            "PerPointMana": "{per} Mana pro Punkt",
+            "PerPointLife": "{per} Leben pro Punkt",
+            "ConsumePrompt": "Welche Ressource soll komplett verbraucht werden?",
+            "Consumed": "{name} verbraucht {points} {resource}.",
+            "UndeadPrompt": "Wie viel Leben soll von den kontrollierten Untoten absorbiert werden? Fehlendes Leben: {missing}. Die Untoten verlieren das Leben von Hand.",
+            "UndeadAbsorbed": "{name} absorbiert {amount} Leben der kontrollierten Untoten und heilt {gained} Leben. Die Untoten verlieren das Leben von Hand.",
+            "CommandNote": "Willenskraft-Wurf: {total}. Wettstreit gegen die Willenskraft der Untoten (Aura 15 oder höher: Vorteil für die Untoten). Der Ausgang wird von Hand geklärt."
+        },
         "SummoningDialog": {
+            "Kind": "Art",
+            "Used": "Belegt",
+            "NoRoom": "Kein Platz mehr für eine weitere Kreatur dieser Art.",
             "Title": "Beschwörung",
             "Name": "Name",
             "Level": "Level",
@@ -2009,6 +2061,7 @@
             "KillApplied": "{name}: Leben und negatives Leben auf 0 gesetzt."
         },
         "ResourceTrigger": {
+            "HealedBy": "{name} heilt {amount} Leben ({ability}).",
             "Gained": "{name} erhält {amount} {resource} ({ability}).",
             "Spent": "{name} verliert {amount} {resource} ({ability}).",
             "Healed": "{name} heilt sich um {amount} Leben.",
@@ -2037,7 +2090,8 @@
                 "damageTaken": "Erleidet Schaden",
                 "weaponDamageDealt": "Verursacht Waffenschaden",
                 "damageDealt": "Verursacht Schaden",
-                "attackRoll": "Würfelt einen Angriff (Wurf = Menge)"
+                "attackRoll": "Würfelt einen Angriff (Wurf = Menge)",
+                "spellCast": "Wirkt einen Zauber (Menge = Zauberstufe)"
             },
             "Effect": {
                 "gain": "Erhält",
@@ -2113,7 +2167,12 @@
                 "fullHeal": "Leben voll heilen und Statuseffekte beenden",
                 "infuseWeapon": "Dolch/Schwert elementar infundieren",
                 "damageRoll": "Schaden würfeln (ohne Angriffswurf)",
-                "dodge": "Ausweichen (Nachteil auf Angriffe)"
+                "dodge": "Ausweichen (Nachteil auf Angriffe)",
+                "breakEffect": "Zauber/Effekt auf sich brechen",
+                "controlSpell": "Zauberkontrolle mit verringerten Kosten",
+                "consumeAll": "Ressource komplett verbrauchen (Mana/Leben)",
+                "healFromUndead": "Leben von kontrollierten Untoten absorbieren",
+                "commandUndead": "Untote kommandieren (Willenskraft-Wurf)"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
@@ -2679,6 +2738,8 @@
             "Mastered": "Beherrscht",
             "IsLostArt": "Verlorene Kunst",
             "IsForbiddenArt": "Verbotene Kunst",
+            "SummonKind": "Beschwörungsart",
+            "SummonKindHint": "Welche Art von Kreatur der Zauber erschafft oder bindet. Fähigkeiten wirken auf die Art (Beschwörer: halber Unterhalt für Elementare).",
             "ManaCostPerRound": "Manakosten pro Runde",
             "ManaCostPerRoundHint": "Wenn aktiv, werden die Manakosten zu Beginn jeder Runde des Zaubernden automatisch vom aktuellen Mana abgezogen, solange \"Wird aufrechterhalten\" aktiv ist - deaktiviert sich automatisch bei unzureichendem Mana.",
             "Upkeep": "Unterhalt",

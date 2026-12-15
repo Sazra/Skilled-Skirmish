@@ -1,3 +1,4 @@
+import { SUMMON_KINDS } from './summonKinds.mjs';
 import { computeSkillBonusTotals, evaluateSkillFormula, getSkillLevel } from '../helpers/skills.mjs';
 import {
   computeUnlimitedAttributeBonus, computeAttributeMax, computeAttributeDistributionCap,
@@ -866,7 +867,13 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       name: new fields.StringField({ required: true, blank: true, initial: "" }),
       level: new fields.NumberField({ ...requiredInteger, initial: 1, min: 0 }),
       summoned: new fields.BooleanField({ initial: false }),
+      kind: new fields.StringField({ required: true, blank: false, initial: "other", choices: SUMMON_KINDS }),
     }));
+    // Per kind of creature (data/summonKinds.mjs): how many times the normal amount of them the actor can keep
+    // (Nekromant: Untote x2 ... x4; a row of that kind then fills only 1/x of a slot) and the factor on the upkeep of the
+    // spells that create them (Beschwörer: Elementare 0.5).
+    schema.summonCapacityMultiplier = new fields.SchemaField(Object.fromEntries(SUMMON_KINDS.map(kind => [kind, new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 })])));
+    schema.summonUpkeepFactor = new fields.SchemaField(Object.fromEntries(SUMMON_KINDS.map(kind => [kind, new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 })])));
     // GM-tab adjustments to Summoning's own slot count, on top of the
     // Willpower modifier - summonSlotsBonus is added first (positive or
     // negative), summonSlotsMultiplier applied after; floored, never below
@@ -962,6 +969,23 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // an Active Effect target ("system.barrierDamageBonus"), read from the
     // ATTACKER in helpers/damageApplication.mjs#applyResolvedDamageEntries.
     schema.barrierDamageBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Mana burn (Magiebrecher): every weapon/Martial Arts hit lowers the target's current Mana by ceil(level / this)
+    // and adds that much Aether damage; 0 = off. See helpers/damageApplication.mjs#burnManaOfHit.
+    // Resources that strengthen a weapon attack when it is made with Shift held (Mystiker: Yin +3 damage, Yang +1 to hit) -
+    // see helpers/attackResources.mjs. The names are those of custom resources; Active Effects set every field.
+    schema.attackResources = new fields.SchemaField({
+      damageResource: new fields.StringField({ required: true, blank: true, initial: "" }),
+      damagePerPoint: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
+      hitResource: new fields.StringField({ required: true, blank: true, initial: "" }),
+      hitPerPoint: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
+      dual: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      dualExhaustion: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      manaPerDamagePoint: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      lifePerHitPoint: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+    });
+    schema.manaBurnLevelDivisor = new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 });
+    // Absorbieren (Magiebrecher): after controlling a spell the user heals ceil(Mana of that spell / this); 0 = off.
+    schema.spellControlHealDivisor = new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 });
 
     // Flat damage reduction (Active Effect targets, "Schutz" abilities): this
     // many points less of each incoming damage entry, after Resistance/

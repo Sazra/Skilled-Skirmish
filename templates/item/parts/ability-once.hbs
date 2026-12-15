@@ -215,7 +215,7 @@
 </div>
 {{/if}}
 {{/unless}}
-{{#if (or (eq entry.resourceUse.kind "gain") (eq entry.resourceUse.kind "damageRoll") (eq entry.resourceUse.kind "dodge"))}}
+{{#if (or (eq entry.resourceUse.kind "gain") (eq entry.resourceUse.kind "damageRoll") (eq entry.resourceUse.kind "dodge") (eq entry.resourceUse.kind "controlSpell") (eq entry.resourceUse.kind "commandUndead"))}}
 <div class="grid grid-3col">
   {{#if (or (eq entry.resourceUse.kind "damageRoll") (eq entry.resourceUse.kind "dodge"))}}
   <div class="grid-span-1" title="{{localize 'SKSK.ResourceUse.CountHint'}}">
@@ -238,7 +238,7 @@
   </div>
 </div>
 {{/if}}
-{{#if (or (eq entry.resourceUse.kind "heal") (eq entry.resourceUse.kind "cure"))}}
+{{#if (or (eq entry.resourceUse.kind "heal") (eq entry.resourceUse.kind "cure") (eq entry.resourceUse.kind "consumeAll"))}}
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>
 <textarea name="system.abilities.{{index}}.resourceUse.cures" rows="3" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{entry.resourceUse.cures}}</textarea>
 {{/if}}

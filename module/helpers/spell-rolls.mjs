@@ -4,7 +4,7 @@ import {
   getOverchargeSettings, formatOverchargeDuration, resolveSpellStatusStacks, isSpellFoundryEffectActive,
   computeMaxExtraCostTier, normalizeExtraCostCounts, computeCombinedSpellFpTargets,
   computeExtraCostEffects, computeExtraUpkeep, isSavingThrowActive, computeEffectiveRanges, formatRangeLabel,
-  getSpellElementOptions, resolveSpellDamages, getSpellSchool, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast,
+  getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast,
 } from './spells.mjs';
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
@@ -40,6 +40,7 @@ import {
 } from './technique-rolls.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
+import { triggerResources } from './resourceTriggers.mjs';
 import { wrapRerollIcons } from './luck.mjs';
 import { getDamageFactor } from './damagePercent.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
@@ -1252,6 +1253,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (paid.aborted) return;
   parts.push(...paid.parts);
   if (freeCast) parts.push(await payFreeCast(actor, freeCast, item));
+  // Resource triggers of the event "spellCast" (Mystiker: Yin/Yang, Nekromant: Heilung bei Todesmagie).
+  if (actor && !paid.deferred) {
+    parts.push(...await triggerResources(actor, 'spellCast', Math.max(1, castItem.system.spellLevel ?? 1), { schools: getSpellSchoolKeys(castItem.system), kinds: ['spell'] }));
+  }
   // Leerenmaid: 1 Leere for a free Überladung - the total is limited to the maximum Überladung + 1.
   let freeLevels = 0;
   if (useFreeOvercharge && actor && !abilityOptions && !freeCast) {

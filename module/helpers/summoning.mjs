@@ -24,11 +24,53 @@ export function computeSummonSlots(actor) {
  * @return {Array<{name: string, level: number, summoned: boolean}>}
  */
 export function getResizedSummons(actor) {
-  const slots = computeSummonSlots(actor);
+  const rows = computeSummonRows(actor);
   const current = actor.system.summons ?? [];
-  const resized = current.slice(0, slots).map(entry => ({ ...entry }));
-  while (resized.length < slots) resized.push({ name: '', level: 1, summoned: false });
+  const resized = current.slice(0, rows).map(entry => ({ ...entry }));
+  while (resized.length < rows) resized.push({ name: '', level: 1, summoned: false, kind: 'other' });
   return resized;
+}
+
+/**
+ * How many times the normal amount of creatures of a kind the actor can keep (Nekromant: Untote x2).
+ * @param {Actor} actor
+ * @param {string} kind   A kind of data/summonKinds.mjs.
+ * @return {number}   At least 1.
+ */
+export function getSummonCapacityMultiplier(actor, kind) {
+  return Math.max(1, Number(actor.system.summonCapacityMultiplier?.[kind] ?? 1) || 1);
+}
+
+/**
+ * The rows of the summons list: every slot, times the largest capacity multiplier of any kind (a row of a kind with the
+ * multiplier x fills 1/x of a slot).
+ * @param {Actor} actor
+ * @return {number}
+ */
+export function computeSummonRows(actor) {
+  const slots = computeSummonSlots(actor);
+  const largest = Math.max(1, ...Object.values(actor.system.summonCapacityMultiplier ?? {}).map(value => Number(value) || 1));
+  return Math.ceil(slots * largest - 1e-9);
+}
+
+/**
+ * How much of the slots the summoned creatures fill (each one 1 / the multiplier of its kind).
+ * @param {Actor} actor
+ * @return {number}
+ */
+export function computeSummonUsage(actor) {
+  return (actor.system.summons ?? []).filter(entry => entry.summoned)
+    .reduce((sum, entry) => sum + 1 / getSummonCapacityMultiplier(actor, entry.kind ?? 'other'), 0);
+}
+
+/**
+ * Whether one more creature of this kind fits into the slots.
+ * @param {Actor} actor
+ * @param {string} kind
+ * @return {boolean}
+ */
+export function canSummonKind(actor, kind) {
+  return computeSummonUsage(actor) + 1 / getSummonCapacityMultiplier(actor, kind) <= computeSummonSlots(actor) + 1e-9;
 }
 
 /**

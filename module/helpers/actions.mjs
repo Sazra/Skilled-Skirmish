@@ -1,5 +1,6 @@
 import { getActorSkillLevel } from "./skills.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
+import { chooseAttackResources, wantsAttackResources } from './attackResources.mjs';
 import { buildAttackContext } from './conditions.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from "./abilities.mjs";
 import { computeMovementSpeeds } from "./movement.mjs";
@@ -172,7 +173,8 @@ async function rollWeaponReload(item, baseApCost, free = false) {
  * @return {Promise<ChatMessage>}
  */
 export async function rollWeaponItem(item, options = {}) {
-  const { followUp = null, noCrit = false, autoHit = false, damageStep = 0, savePlan = null, freeReload = false } = options;
+  const { followUp = null, autoHit = false, damageStep = 0, savePlan = null, freeReload = false } = options;
+  let noCrit = options.noCrit ?? false;
   const actor = item.actor;
   const reloadEntry = (item.system.effectiveProperties ?? []).find(e => e.property === 'reload');
   let ammoRemaining = null;
@@ -190,7 +192,12 @@ export async function rollWeaponItem(item, options = {}) {
   // attributes picked on those properties (if any) instead of the usual ones.
   const distant = actor ? isDistantAttack(actor) : false;
 
+  // Resources that strengthen the attack (Mystiker: Yin/Yang), asked for with Shift held.
+  const resourceUse = actor && !followUp && wantsAttackResources(actor) ? await chooseAttackResources(actor) : null;
+  if (resourceUse?.aborted) return;
+  if (resourceUse?.noCrit) noCrit = resourceUse.noCrit;
   const parts = [formatRollCardHeading(followUp ? `${item.name} (${followUp})` : item.name)];
+  if (resourceUse?.lines.length) parts.push(...resourceUse.lines);
   const damageType = getWeaponDamageType(item.system);
   // A Weapon with its own "ignores Barrier" switch tags every damage entry it
   // produces, so helpers/damageApplication.mjs#applyResolvedDamageEntries
@@ -227,7 +234,7 @@ export async function rollWeaponItem(item, options = {}) {
       defender: resolveAttackDefender(actor), damageTypes: [damageType],
     });
     const attackBonus = computeWeaponAttackBonus(actor, item, { distant }) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
-      + computeConditionalHitBonus(actor, conditionalContext) + computeInfusionHitBonus(actor, item);
+      + computeConditionalHitBonus(actor, conditionalContext) + computeInfusionHitBonus(actor, item) + (resourceUse?.attackBonus ?? 0);
     attackBlockIndex = parts.length;
     if (autoHit) {
       // Durchschuss: no attack roll, the attack always hits.
@@ -272,7 +279,7 @@ export async function rollWeaponItem(item, options = {}) {
     // weapon damage the same as spell damage (see helpers/spells.mjs#
     // computeDamageBonus).
     const fireChargeBonus = actor ? getElementalFireDamageBonus(actor) : 0;
-    const totalDamageBonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus;
+    const totalDamageBonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
     const damageFormulaBase = totalDamageBonus ? `${item.system.formula} + ${totalDamageBonus}` : item.system.formula;
     const damageFormula = applyTechniqueDiceIncrease(damageFormulaBase, technique);
     const rollTwice = actor ? hasRollTwiceWeapon(actor) : false;
@@ -494,7 +501,8 @@ function resolveMartialArtsAttributeBonus(actor, attributes, attributeUsage) {
  * @return {Promise<ChatMessage|void>}
  */
 export async function rollMartialArtsAttack(actor, index, options = {}) {
-  const { followUp = null, free = false, noCrit = false } = options;
+  const { followUp = null, free = false } = options;
+  let noCrit = options.noCrit ?? false;
   const attack = actor.system.martialArtsAttacks?.[index];
   if (!attack) return;
   const apCost = free ? 0 : attack.apCost;
@@ -509,6 +517,10 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const offTurn = !isActorsOwnTurn(actor);
   if (offTurn ? !hasEnoughReactionPoints(actor, apCost) : !hasEnoughActionPoints(actor, apCost)) return;
 
+  // Resources that strengthen the attack (Mystiker: Yin/Yang), asked for with Shift held.
+  const resourceUse = !followUp && wantsAttackResources(actor) ? await chooseAttackResources(actor) : null;
+  if (resourceUse?.aborted) return;
+  if (resourceUse?.noCrit) noCrit = resourceUse.noCrit;
   const damageDice = [{ damageType: attack.damageType, dieSizes: getDamageDieSizes(attack.formula), melee: true }];
   const technique = followUp ? null : await consumePrimedTechnique(actor, 'martialArts');
   const flank = resolveAttackFlanking(actor);
@@ -517,9 +529,9 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType],
   });
   const attackBonus = computeMartialArtsAttackBonus(actor, attack) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
-    + computeConditionalHitBonus(actor, conditionalContext);
+    + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0);
   const rolls = await rollAttackPair(attackBonus, actor);
-  let attackHTML = `${await renderAttackPairHTML(rolls, 'armorClass', actor, {
+  let attackHTML = `${(resourceUse?.lines ?? []).join('')}${await renderAttackPairHTML(rolls, 'armorClass', actor, {
     damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
     bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),
     attributeKeys: getMartialArtsAttributeKeys(attack), noCrit,
@@ -533,7 +545,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // The Elementarist ability's own Feuer-Ladungen bonus - see the identical
   // comment above rollWeaponItem's own totalDamageBonus.
   const fireChargeBonus = getElementalFireDamageBonus(actor);
-  const bonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus;
+  const bonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
   const formulaBase = bonus ? `${attack.formula} + ${bonus}` : attack.formula;
   const formula = applyTechniqueDiceIncrease(formulaBase, technique);
   const rollTwice = hasRollTwiceWeapon(actor);

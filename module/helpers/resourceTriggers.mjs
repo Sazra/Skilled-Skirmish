@@ -22,7 +22,7 @@ export function findResourceTriggers(actor, event) {
   for (const item of actor.items) {
     if (item.type !== 'class' && item.type !== 'species') continue;
     (item.system.abilities ?? []).forEach((entry, index) => {
-      const triggers = (entry.resourceTriggers ?? []).filter(trigger => trigger.event === event && String(trigger.resource ?? '').trim());
+      const triggers = (entry.resourceTriggers ?? []).filter(trigger => trigger.event === event && (String(trigger.resource ?? '').trim() || String(trigger.heal ?? '').trim()));
       if (!triggers.length || !isAbilityAvailable(actor, item, index)) return;
       if (!evaluateConditions(actor, entry.conditions)) return;
       for (const trigger of triggers) found.push({ name: entry.name || item.name, trigger });
@@ -86,7 +86,7 @@ function matchesTriggerContext(trigger, actor, context) {
 /**
  * Run the resource triggers of an event for the actor.
  * @param {Actor|null} actor   The actor whose abilities are looked at.
- * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"|"attackRoll"} event
+ * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"|"attackRoll"|"spellCast"} event
  * @param {number} amount   The killed creature's level / the damage / the attack roll.
  * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number}} [context]   The creature on the other side, the magic
  *   schools of the spell the damage came from and the kinds of the attack - for the rows with a targetStatus/schools/attackKinds filter.
@@ -100,6 +100,15 @@ export async function runResourceTriggers(actor, event, amount, context = {}) {
   for (const eventKey of events) {
     for (const { name, trigger } of findResourceTriggers(actor, eventKey)) {
       if (!matchesTriggerContext(trigger, actor, context)) continue;
+      // Without a resource the row only heals the owner (Nekromant: Zauber der Todesmagie).
+      if (!String(trigger.resource ?? '').trim()) {
+        const heal = evaluateTriggerFormula(trigger.heal, actor, amount);
+        if (heal > 0) {
+          await applyLifeChange(actor, heal);
+          lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceTrigger.HealedBy', { name: foundry.utils.escapeHTML(actor.name), amount: heal, ability: foundry.utils.escapeHTML(name) })}</div>`);
+        }
+        continue;
+      }
       const resource = findResource(actor, trigger.resource);
       if (!resource) continue;
       let points = evaluateTriggerFormula(trigger.amount || '@amount', actor, amount);

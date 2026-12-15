@@ -1,4 +1,5 @@
 import SKSKItemBase from "./item-base.mjs";
+import { SUMMON_KINDS } from "./summonKinds.mjs";
 
 export default class SKSKSpell extends SKSKItemBase {
 
@@ -45,6 +46,9 @@ export default class SKSKSpell extends SKSKItemBase {
     // facing categorization (e.g. for filtering which spells are common
     // knowledge vs. rare/taboo).
     schema.isLostArt = new fields.BooleanField({ initial: false });
+    // The kind of creature this spell creates or binds (data/summonKinds.mjs): abilities act on it (Beschwörer: half the
+    // upkeep for Elementare). Blank = no summoning spell.
+    schema.summonKind = new fields.StringField({ required: true, blank: true, initial: "", choices: ["", ...SUMMON_KINDS] });
     schema.isForbiddenArt = new fields.BooleanField({ initial: false });
 
     schema.manaCost = new fields.NumberField({ ...requiredInteger, initial: 1, min: 0 });

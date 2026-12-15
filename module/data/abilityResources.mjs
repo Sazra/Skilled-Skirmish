@@ -11,9 +11,11 @@
  *     counted, a hit or a miss), "kill" (the owner kills a creature - @amount = its level), "damageTaken" (the owner
  *     takes damage - @amount = the damage), "weaponDamageDealt" (the owner damages with a weapon or
  *     Martial Arts), "damageDealt" (any damage) - for the last two @amount = the damage dealt.
+ *   - event "spellCast": the owner casts a spell - @amount = the level of the spell (at least 1); the row's schools
+ *     filter names the schools of the spell (Mystiker: light -> Yang, dark -> Yin; Nekromant: death, heal = @amount, no resource).
  *   - effect: "gain" (the resource rises by the amount) or "spend" (it falls by the amount, at most
  *     what the owner has).
- *   - resource: the abbreviation (or name) of the resource.
+ *   - resource: the abbreviation (or name) of the resource; blank only together with a heal (the owner heals by it).
  *   - amount: a formula (default "@amount").
  *   - heal: optional formula for Life the owner regains, "@amount" = the points really gained/spent
  *     ("@skills.health * @amount").
@@ -63,7 +65,7 @@
  *   the damage is dealt again (Todesstich). helpers/attackStatus.mjs.
  */
 
-export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt", "attackRoll"]);
+export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt", "attackRoll", "spellCast"]);
 export const RESOURCE_TRIGGER_EFFECTS = Object.freeze(["gain", "spend"]);
 export const ATTACK_STATUS_KINDS = Object.freeze(["any", "martialArts", "weapon", "spell"]);
 export const STATUS_GAIN_KINDS = Object.freeze(["choice", "mana", "life"]);

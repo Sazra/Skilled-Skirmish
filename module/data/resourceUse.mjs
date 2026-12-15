@@ -39,6 +39,13 @@
  *   Disadvantage (formula `rate`: "@leere + @skills.reflexes + 1") and the user gets the Reflexe usage Fertigkeitspunkte
  *   like with the Dodge action. Also at the start of the user's own turn a short reminder with the free count for the round
  *   (helpers/voidAbilities.mjs).
+ * - "breakEffect" (no resource, Magiebrecher Magie brechen): the user picks one of the effects on itself and it ends.
+ * - "controlSpell" (no resource, Magiebrecher): Zauberkontrolle as a reaction (3 RP, 25 % of the Mana of the contested spell) or with
+ *   AP (50 %); `rate` is the factor of the Mana (0.5 = half). With system.spellControlHealDivisor (Absorbieren) the user heals Mana / divisor.
+ * - "consumeAll" (Mystiker Duale Verzehrung): the user picks a resource of the list in `cures` (one line each, "Yin=mana:5",
+ *   "Yang=life:3") and uses up all of it for that much Mana or Life per point.
+ * - "healFromUndead" (Nekromant Negative Lebensbindung): the user chooses an amount of Life that it absorbs from the controlled Untote.
+ * - "commandUndead" (Nekromant Kommandiere die Untoten): a Willenskraft roll of the user for the contest against an Untoten.
  * - count: for "damageRoll": how many separate rolls (a formula, "@leere"); blank = 1.
  * - note: an optional line for the chat card; every {formula} in it is replaced by the evaluated formula ("Reichweite:
  *   {10 + 4 * @leere} m"). Kinds "gain", "damageRoll", "dodge".
@@ -55,7 +62,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead"]);
 
 /**
  * @param {object} fields   foundry.data.fields

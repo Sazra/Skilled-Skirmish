@@ -92,7 +92,10 @@ function computeManaComponents(actor) {
 export function computeActiveSpellUpkeepTotal(actor) {
   let total = 0;
   for (const item of actor.items) {
-    if (item.type === 'spell' && item.system.sustaining) total += getSpellUpkeep(item.system);
+    if (item.type !== 'spell' || !item.system.sustaining) continue;
+    // A summoning spell's upkeep is scaled by the owner's factor for its kind of creature (Beschwörer: Elementare 0.5).
+    const factor = item.system.summonKind ? (actor.system.summonUpkeepFactor?.[item.system.summonKind] ?? 1) : 1;
+    total += Math.ceil(getSpellUpkeep(item.system) * factor - 1e-9);
   }
   return total;
 }
