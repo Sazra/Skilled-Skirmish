@@ -957,7 +957,8 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
   // The actor-wide GM-tab/Active-Effect reduction stacks on top of the
   // Item-based entries for this spell's own school.
   const grantedPercent = itemPercent + (actor.system.manaCostReductionPercent ?? 0);
-  const grantedFlat = itemFlat + (actor.system.manaCostReductionFlat ?? 0);
+  const grantedFlat = itemFlat + (actor.system.manaCostReductionFlat ?? 0)
+    + (actor.system.manaCostReductionPerSpellLevelBySchool?.[school] ?? 0) * (spellSystem.spellLevel ?? 0);
   const totalPercent = Math.min(100, discountPercent + grantedPercent);
 
   // Flat reductions apply first, then percentage ones.

@@ -203,6 +203,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     ));
     schema.manaCostReductionPercentBySchool = bySchool();
     schema.manaCostReductionFlatBySchool = bySchool();
+    // Flat Mana reduction per level of the cast spell, for the spells of one school (Nekromant: 1 / 3 / 5 ... per level
+    // of the created undead) - see helpers/spells.mjs#computeSpellManaCost.
+    schema.manaCostReductionPerSpellLevelBySchool = bySchool();
     schema.apCostReductionBySchool = bySchool();
     schema.apCostReductionFlat = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // Multipliers (Active Effect mode "Multiply", base 1): "halved casting

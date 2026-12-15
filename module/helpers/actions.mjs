@@ -238,9 +238,11 @@ export async function rollWeaponItem(item, options = {}) {
     attackBlockIndex = parts.length;
     if (autoHit) {
       // Durchschuss: no attack roll, the attack always hits.
+      await resourceUse?.afterRoll?.();
       parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.WeaponAttack.AutoHitLine')}</strong></div>`);
     } else {
       rolls = await rollAttackPair(attackBonus, actor);
+      await resourceUse?.afterRoll?.();
       parts.push(await renderAttackPairHTML(rolls, 'armorClass', actor, {
         damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
         bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),
@@ -531,6 +533,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const attackBonus = computeMartialArtsAttackBonus(actor, attack) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
     + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0);
   const rolls = await rollAttackPair(attackBonus, actor);
+  await resourceUse?.afterRoll?.();
   let attackHTML = `${(resourceUse?.lines ?? []).join('')}${await renderAttackPairHTML(rolls, 'armorClass', actor, {
     damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
     bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),

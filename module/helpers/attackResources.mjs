@@ -26,7 +26,7 @@ export function getAttackResourceConfig(actor) {
 /**
  * Ask which of the resources to use for this attack and spend them.
  * @param {Actor} actor
- * @return {Promise<{aborted: boolean, attackBonus: number, damageBonus: number, noCrit: false|"fail", lines: string[]}>}
+ * @return {Promise<{aborted: boolean, attackBonus: number, damageBonus: number, noCrit: false|"fail", lines: string[], afterRoll?: function(): Promise<any>}>}
  */
 export async function chooseAttackResources(actor) {
   const none = { aborted: false, attackBonus: 0, damageBonus: 0, noCrit: false, lines: [] };
@@ -84,7 +84,8 @@ export async function chooseAttackResources(actor) {
   if (both) {
     result.lines.push(`<div class="sksk-roll-line">${L('SKSK.AttackResources.DualNoCritFail')}</div>`);
     if (cfg.dualExhaustion > 0) {
-      await setStatusStacks(actor, 'exhaustion', getStatusStacks(actor, 'exhaustion') + cfg.dualExhaustion);
+      // After the attack roll: the Erschöpfung comes once the effect was used.
+      result.afterRoll = () => setStatusStacks(actor, 'exhaustion', getStatusStacks(actor, 'exhaustion') + cfg.dualExhaustion);
       result.lines.push(`<div class="sksk-roll-line">${L('SKSK.AttackResources.Exhaustion', { name, amount: cfg.dualExhaustion })}</div>`);
     }
   }
