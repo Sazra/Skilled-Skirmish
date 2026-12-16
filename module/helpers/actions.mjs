@@ -732,7 +732,7 @@ export async function rollMeditation(actor, { count = 1, noCharges = false, apCo
   const formula = aura > 0 ? `1d${aura} + ${skillBonus}` : String(skillBonus);
   const rolls = [];
   for (let i = 0; i < count; i++) rolls.push(await new Roll(formula, actor.getRollData()).evaluate());
-  const total = rolls.reduce((sum, r) => sum + r.total, 0);
+  const total = rolls.reduce((sum, r) => sum + r.total, 0) + count * (Number(actor.system.meditationManaBonus) || 0);
 
   const mana = actor.system.mana;
   const newValue = Math.min(mana.max, mana.value + total);
@@ -756,7 +756,9 @@ export async function rollMeditation(actor, { count = 1, noCharges = false, apCo
     ? await grantSkillUsageFp(actor, 'soulforce', 'meditationUsedInCombat', count)
     : null;
   const descriptionHTML = `<div class="sksk-roll-description">${game.i18n.format('SKSK.Action.RegenerateManaDescription', { name: actor.name })}</div>`;
-  const extraHTML = descriptionHTML + formatSkillFpGrantLine(fpGrant) + formatSkillFpGrantLine(soulforceGrant)
+  const bonusMana = count * (Number(actor.system.meditationManaBonus) || 0);
+  const bonusHTML = bonusMana ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.MeditationManaBonus', { amount: bonusMana })}</div>` : '';
+  const extraHTML = descriptionHTML + bonusHTML + formatSkillFpGrantLine(fpGrant) + formatSkillFpGrantLine(soulforceGrant)
     + formatSkillFpGrantLine(await checkReflexActionTrigger(actor));
   return postMultiRollCard(actor, game.i18n.localize('SKSK.Action.Meditation'), rolls, totalAp, extraHTML, 'SKSK.Action.MultiRoll.TotalMana');
 }

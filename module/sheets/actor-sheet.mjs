@@ -59,6 +59,7 @@ import { SKSKReligionDialog } from '../apps/religion-dialog.mjs';
 import { SKSKSummoningDialog } from '../apps/summoning-dialog.mjs';
 import { SKSKTotemDialog } from '../apps/totem-dialog.mjs';
 import { SKSKCompanionDialog } from '../apps/companion-dialog.mjs';
+import { chooseTalentSkills } from '../helpers/talentChoices.mjs';
 import { SKSKSourceDialog } from '../apps/source-dialog.mjs';
 import { SKSKProductionFpDialog } from '../apps/production-fp-dialog.mjs';
 import { SKSKLehrenDialog } from '../apps/lehren-dialog.mjs';
@@ -192,6 +193,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       openSummoningDialog: SKSKActorSheet.#openSummoningDialog,
       openTotemDialog: SKSKActorSheet.#openTotemDialog,
       openCompanionDialog: SKSKActorSheet.#openCompanionDialog,
+      chooseTalentSkills: SKSKActorSheet.#chooseTalentSkills,
       openSourceDialog: SKSKActorSheet.#openSourceDialog,
       openProductionFpDialog: SKSKActorSheet.#openProductionFpDialog,
       openLehrenDialog: SKSKActorSheet.#openLehrenDialog,
@@ -2282,6 +2284,12 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
    */
   static #openTotemDialog(event, target) {
     new SKSKTotemDialog(this.actor).render(true);
+  }
+
+  /** Pick the skills of a Talent (helpers/talentChoices.mjs). */
+  static async #chooseTalentSkills(event, target) {
+    const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
+    if (item?.type === 'talent') await chooseTalentSkills(item);
   }
 
   /** Open the "Gefährten" dialog (apps/companion-dialog.mjs) from the sheet header. */

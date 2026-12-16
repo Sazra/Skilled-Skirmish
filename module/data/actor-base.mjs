@@ -942,6 +942,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Companions (Bändiger: Tierpartner), see helpers/companions.mjs: the linked actors, whether the creature has any
     // (shows the Gefährten window), the bonuses its companions get (maximum Life, physical damage - written to them as a
     // managed effect) and the attack Vorteil/Nachteil recommendations within 10 m.
+    // Mana every Meditation roll restores on top (Arkane Ausdauer), see helpers/actions.mjs#rollMeditation.
+    schema.meditationManaBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.companions = new fields.ArrayField(new fields.SchemaField({
       uuid: new fields.StringField({ required: true, blank: true, initial: "" }),
       name: new fields.StringField({ required: true, blank: true, initial: "" }),

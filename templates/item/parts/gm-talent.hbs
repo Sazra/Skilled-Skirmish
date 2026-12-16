@@ -455,5 +455,36 @@
     </ol>
   </div>
 
+  <div class="resource">
+    <label class="resource-label" title="{{localize 'SKSK.TalentChoice.Hint'}}">{{localize 'SKSK.TalentChoice.Label'}}</label>
+    <ol class="items-list items-list-compact">
+      {{#each system.skillChoices as |entry index|}}
+      <li class="item flexrow">
+        <div class="item-name">
+          <input type="text" name="system.skillChoices.{{index}}.label" value="{{entry.label}}" placeholder="{{localize 'SKSK.TalentChoice.LabelPlaceholder'}}" />
+          <input type="number" name="system.skillChoices.{{index}}.count" value="{{entry.count}}" min="1" title="{{localize 'SKSK.TalentChoice.Count'}}" style="width: 3em;" />
+          <input type="text" name="system.skillChoices.{{index}}.pool" value="{{entry.pool}}" title="{{localize 'SKSK.TalentChoice.Pool'}}" placeholder="weapons, armors, any, sword" />
+          <input type="text" name="system.skillChoices.{{index}}.exclude" value="{{entry.exclude}}" title="{{localize 'SKSK.TalentChoice.Exclude'}}" placeholder="chantless, manaCore" />
+        </div>
+        <div class="item-name">
+          <label title="{{localize 'SKSK.TalentChoice.NewOnly'}}"><input type="checkbox" name="system.skillChoices.{{index}}.newOnly" {{checked entry.newOnly}} /> {{localize 'SKSK.TalentChoice.NewOnlyShort'}}</label>
+          <input type="number" name="system.skillChoices.{{index}}.grantLevel" value="{{entry.grantLevel}}" min="0" title="{{localize 'SKSK.TalentChoice.GrantLevel'}}" style="width: 3em;" />
+          <input type="number" name="system.skillChoices.{{index}}.levelBonus" value="{{entry.levelBonus}}" title="{{localize 'SKSK.TalentChoice.LevelBonus'}}" style="width: 3em;" />
+          <label title="{{localize 'SKSK.TalentChoice.FpDouble'}}"><input type="checkbox" name="system.skillChoices.{{index}}.fpDouble" {{checked entry.fpDouble}} /> x2 FP</label>
+          <input type="number" name="system.skillChoices.{{index}}.fpExtra" value="{{entry.fpExtra}}" min="0" title="{{localize 'SKSK.TalentChoice.FpExtra'}}" style="width: 3em;" />
+        </div>
+        <div class="item-controls">
+          <a class="item-control item-delete" data-action="removeArrayEntry" data-field="skillChoices" data-index="{{index}}" title="Remove"><i class="fas fa-trash"></i></a>
+        </div>
+      </li>
+      {{/each}}
+      <li class="item flexrow">
+        <div class="item-controls">
+          <a class="item-control item-create" data-action="addSkillChoice" title="{{localize 'SKSK.TalentChoice.Add'}}"><i class="fas fa-plus"></i> {{localize 'SKSK.TalentChoice.Add'}}</a>
+        </div>
+      </li>
+    </ol>
+  </div>
+
   {{> "systems/sksk/templates/item/parts/combat-ratings.hbs"}}
 </section>

@@ -850,6 +850,7 @@
             },
             "Meditation": "Meditation",
             "RegenerateManaDescription": "{name} regeneriert Mana",
+            "MeditationManaBonus": "+{amount} Mana durch zusätzliche Meditationseffekte (zusätzlich zum Wurf)",
             "NotEnoughMeditationCharges": "Keine Meditationsladungen mehr übrig.",
             "Adrenalin": "Adrenalin",
             "AdrenalinHint": "Kostet keine AP, reduziert aber die Adrenalin-Ladungen um 1 und stellt 1 AP wieder her. Jede Nutzung würfelt (Nutzungen insgesamt - 1)d4 als neuen Schaden am maximalen Leben - die erste Nutzung kostet noch kein maximales Leben.",
@@ -1411,6 +1412,23 @@
         },
         "Summoning": {
             "Title": "Beschwören"
+        },
+        "TalentChoice": {
+            "Title": "Fertigkeiten wählen",
+            "Confirm": "Übernehmen",
+            "Label": "Fertigkeitswahl",
+            "Hint": "Der Besitzer wählt Fertigkeiten aus einem Pool. Pool/Ausschluss: Kategorien (weapons, armors, magicSchools, magic, ...), Fertigkeitsschlüssel oder any.",
+            "LabelPlaceholder": "Bezeichnung",
+            "Count": "Anzahl der Fertigkeiten",
+            "Pool": "Pool (Kategorien/Schlüssel, kommagetrennt)",
+            "Exclude": "Ausgeschlossen (Kategorien/Schlüssel)",
+            "NewOnly": "Nur Fertigkeiten, die der Besitzer noch nicht auf Stufe 1+ hat",
+            "NewOnlyShort": "neu",
+            "GrantLevel": "Die Fertigkeit zählt mindestens auf dieser Stufe (0 = nicht)",
+            "LevelBonus": "Zusätzliche Fertigkeitsstufen",
+            "FpDouble": "Doppelte Fertigkeitspunkte",
+            "FpExtra": "Zusätzliche Fertigkeitspunkte bei jedem Zugewinn",
+            "Add": "Fertigkeitswahl hinzufügen"
         },
         "Companion": {
             "Title": "Gefährten",

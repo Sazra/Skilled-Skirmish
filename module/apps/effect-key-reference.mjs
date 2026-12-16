@@ -261,6 +261,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Zähigkeit zählt so oft für das maximale Leben (Standard 1, Monarch der Wildnis 2; Überschreiben)', key: 'system.tenacityEffectFactor' },
           { label: 'Totem: feste Manakosten pro Runde (0 = Eingabe im Totemfenster)', key: 'system.totemManaCostPerRound' },
           { label: 'Totem: Attributsbonus, solange aktiv (Attribut pro Totem im Totemfenster)', key: 'system.totemAttributeBonus' },
+          { label: 'Meditation: zusätzliches Mana pro genutztem Meditationswürfel', key: 'system.meditationManaBonus' },
           { label: 'Gefährten: hat Gefährten (zeigt das Gefährtenfenster; Überschreiben true)', key: 'system.companionsEnabled' },
           { label: 'Gefährten: zusätzliches maximales Leben jedes Gefährten (Formel wird für den Besitzer berechnet)', key: 'system.companionLifeBonus' },
           { label: 'Gefährten: zusätzlicher physischer Schaden (stumpf/schneidend/durchbohrend) jedes Gefährten', key: 'system.companionDamageBonus' },

@@ -850,6 +850,7 @@
       },
       "Meditation": "Meditation",
       "RegenerateManaDescription": "{name} regenerates Mana",
+      "MeditationManaBonus": "+{amount} Mana from additional Meditation effects (on top of the roll)",
       "NotEnoughMeditationCharges": "No Meditation charges left.",
       "Adrenalin": "Adrenalin",
       "AdrenalinHint": "Costs no AP, but reduces Adrenalin charges by 1 and restores 1 AP. Each use rolls (lifetime uses - 1)d4 as new Max Life Damage - the first use costs no max Life yet.",
@@ -1411,6 +1412,23 @@
     },
     "Summoning": {
       "Title": "Summon"
+    },
+    "TalentChoice": {
+      "Title": "Choose skills",
+      "Confirm": "Apply",
+      "Label": "Skill choice",
+      "Hint": "The owner chooses skills from a pool. Pool/exclude: categories (weapons, armors, magicSchools, magic, ...), skill keys or any.",
+      "LabelPlaceholder": "Label",
+      "Count": "Number of skills",
+      "Pool": "Pool (categories/keys, comma separated)",
+      "Exclude": "Excluded (categories/keys)",
+      "NewOnly": "Only skills the owner doesn't have at level 1+ yet",
+      "NewOnlyShort": "new",
+      "GrantLevel": "The skill counts at least at this level (0 = not)",
+      "LevelBonus": "Additional skill levels",
+      "FpDouble": "Doubled skill points",
+      "FpExtra": "Extra skill points on every gain",
+      "Add": "Add skill choice"
     },
     "Companion": {
       "Title": "Companions",

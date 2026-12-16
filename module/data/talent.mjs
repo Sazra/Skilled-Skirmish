@@ -45,6 +45,23 @@ export default class SKSKTalent extends SKSKItemBase {
       bonus: new fields.NumberField({ ...requiredInteger, initial: 1 })
     }));
 
+    // Skills the owner chooses (Anfänger der Kriegskunst: any weapon skill), see helpers/talentChoices.mjs. pool/exclude are
+    // comma separated skill keys or categories ("any" = every multi-level skill); newOnly = only skills the actor doesn't have
+    // yet; grantLevel = the chosen skills count at least at that level (skillLevelMin), levelBonus = levels on top, fpDouble =
+    // doubled FP gain, fpExtra = extra FP per gain; chosen = the picked keys (written on the actor's copy).
+    schema.skillChoices = new fields.ArrayField(new fields.SchemaField({
+      label: new fields.StringField({ required: true, blank: true, initial: "" }),
+      count: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
+      pool: new fields.StringField({ required: true, blank: true, initial: "any" }),
+      exclude: new fields.StringField({ required: true, blank: true, initial: "" }),
+      newOnly: new fields.BooleanField({ initial: false }),
+      grantLevel: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      levelBonus: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      fpDouble: new fields.BooleanField({ initial: false }),
+      fpExtra: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      chosen: new fields.ArrayField(new fields.StringField({ required: true, blank: false })),
+    }));
+
     // Kampfstärke ratings (one grade per attribute/skill) - see data/combatRatings.mjs.
     schema.combatRatings = buildCombatRatingsField(fields);
 

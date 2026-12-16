@@ -103,6 +103,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       addChargeBonus: SKSKItemSheet.#addChargeBonus,
       addAttributeMaxModifier: SKSKItemSheet.#addAttributeMaxModifier,
       addFpGainBonus: SKSKItemSheet.#addFpGainBonus,
+      addSkillChoice: SKSKItemSheet.#addSkillChoice,
       addElementalSpecialization: SKSKItemSheet.#addElementalSpecialization,
       addClassElementalSpecialization: SKSKItemSheet.#addClassElementalSpecialization,
       activateTechnique: SKSKItemSheet.#activateTechnique,
@@ -1476,6 +1477,10 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
   }
 
   /** @private */
+  static async #addSkillChoice(event, target) {
+    await this.#addArrayEntry('skillChoices', { label: '', count: 1, pool: 'weapons', exclude: '', newOnly: false, grantLevel: 1, levelBonus: 0, fpDouble: false, fpExtra: 0, chosen: [] });
+  }
+
   static async #addFpGainBonus(event, target) {
     await this.#addArrayEntry('fpGainBonuses', { skill: 'axe', bonusType: 'positive', amount: 0, allowZero: false });
   }

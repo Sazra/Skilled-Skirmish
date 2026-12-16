@@ -29,9 +29,12 @@ export function getCompanionActors(owner) {
  * @return {Actor|null}
  */
 export function getCompanionOwner(actor) {
-  const uuid = actor?.effects?.find(effect => effect.getFlag('sksk', 'companionOf'))?.getFlag('sksk', 'companionOf');
-  const owner = uuid ? fromUuidSync(uuid) : null;
-  return owner instanceof Actor ? owner : null;
+  for (const effect of actor?.effects ?? []) {
+    const uuid = effect.getFlag('sksk', 'companionOf');
+    const owner = uuid ? fromUuidSync(uuid) : null;
+    if (owner instanceof Actor) return owner;
+  }
+  return null;
 }
 
 /** The distance between the tokens of two actors on the active scene, or null if one of them has none. */
@@ -131,4 +134,12 @@ export function registerCompanionHooks() {
   Hooks.on('createItem', item => schedule(item.parent));
   Hooks.on('updateItem', item => schedule(item.parent));
   Hooks.on('deleteItem', item => schedule(item.parent));
+  // A deleted owner takes its effects off its companions.
+  Hooks.on('deleteActor', async actor => {
+    if (!game.users.activeGM?.isSelf) return;
+    for (const other of game.actors) {
+      const stale = other.effects.filter(effect => effect.getFlag('sksk', 'companionOf') === actor.uuid).map(effect => effect.id);
+      if (stale.length) await other.deleteEmbeddedDocuments('ActiveEffect', stale);
+    }
+  });
 }
