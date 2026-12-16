@@ -1,0 +1,17 @@
+<div class="sksk-companion-dialog">
+  <p class="hint">{{localize 'SKSK.Companion.Hint'}}</p>
+  <ol class="items-list items-list-compact">
+    {{#each companions}}
+    <li class="item flexrow">
+      <div class="item-name">{{#if img}}<img src="{{img}}" width="24" height="24" style="vertical-align: middle; border: 0;" /> {{/if}}{{name}}{{#if missing}} <em>({{localize 'SKSK.Companion.Missing'}})</em>{{/if}}</div>
+      <div class="item-controls">
+        <a class="item-control item-delete" data-action="removeCompanion" data-index="{{index}}" title="{{localize 'SKSK.Companion.Remove'}}"><i class="fas fa-trash"></i></a>
+      </div>
+    </li>
+    {{else}}
+    <li class="item flexrow"><div class="item-name"><em>{{localize 'SKSK.Companion.Drop'}}</em></div></li>
+    {{/each}}
+  </ol>
+  <p>{{localize 'SKSK.Companion.Bonuses'}}: +{{lifeBonus}} {{localize 'SKSK.Resource.Life'}}, +{{damageBonus}} {{localize 'SKSK.Companion.PhysicalDamage'}}</p>
+  <button type="button" data-action="syncCompanions"><i class="fas fa-rotate"></i> {{localize 'SKSK.Companion.Sync'}}</button>
+</div>

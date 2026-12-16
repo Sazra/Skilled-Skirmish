@@ -14,13 +14,14 @@ import { getAllLehrenDefinitions, getInvestedLehreLevel } from './lehren.mjs';
  * - religion:     always (the Patron is chosen inside the dialog)
  * - summoning:    Characters only; Beschwörung skill level 1+ and at least one summon slot
  * - totem:        at least one Totem slot (Totem skill level 1+, or via the GM tab bonus)
+ * - companions:  the creature has companions (system.companionsEnabled, Bändiger: Tierpartner)
  * - source:       Characters only; Quellengebunden or Ätherquellengebunden skill level 1+
  * - productionFp: Characters only; Alchemie/Herstellung/Kochen/Verzauberung skill level 1+
  * - lehren:       at least one Lehre that can be used: its skill level reaches the Lehre's minimum (a minimum of 0 always
  *                 does), or points are already invested in it
  * @param {Actor} actor
  * @return {{actions: boolean, rest: boolean, training: boolean, religion: boolean, summoning: boolean,
- *   totem: boolean, source: boolean, productionFp: boolean, lehren: boolean}}
+ *   totem: boolean, companions: boolean, source: boolean, productionFp: boolean, lehren: boolean}}
  */
 export function getToolbarAvailability(actor) {
   const isNpc = actor.type === 'npc';
@@ -33,6 +34,7 @@ export function getToolbarAvailability(actor) {
     religion: true,
     summoning: !isNpc && level('summoning') >= 1 && computeSummonSlots(actor) > 0,
     totem: computeTotemSlots(actor) > 0,
+    companions: !!actor.system.companionsEnabled,
     source: !isNpc && (level('sourceBound') >= 1 || level('etherBound') >= 1),
     productionFp: !isNpc && ['alchemy', 'crafting', 'cooking', 'enchanting'].some(key => level(key) >= 1),
     lehren: hasUsableLehren(actor),

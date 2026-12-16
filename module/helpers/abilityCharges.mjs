@@ -4,6 +4,7 @@ import { MANA_BOOST_DEFAULTS } from '../data/manaBoost.mjs';
 import { RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from '../data/resourceUse.mjs';
 import { WEAPON_ATTACK_DEFAULTS } from '../data/weaponAttack.mjs';
 import { SELF_EFFECT_DEFAULTS } from '../data/selfEffect.mjs';
+import { getEffectiveClassPatron } from './religion.mjs';
 
 /**
  * Charges of a Class/Species/Talent ability of the type "once" ("Aktiv,
@@ -70,6 +71,18 @@ export function evaluateChargeFormula(formula, actor) {
  */
 
 /**
+ * The weapon spell of the Patron of the actor holding the item (a deity's weaponSpellUuid), '' if there is none.
+ * @param {Item} item
+ * @return {string}
+ */
+export function getPatronWeaponSpell(item) {
+  const actor = item.actor;
+  if (!actor) return '';
+  const patron = getEffectiveClassPatron(actor, item.type === 'class' ? item : null);
+  return patron?.weaponSpellUuid ?? '';
+}
+
+/**
  * Read one ability of a Class/Species/Talent item in a uniform shape.
  * @param {Item} item
  * @param {number|null} [index=null]
@@ -99,7 +112,7 @@ export function readAbility(item, index = null) {
     item, index, name: entry.name || item.name, type: entry.type, description: entry.description ?? '',
     apCost: entry.apCost, rpCost: entry.rpCost, manaCost: entry.manaCost,
     cooldownRounds: entry.cooldownRounds, roundsRemaining: entry.roundsRemaining,
-    effectSpellUuid: entry.effectSpellUuid, chargesFormula: entry.chargesFormula,
+    effectSpellUuid: entry.effectSpellFromPatron ? getPatronWeaponSpell(item) : entry.effectSpellUuid, chargesFormula: entry.chargesFormula,
     chargesUsed: entry.chargesUsed, chargeRecovery: foundry.utils.deepClone(entry.chargeRecovery ?? []),
     reaction: foundry.utils.deepClone(entry.reaction ?? REACTION_DEFAULTS),
     conditions: foundry.utils.deepClone(entry.conditions ?? []),

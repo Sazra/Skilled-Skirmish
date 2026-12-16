@@ -312,6 +312,8 @@
             "PactCombatRatings": "Kampfstärke als Paktpartner",
             "PactCombatRatingsHint": "Einschätzungen für die Kampfstärke, solange diese Gottheit als Paktpartner oder Zusatzpaktpartner gewählt ist.",
             "PactData": "Paktpartner-Daten",
+            "WeaponSpell": "Waffenzauber des Patrons (Paladin)",
+            "WeaponSpellHint": "UUID des Zaubers, den ein Paladin dieses Patrons mit Wissen der Paladine kostenlos wirkt (Item.xxxx).",
             "PactHint": "Gelten für eine Paktgebundene Klasse, die diese Gottheit als Paktpartner gewählt hat: Lebenswürfel, Startfertigkeiten (Stufen), Startbewaffnung als Text und die vier Paktfähigkeiten (1 Kanalisiere Göttlichkeit, 2 Leihmacht, 3 Größere Macht, 4 Herald).",
             "PactLifeDie": "Lebenswürfel (Würfelgröße, z. B. 10)",
             "PactStartText": "Startbewaffnung / Wahlfertigkeit (Text)",
@@ -1410,6 +1412,20 @@
         "Summoning": {
             "Title": "Beschwören"
         },
+        "Companion": {
+            "Title": "Gefährten",
+            "Hint": "Ziehe einen Actor hierher, um ihn als Gefährten zu verknüpfen. Die Boni dieser Kreatur für Gefährten werden ihm automatisch als Effekt gegeben.",
+            "Drop": "Noch kein Gefährte verknüpft - ziehe einen Actor hierher.",
+            "Remove": "Gefährten entfernen",
+            "Missing": "Actor nicht gefunden",
+            "Bonuses": "Boni pro Gefährte",
+            "PhysicalDamage": "physischer Schaden",
+            "Sync": "Boni abgleichen",
+            "Synced": "{count} Gefährten abgeglichen.",
+            "NotSelf": "Eine Kreatur kann nicht ihr eigener Gefährte sein.",
+            "Already": "Dieser Actor ist bereits ein Gefährte.",
+            "EffectName": "Gefährte von {owner}"
+        },
         "TotemDialog": {
             "Title": "Totem",
             "Name": "Name",
@@ -2446,6 +2462,7 @@
             "NegatedNpc": "Der Schaden wird vollständig abgewehrt."
         },
         "Ability": {
+            "NoPatronSpell": "{name}: Dein Patron hat keinen Waffenzauber (oder du hast keinen Patron).",
             "OnCombatStart": "Wird zu Kampfbeginn automatisch eingesetzt",
             "OnCombatStartHint": "Beim Start eines Kampfes geht die Karte der Fähigkeit (mit dem Effekt des verknüpften Zaubers) in den Chat, der GM kann ihn auf die betroffenen Kreaturen übernehmen.",
             "Choice": {
@@ -2492,6 +2509,8 @@
             },
             "Once": {
                 "EffectSpell": "Effekt-Zauber (verknüpft)",
+                "SpellFromPatron": "Zauber stammt vom Patron (Waffenzauber des Patrons)",
+                "SpellFromPatronHint": "Statt des Zaubers oben wird der Waffenzauber des Patrons der Figur gewirkt (Gottheiten-Einstellungen, Feld Waffenzauber). Ohne Patron oder Waffenzauber passiert nichts.",
                 "EffectSpellHint": "Ein Zauber-Item, dessen Effekt (Angriff, Schaden, Rettungswürfe, Status-/Foundry-Effekte, Varianten, ...) beim Auslösen über die normale Zauber-Wurflogik gewürfelt wird. Kosten, Ladungen und Abklingzeit kommen von der Fähigkeit, nicht vom Zauber. Ohne Zauber wird nur die Beschreibung in den Chat gestellt.",
                 "EffectSpellPlaceholder": "Zauber hierher ziehen oder UUID eintragen",
                 "NotASpell": "Nur Zauber können als Effekt verknüpft werden."

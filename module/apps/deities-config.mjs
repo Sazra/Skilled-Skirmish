@@ -74,6 +74,7 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
       pactLifeDie: deity.pactLifeDie ?? 0,
       pactSkills: deity.pactSkills ?? [],
       pactStartText: deity.pactStartText ?? '',
+      weaponSpellUuid: deity.weaponSpellUuid ?? '',
       pactAbilities: Array.from({ length: PACT_ABILITY_COUNT }, (_, i) => ({
         name: deity.pactAbilities?.[i]?.name ?? '', description: deity.pactAbilities?.[i]?.description ?? '',
       })),
@@ -138,6 +139,7 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
         pactSkills: toValueArray(d.pactSkills).filter(entry => entry?.skill)
           .map(entry => ({ skill: entry.skill, bonus: Math.floor(Number(entry.bonus) || 0) })),
         pactStartText: d.pactStartText ?? '',
+        weaponSpellUuid: String(d.weaponSpellUuid ?? '').trim(),
         pactAbilities,
       };
     });
@@ -155,7 +157,7 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
       combinedSchoolOverride: '', canBePatron: true, canBePactPartner: false,
       combatRatings: [], pactCombatRatings: [], domains: [], deeds: [],
       abilities: Array.from({ length: abilityCount }, () => ({ name: '', description: '' })),
-      pactLifeDie: 0, pactSkills: [], pactStartText: '',
+      pactLifeDie: 0, pactSkills: [], pactStartText: '', weaponSpellUuid: '',
       pactAbilities: Array.from({ length: PACT_ABILITY_COUNT }, () => ({ name: '', description: '' })),
     });
     await game.settings.set('sksk', 'deities', deities);

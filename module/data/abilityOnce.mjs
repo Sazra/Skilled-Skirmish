@@ -31,6 +31,8 @@ import { buildResourceUseField, buildResourceCostField, RESOURCE_USE_DEFAULTS, R
 export function buildOnceAbilityFields(fields, requiredInteger) {
   return {
     effectSpellUuid: new fields.StringField({ required: true, blank: true, initial: "" }),
+    // The spell comes from the actor's Patron instead (its "weaponSpellUuid", Paladin: Wissen der Paladine).
+    effectSpellFromPatron: new fields.BooleanField({ initial: false }),
     chargesFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
     chargesUsed: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
     chargeRecovery: new fields.ArrayField(new fields.SchemaField({
@@ -124,5 +126,5 @@ export function buildTalentOnceAbilityFields(fields, requiredInteger) {
  * ability entries (a partial entry fails validation, see data/class.mjs).
  */
 export const ONCE_ABILITY_DEFAULTS = Object.freeze({
-  effectSpellUuid: "", chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: MANA_BOOST_DEFAULTS, resourceUse: RESOURCE_USE_DEFAULTS, resourceCost: RESOURCE_COST_DEFAULTS, weaponAttack: WEAPON_ATTACK_DEFAULTS, selfEffect: SELF_EFFECT_DEFAULTS, attackAdvantage: 0, onCombatStart: false, reaction: REACTION_DEFAULTS,
+  effectSpellUuid: "", effectSpellFromPatron: false, chargesFormula: "", chargesUsed: 0, chargeRecovery: [], conditions: [], attributePoints: [], manaBoost: MANA_BOOST_DEFAULTS, resourceUse: RESOURCE_USE_DEFAULTS, resourceCost: RESOURCE_COST_DEFAULTS, weaponAttack: WEAPON_ATTACK_DEFAULTS, selfEffect: SELF_EFFECT_DEFAULTS, attackAdvantage: 0, onCombatStart: false, reaction: REACTION_DEFAULTS,
 });

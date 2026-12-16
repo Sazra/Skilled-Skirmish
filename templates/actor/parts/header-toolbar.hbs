@@ -33,6 +33,11 @@
     <i class="fas fa-monument"></i>
   </a>
   {{/if}}
+  {{#if toolbar.companions}}
+  <a class="item-control" data-action="openCompanionDialog" title="{{localize 'SKSK.Companion.Title'}}">
+    <i class="fas fa-paw"></i>
+  </a>
+  {{/if}}
   {{#if toolbar.source}}
   <a class="item-control" data-action="openSourceDialog" title="{{localize 'SKSK.Source.Title'}}">
     <i class="fas fa-water"></i>

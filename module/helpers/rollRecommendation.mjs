@@ -13,6 +13,7 @@
  */
 
 import { attackContextOf, getAbilityAttackAdvantage } from './conditions.mjs';
+import { hasCompanionNear, packLeaderScore } from './companions.mjs';
 
 /**
  * The recommendation a score stands for.
@@ -114,6 +115,9 @@ export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [],
 export function recommendAttackMode(attacker, { comparisonType = 'armorClass', killSkillKey = null, flanking = false, defender = null, damageDice = [] } = {}) {
   const system = attacker?.system;
   let score = (flanking ? 1 : 0) + sum(defender?.system?.attackedAdvantageAll);
+  // Companions: Vorteil while a companion is near (Tierpartner), Nachteil for attacks against a pack leader's side (Rudelführer).
+  if (attacker?.system?.companionNearAdvantage > 0 && hasCompanionNear(attacker)) score += 1;
+  score += packLeaderScore(defender);
   if (attacker) {
     try {
       score += getAbilityAttackAdvantage(attacker, attackContextOf(attacker, { comparisonType, killSkillKey, damageDice }, defender));

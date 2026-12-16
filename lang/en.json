@@ -312,6 +312,8 @@
       "PactCombatRatings": "Combat strength as Pact Partner",
       "PactCombatRatingsHint": "Combat strength ratings while this deity is chosen as Pact Partner or Additional Pact Partner.",
       "PactData": "Pact Partner data",
+      "WeaponSpell": "Patron's weapon spell (Paladin)",
+      "WeaponSpellHint": "UUID of the spell a Paladin of this Patron casts for free with Wissen der Paladine (Item.xxxx).",
       "PactHint": "Applies to a pact-bound class whose Pact Partner is this deity: life die, starting skills (levels), starting equipment as text and the four pact abilities (1 Channel Divinity, 2 Borrowed Power, 3 Greater Power, 4 Herald).",
       "PactLifeDie": "Life die (die size, e.g. 10)",
       "PactStartText": "Starting equipment / free choice (text)",
@@ -1410,6 +1412,20 @@
     "Summoning": {
       "Title": "Summon"
     },
+    "Companion": {
+      "Title": "Companions",
+      "Hint": "Drop an Actor here to link it as a companion. This creature's bonuses for companions are given to it automatically as an effect.",
+      "Drop": "No companion linked yet - drop an Actor here.",
+      "Remove": "Remove companion",
+      "Missing": "Actor not found",
+      "Bonuses": "Bonuses per companion",
+      "PhysicalDamage": "physical damage",
+      "Sync": "Sync bonuses",
+      "Synced": "{count} companions synced.",
+      "NotSelf": "A creature cannot be its own companion.",
+      "Already": "This Actor is already a companion.",
+      "EffectName": "Companion of {owner}"
+    },
     "TotemDialog": {
       "Title": "Totem",
       "Name": "Name",
@@ -2446,6 +2462,7 @@
       "NegatedNpc": "The damage is averted completely."
     },
     "Ability": {
+        "NoPatronSpell": "{name}: Your Patron has no weapon spell (or you have no Patron).",
         "OnCombatStart": "Used automatically when a combat starts",
         "OnCombatStartHint": "When a combat starts the card of the ability (with the effect of the linked spell) goes to the chat, the GM applies it to the affected creatures.",
         "Choice": {
@@ -2492,6 +2509,8 @@
       },
       "Once": {
         "EffectSpell": "Effect spell (linked)",
+        "SpellFromPatron": "Spell comes from the Patron (the Patron's weapon spell)",
+        "SpellFromPatronHint": "Instead of the spell above, the weapon spell of the character's Patron is cast (Deities settings, field Weapon spell). Without a Patron or weapon spell nothing happens.",
         "EffectSpellHint": "A Spell item whose effect (attack, damage, saving throws, status/Foundry effects, variants, ...) is rolled through the normal spell logic when triggered. Costs, charges and cooldown come from the ability, not from the spell. Without a spell only the description is posted to chat.",
         "EffectSpellPlaceholder": "Drag a spell here or enter its UUID",
         "NotASpell": "Only spells can be linked as an effect."

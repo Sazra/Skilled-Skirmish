@@ -30,6 +30,7 @@
     placeholder="{{localize 'SKSK.Ability.Once.EffectSpellPlaceholder'}}" />
   {{#if spellName}}<span class="ability-spell-name"><i class="fas fa-wand-sparkles"></i> {{spellName}}</span>{{/if}}
 </div>
+<label class="checkbox" title="{{localize 'SKSK.Ability.Once.SpellFromPatronHint'}}"><input type="checkbox" name="system.abilities.{{index}}.effectSpellFromPatron" {{checked entry.effectSpellFromPatron}} /> {{localize 'SKSK.Ability.Once.SpellFromPatron'}}</label>
 
 <label class="resource-label" title="{{localize 'SKSK.ManaBoost.Hint'}}">{{localize 'SKSK.ManaBoost.Title'}}</label>
 <div class="grid grid-4col" title="{{localize 'SKSK.ManaBoost.Hint'}}">

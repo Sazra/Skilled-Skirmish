@@ -226,6 +226,10 @@ export async function useOnceAbility(actor, item, index = null) {
   const name = ability.name;
   if (abilityLockedOrWarn(actor, item, name)) return;
   if (!conditionsMetOrWarn(actor, name, ability.conditions)) return;
+  // The spell comes from the Patron (Paladin) - without a Patron weapon spell there is nothing to cast.
+  if (index !== null && item.system.abilities?.[index]?.effectSpellFromPatron && !ability.effectSpellUuid) {
+    return ui.notifications.warn(game.i18n.format('SKSK.Ability.NoPatronSpell', { name }));
+  }
 
   if (ability.roundsRemaining > 0) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name, rounds: ability.roundsRemaining }));

@@ -939,6 +939,18 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Combat turn start, auto-deactivating on insufficient Mana - see
     // helpers/statusEffects.mjs#handleTotemTurnStart. "Zeile löschen/
     // freigeben" clears the slot AND deletes its linked effect.
+    // Companions (Bändiger: Tierpartner), see helpers/companions.mjs: the linked actors, whether the creature has any
+    // (shows the Gefährten window), the bonuses its companions get (maximum Life, physical damage - written to them as a
+    // managed effect) and the attack Vorteil/Nachteil recommendations within 10 m.
+    schema.companions = new fields.ArrayField(new fields.SchemaField({
+      uuid: new fields.StringField({ required: true, blank: true, initial: "" }),
+      name: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }));
+    schema.companionsEnabled = new fields.BooleanField({ initial: false });
+    schema.companionLifeBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.companionDamageBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.companionNearAdvantage = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.packLeaderDisadvantage = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.totems = new fields.ArrayField(new fields.SchemaField({
       name: new fields.StringField({ required: true, blank: true, initial: "" }),
       bound: new fields.BooleanField({ initial: false }),
@@ -1159,6 +1171,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.ignoreWeaknesses = new fields.BooleanField({ initial: false });
     // Ulfsark (Totemkrieger): the Mana a totem costs per round (set when it is bound; 0 = as entered in the totem window) and the
     // bonus to the attribute of a totem while it is active.
+    // How many times the skill Zähigkeit (Tenacity) counts for the maximum Life (Monster, Monarch der Wildnis: 2) - helpers/life.mjs.
+    schema.tenacityEffectFactor = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     schema.totemManaCostPerRound = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.totemAttributeBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.abilityLock = new fields.SchemaField({

@@ -58,6 +58,7 @@ import { SKSKTrainingDialog } from '../apps/training-dialog.mjs';
 import { SKSKReligionDialog } from '../apps/religion-dialog.mjs';
 import { SKSKSummoningDialog } from '../apps/summoning-dialog.mjs';
 import { SKSKTotemDialog } from '../apps/totem-dialog.mjs';
+import { SKSKCompanionDialog } from '../apps/companion-dialog.mjs';
 import { SKSKSourceDialog } from '../apps/source-dialog.mjs';
 import { SKSKProductionFpDialog } from '../apps/production-fp-dialog.mjs';
 import { SKSKLehrenDialog } from '../apps/lehren-dialog.mjs';
@@ -190,6 +191,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       openReligionDialog: SKSKActorSheet.#openReligionDialog,
       openSummoningDialog: SKSKActorSheet.#openSummoningDialog,
       openTotemDialog: SKSKActorSheet.#openTotemDialog,
+      openCompanionDialog: SKSKActorSheet.#openCompanionDialog,
       openSourceDialog: SKSKActorSheet.#openSourceDialog,
       openProductionFpDialog: SKSKActorSheet.#openProductionFpDialog,
       openLehrenDialog: SKSKActorSheet.#openLehrenDialog,
@@ -2280,6 +2282,11 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
    */
   static #openTotemDialog(event, target) {
     new SKSKTotemDialog(this.actor).render(true);
+  }
+
+  /** Open the "Gefährten" dialog (apps/companion-dialog.mjs) from the sheet header. */
+  static #openCompanionDialog(event, target) {
+    new SKSKCompanionDialog(this.actor).render(true);
   }
 
   /**

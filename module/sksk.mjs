@@ -47,6 +47,7 @@ import * as models from './data/_module.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './helpers/extraDamage.mjs';
 import { parseVariantAttribute } from './helpers/spellVariants.mjs';
 import { registerAbilityChargeHooks } from './helpers/abilityCharges.mjs';
+import { registerCompanionHooks } from './helpers/companions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
@@ -518,6 +519,8 @@ Hooks.once('ready', async function () {
     if (getMainSpeciesItem(item.parent)?.id !== item.id) return;
     item.parent.update({ 'system.sizeCategory': item.system.sizeCategory });
   });
+
+  registerCompanionHooks();
 
   // Lebenszeit (Longevity - see data/actor-base.mjs#longevity, helpers/
   // longevity.mjs) otherwise grows automatically from permanent max
