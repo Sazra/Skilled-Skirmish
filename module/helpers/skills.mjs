@@ -1,3 +1,5 @@
+import { getClassPactSkillBonuses } from './religion.mjs';
+
 /**
  * Skill points required to REACH a given level of a skill - cumulative,
  * i.e. it always includes every earlier level's own cost too.
@@ -180,7 +182,10 @@ function computeItemSkillBonusTotals(actor) {
     const grants = item.type === 'species' || item.type === 'talent'
       || (item.type === 'class' && item.system.classType === 'first');
     if (!grants) continue;
-    for (const entry of item.system.skillBonuses ?? []) {
+    const entries = [...(item.system.skillBonuses ?? [])];
+    // A Paktgebundene Klasse starts with the skills of its Paktpartner.
+    if (item.type === 'class') entries.push(...getClassPactSkillBonuses(actor, item));
+    for (const entry of entries) {
       if (!entry.skill) continue;
       totals[entry.skill] = (totals[entry.skill] ?? 0) + (entry.bonus ?? 0);
     }

@@ -168,6 +168,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Aurastabilität: darf blockiert werden (Schalter, Runenaura)', key: 'system.auraStability.canBlock' },
           { label: 'Runen-Widget (Schalter, Intarsal)', key: 'system.runesEnabled' },
           { label: 'Zauberbuch-Widget (Schalter, Kampfmagier)', key: 'system.spellbookEnabled' },
+          { label: 'Zauberbuch: Fertigkeitspunkte je Zauberstufe in der Schule des gewirkten Zaubers (Zauberer, Lehrbuch)', key: 'system.spellbookFpPerSpellLevel' },
           { label: 'Momentum-Feld (Schalter, Kinetiker)', key: 'system.momentumEnabled' },
           { label: 'Mana Cost Reduction (%)', key: 'system.manaCostReductionPercent' },
           { label: 'Mana Cost Reduction (flat)', key: 'system.manaCostReductionFlat' },

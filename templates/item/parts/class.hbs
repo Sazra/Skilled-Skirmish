@@ -108,7 +108,7 @@
         {{> "systems/sksk/templates/item/parts/ability-resources.hbs" entry=entry index=index resourceChoices=../resourceChoices hasResourceChoices=../hasResourceChoices resourceTriggerEventChoices=../resourceTriggerEventChoices resourceTriggerEffectChoices=../resourceTriggerEffectChoices}}
         {{> "systems/sksk/templates/item/parts/ability-attribute-points.hbs" prefix=(concat "system.abilities." index ".attributePoints") rules=entry.attributePoints keys=../attributeRuleKeys kindChoices=../attributePointKindChoices modeChoices=../attributePointModeChoices index=index}}
 
-        {{#if ../system.isFaithClass}}
+        {{#if (or ../system.isFaithClass ../system.pactPartnerClass)}}
         <label class="resource-label">{{localize 'SKSK.Class.PatronAbility'}}</label>
         <select name="system.abilities.{{index}}.patronAbilityIndex" data-dtype="Number">
           {{selectOptions ../deityAbilityChoices selected=entry.patronAbilityIndex}}

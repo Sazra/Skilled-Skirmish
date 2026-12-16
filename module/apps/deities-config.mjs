@@ -1,5 +1,6 @@
 import { getSkillBonusChoices } from '../helpers/skills.mjs';
 import { getCombatRatingTargetChoices, getCombatRatingTierChoices } from '../helpers/combatStrength.mjs';
+import { PACT_ABILITY_COUNT } from '../helpers/religion.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -45,6 +46,8 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
       removeDomain: SKSKDeitiesConfig.#removeDomain,
       addDeed: SKSKDeitiesConfig.#addDeed,
       removeDeed: SKSKDeitiesConfig.#removeDeed,
+      addPactSkill: SKSKDeitiesConfig.#addPactSkill,
+      removePactSkill: SKSKDeitiesConfig.#removePactSkill,
       addRating: SKSKDeitiesConfig.#addRating,
       removeRating: SKSKDeitiesConfig.#removeRating,
     },
@@ -64,6 +67,16 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
     // Deities saved before the roles existed: Patron yes, Paktpartner no.
     context.deities = (game.settings.get('sksk', 'deities') ?? []).map(deity => ({
       ...deity, canBePatron: deity.canBePatron !== false, canBePactPartner: !!deity.canBePactPartner,
+    }));
+    // Paktpartner data: padded to the fixed number of pact abilities, skills as a list.
+    context.deities = context.deities.map(deity => ({
+      ...deity,
+      pactLifeDie: deity.pactLifeDie ?? 0,
+      pactSkills: deity.pactSkills ?? [],
+      pactStartText: deity.pactStartText ?? '',
+      pactAbilities: Array.from({ length: PACT_ABILITY_COUNT }, (_, i) => ({
+        name: deity.pactAbilities?.[i]?.name ?? '', description: deity.pactAbilities?.[i]?.description ?? '',
+      })),
     }));
     context.combatRatingTargetChoices = getCombatRatingTargetChoices();
     context.combatRatingTierChoices = getCombatRatingTierChoices();
@@ -95,6 +108,9 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
     const toRatings = obj => toValueArray(obj).map(r => ({ target: r.target || 'attr:str', tier: r.tier || 'advantage' }));
 
     const deities = Object.entries(expanded.deities ?? {}).map(([index, d]) => {
+      const pactAbilities = Array.from({ length: PACT_ABILITY_COUNT }, (_, i) => ({
+        name: d.pactAbilities?.[i]?.name ?? '', description: d.pactAbilities?.[i]?.description ?? '',
+      }));
       const abilities = toValueArray(d.abilities).map(a => ({ name: a.name ?? '', description: a.description ?? '' }));
       while (abilities.length < abilityCount) abilities.push({ name: '', description: '' });
       abilities.length = abilityCount;
@@ -118,6 +134,11 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
           type: deed.type === 'active' ? 'active' : 'passive',
         })),
         abilities,
+        pactLifeDie: Math.max(0, Math.floor(Number(d.pactLifeDie) || 0)),
+        pactSkills: toValueArray(d.pactSkills).filter(entry => entry?.skill)
+          .map(entry => ({ skill: entry.skill, bonus: Math.floor(Number(entry.bonus) || 0) })),
+        pactStartText: d.pactStartText ?? '',
+        pactAbilities,
       };
     });
 
@@ -134,6 +155,8 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
       combinedSchoolOverride: '', canBePatron: true, canBePactPartner: false,
       combatRatings: [], pactCombatRatings: [], domains: [], deeds: [],
       abilities: Array.from({ length: abilityCount }, () => ({ name: '', description: '' })),
+      pactLifeDie: 0, pactSkills: [], pactStartText: '',
+      pactAbilities: Array.from({ length: PACT_ABILITY_COUNT }, () => ({ name: '', description: '' })),
     });
     await game.settings.set('sksk', 'deities', deities);
     await this.render();
@@ -147,6 +170,31 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
     deities.splice(index, 1);
     await game.settings.set('sksk', 'deities', deities);
     this.render();
+  }
+
+  /** @private */
+  static async #addPactSkill(event, target) {
+    const deityIndex = Number(target.dataset.deityIndex);
+    const deities = foundry.utils.deepClone(game.settings.get('sksk', 'deities') ?? []);
+    if (!deities[deityIndex]) return;
+    deities[deityIndex].pactSkills = [...(deities[deityIndex].pactSkills ?? []), { skill: this.#firstSkill(), bonus: 1 }];
+    await game.settings.set('sksk', 'deities', deities);
+    this.render();
+  }
+
+  /** @private */
+  static async #removePactSkill(event, target) {
+    const deityIndex = Number(target.dataset.deityIndex);
+    const index = Number(target.dataset.index);
+    const deities = foundry.utils.deepClone(game.settings.get('sksk', 'deities') ?? []);
+    deities[deityIndex]?.pactSkills?.splice(index, 1);
+    await game.settings.set('sksk', 'deities', deities);
+    this.render();
+  }
+
+  /** The skill a new starting-skill row begins with. @private */
+  #firstSkill() {
+    return getSkillBonusChoices()[0]?.value ?? 'axe';
   }
 
   /** @private */

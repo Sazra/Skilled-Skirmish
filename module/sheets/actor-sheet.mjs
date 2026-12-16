@@ -32,7 +32,7 @@ import { getClassAbilityLevels, actorHasAdvancedClass } from '../helpers/abiliti
 import {
   isAbilityChosen, isOptionEntry, getAbilityUnlockLevel, getChoiceLabel, openAbilityChoice,
 } from '../helpers/abilityChoice.mjs';
-import { getActorPatrons, getEffectiveClassPatron, isPatronSkill } from '../helpers/religion.mjs';
+import { getActorPatrons, getEffectiveClassPatron, getClassPactPartner, isPatronSkill } from '../helpers/religion.mjs';
 import { getLifeBreakdown, getNegativeLifeBreakdown } from '../helpers/life.mjs';
 import { getManaBreakdown } from '../helpers/mana.mjs';
 import { getBarrierTotal, renderBarrierTooltip } from '../helpers/barrier.mjs';
@@ -973,6 +973,14 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         // helpers/religion.mjs). Nothing is persisted - this re-resolves
         // fresh on every render, so it tracks Patron changes live.
         let description = ability.description;
+        // Paktgebundene Klasse: the text of the chosen Paktpartner's numbered pact ability.
+        if (source.system.pactPartnerClass && ability.patronAbilityIndex > 0) {
+          const pactAbility = getClassPactPartner(this.actor, source)?.pactAbilities?.[ability.patronAbilityIndex - 1];
+          if (pactAbility?.name || pactAbility?.description) {
+            const pactText = `${pactAbility.name}: ${pactAbility.description}`;
+            description = description ? `${description}\n\n${pactText}` : pactText;
+          }
+        }
         if (source.system.isFaithClass && ability.patronAbilityIndex > 0) {
           const patron = getEffectiveClassPatron(this.actor, source);
           const patronAbility = patron?.abilities?.[ability.patronAbilityIndex - 1];

@@ -310,7 +310,14 @@
             "CombatRatings": "Kampfstärke als Patron",
             "CombatRatingsHint": "Einschätzungen für die Kampfstärke, solange diese Gottheit als Patron oder Zusatzpatron gewählt ist.",
             "PactCombatRatings": "Kampfstärke als Paktpartner",
-            "PactCombatRatingsHint": "Einschätzungen für die Kampfstärke, solange diese Gottheit als Paktpartner oder Zusatzpaktpartner gewählt ist."
+            "PactCombatRatingsHint": "Einschätzungen für die Kampfstärke, solange diese Gottheit als Paktpartner oder Zusatzpaktpartner gewählt ist.",
+            "PactData": "Paktpartner-Daten",
+            "PactHint": "Gelten für eine Paktgebundene Klasse, die diese Gottheit als Paktpartner gewählt hat: Lebenswürfel, Startfertigkeiten (Stufen), Startbewaffnung als Text und die vier Paktfähigkeiten (1 Kanalisiere Göttlichkeit, 2 Leihmacht, 3 Größere Macht, 4 Herald).",
+            "PactLifeDie": "Lebenswürfel (Würfelgröße, z. B. 10)",
+            "PactStartText": "Startbewaffnung / Wahlfertigkeit (Text)",
+            "PactSkills": "Startfertigkeiten (Stufen)",
+            "AddPactSkill": "Startfertigkeit hinzufügen",
+            "PactAbilityNumber": "Paktfähigkeit"
         },
         "SkillFpConfig": {
             "Skill": "Fertigkeit",
@@ -1899,6 +1906,8 @@
             "RequiredLevel": "Erforderliches Level",
             "GmNotes": "GM-Notizen",
             "IsFaithClass": "Glaubensklasse",
+            "PactPartnerClass": "Paktgebundene Klasse",
+            "PactPartnerClassHint": "Lebenswürfel, Startfertigkeiten und Fähigkeitentexte kommen vom Paktpartner des Akteurs (Paktpartner-Daten der Gottheit). Die Patron-Fähigkeit einer Klassenfähigkeit zählt dann die Paktfähigkeiten.",
             "FaithPatron": "Patron",
             "NoPatronOverride": "Vom Akteur übernehmen",
             "PatronAbility": "Patron-Fähigkeit",

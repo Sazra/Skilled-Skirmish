@@ -15,6 +15,10 @@
       {{selectOptions deityChoices selected=system.faithPatronId}}
     </select>
     {{/if}}
+    <label class="casting-method-option" title="{{localize 'SKSK.Class.PactPartnerClassHint'}}">
+      <input type="checkbox" name="system.pactPartnerClass" {{checked system.pactPartnerClass}} />
+      {{localize 'SKSK.Class.PactPartnerClass'}}
+    </label>
   </div>
 
   <div class="resource">

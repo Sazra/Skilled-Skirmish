@@ -31,7 +31,7 @@ import {
 } from '../helpers/abilityRolls.mjs';
 import { ensureLinkedSpellEffect, getSpellEffectTemplate } from '../helpers/spell-rolls.mjs';
 import { SKSKSoulPathElementsDialog } from '../apps/soul-path-elements-dialog.mjs';
-import { getWorldDeities } from '../helpers/religion.mjs';
+import { getWorldDeities, PACT_ABILITY_COUNT } from '../helpers/religion.mjs';
 import { checkOneHandedAllowed } from '../helpers/weaponProperties.mjs';
 import { getConditionChoices } from '../helpers/conditions.mjs';
 import { captureScrollPositions, restoreScrollPositions } from '../helpers/scrollPreservation.mjs';
@@ -474,7 +474,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       // helpers/religion.mjs.
       context.deityChoices = { '': game.i18n.localize('SKSK.Class.NoPatronOverride') };
       for (const deity of getWorldDeities()) context.deityChoices[deity.id] = deity.name;
-      const deityAbilityCount = game.settings.get('sksk', 'deityAbilityCount') ?? 3;
+      // A Paktgebundene Klasse points at the deity's pact abilities (always PACT_ABILITY_COUNT of them).
+      const deityAbilityCount = item.system.pactPartnerClass
+        ? PACT_ABILITY_COUNT : (game.settings.get('sksk', 'deityAbilityCount') ?? 3);
       context.deityAbilityChoices = { 0: game.i18n.localize('SKSK.Class.NoPatronAbility') };
       for (let i = 1; i <= deityAbilityCount; i++) {
         context.deityAbilityChoices[i] = game.i18n.format('SKSK.Class.PatronAbilityNumbered', { number: i });

@@ -37,6 +37,11 @@ export default class SKSKClass extends SKSKItemBase {
     // abilities.patronAbilityIndex below).
     schema.isFaithClass = new fields.BooleanField({ initial: false });
 
+    // Paktgebundene Klasse (Paktgebundener): the life die, the starting skills and the texts of the class
+    // abilities (abilities.patronAbilityIndex then counts the deity's pactAbilities) come from the actor's
+    // first Paktpartner (world setting "deities") - see helpers/religion.mjs#getClassPactPartner.
+    schema.pactPartnerClass = new fields.BooleanField({ initial: false });
+
     // The Glaubensklasse's own chosen Patron - an id into the world's
     // "deities" setting, same as actor-base.mjs#religion. Blank means "use
     // whichever Patron the actor themselves has chosen" - see helpers/

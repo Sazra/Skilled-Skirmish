@@ -8,6 +8,7 @@
 import { payManaCost } from './statusEffects.mjs';
 import { computeSpellManaCost } from './spells.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
+import { getSpellSchoolKeys } from './spells.mjs';
 
 /** @param {Actor} actor  @return {boolean} */
 export function isSpellbookEnabled(actor) {
@@ -98,8 +99,26 @@ export async function castFromSpellbook(actor, index) {
   await rollSpellItem(spell, 0, 0, -1, [], null, 1, {
     name: game.i18n.format('SKSK.Spellbook.CastName', { name: spell.name }),
     pay: () => payAbilityCost(actor, 2, 0, 0),
-    onPaid: () => removeFromSpellbook(actor, entry.spellId),
+    onPaid: async () => {
+      await removeFromSpellbook(actor, entry.spellId);
+      await grantSpellbookCastFp(actor, spell);
+    },
   });
+}
+
+/**
+ * Lehrbuch (system.spellbookFpPerSpellLevel): skill points in the school of the spell cast from the book, per spell level.
+ * @param {Actor} actor
+ * @param {Item} spell
+ * @return {Promise<void>}
+ */
+async function grantSpellbookCastFp(actor, spell) {
+  const perLevel = actor.system.spellbookFpPerSpellLevel ?? 0;
+  const school = getSpellSchoolKeys(spell.system)[0];
+  const amount = perLevel * Math.max(0, spell.system.spellLevel ?? 0);
+  if (!perLevel || !school || amount <= 0) return;
+  const { grantFlatSkillFp } = await import('./skillFp.mjs');
+  await grantFlatSkillFp(actor, school, amount);
 }
 
 /**

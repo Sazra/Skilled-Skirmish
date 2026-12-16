@@ -1261,6 +1261,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Zauberbuch (Kampfmagier, helpers/spellbook.mjs): spells written into a book, at most 2 x Charakterlevel.
     // The switch is also an Active Effect target.
     schema.spellbookEnabled = new fields.BooleanField({ initial: false });
+    // Lehrbuch (Zauberer): casting a spell from the book grants this many skill points per spell level in the
+    // spell's school (0 = none). Active Effect target.
+    schema.spellbookFpPerSpellLevel = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.spellbook = new fields.SchemaField({
       entries: new fields.ArrayField(new fields.SchemaField({
         spellId: new fields.StringField({ required: true, blank: true, initial: "" }),

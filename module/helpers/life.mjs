@@ -2,6 +2,7 @@ import { getActorSkillLevel, evaluateSkillFormula } from './skills.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { isAbilityChosen, getAbilityUnlockLevel } from './abilityChoice.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
+import { getEffectiveClassLife } from './religion.mjs';
 
 /**
  * The shared building blocks behind computeMaxLife, computeMaxNegativeLife
@@ -46,17 +47,18 @@ function computeLifeComponents(actor) {
 
   for (const item of actor.items) {
     if (item.type === 'class') {
-      if (item.system.classType === 'first' && item.system.life) {
+      const classLife = getEffectiveClassLife(actor, item);
+      if (item.system.classType === 'first' && classLife) {
         rows.push({
           label: game.i18n.format('SKSK.Breakdown.ClassLife', { name: item.name }),
-          perLevel: item.system.life, value: item.system.life * level,
+          perLevel: classLife, value: classLife * level,
         });
       } else if (item.system.classType === 'second') {
         const [threshold] = getClassAbilityLevels('second', hasAdvancedClass);
-        if (level >= threshold && item.system.life) {
+        if (level >= threshold && classLife) {
           rows.push({
             label: game.i18n.format('SKSK.Breakdown.ClassLife', { name: item.name }),
-            perLevel: item.system.life, value: item.system.life * level,
+            perLevel: classLife, value: classLife * level,
           });
         }
       }

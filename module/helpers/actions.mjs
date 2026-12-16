@@ -27,7 +27,7 @@ import {
 import { checkFlanking } from "./flanking.mjs";
 import { computeLehrenTargetBonus } from "./lehren.mjs";
 import { isDurabilityEnabled } from "./materials.mjs";
-import { computePatronDamageBonus } from "./religion.mjs";
+import { computePatronDamageBonus, getEffectiveClassLife } from "./religion.mjs";
 import { getElementalFireDamageBonus } from "./elementalChargeEffects.mjs";
 import {
   hasRollTwiceWeapon, rollPossiblyDoubledDamage, renderDamageRerollOnesIcon, wrapDamageBlock, applyAutoRerollToBlock,
@@ -644,12 +644,13 @@ export function getRegenerationDieSizes(actor) {
   const hasAdvancedClass = actorHasAdvancedClass(actor);
   const sizes = [];
   for (const item of actor.items) {
-    if (item.type !== 'class' || !item.system.life) continue;
+    const classLife = item.type === 'class' ? getEffectiveClassLife(actor, item) : 0;
+    if (!classLife) continue;
     if (item.system.classType === 'first') {
-      sizes.push(item.system.life);
+      sizes.push(classLife);
     } else if (item.system.classType === 'second') {
       const [threshold] = getClassAbilityLevels('second', hasAdvancedClass);
-      if (level >= threshold) sizes.push(item.system.life);
+      if (level >= threshold) sizes.push(classLife);
     }
   }
   return sizes;

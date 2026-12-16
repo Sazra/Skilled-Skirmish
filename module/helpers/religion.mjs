@@ -34,6 +34,12 @@ export function getDeityById(id) {
  * Patron bonuses, only their own abilities and Kampfstärke ratings). Slots for every kind but "patron" come
  * from the actor's system.patronSlots (effect keys of species/classes/talents).
  */
+/**
+ * How many numbered pact abilities every deity has as Paktpartner (deity.pactAbilities): 1 Kanalisiere
+ * Göttlichkeit, 2 Leihmacht, 3 Größere Macht, 4 Herald (Rasse und Heraldsfähigkeit).
+ */
+export const PACT_ABILITY_COUNT = 4;
+
 export const DEITY_KINDS = ['patron', 'pactPartner', 'extraPatron', 'extraPactPartner'];
 
 /** The system.religion field each kind is stored in ("patron" is a single id, the others id arrays). */
@@ -101,6 +107,41 @@ export function getActorDeitySlots(actor) {
     }
   }
   return slots;
+}
+
+/**
+ * The Paktpartner a "Paktgebundene Klasse" (class.pactPartnerClass) takes its life die, starting skills and
+ * ability texts from: the first chosen partner of the actor (null while none is chosen).
+ * @param {Actor} actor
+ * @param {Item} classItem
+ * @returns {object|null}
+ */
+export function getClassPactPartner(actor, classItem) {
+  if (!classItem?.system?.pactPartnerClass) return null;
+  const slot = getActorDeitySlots(actor).find(entry => entry.kind === 'pactPartner' && entry.deity);
+  return slot?.deity ?? null;
+}
+
+/**
+ * The life die of a class for this actor: the class's own value, or - for a Paktgebundene Klasse - the one of
+ * the chosen Paktpartner (0 while there is none).
+ * @param {Actor} actor
+ * @param {Item} classItem
+ * @returns {number}
+ */
+export function getEffectiveClassLife(actor, classItem) {
+  if (!classItem?.system?.pactPartnerClass) return classItem?.system?.life ?? 0;
+  return Math.max(0, Math.floor(Number(getClassPactPartner(actor, classItem)?.pactLifeDie) || 0));
+}
+
+/**
+ * The starting skill levels of a Paktgebundene Klasse, from the chosen Paktpartner.
+ * @param {Actor} actor
+ * @param {Item} classItem
+ * @returns {Array<{skill: string, bonus: number}>}
+ */
+export function getClassPactSkillBonuses(actor, classItem) {
+  return (getClassPactPartner(actor, classItem)?.pactSkills ?? []).filter(entry => entry?.skill);
 }
 
 /**

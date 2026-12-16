@@ -310,7 +310,14 @@
       "CombatRatings": "Combat strength as Patron",
       "CombatRatingsHint": "Combat strength ratings while this deity is chosen as Patron or Additional Patron.",
       "PactCombatRatings": "Combat strength as Pact Partner",
-      "PactCombatRatingsHint": "Combat strength ratings while this deity is chosen as Pact Partner or Additional Pact Partner."
+      "PactCombatRatingsHint": "Combat strength ratings while this deity is chosen as Pact Partner or Additional Pact Partner.",
+      "PactData": "Pact Partner data",
+      "PactHint": "Applies to a pact-bound class whose Pact Partner is this deity: life die, starting skills (levels), starting equipment as text and the four pact abilities (1 Channel Divinity, 2 Borrowed Power, 3 Greater Power, 4 Herald).",
+      "PactLifeDie": "Life die (die size, e.g. 10)",
+      "PactStartText": "Starting equipment / free choice (text)",
+      "PactSkills": "Starting skills (levels)",
+      "AddPactSkill": "Add starting skill",
+      "PactAbilityNumber": "Pact ability"
     },
     "SkillFpConfig": {
       "Skill": "Skill",
@@ -1899,6 +1906,8 @@
       "RequiredLevel": "Required Level",
       "GmNotes": "GM Notes",
       "IsFaithClass": "Faith Class",
+      "PactPartnerClass": "Pact-bound class",
+      "PactPartnerClassHint": "Life die, starting skills and ability texts come from the actor's Pact Partner (the deity's Pact Partner data). A class ability's Patron ability then counts the pact abilities.",
       "FaithPatron": "Patron",
       "NoPatronOverride": "Inherit from Actor",
       "PatronAbility": "Patron Ability",

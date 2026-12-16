@@ -184,6 +184,52 @@
           </div>
 
           <div class="resource">
+            <label class="resource-label" title="{{localize 'SKSK.Deity.PactHint'}}">{{localize 'SKSK.Deity.PactData'}}</label>
+            <div class="grid grid-2col">
+              <div class="grid-span-1">
+                <label class="resource-label">{{localize 'SKSK.Deity.PactLifeDie'}}</label>
+                <input type="text" name="deities.{{index}}.pactLifeDie" value="{{deity.pactLifeDie}}"
+                  data-dtype="Number" placeholder="0" />
+              </div>
+              <div class="grid-span-1">
+                <label class="resource-label">{{localize 'SKSK.Deity.PactStartText'}}</label>
+                <input type="text" name="deities.{{index}}.pactStartText" value="{{deity.pactStartText}}" />
+              </div>
+            </div>
+            <label class="resource-label">
+              {{localize 'SKSK.Deity.PactSkills'}}
+              <a class="item-control" data-action="addPactSkill" data-deity-index="{{index}}"
+                title="{{localize 'SKSK.Deity.AddPactSkill'}}">
+                <i class="fas fa-plus"></i>
+              </a>
+            </label>
+            {{#each deity.pactSkills as |entry subIndex|}}
+            <div class="grid grid-3col deity-rating-row">
+              <select name="deities.{{index}}.pactSkills.{{subIndex}}.skill">
+                {{#each @root.skillChoices as |choice|}}
+                <option value="{{choice.value}}" {{#if (eq choice.value entry.skill)}}selected{{/if}}>{{localize choice.label}}</option>
+                {{/each}}
+              </select>
+              <input type="text" name="deities.{{index}}.pactSkills.{{subIndex}}.bonus" value="{{entry.bonus}}"
+                data-dtype="Number" />
+              <a class="item-control item-delete" data-action="removePactSkill" data-deity-index="{{index}}"
+                data-index="{{subIndex}}" title="Remove">
+                <i class="fas fa-trash"></i>
+              </a>
+            </div>
+            {{/each}}
+            {{#each deity.pactAbilities as |ability subIndex|}}
+            <div class="deity-ability-row">
+              <label class="resource-label">{{localize 'SKSK.Deity.PactAbilityNumber'}} {{inc subIndex}}</label>
+              <input type="text" name="deities.{{index}}.pactAbilities.{{subIndex}}.name" value="{{ability.name}}"
+                placeholder="{{localize 'SKSK.Deity.Name'}}" />
+              <textarea name="deities.{{index}}.pactAbilities.{{subIndex}}.description"
+                rows="3">{{ability.description}}</textarea>
+            </div>
+            {{/each}}
+          </div>
+
+          <div class="resource">
             <label class="resource-label">{{localize 'SKSK.Deity.Abilities'}}</label>
             {{#each deity.abilities as |ability subIndex|}}
             <div class="deity-ability-row">
