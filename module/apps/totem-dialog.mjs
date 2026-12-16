@@ -1,7 +1,9 @@
 import { grantSkillUsageFp } from '../helpers/skillFp.mjs';
 import { getSkillLabel } from '../helpers/skills.mjs';
 import { postActionChatCard } from '../helpers/actions.mjs';
-import { getResizedTotems } from '../helpers/totem.mjs';
+import {
+  getResizedTotems, getTotemAttributeChoices, syncTotemAttributeEffect, addTotemTalent, removeTotemTalent,
+} from '../helpers/totem.mjs';
 import { isCombatActive } from '../helpers/statusEffects.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -41,6 +43,7 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       unbindTotem: SKSKTotemDialog.#onUnbindTotem,
       toggleTotemActive: SKSKTotemDialog.#onToggleTotemActive,
       openTotemEffect: SKSKTotemDialog.#onOpenTotemEffect,
+      clearTotemItem: SKSKTotemDialog.#onClearTotemItem,
     },
   };
 
@@ -57,13 +60,31 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    context.totems = getResizedTotems(this.actor);
+    const bonus = this.actor.system.totemAttributeBonus ?? 0;
+    context.showAttribute = bonus !== 0;
+    context.totems = getResizedTotems(this.actor).map(entry => ({
+      ...entry, attributeChoices: getTotemAttributeChoices(entry.attribute),
+    }));
     return context;
   }
 
   /** @override */
   _onRender(context, options) {
     super._onRender(context, options);
+    this.element.querySelectorAll('[data-totem-attribute]').forEach(el => {
+      el.addEventListener('change', async event => {
+        const index = Number(event.target.dataset.index);
+        const totems = getResizedTotems(this.actor);
+        if (!totems[index]) return;
+        totems[index].attribute = event.target.value;
+        await this.actor.update({ 'system.totems': totems });
+        await syncTotemAttributeEffect(this.actor, totems[index]);
+      });
+    });
+    this.element.querySelectorAll('.totem-row').forEach(row => {
+      row.addEventListener('dragover', event => event.preventDefault());
+      row.addEventListener('drop', event => this.#onDropOnRow(event, Number(row.dataset.index)));
+    });
     this.element.querySelectorAll('[data-totem-mana-cost]').forEach(el => {
       el.addEventListener('change', async event => {
         const index = Number(event.target.dataset.index);
@@ -73,6 +94,33 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         await this.actor.update({ 'system.totems': totems });
       });
     });
+  }
+
+  /** The Talent dropped on a bound row gives its ability while the totem is active. */
+  async #onDropOnRow(event, index) {
+    event.preventDefault();
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if (data?.type !== 'Item') return;
+    const item = await fromUuid(data.uuid);
+    if (item?.type !== 'talent') return ui.notifications.warn(game.i18n.localize('SKSK.TotemDialog.TalentOnly'));
+    const totems = getResizedTotems(this.actor);
+    if (!totems[index]?.bound) return ui.notifications.warn(game.i18n.localize('SKSK.TotemDialog.BindFirst'));
+    // Replacing a Talent of an active totem: the old copy goes, the new one comes.
+    const used = await removeTotemTalent(this.actor, index);
+    totems[index] = { ...totems[index], itemUuid: item.uuid, itemName: item.name, abilityChargesUsed: 0 };
+    await this.actor.update({ 'system.totems': totems });
+    if (totems[index].active) await addTotemTalent(this.actor, totems[index], index);
+    this.render();
+  }
+
+  static async #onClearTotemItem(event, target) {
+    const index = Number(target.dataset.index);
+    const totems = getResizedTotems(this.actor);
+    if (!totems[index]) return;
+    await removeTotemTalent(this.actor, index);
+    totems[index] = { ...totems[index], itemUuid: '', itemName: '', abilityChargesUsed: 0 };
+    await this.actor.update({ 'system.totems': totems });
+    this.render();
   }
 
   static async #onBindTotem(event, target) {
@@ -89,7 +137,10 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       disabled: true,
     }]);
 
-    totems[index] = { name, bound: true, active: false, effectId: effect.id, manaCostPerRound: 0 };
+    totems[index] = {
+      name, bound: true, active: false, effectId: effect.id, manaCostPerRound: this.actor.system.totemManaCostPerRound || 0,
+      attribute: '', itemUuid: '', itemName: '', abilityChargesUsed: 0,
+    };
     await this.actor.update({ 'system.totems': totems });
 
     const grant = await grantSkillUsageFp(this.actor, 'totem', 'totemBond');
@@ -113,7 +164,8 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       if (effect) await effect.delete();
     }
 
-    totems[index] = { name: '', bound: false, active: false, effectId: '', manaCostPerRound: 0 };
+    await removeTotemTalent(this.actor, index);
+    totems[index] = { name: '', bound: false, active: false, effectId: '', manaCostPerRound: 0, attribute: '', itemUuid: '', itemName: '', abilityChargesUsed: 0 };
     await this.actor.update({ 'system.totems': totems });
     this.render();
   }
@@ -139,7 +191,8 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
     if (entry.active) {
       if (effect) await effect.update({ disabled: true });
-      totems[index] = { ...entry, active: false };
+      const used = await removeTotemTalent(this.actor, index);
+      totems[index] = { ...entry, active: false, ...(used === null ? {} : { abilityChargesUsed: used }) };
       await this.actor.update({ 'system.totems': totems });
       await postActionChatCard(this.actor, game.i18n.localize('SKSK.TotemDialog.Deactivate'),
         null, 0, `<div class="sksk-roll-line"><strong>${entry.name || '?'}</strong></div>`);
@@ -153,9 +206,12 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const combatActive = isCombatActive();
     const ap = this.actor.system.actionPoints.value;
     if (combatActive && ap < 2) return ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughAP'));
+    // A creature with a fixed totem cost (Ulfsark) pays that.
+    if (this.actor.system.totemManaCostPerRound > 0) entry.manaCostPerRound = this.actor.system.totemManaCostPerRound;
     const mana = this.actor.system.mana.value;
     if (mana < entry.manaCostPerRound) return ui.notifications.warn(game.i18n.localize('SKSK.TotemDialog.NotEnoughMana'));
 
+    await syncTotemAttributeEffect(this.actor, entry);
     if (effect) await effect.update({ disabled: false });
     totems[index] = { ...entry, active: true };
     await this.actor.update({
@@ -164,6 +220,7 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       'system.mana.value': mana - entry.manaCostPerRound,
     });
 
+    await addTotemTalent(this.actor, totems[index], index);
     const grant = await grantSkillUsageFp(this.actor, 'totem', 'totemUsed');
     const skillLabel = game.i18n.localize(getSkillLabel('totem'));
     const descriptionHTML = `<div class="sksk-roll-description">${game.i18n.format('SKSK.TotemDialog.ActivateDescription', {

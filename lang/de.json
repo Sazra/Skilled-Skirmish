@@ -1414,6 +1414,11 @@
             "Title": "Totem",
             "Name": "Name",
             "ManaCostPerRound": "Manakosten / Runde",
+            "Attribute": "Attribut des Totems (+Bonus, solange aktiv)",
+            "DropTalent": "Talent hierher ziehen: seine Fähigkeit gilt, solange das Totem aktiv ist",
+            "ClearTalent": "Talent entfernen",
+            "TalentOnly": "Nur Talente können einem Totem zugeordnet werden.",
+            "BindFirst": "Das Totem muss zuerst gebunden werden.",
             "NamePlaceholder": "Name des Totems (nur zur Orientierung)",
             "Bind": "Totem binden",
             "Unbind": "Totem freigeben",
@@ -2074,6 +2079,7 @@
             "SaveFailedKills": "Rettungswurf misslungen: Das Ziel stirbt.",
             "SaveFailed": "Rettungswurf misslungen: normaler Schaden.",
             "KillButton": "Ziel töten",
+            "KillImmune": "{name} ist immun gegen Soforttod.",
             "KillApplied": "{name}: Leben und negatives Leben auf 0 gesetzt."
         },
         "ResourceTrigger": {
@@ -3074,6 +3080,7 @@
         },
         "WeaponProperty": {
             "AntimagicIgnoresSpellAc": "Magiestörend: AC-Boni durch Zauber ({bonus}) werden ignoriert.",
+            "CritImmuneBlocksCrit": "{defender} wird zwar automatisch getroffen, die Effekte kritischer Treffer wirken aber nicht.",
             "FlawlessBlocksCrit": "Schwachstellenlos: {defender} wird zwar automatisch getroffen, kritische Zusatzeffekte entfallen aber.",
             "ConcealedRecommendation": "Empfehlung: Das Ziel erhält Vorteil auf seinen nächsten Beobachtungswurf, um den Angreifer aufzudecken.",
             "StunningApplied": "Betäubend: {defender} erhält {stacks} Stapel Benommenheit.",

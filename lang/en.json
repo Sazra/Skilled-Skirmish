@@ -1414,6 +1414,11 @@
       "Title": "Totem",
       "Name": "Name",
       "ManaCostPerRound": "Mana Cost / Round",
+      "Attribute": "Attribute of the totem (+bonus while active)",
+      "DropTalent": "Drag a Talent here: its ability counts while the totem is active",
+      "ClearTalent": "Remove Talent",
+      "TalentOnly": "Only Talents can be assigned to a totem.",
+      "BindFirst": "Bind the totem first.",
       "NamePlaceholder": "Totem name (orientation only)",
       "Bind": "Bind Totem",
       "Unbind": "Unbind Totem",
@@ -2074,6 +2079,7 @@
         "SaveFailedKills": "Saving throw failed: the target dies.",
         "SaveFailed": "Saving throw failed: normal damage.",
         "KillButton": "Kill the target",
+        "KillImmune": "{name} is immune to instant death.",
         "KillApplied": "{name}: Life and Negative Life set to 0."
     },
     "ResourceTrigger": {
@@ -3074,6 +3080,7 @@
     },
     "WeaponProperty": {
       "AntimagicIgnoresSpellAc": "Antimagic: AC bonuses from spells ({bonus}) are ignored.",
+      "CritImmuneBlocksCrit": "{defender} is still hit automatically, but the effects of critical hits do not happen.",
       "FlawlessBlocksCrit": "Flawless: {defender} is still hit automatically, but critical bonus effects are lost.",
       "ConcealedRecommendation": "Recommendation: the target gains advantage on its next Perception roll to uncover the attacker.",
       "StunningApplied": "Stunning: {defender} gains {stacks} stacks of Dazed.",

@@ -35,6 +35,18 @@ function sum(...parts) {
 }
 
 /**
+ * At 0 Life every d20 roll gets a Nachteil recommendation (-1), unless the creature ignores it
+ * (system.zeroLifeDisadvantageIgnored, Untote Konstitution).
+ * @param {Actor|null} actor
+ * @return {number}
+ */
+export function zeroLifeScore(actor) {
+  const system = actor?.system;
+  if (!system || system.zeroLifeDisadvantageIgnored) return 0;
+  return system.life && system.life.value <= 0 && system.life.max > 0 ? -1 : 0;
+}
+
+/**
  * Score for a plain (non-attack) D20 roll.
  * @param {Actor} actor
  * @param {{attributes?: string[], skillKey?: string|null}} [options]
@@ -46,6 +58,7 @@ export function getRollScore(actor, { attributes = [], skillKey = null } = {}) {
   const system = actor?.system;
   if (!system) return 0;
   return sum(
+    zeroLifeScore(actor),
     system.allRollsAdvantage,
     ...attributes.map(key => system.attributeRollAdvantage?.[key]),
     skillKey ? system.skillRollAdvantage?.[skillKey] : 0,
@@ -109,7 +122,7 @@ export function recommendAttackMode(attacker, { comparisonType = 'armorClass', k
     }
   }
   if (system) {
-    score += sum(system.allRollsAdvantage, system.attackAdvantageAll);
+    score += sum(zeroLifeScore(attacker), system.allRollsAdvantage, system.attackAdvantageAll);
     if (comparisonType === 'magicResistance') {
       score += sum(system.spellAttackAdvantageAll);
     } else {

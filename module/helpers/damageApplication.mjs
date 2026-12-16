@@ -266,6 +266,11 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
         change.value = replaceElementPlaceholders(change.value, element);
       }
     }
+    // A spell's effect the caster puts on itself is magical (its weapon attacks count as magical for Körperlos etc.);
+    // effects on others carry system.magicalAttacks by hand (a curse must not make the target's attacks magical).
+    if (defender === realItem.actor && effectData.system?.changes) {
+      effectData.system.changes = [...effectData.system.changes, { key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }];
+    }
     await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectApplied', { name: entry.name || item.name, target: defender.name })}</div>`);
   }
@@ -469,7 +474,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.
-  const kills = entries.filter(entry => entry.damageType === 'kill');
+  // Instant death does nothing to a creature immune to it (Untoter), except from Life magic.
+  const instantDeathImmune = !!defender.system.instantDeathImmunity;
+  const kills = entries.filter(entry => entry.damageType === 'kill' && !(instantDeathImmune && entry.school !== 'life'));
+  if (instantDeathImmune && entries.some(entry => entry.damageType === 'kill' && entry.school !== 'life')) {
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.KillImmune', { name: defender.name })}</div>`);
+  }
   // Weapon property notes (Riesenfäller, Abreißend) and the damage a
   // Reflektierend item reflects back - see helpers/weaponProperties.mjs.
   const propertyNotes = new Set();
@@ -497,7 +507,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
     // Magiestörend (Antimagic): double damage to Barrier.
     const entryBarrierFactor = barrierFactor * (entry.antimagic ? 2 : 1);
-    const { amount: adjusted, healing, outcome } = applyElementalDefense(defender, damageType, amount, attacker);
+    // A weapon or Martial Arts hit is non-magical unless the attacker has a magical effect on it (system.magicalAttacks);
+    // spells (reflectable entries) and manual damage (no weapon skill) are magical.
+    const nonMagical = !!killSkillKey && !entry.reflectable && !entry.magical && !attacker?.system?.magicalAttacks;
+    const { amount: adjusted, healing, outcome } = applyElementalDefense(defender, damageType, amount, attacker, { nonMagical });
     if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
     if (healing) {
       healTotal += adjusted;

@@ -804,9 +804,12 @@ async function evaluateHitAgainstDefender({
   // Schwachstellenlos (Flawless): a critical hit against its wearer still
   // hits automatically, but none of the on-critical effects happen (Brutal
   // bonus damage, Betäubend, ...).
-  const critEffectsBlocked = criticalType === 'success' && !!defender && getEquippedArmorWithProperty(defender, 'flawless').length > 0;
+  const flawlessBlocks = !!defender && getEquippedArmorWithProperty(defender, 'flawless').length > 0;
+  // Untoter (Knochenkörper, Größerer Untoter): the same - system.critEffectImmunity.
+  const critImmune = !!defender?.system?.critEffectImmunity;
+  const critEffectsBlocked = criticalType === 'success' && (flawlessBlocks || critImmune);
   if (critEffectsBlocked) {
-    extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponProperty.FlawlessBlocksCrit', { defender: defender.name })}</div>`;
+    extraHTML += `<div class="sksk-roll-line">${game.i18n.format(flawlessBlocks ? 'SKSK.WeaponProperty.FlawlessBlocksCrit' : 'SKSK.WeaponProperty.CritImmuneBlocksCrit', { defender: defender.name })}</div>`;
   }
 
   if (criticalType === 'success' && !critEffectsBlocked) {

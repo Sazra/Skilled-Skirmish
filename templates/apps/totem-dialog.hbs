@@ -8,7 +8,20 @@
     {{#each totems as |entry index|}}
     <li class="item flexrow totem-row" data-index="{{index}}">
       {{#if entry.bound}}
-      <div class="item-name">{{entry.name}}</div>
+      <div class="item-name">
+        {{entry.name}}
+        {{#if @root.showAttribute}}
+        <select data-totem-attribute data-index="{{index}}" title="{{localize 'SKSK.TotemDialog.Attribute'}}">
+          <option value="">-</option>
+          {{#each entry.attributeChoices as |choice|}}<option value="{{choice.key}}" {{#if choice.selected}}selected{{/if}}>{{choice.label}}</option>{{/each}}
+        </select>
+        {{/if}}
+        <div class="totem-item">
+          {{#if entry.itemName}}<i class="fas fa-scroll"></i> {{entry.itemName}}
+          <a class="item-control" data-action="clearTotemItem" data-index="{{index}}" title="{{localize 'SKSK.TotemDialog.ClearTalent'}}"><i class="fas fa-times"></i></a>
+          {{else}}<em>{{localize 'SKSK.TotemDialog.DropTalent'}}</em>{{/if}}
+        </div>
+      </div>
       <div class="item-name">
         <input type="text" data-totem-mana-cost data-index="{{index}}" value="{{entry.manaCostPerRound}}" data-dtype="Number" />
       </div>

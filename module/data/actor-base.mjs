@@ -945,6 +945,12 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       active: new fields.BooleanField({ initial: false }),
       effectId: new fields.StringField({ required: true, blank: true, initial: "" }),
       manaCostPerRound: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // The attribute the totem strengthens while active (blank = none) - Ulfsark, system.totemAttributeBonus.
+      attribute: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // A Talent whose ability the totem gives while it is active (dropped on the row); its charges are kept here between activations.
+      itemUuid: new fields.StringField({ required: true, blank: true, initial: "" }),
+      itemName: new fields.StringField({ required: true, blank: true, initial: "" }),
+      abilityChargesUsed: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
     }));
     // GM-tab adjustments to Totem's own slot count, on top of the Totem
     // skill's own level - same convention as summonSlotsBonus/
@@ -1132,6 +1138,29 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // While true no mental status (Bezaubert, Angst) can be put on the actor (Gedankenlose Raserei) - sksk.mjs
     // preCreateActiveEffect.
     schema.mentalImmunity = new fields.BooleanField({ initial: false });
+    // Untoter: immune to instant death ("kill" damage entries) unless it comes from Life magic - helpers/damageApplication.mjs.
+    schema.instantDeathImmunity = new fields.BooleanField({ initial: false });
+    // The Nachteil recommendation for every d20 roll at 0 Life (helpers/rollRecommendation.mjs) does not apply (Untote Konstitution).
+    schema.zeroLifeDisadvantageIgnored = new fields.BooleanField({ initial: false });
+    // The creature's weapon attacks count as magical (an effect that makes them magical: set on effects created by spells,
+    // by hand on others) - only matters for the nonMagical defenses of the target, helpers/defense.mjs#applyElementalDefense.
+    schema.magicalAttacks = new fields.BooleanField({ initial: false });
+    // Seen from the DEFENDER, per damage type: Resistance levels / Immunity that only count against NON-magical attacks (a weapon
+    // or Martial Arts attack without a magical effect on it; spells are magical) - Untoter (Körperlos).
+    schema.nonMagicalResistance = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+    schema.nonMagicalImmunity = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.BooleanField({ initial: false })])
+    ));
+    // Untoter (Knochenkörper, Größerer Untoter): the effects of critical hits against this creature do not happen, and its
+    // Weaknesses count for nothing.
+    schema.critEffectImmunity = new fields.BooleanField({ initial: false });
+    schema.ignoreWeaknesses = new fields.BooleanField({ initial: false });
+    // Ulfsark (Totemkrieger): the Mana a totem costs per round (set when it is bound; 0 = as entered in the totem window) and the
+    // bonus to the attribute of a totem while it is active.
+    schema.totemManaCostPerRound = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.totemAttributeBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.abilityLock = new fields.SchemaField({
       class: new fields.BooleanField({ initial: false }),
       species: new fields.BooleanField({ initial: false }),
