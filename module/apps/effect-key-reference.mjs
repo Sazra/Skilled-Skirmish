@@ -72,6 +72,9 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
     const skillLevelRows = Object.values(CONFIG.SKSK.skills)
       .flatMap(category => Object.keys(category))
       .map(key => ({ label: game.i18n.localize(getSkillLabel(key)), key: `system.skillLevelBonus.${key}` }));
+    const skillLevelMinRows = Object.values(CONFIG.SKSK.skills)
+      .flatMap(category => Object.keys(category))
+      .map(key => ({ label: game.i18n.localize(getSkillLabel(key)), key: `system.skillLevelMin.${key}` }));
     const skillRollApCostRows = Object.values(CONFIG.SKSK.skills)
       .flatMap(category => Object.keys(category))
       .map(key => ({ label: game.i18n.localize(getSkillLabel(key)), key: `system.skillRollApCostModifier.${key}` }));
@@ -109,6 +112,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         { label: `${label} - AP (Flat)`, key: `system.apCostReductionBySchool.${key}` },
         { label: `${label} - Mana pro Zauber (Flat)`, key: `system.manaGainOnCastBySchool.${key}` },
         { label: `${label} - Mana pro Zauberstufe über 1`, key: `system.manaGainOnCastPerSpellLevelBySchool.${key}` },
+        { label: `${label} - Leben pro Zauberstufe (beim Wirken)`, key: `system.lifeGainOnCastPerSpellLevelBySchool.${key}` },
+        { label: `${label} - Mana pro volle Zauberstufe (beim Wirken)`, key: `system.manaGainOnCastPerFullSpellLevelBySchool.${key}` },
         { label: `${label} - AP-Faktor (Multiplizieren)`, key: `system.apCostMultiplierBySchool.${key}` },
         { label: `${label} - Wirkungsdauer-Faktor (Multiplizieren)`, key: `system.spellDurationMultiplierBySchool.${key}` },
       ];
@@ -240,6 +245,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Trefferbonus: Fernkampfwaffen (Bogen, Feuerwaffen oder Angriff über Nahkampfdistanz)', key: 'system.weaponAttackBonusRanged' },
           { label: 'Schadensbonus: alle Waffen (inkl. Kampfkunst)', key: 'system.damageBonusAll' },
           { label: 'Wunden pro Waffentreffer (zusätzlich)', key: 'system.weaponWounds' },
+          { label: 'Leichte Wunde pro Waffentreffer: fester Wundenwert (0 = keine)', key: 'system.lightWoundDamage' },
+          { label: 'Fechter: doppelter Geschicklichkeits-Trefferbonus mit zwei Einhandwaffen (1 = ohne Schwer/Fordernd/Zehrend, 2 oder mehr = auch mit)', key: 'system.dexHitDoubling' },
           { label: 'Trefferbonus: alle Zauber', key: 'system.spellAttackBonusAll' },
           { label: 'Schadensbonus: alle Zauber', key: 'system.spellDamageBonusAll' },
           { label: 'Verbesserte Magieresistenz (Schalter)', key: 'system.improvedMagicResistance' },
@@ -433,6 +440,11 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         title: 'SKSK.EffectKeyReference.Category.SkillLevel',
         hint: 'SKSK.EffectKeyReference.Category.SkillLevelHint',
         rows: skillLevelRows,
+      },
+      {
+        title: 'SKSK.EffectKeyReference.Category.SkillLevelMin',
+        hint: 'SKSK.EffectKeyReference.Category.SkillLevelMinHint',
+        rows: skillLevelMinRows,
       },
       {
         title: 'SKSK.EffectKeyReference.Category.ChargeBonus',

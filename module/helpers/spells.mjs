@@ -1070,6 +1070,24 @@ export function computeManaGainOnCast(actor, spellSystem) {
 }
 
 /**
+ * Life and Mana the caster regains for casting this spell, per FULL spell level
+ * (system.lifeGainOnCastPerSpellLevelBySchool / manaGainOnCastPerFullSpellLevelBySchool, e.g. Teknomant).
+ * @param {Actor} actor
+ * @param {object} spellSystem
+ * @return {{life: number, mana: number}}
+ */
+export function computeCastRegeneration(actor, spellSystem) {
+  const system = actor?.system;
+  if (!system) return { life: 0, mana: 0 };
+  const school = getSpellSchool(spellSystem);
+  const level = Math.max(0, spellSystem.spellLevel ?? 1);
+  return {
+    life: Math.max(0, (system.lifeGainOnCastPerSpellLevelBySchool?.[school] ?? 0) * level),
+    mana: Math.max(0, (system.manaGainOnCastPerFullSpellLevelBySchool?.[school] ?? 0) * level),
+  };
+}
+
+/**
  * The caster's Active Effect factor on the AP cost of the spells of one school
  * (system.apCostMultiplierBySchool.<school> times system.apCostMultiplierAll).
  * @param {Actor} actor

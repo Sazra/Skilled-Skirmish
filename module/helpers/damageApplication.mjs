@@ -12,7 +12,7 @@ import { createVariantItem } from './spellVariants.mjs';
 import {
   ENTRY_FLAG_KEYS, pickFlags, getGiantSlayerFactor, isRendingTarget, isSilverWeak, getEquippedArmorWithProperty, getEffectiveProperty,
 } from './weaponProperties.mjs';
-import { applyWounds } from './wounds.mjs';
+import { applyWounds, applyLightWound } from './wounds.mjs';
 import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getBarrierTotal, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
@@ -20,6 +20,9 @@ import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mj
 import { triggerResources } from './resourceTriggers.mjs';
 import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
+
+/** Whether a kill-skill key is a weapon skill (not Kampfkunst) - the hit comes from a weapon attack. */
+const isWeaponAttackSkill = key => !!key && key !== 'martialArts' && Object.hasOwn(CONFIG.SKSK.skills.weapons ?? {}, key);
 
 /**
  * NPC-facing chat line per helpers/defense.mjs#applyElementalDefense
@@ -574,6 +577,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
 
   // A weapon with the "Verwundend" property: the hit inflicts Wounds too.
   if (wounds > 0) lines.push(await applyWounds(defender, wounds));
+  // Tod durch eintausend Schnitte: every weapon hit also inflicts a light Wound (not the retaliation/manual damage).
+  const lightWound = attacker?.system?.lightWoundDamage ?? 0;
+  if (lightWound > 0 && !options.noSpecials && !options.noMitigation && isWeaponAttackSkill(killSkillKey)
+    && entries.some(entry => entry.damageType !== 'kill' && entry.amount > 0)) {
+    lines.push(await applyLightWound(defender, lightWound));
+  }
 
   const netDelta = healTotal - lifeDamage;
   const wasAlreadyDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;

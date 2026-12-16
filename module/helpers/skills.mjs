@@ -336,7 +336,9 @@ export function getActorSkillLevel(actor, skillKey) {
   // on top of the FINAL level, never folded into "bonus" above, so a
   // temporary effect doesn't shift the points progression.
   const effectBonus = actor.system.skillLevelBonus?.[skillKey] ?? 0;
-  return Math.max(0, Math.min(def.maxLevel, getSkillLevel(points, def.maxLevel, bonus) + effectBonus));
+  const level = Math.max(0, Math.min(def.maxLevel, getSkillLevel(points, def.maxLevel, bonus) + effectBonus));
+  // The skillLevelMin target: the skill counts at least at that level (class abilities "gains the skill at level N").
+  return Math.max(level, Math.min(def.maxLevel, actor.system.skillLevelMin?.[skillKey] ?? 0));
 }
 
 /**
@@ -373,6 +375,7 @@ export function isActorSkillUnlocked(actor, skillKey) {
 
   if ((computeSkillBonusTotals(actor)[skillKey] ?? 0) >= 1) return true;
   if ((actor.system.skillLevelBonus?.[skillKey] ?? 0) >= 1) return true;
+  if ((actor.system.skillLevelMin?.[skillKey] ?? 0) >= 1) return true;
 
   const data = actor.system.skills?.[skillKey] ?? {};
   if (actor.type === 'npc') {

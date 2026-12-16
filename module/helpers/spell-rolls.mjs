@@ -4,7 +4,7 @@ import {
   getOverchargeSettings, formatOverchargeDuration, resolveSpellStatusStacks, isSpellFoundryEffectActive,
   computeMaxExtraCostTier, normalizeExtraCostCounts, computeCombinedSpellFpTargets,
   computeExtraCostEffects, computeExtraUpkeep, isSavingThrowActive, computeEffectiveRanges, formatRangeLabel,
-  getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast,
+  getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast, computeCastRegeneration,
 } from './spells.mjs';
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
@@ -1504,7 +1504,12 @@ async function paySpellCast(item, ctx) {
     // system.manaGainOnCast...BySchool, e.g. Wiederholte Erkenntnis) - not for
     // an ability's own effect spell.
     if (!isAbilitySpellCopy(item)) {
-      const gain = computeManaGainOnCast(actor, system);
+      const regeneration = computeCastRegeneration(actor, system);
+      if (regeneration.life > 0) {
+        const healed = await applyLifeChange(actor, regeneration.life);
+        if (healed.lifeDelta > 0) parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.LifeGainOnCast', { amount: healed.lifeDelta })}</div>`);
+      }
+      const gain = computeManaGainOnCast(actor, system) + regeneration.mana;
       if (gain > 0) {
         const mana = actor.system.mana;
         const restored = Math.max(0, Math.min(mana.max, mana.value + gain) - mana.value);

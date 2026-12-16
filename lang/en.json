@@ -1022,6 +1022,8 @@
         "DamageRerollOnes": "Elementexperte: Reroll Ones (Switch)",
         "SkillRoll": "Skill Roll Bonuses",
         "SkillLevel": "Skill Level Bonuses",
+        "SkillLevelMin": "Minimum Skill Levels",
+        "SkillLevelMinHint": "Raises the skill LEVEL to at least the value if it is below (\"system.skillLevelMin.reflexes\" with mode \"Upgrade\" and value 1: the creature gains Reflexes at level 1 if it does not have the skill or has it lower). Several sources take the highest value; a higher level stays as it is. For binary skills any value of 1 or more unlocks them.",
         "SkillLevelHint": "Raises (or lowers) the skill LEVEL itself directly, e.g. \"system.skillLevelBonus.waterResistance\" with mode \"Add\" and value 5 for Water Resistance 5. Added on top of the finished level (0 to its max level), so it changes neither points nor level-up XP and suits toggleable/temporary effects. For binary skills (Absorption, Immunity, ...) any value of 1 or more unlocks them; for Weaknesses it raises the stack count.",
         "ChargeBonus": "Charge Bonuses",
         "ChargeBonusHint": "Raise the resource's max - like the charge bonuses list on Species/Class/Talent: every flat value is added to the base first, then the sum of the percent values scales it (50 = +50%, 100 = doubled), rounded.",
@@ -2990,6 +2992,7 @@
         "ItemNotFound": "Could not find the spell for this saving throw.",
         "ManaShortfallFromLife": "{amount} of that Mana cost is paid from Life instead",
         "ManaGainOnCast": "Mana regained: {amount}",
+        "LifeGainOnCast": "Life regained: {amount}",
         "ApOwed": "Not enough AP - {paid} paid now, {remaining} still owed. Concentration is required to finish casting.",
         "ApPaidTowardSpell": "{paid} AP paid toward the pending spell ({remaining} still owed)",
         "AlreadyConcentrating": "Finish casting (or let Concentration break on) your current spell before casting another.",
@@ -3108,6 +3111,7 @@
       "StealthRecommendationHeavy": "Recommendation: disadvantage on the stealth roll (heavy armor {item})."
     },
     "Wound": {
+      "LightApplied": "{target} suffers a light Wound: +{gained} Wound value (total {total}).",
       "Applied": "{target} suffers {count}x {name}: +{gained} Wound value (total {total})."
     },
     "StatusEffect": {

@@ -1022,6 +1022,8 @@
                 "DamageRerollOnes": "Elementexperte: Einsen-Neuwurf (Schalter)",
                 "SkillRoll": "Fertigkeitswurf-Boni",
                 "SkillLevel": "Fertigkeitsstufen-Boni",
+                "SkillLevelMin": "Mindest-Fertigkeitsstufen",
+                "SkillLevelMinHint": "Hebt die FERTIGKEITSSTUFE auf mindestens den Wert an, falls sie darunter liegt (\"system.skillLevelMin.reflexes\" mit Modus \"Upgrade\" und Wert 1: die Kreatur erhält Reflexe auf Stufe 1, wenn sie die Fertigkeit noch nicht oder niedriger hat). Mehrere Quellen nehmen den höchsten Wert; eine höhere Stufe bleibt unverändert. Bei binären Fertigkeiten schaltet jeder Wert ab 1 sie frei.",
                 "SkillLevelHint": "Erhöht (oder senkt) die FERTIGKEITSSTUFE selbst direkt, z.B. \"system.skillLevelBonus.waterResistance\" mit Modus \"Add\" und Wert 5 für Wasserresistenz 5. Wird auf die fertige Stufe aufgeschlagen (0 bis Maximalstufe), verändert also weder Punkte noch Level-Up-XP und eignet sich für schaltbare/zeitweise Effekte. Bei binären Fertigkeiten (Absorption, Immunität, ...) schaltet jeder Wert ab 1 sie frei, bei Schwächen erhöht er die Stapelzahl.",
                 "ChargeBonus": "Ladungsboni",
                 "ChargeBonusHint": "Erhöhen das Maximum der Ressource - wie die Ladungsboni-Liste auf Spezies/Klasse/Talent: erst alle Flat-Werte zur Basis addieren, dann um die Summe der Prozent-Werte skalieren (50 = +50%, 100 = Verdopplung), gerundet.",
@@ -2990,6 +2992,7 @@
                 "ItemNotFound": "Zauber für diesen Rettungswurf nicht gefunden.",
                 "ManaShortfallFromLife": "{amount} dieser Manakosten werden stattdessen vom Leben bezahlt",
                 "ManaGainOnCast": "Mana wiederhergestellt: {amount}",
+                "LifeGainOnCast": "Leben wiederhergestellt: {amount}",
                 "ApOwed": "Nicht genug AP - {paid} jetzt bezahlt, {remaining} noch offen. Konzentration ist nötig, um den Zauber fertigzustellen.",
                 "ApPaidTowardSpell": "{paid} AP für den ausstehenden Zauber bezahlt ({remaining} noch offen)",
                 "AlreadyConcentrating": "Beende erst den aktuellen Zauber (oder lass die Konzentration brechen), bevor du einen weiteren wirkst.",
@@ -3108,6 +3111,7 @@
             "StealthRecommendationHeavy": "Empfehlung: Nachteil auf den Tarnungswurf (schwere Rüstung {item})."
         },
         "Wound": {
+            "LightApplied": "{target} erleidet eine leichte Wunde: +{gained} Wundenwert (gesamt {total}).",
             "Applied": "{target} erleidet {count}x {name}: +{gained} Wundenwert (gesamt {total})."
         },
         "StatusEffect": {

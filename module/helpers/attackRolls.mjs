@@ -10,7 +10,7 @@ import { offerDefenderReactions } from './reactions.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { getEquippedArmorSkillKeys, computeSpellArmorClassBonus, computeHitBonusAgainst } from './defense.mjs';
 import {
-  pickFlags, BONUS_FLAG_KEYS, getDistantAttackAttributes, getEquippedArmorWithProperty, getUnmetRequirements, isHeldOneHanded,
+  pickFlags, BONUS_FLAG_KEYS, getDistantAttackAttributes, getEquippedArmorWithProperty, getUnmetRequirements, isHeldOneHanded, isHeldTwoHanded,
 } from './weaponProperties.mjs';
 import { grantSkillUsageFp, grantSkillUsageFp as grantSkillUsageFpReal, formatSkillFpGrantLine } from './skillFp.mjs';
 import {
@@ -298,6 +298,34 @@ export function computeWeaponAttributeBonus(actor, weaponSystem, { distant = fal
   return doubled ? highest * 2 : highest;
 }
 
+/** The Properties with a restricting attribute requirement (Schwer, Fordernd, Zehrend). */
+const RESTRICTING_PROPERTIES = ['heavy', 'demanding', 'draining'];
+
+/**
+ * Fechter (Säbelrassler, Active Effect key system.dexHitDoubling): the attribute bonus of the attack roll counts a
+ * second time while exactly two one-handed weapons are held and the attack uses nothing but Dexterity. At tier 1
+ * neither weapon may have Schwer/Fordernd/Zehrend; from tier 2 on they may (their requirement must be met anyway,
+ * else the weapon gives no attribute bonus at all - see computeWeaponAttributeBonus).
+ * @param {Actor} actor
+ * @param {object} weaponSystem
+ * @param {number} attributeBonus   The weapon's attribute bonus (computeWeaponAttributeBonus).
+ * @param {boolean} [distant=false]
+ * @return {number}   The extra hit bonus (0 if the ability does not apply).
+ */
+export function computeFencerExtraHitBonus(actor, weaponSystem, attributeBonus, distant = false) {
+  const tier = actor.system.dexHitDoubling ?? 0;
+  if (tier < 1 || attributeBonus <= 0) return 0;
+  const keys = getWeaponAttackAttributeKeys(weaponSystem, distant);
+  if (keys.length !== 1 || keys[0] !== 'dex') return 0;
+  const weapons = actor.items.filter(item => item.type === 'weapon' && item.system.equipped);
+  if (weapons.length !== 2) return 0;
+  for (const weapon of weapons) {
+    if (isHeldTwoHanded(actor, weapon.system)) return 0;
+    if (tier < 2 && (weapon.system.effectiveProperties ?? []).some(p => RESTRICTING_PROPERTIES.includes(p.property))) return 0;
+  }
+  return attributeBonus;
+}
+
 /**
  * A weapon item's Angriffswurf (attack roll) bonus, added to both of the
  * two d20s rolled for it: its matching weapon skill + its own combined
@@ -317,7 +345,8 @@ export function computeWeaponAttackBonus(actor, weaponItem, { distant = false } 
   const rawItemBonus = (system.materialAttackBonus ?? 0) + (system.resolvedModel?.flatBonus ?? 0);
   const qualityItemBonus = Math.floor(rawItemBonus * system.quality / 100);
   const itemBonus = Math.ceil(qualityItemBonus * computeDurabilityRatio(system));
-  const attributeBonus = computeWeaponAttributeBonus(actor, system, { distant });
+  const baseAttributeBonus = computeWeaponAttributeBonus(actor, system, { distant });
+  const attributeBonus = baseAttributeBonus + computeFencerExtraHitBonus(actor, system, baseAttributeBonus, distant);
   // Unmet Schwer/Fordernd/Zehrend: the skill (and what hangs on it) gives nothing either.
   const unmet = getUnmetRequirements(actor, system).length > 0;
   const lehrenBonus = unmet ? 0 : computeLehrenTargetBonus(actor, 'attackBonus', { skillKey: system.weaponType, kind: 'weapon' });

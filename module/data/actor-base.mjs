@@ -222,6 +222,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // level). See helpers/spells.mjs#computeManaGainOnCast.
     schema.manaGainOnCastBySchool = bySchool();
     schema.manaGainOnCastPerSpellLevelBySchool = bySchool();
+    // Life and Mana regained per FULL level of the cast spell (Teknomant: a Sturmmagie spell of level 3 heals 3 Life and 3 Mana).
+    schema.lifeGainOnCastPerSpellLevelBySchool = bySchool();
+    schema.manaGainOnCastPerFullSpellLevelBySchool = bySchool();
     schema.apCostMultiplierBySchool = multiplierBySchool();
     schema.apCostMultiplierAll = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     schema.spellDurationMultiplierBySchool = multiplierBySchool();
@@ -550,6 +553,15 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
 
+    // Per-skill MINIMUM level, also purely an Active Effect target (mode "Upgrade", or "Override"): while the
+    // skill's final level (points, bonuses and skillLevelBonus) is below it, the level is raised to this value -
+    // "this creature gains the skill at level N if it does not have it yet" (class abilities). A binary skill
+    // counts as unlocked from 1. helpers/skills.mjs#getActorSkillLevel/isActorSkillUnlocked.
+    schema.skillLevelMin = new fields.SchemaField(Object.fromEntries(
+      Object.values(CONFIG.SKSK.skills).flatMap(category => Object.keys(category))
+        .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+
     // A flat bonus/malus applied to literally every d20 roll - purely an
     // Active Effect target, folded into the same fan-out Lehren's own
     // "allRolls" target and Exhaustion/Dazed already use. See
@@ -584,6 +596,13 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.damageBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // Wounds every hit with a weapon also inflicts (Blutvortex) - see helpers/actions.mjs#rollWeaponItem.
     schema.weaponWounds = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // The damage of the light Wound every hit with a weapon also inflicts (Säbelrassler, Tod durch eintausend
+    // Schnitte) - 0 = none. A fixed value added to the target's Wound value, see helpers/wounds.mjs#applyLightWound.
+    schema.lightWoundDamage = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Fechter (Säbelrassler): the Dexterity bonus of the attack roll counts double while two one-handed weapons are
+    // held and the attack uses nothing but Dexterity. 0 = off; 1 = neither weapon has Schwer/Fordernd/Zehrend;
+    // 2+ = those weapons are fine too (as long as their requirement is met). helpers/fencer.mjs.
+    schema.dexHitDoubling = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.spellAttackBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.spellDamageBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
 
@@ -1599,7 +1618,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
             ? evaluateSkillFormula(skillData.formula ?? '', { lvl: data.lvl })
             : (skillData.points ?? 0);
           const effectBonus = this.skillLevelBonus?.[key] ?? 0;
-          data.skills[key] = Math.max(0, Math.min(def.maxLevel, getSkillLevel(points, def.maxLevel, bonus) + effectBonus));
+          const clamped = Math.max(0, Math.min(def.maxLevel, getSkillLevel(points, def.maxLevel, bonus) + effectBonus));
+          data.skills[key] = Math.max(clamped, Math.min(def.maxLevel, this.skillLevelMin?.[key] ?? 0));
         }
       }
     }

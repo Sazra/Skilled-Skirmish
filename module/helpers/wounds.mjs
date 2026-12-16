@@ -1,4 +1,5 @@
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
+import { getEffectiveClassLife } from './religion.mjs';
 import { addWoundValue, getStatusInstancesTotal, getStatusEffectDefinitions } from './statusEffects.mjs';
 
 /**
@@ -22,12 +23,14 @@ export function getWoundDieSizes(actor) {
   const hasAdvancedClass = actorHasAdvancedClass(actor);
   const sizes = [];
   for (const item of actor.items) {
-    if (item.type !== 'class' || !item.system.life) continue;
+    // A Paktgebundene Klasse takes its life die from the chosen Paktpartner (0 while there is none).
+    const classLife = item.type === 'class' ? getEffectiveClassLife(actor, item) : 0;
+    if (!classLife) continue;
     if (item.system.classType === 'first') {
-      sizes.push(item.system.life);
+      sizes.push(classLife);
     } else if (item.system.classType === 'second') {
       const [threshold] = getClassAbilityLevels('second', hasAdvancedClass);
-      if (level >= threshold) sizes.push(item.system.life);
+      if (level >= threshold) sizes.push(classLife);
     }
   }
   return sizes;
@@ -71,4 +74,20 @@ export async function applyWounds(actor, count = 1) {
     name, target: actor.name, count: times, gained, total: getStatusInstancesTotal(actor, 'wound'),
   });
   return `${html}<div class="sksk-roll-line sksk-roll-status-effect">${summary}</div>`;
+}
+
+/**
+ * A light Wound (Säbelrassler, Tod durch eintausend Schnitte): every weapon hit adds a fixed damage value to the
+ * target's one Wound status - no dice - and heals like any Wound.
+ * @param {Actor} actor   The target.
+ * @param {number} damage   The light Wound's damage (the attacker's system.lightWoundDamage).
+ * @return {Promise<string>}   Chat HTML.
+ */
+export async function applyLightWound(actor, damage) {
+  const value = Math.max(0, Math.floor(Number(damage) || 0));
+  if (!value) return '';
+  await addWoundValue(actor, value);
+  return `<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.Wound.LightApplied', {
+    target: actor.name, gained: value, total: getStatusInstancesTotal(actor, 'wound'),
+  })}</div>`;
 }
