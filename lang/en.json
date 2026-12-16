@@ -1386,6 +1386,8 @@
       "Consumed": "{name} uses {points} {resource}.",
       "UndeadPrompt": "How much Life should be absorbed from the controlled undead? Missing Life: {missing}. The undead lose the Life by hand.",
       "UndeadAbsorbed": "{name} absorbs {amount} Life from the controlled undead and heals {gained} Life. The undead lose the Life by hand.",
+      "AttributeRollLine": "{attribute} roll: {total}.",
+      "BonusDieLine": "Die: {total} - add it to the own roll.",
       "CommandNote": "Willpower roll: {total}. Contest against the Willpower of the undead (Aura 15 or higher: Advantage for the undead). The outcome is settled by hand."
     },
     "SummoningDialog": {
@@ -2039,8 +2041,11 @@
         "Title": "Weapon attack",
         "Hint": "The ability makes normal weapon attacks with special rules (Barrage, Piercing Shot, Heart Shot).",
         "Enabled": "Weapon attack",
-        "Kind": { "ranged": "Ranged weapons (equipped)", "any": "Every equipped weapon", "martialArts": "Own unarmed attacks" },
+        "Kind": { "ranged": "Ranged weapons (equipped)", "melee": "Melee weapons (equipped)", "any": "Every equipped weapon", "martialArts": "Own unarmed attacks" },
         "NoCrit": "No critical hits",
+        "PerTarget": "One attack per target",
+        "PerTargetHint": "Every targeted creature gets its own attack roll that only hits this target (Whirlwind Attack, Volley). The attacks formula is not used then.",
+        "NoTargets": "{name}: No target is set.",
         "PickAttack": "Unarmed attack",
         "NoMartialArts": "{name}: No unarmed attack is set up.",
         "AttacksLabel": "Attacks",
@@ -2181,7 +2186,9 @@
             "controlSpell": "Spell control with reduced cost",
             "consumeAll": "Use up a resource completely (Mana/Life)",
             "healFromUndead": "Absorb Life from controlled undead",
-            "commandUndead": "Command undead (Willpower roll)"
+            "commandUndead": "Command undead (Willpower roll)",
+            "attributeRoll": "Attribute roll (d20 + modifier)",
+            "bonusDie": "Die for an own roll"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {
@@ -2431,6 +2438,8 @@
       "NegatedNpc": "The damage is averted completely."
     },
     "Ability": {
+        "OnCombatStart": "Used automatically when a combat starts",
+        "OnCombatStartHint": "When a combat starts the card of the ability (with the effect of the linked spell) goes to the chat, the GM applies it to the affected creatures.",
         "Choice": {
             "Label": "Choice {used}/{count}",
             "Open": "Choose abilities",

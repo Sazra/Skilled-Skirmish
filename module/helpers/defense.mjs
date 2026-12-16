@@ -380,15 +380,29 @@ export function computeHitBonusAgainst(defender, damageTypes) {
  *   instead of the real amount so players can't reverse-engineer an NPC's
  *   exact Resistance/Weakness/Life total from it.
  */
-export function applyElementalDefense(actor, damageType, amount) {
+export function applyElementalDefense(actor, damageType, amount, attacker = null) {
   if (amount <= 0) return { amount: 0, healing: false, outcome: 'normal' };
+  // Damage of this type heals the actor instead (Pestilenzdoktor Geißel der Plage: Krankheitsschaden).
+  if ((Number(actor.system.damageHealed?.[damageType]) || 0) > 0) return { amount, healing: true, outcome: 'absorbed' };
+  // The attacker's way around Resistance and Immunity (Pestilenzdoktor Verkünder der Plage): its
+  // resistancePenetration lowers the target's Resistance level, its immunityAsResistance turns an Immunity into a
+  // Resistance of that level (and then ignores nothing further).
+  const penetration = Math.max(0, Math.floor(Number(attacker?.system?.resistancePenetration?.[damageType]) || 0));
+  const immunityLevel = Math.max(0, Math.floor(Number(attacker?.system?.immunityAsResistance?.[damageType]) || 0));
+  let immunityDowngraded = false;
 
   const lifeOverride = damageType === 'life' ? actor.system.lifeAbsorptionOverride : 'default';
   if (lifeOverride === 'force') return { amount, healing: true, outcome: 'absorbed' };
   if (lifeOverride !== 'deny' && isActorSkillUnlocked(actor, `${damageType}Absorption`)) return { amount, healing: true, outcome: 'absorbed' };
-  if (isActorSkillUnlocked(actor, `${damageType}Immunity`)) return { amount: 0, healing: false, outcome: 'immune' };
+  if (isActorSkillUnlocked(actor, `${damageType}Immunity`)) {
+    if (!immunityLevel) return { amount: 0, healing: false, outcome: 'immune' };
+    immunityDowngraded = true;
+  }
 
-  const resistancePercent = Math.min(99, getActorSkillLevel(actor, `${damageType}Resistance`) * 10);
+  const resistanceLevel = immunityDowngraded
+    ? immunityLevel
+    : Math.max(0, getActorSkillLevel(actor, `${damageType}Resistance`) - penetration);
+  const resistancePercent = Math.min(99, resistanceLevel * 10);
   const weaknessStacks = getSkillStacks(actor, `${damageType}Weakness`);
   const netFraction = 1 + weaknessStacks - resistancePercent / 100;
   let outcome = netFraction < 1 ? 'resisted' : netFraction > 1 ? 'weakened' : 'normal';

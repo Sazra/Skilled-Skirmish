@@ -1,7 +1,7 @@
 import {
   getSkillLabel, getActorSkillLevel, findSkillDefinition, getSkillPointThreshold, computeSkillBonusTotals,
 } from './skills.mjs';
-import { getExtraFaithList } from './religion.mjs';
+import { getExtraFaithList, getActorPatron, isPatronSkill } from './religion.mjs';
 
 /**
  * Resistances' own special cap (the only skill category with one): pending
@@ -60,6 +60,11 @@ function collectSkillFpGainBonusEntries(actor, skillKey) {
     for (const entry of effect.getFlag('sksk', 'fpGainBonuses') ?? []) {
       if (entry.skill === skillKey) entries.push(entry);
     }
+  }
+  // Priester (Stimme des Glaubens): more FP in the skills the Patron favors.
+  const patronPercent = Number(actor.system?.patronSkillFpPercent) || 0;
+  if (patronPercent > 0 && isPatronSkill(getActorPatron(actor), skillKey)) {
+    entries.push({ skill: skillKey, bonusType: 'multiplicative', amount: patronPercent, allowZero: false });
   }
   return entries;
 }

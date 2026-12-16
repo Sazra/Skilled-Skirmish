@@ -533,7 +533,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         allDamage: 'SKSK.ManaBoost.Target.allDamage',
       };
       // The weapon attack rules (data/weaponAttack.mjs).
-      context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', any: 'SKSK.WeaponAttack.Kind.any', martialArts: 'SKSK.WeaponAttack.Kind.martialArts' };
+      context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', melee: 'SKSK.WeaponAttack.Kind.melee', any: 'SKSK.WeaponAttack.Kind.any', martialArts: 'SKSK.WeaponAttack.Kind.martialArts' };
       context.weaponAttackAttributeChoices = { ...CONFIG.SKSK.attributes };
       context.resourceUseSaveAttributeChoices = { '': 'SKSK.ResourceUse.NoSave', ...CONFIG.SKSK.attributes };
       // The use of a custom resource (data/resourceUse.mjs).
@@ -546,6 +546,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         resourceToMana: 'SKSK.ResourceUse.Kind.resourceToMana',
         manaToLife: 'SKSK.ResourceUse.Kind.manaToLife',
         healHitDice: 'SKSK.ResourceUse.Kind.healHitDice',
+        attributeRoll: 'SKSK.ResourceUse.Kind.attributeRoll',
+        bonusDie: 'SKSK.ResourceUse.Kind.bonusDie',
         cure: 'SKSK.ResourceUse.Kind.cure',
         restoreRegen: 'SKSK.ResourceUse.Kind.restoreRegen',
         healNegativeLife: 'SKSK.ResourceUse.Kind.healNegativeLife',

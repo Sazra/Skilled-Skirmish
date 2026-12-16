@@ -1,4 +1,5 @@
 import { SUMMON_KINDS } from './summonKinds.mjs';
+import { getPatronChannelUses } from '../helpers/religion.mjs';
 import { computeSkillBonusTotals, evaluateSkillFormula, getSkillLevel } from '../helpers/skills.mjs';
 import {
   computeUnlimitedAttributeBonus, computeAttributeMax, computeAttributeDistributionCap,
@@ -438,6 +439,26 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.damagePercent = new fields.SchemaField(Object.fromEntries(
       Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
+    // Pestilenzdoktor (Verkünder der Plage, Geißel der Plage), per damage type:
+    // extraDamageDice: that many more dice for the first dice term of weapon / Martial Arts / spell damage (helpers/damagePercent.mjs);
+    // resistancePenetration: levels of the target's Resistance this actor ignores; immunityAsResistance: a target's Immunity only
+    // counts as Resistance of that level against this actor (helpers/defense.mjs#applyElementalDefense);
+    // damageHealed: above 0, damage of that type heals this actor instead;
+    // manaCostReductionPercentByDamageType: percent less Mana for spells that deal that damage (helpers/spells.mjs).
+    const perDamageType = () => new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+    schema.extraDamageDice = perDamageType();
+    schema.resistancePenetration = perDamageType();
+    schema.immunityAsResistance = perDamageType();
+    schema.damageHealed = perDamageType();
+    schema.manaCostReductionPercentByDamageType = perDamageType();
+    // Priester (Stimme des Glaubens): percent more FP in the skills the Patron favors (100 = double), and flat Mana less
+    // for the spells of a magic school the Patron favors (helpers/skillFp.mjs, helpers/spells.mjs).
+    schema.patronSkillFpPercent = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.patronSchoolManaReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Ritter (Meister der Techniken): factor on the cooldown of the Techniques (0.5 = half, rounded up) - helpers/techniqueCooldown.mjs.
+    schema.techniqueCooldownFactor = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     // Bonus to the saving-throw DC of this actor's SPELLS, per magic school or damage element (the
     // target's saves are that much harder, Elementarstärkung): "system.saveDcBonus.schools.fire",
     // "system.saveDcBonus.elements.fire". The better of the school and the best element of the spell
@@ -1598,6 +1619,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
 
     // The number of the actor's Blutlinien-Talente ("@bloodlines" in formulas).
     data.bloodlines = this.parent?.items?.filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length ?? 0;
+
+    // "@channelUses" = the uses per day of the Kanalisiere Göttlichkeit of the actor's Patron ("(2x am Tag)" in its text; 0 if none).
+    data.channelUses = getPatronChannelUses(this.parent);
 
     // "@momentum" = the metres the actor moved this turn (entered by hand).
     data.momentum = this.momentum ?? 0;

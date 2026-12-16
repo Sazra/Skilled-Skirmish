@@ -42,7 +42,7 @@ import { formatRollCardHeading } from './rollCard.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
 import { wrapRerollIcons } from './luck.mjs';
-import { getDamageFactor } from './damagePercent.mjs';
+import { getDamageFactor, applyExtraDamageDice } from './damagePercent.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { buildAttackContext } from './conditions.mjs';
 import { computeConditionalHitBonus } from './attackBonus.mjs';
@@ -527,7 +527,7 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   const isRestore = damage.damageType === SPELL_MANA_RESTORE;
   const bonus = computeDamageBonus(damage, actor, spellSystem);
   const formulaBase = bonus ? `${damage.formula} + ${bonus}` : damage.formula;
-  const formula = applyTechniqueDiceIncrease(formulaBase, technique);
+  const formula = applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, damage.damageType);
   // rollData exposes the actor's custom resources (see actor-base.mjs#
   // getRollData) as "@<abbreviation>", usable directly in the formula.
   const rollTwice = hasRollTwiceSpell(actor);

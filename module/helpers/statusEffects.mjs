@@ -1,4 +1,5 @@
 import { postActionChatCard } from './actions.mjs';
+import { effectiveCooldownRounds } from './techniqueCooldown.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { getActorSkillLevel } from './skills.mjs';
@@ -1844,7 +1845,7 @@ async function handleTechniqueTurnStart(actor) {
       } else {
         const effect = item.system.effectId ? actor.effects.get(item.system.effectId) : null;
         if (effect) await effect.update({ disabled: true });
-        const cooldownStart = computeTechniqueCooldownStart(item.system.cooldownRounds);
+        const cooldownStart = computeTechniqueCooldownStart(effectiveCooldownRounds(item));
         await item.update({ 'system.active': false, 'system.roundsRemaining': cooldownStart });
         descriptionLines.push(game.i18n.format('SKSK.Technique.Expired', { name: item.name }));
         if (cooldownStart > 0) {

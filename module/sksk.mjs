@@ -641,6 +641,15 @@ Hooks.once('ready', async function () {
   // the latter is never fired when a round rolls over (Combat#nextRound only
   // calls Hooks.callAll("combatRound", ...)), which silently skipped every
   // turn-start effect for whoever's turn began a new round.
+  // Abilities that are used by themselves when a combat begins (Ritter Erregt Aufmerksamkeit): the active GM's client posts them.
+  Hooks.on('combatStart', async combat => {
+    if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
+    const { useCombatStartAbilities } = await import('./helpers/abilityRolls.mjs');
+    for (const combatant of combat.combatants) {
+      if (combatant.actor && !combatant.isDefeated) await useCombatStartAbilities(combatant.actor);
+    }
+  });
+
   Hooks.on('combatTurnChange', (combat, prior, current) => {
     if (!game.user.isGM) return;
     const outgoingActor = combat.combatants.get(prior.combatantId)?.actor;

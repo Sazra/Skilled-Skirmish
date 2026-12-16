@@ -1,7 +1,7 @@
 import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, resolveBonusSkill } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { evaluateCondition } from './conditions.mjs';
-import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel } from './religion.mjs';
+import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
 
 /**
@@ -880,6 +880,21 @@ export function formatOverchargeDuration(text, n) {
 }
 
 /**
+ * Flat Mana reduction of the Priester (Stimme des Glaubens, system.patronSchoolManaReduction): spells of a magic school the
+ * Patron favors cost that much less (the caller keeps the minimum of 1).
+ * @param {Actor} actor
+ * @param {object} spellSystem
+ * @return {number}
+ */
+function computePatronSchoolManaReduction(actor, spellSystem) {
+  const reduction = Number(actor.system.patronSchoolManaReduction) || 0;
+  if (reduction <= 0) return 0;
+  const patron = getActorPatron(actor);
+  if (!patron) return 0;
+  return getSpellSchoolKeys(spellSystem).some(key => isPatronSkill(patron, key)) ? reduction : 0;
+}
+
+/**
  * Compute the actual mana cost an actor pays to cast a spell, factoring in:
  * - Its base manaCost, plus any "Es kann mehr Mana gezahlt werden" extra
  *   cost tier paid (see computeExtraManaCostSum) - folded in FIRST, so
@@ -956,9 +971,12 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
     getManaCostReduction(actor, spellSystem.spellType, school);
   // The actor-wide GM-tab/Active-Effect reduction stacks on top of the
   // Item-based entries for this spell's own school.
-  const grantedPercent = itemPercent + (actor.system.manaCostReductionPercent ?? 0);
+  // Percent reduction for spells that deal damage of certain types (Pestilenzdoktor: Gift/Säure) - the best matching type counts.
+  const typePercent = Math.max(0, ...(spellSystem.damages ?? []).map(damage => Number(actor.system.manaCostReductionPercentByDamageType?.[damage.damageType]) || 0));
+  const grantedPercent = itemPercent + (actor.system.manaCostReductionPercent ?? 0) + typePercent;
   const grantedFlat = itemFlat + (actor.system.manaCostReductionFlat ?? 0)
-    + (actor.system.manaCostReductionPerSpellLevelBySchool?.[school] ?? 0) * (spellSystem.spellLevel ?? 0);
+    + (actor.system.manaCostReductionPerSpellLevelBySchool?.[school] ?? 0) * (spellSystem.spellLevel ?? 0)
+    + computePatronSchoolManaReduction(actor, spellSystem);
   const totalPercent = Math.min(100, discountPercent + grantedPercent);
 
   // Flat reductions apply first, then percentage ones.

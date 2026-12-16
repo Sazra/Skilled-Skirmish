@@ -5,8 +5,11 @@
  * ability entries and the Talent's own ability (prefixed "ability", see data/abilityOnce.mjs).
  *
  * - enabled: the ability is a weapon attack (it has no linked spell then).
- * - weaponKind: "ranged" = only equipped weapons with the Ranged property, "any" = every equipped weapon,
+ * - weaponKind: "ranged" = only equipped weapons with the Ranged property, "melee" = equipped weapons without it,
+ *   "any" = every equipped weapon,
  *   "martialArts" = the actor's own Martial Arts attacks (Leerenschläger Mutation: unarmed attacks).
+ * - perTarget: one attack per targeted creature, each rolled separately against its own target (Ranger Wirbelwindangriff,
+ *   Salve); attacksFormula is not used then.
  * - noCrit: none of the attacks can hit critically.
  * - autoHit: no attack roll, the attack always hits (Durchschuss).
  * - attacksFormula: how many attacks, a formula like the charges formula ("1", "@attributes.dex.mod").
@@ -19,7 +22,7 @@
  *   0), on a success it takes successMultiplier x the damage (Herzschuss: DC 16 Konstitution, x3).
  */
 
-export const WEAPON_ATTACK_KINDS = Object.freeze(["ranged", "any", "martialArts"]);
+export const WEAPON_ATTACK_KINDS = Object.freeze(["ranged", "melee", "any", "martialArts"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -31,6 +34,7 @@ export function buildWeaponAttackField(fields) {
     weaponKind: new fields.StringField({ required: true, blank: false, initial: "ranged", choices: WEAPON_ATTACK_KINDS }),
     autoHit: new fields.BooleanField({ initial: false }),
     noCrit: new fields.BooleanField({ initial: false }),
+    perTarget: new fields.BooleanField({ initial: false }),
     payWeaponAp: new fields.BooleanField({ initial: false }),
     attacksFormula: new fields.StringField({ required: true, blank: true, initial: "1" }),
     damageStep: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
@@ -46,6 +50,6 @@ export function buildWeaponAttackField(fields) {
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
 export const WEAPON_ATTACK_DEFAULTS = Object.freeze({
-  enabled: false, weaponKind: "ranged", autoHit: false, noCrit: false, payWeaponAp: false, attacksFormula: "1", damageStep: 0,
+  enabled: false, weaponKind: "ranged", autoHit: false, noCrit: false, perTarget: false, payWeaponAp: false, attacksFormula: "1", damageStep: 0,
   save: Object.freeze({ enabled: false, attribute: "con", dc: 16, failKills: true, successMultiplier: 3 }),
 });

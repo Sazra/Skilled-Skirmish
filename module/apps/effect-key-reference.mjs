@@ -294,6 +294,40 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.damageBonus.'),
       },
       {
+        title: 'Pestilenzdoktor: zusätzliche Schadenswürfel (je Schadensart)',
+        hint: 'So viele Würfel mehr für den ersten Würfelterm des Schadens (Waffe, Kampfkunst, Zauber) dieser Schadensart.',
+        rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.extraDamageDice.'),
+      },
+      {
+        title: 'Pestilenzdoktor: Resistenzstufen ignorieren (je Schadensart)',
+        hint: 'Die Resistenz des Ziels gegen diese Schadensart sinkt für diese Kreatur um so viele Stufen.',
+        rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.resistancePenetration.'),
+      },
+      {
+        title: 'Pestilenzdoktor: Immunität zählt nur als Resistenz (je Schadensart)',
+        hint: 'Eine Immunität des Ziels gilt für diese Kreatur nur als Resistenz dieser Stufe (z. B. 5), ohne weiteres Ignorieren.',
+        rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.immunityAsResistance.'),
+      },
+      {
+        title: 'Schaden dieser Art heilt stattdessen (je Schadensart)',
+        hint: 'Über 0: Schaden dieser Art heilt die Kreatur um den Betrag (Geißel der Plage: Krankheit).',
+        rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.damageHealed.'),
+      },
+      {
+        title: 'Mana-Ersparnis für Zauber mit Schaden dieser Art (%)',
+        hint: 'Zauber, die Schaden dieser Schadensart verursachen, kosten so viel Prozent weniger Mana (Pestilenzdoktor: Gift/Säure 50).',
+        rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.manaCostReductionPercentByDamageType.'),
+      },
+      {
+        title: 'Priester und Ritter (Stimme des Glaubens, Meister der Techniken)',
+        hint: 'patronSkillFpPercent: Prozent mehr FP in den Fertigkeiten des Patrons (100 = doppelt). patronSchoolManaReduction: Mana weniger für Zauber einer Magieschule des Patrons (min. 1, "@lvl" möglich). techniqueCooldownFactor: Faktor auf die Abklingzeit der Techniken (0.5 = halbiert, aufgerundet).',
+        rows: [
+          { label: 'Patron-Fertigkeiten: FP-Gewinn (%)', key: 'system.patronSkillFpPercent' },
+          { label: 'Patron-Magieschulen: Mana weniger (Flat)', key: 'system.patronSchoolManaReduction' },
+          { label: 'Techniken: Abklingzeit-Faktor', key: 'system.techniqueCooldownFactor' },
+        ],
+      },
+      {
         title: 'Prozentualer Schaden (Elementarstärkung)',
         hint: 'Erhöht jeden Schadenseintrag dieser Schadensart (Waffe, Kampfkunst, Zauber) um diesen Prozentsatz, abgerundet. 50 = +50 %.',
         rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.damagePercent.'),

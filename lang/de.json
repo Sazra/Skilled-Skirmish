@@ -1386,6 +1386,8 @@
             "Consumed": "{name} verbraucht {points} {resource}.",
             "UndeadPrompt": "Wie viel Leben soll von den kontrollierten Untoten absorbiert werden? Fehlendes Leben: {missing}. Die Untoten verlieren das Leben von Hand.",
             "UndeadAbsorbed": "{name} absorbiert {amount} Leben der kontrollierten Untoten und heilt {gained} Leben. Die Untoten verlieren das Leben von Hand.",
+            "AttributeRollLine": "Wurf auf {attribute}: {total}.",
+            "BonusDieLine": "Würfel: {total} - auf den eigenen Wurf addieren.",
             "CommandNote": "Willenskraft-Wurf: {total}. Wettstreit gegen die Willenskraft der Untoten (Aura 15 oder höher: Vorteil für die Untoten). Der Ausgang wird von Hand geklärt."
         },
         "SummoningDialog": {
@@ -2039,8 +2041,11 @@
             "Title": "Waffenangriff",
             "Hint": "Die Fähigkeit führt normale Waffenangriffe mit besonderen Regeln aus (Barrage, Durchschuss, Herzschuss).",
             "Enabled": "Waffenangriff",
-            "Kind": { "ranged": "Fernkampfwaffen (ausgerüstet)", "any": "Alle ausgerüsteten Waffen", "martialArts": "Eigene unbewaffnete Angriffe" },
+            "Kind": { "ranged": "Fernkampfwaffen (ausgerüstet)", "melee": "Nahkampfwaffen (ausgerüstet)", "any": "Alle ausgerüsteten Waffen", "martialArts": "Eigene unbewaffnete Angriffe" },
             "NoCrit": "Keine kritischen Treffer",
+            "PerTarget": "Ein Angriff pro Ziel",
+            "PerTargetHint": "Für jede anvisierte Kreatur wird ein eigener Angriff gewürfelt, der nur dieses Ziel trifft (Wirbelwindangriff, Salve). Die Anzahl-Formel gilt dann nicht.",
+            "NoTargets": "{name}: Es ist kein Ziel anvisiert.",
             "PickAttack": "Unbewaffneter Angriff",
             "NoMartialArts": "{name}: Es ist kein unbewaffneter Angriff angelegt.",
             "AttacksLabel": "Angriffe",
@@ -2181,7 +2186,9 @@
                 "controlSpell": "Zauberkontrolle mit verringerten Kosten",
                 "consumeAll": "Ressource komplett verbrauchen (Mana/Leben)",
                 "healFromUndead": "Leben von kontrollierten Untoten absorbieren",
-                "commandUndead": "Untote kommandieren (Willenskraft-Wurf)"
+                "commandUndead": "Untote kommandieren (Willenskraft-Wurf)",
+                "attributeRoll": "Attributswurf (d20 + Modifikator)",
+                "bonusDie": "Würfel auf einen eigenen Wurf"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
@@ -2431,6 +2438,8 @@
             "NegatedNpc": "Der Schaden wird vollständig abgewehrt."
         },
         "Ability": {
+            "OnCombatStart": "Wird zu Kampfbeginn automatisch eingesetzt",
+            "OnCombatStartHint": "Beim Start eines Kampfes geht die Karte der Fähigkeit (mit dem Effekt des verknüpften Zaubers) in den Chat, der GM kann ihn auf die betroffenen Kreaturen übernehmen.",
             "Choice": {
                 "Label": "Auswahl {used}/{count}",
                 "Open": "Fähigkeiten auswählen",

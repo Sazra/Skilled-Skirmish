@@ -24,7 +24,7 @@ import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
-import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility } from './magicAbilities.mjs';
+import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility } from './magicAbilities.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -536,7 +536,10 @@ async function useWeaponAttackAbility(actor, item, ability) {
     chosen = await promptAttackWeapons(name, weapons);
     if (!chosen?.length) return;
   }
-  const attacks = Math.max(1, evaluateChargeFormula(wa.attacksFormula, actor));
+  // perTarget: one attack per targeted creature, each aimed at its own target (Wirbelwindangriff, Salve).
+  const originalTargets = Array.from(game.user.targets ?? []);
+  if (wa.perTarget && !originalTargets.length) return ui.notifications.warn(game.i18n.format('SKSK.WeaponAttack.NoTargets', { name }));
+  const attacks = wa.perTarget ? originalTargets.length : Math.max(1, evaluateChargeFormula(wa.attacksFormula, actor));
 
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
@@ -574,10 +577,17 @@ async function useWeaponAttackAbility(actor, item, ability) {
     savePlan: wa.save?.enabled ? { ...wa.save, name } : null,
     noCrit: !!wa.noCrit,
   };
-  for (let index = 0; index < attacks; index++) {
-    // Unarmed attacks are paid by the ability (free: no AP of their own).
-    if (martialArts) await rollMartialArtsAttack(actor, martialIndex, { followUp: name, free: true, noCrit: !!wa.noCrit });
-    else await rollWeaponItem(chosen[index % chosen.length], options);
+  try {
+    for (let index = 0; index < attacks; index++) {
+      if (wa.perTarget) originalTargets[index].setTarget(true, { releaseOthers: true });
+      // Unarmed attacks are paid by the ability (free: no AP of their own).
+      if (martialArts) await rollMartialArtsAttack(actor, martialIndex, { followUp: name, free: true, noCrit: !!wa.noCrit });
+      else await rollWeaponItem(chosen[index % chosen.length], options);
+    }
+  } finally {
+    if (wa.perTarget) {
+      for (const token of originalTargets) token.setTarget(true, { releaseOthers: false });
+    }
   }
 }
 
@@ -708,6 +718,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'consumeAll') return useConsumeAllAbility(actor, item, ability);
   if (use.kind === 'healFromUndead') return useHealFromUndeadAbility(actor, item, ability);
   if (use.kind === 'commandUndead') return useCommandUndeadAbility(actor, item, ability);
+  if (use.kind === 'attributeRoll') return useAttributeRollAbility(actor, item, ability);
+  if (use.kind === 'bonusDie') return useBonusDieAbility(actor, item, ability);
   // "manaToLife" has no resource of its own.
   const noResource = use.kind === 'manaToLife';
   const found = noResource ? null : findResource(actor, use.resource);
@@ -1062,6 +1074,23 @@ async function useDodgeAbility(actor, item, ability) {
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + renderAbilityNote(use.note, actor) + descriptionHTML);
+}
+
+/**
+ * The abilities with "onCombatStart" of a combatant (Ritter Erregt Aufmerksamkeit): used by themselves when a combat begins,
+ * which puts their card (with the linked spell's effect for the GM to take over) into the chat.
+ * @param {Actor} actor
+ * @return {Promise<void>}
+ */
+export async function useCombatStartAbilities(actor) {
+  for (const item of actor.items) {
+    if (item.type !== 'class' && item.type !== 'species') continue;
+    for (const [index, entry] of (item.system.abilities ?? []).entries()) {
+      if (!entry.onCombatStart || entry.type !== 'once') continue;
+      if (!isAbilityAvailable(actor, item, index) || !evaluateConditions(actor, entry.conditions)) continue;
+      await useOnceAbility(actor, item, index);
+    }
+  }
 }
 
 /**

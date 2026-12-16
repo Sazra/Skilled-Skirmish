@@ -119,6 +119,8 @@
 <input type="text" name="system.abilities.{{index}}.selfEffect.gainResource" value="{{entry.selfEffect.gainResource}}" title="{{localize 'SKSK.SelfEffect.GainResourceHint'}}" />
 {{/if}}
 
+<label class="checkbox" title="{{localize 'SKSK.Ability.OnCombatStartHint'}}"><input type="checkbox" name="system.abilities.{{index}}.onCombatStart" {{checked entry.onCombatStart}} /> {{localize 'SKSK.Ability.OnCombatStart'}}</label>
+
 <label class="resource-label" title="{{localize 'SKSK.WeaponAttack.Hint'}}">{{localize 'SKSK.WeaponAttack.Title'}}</label>
 <div class="grid grid-2col" title="{{localize 'SKSK.WeaponAttack.Hint'}}">
   <div class="grid-span-1">
@@ -145,6 +147,7 @@
   <div class="grid-span-1">
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.weaponAttack.autoHit" {{checked entry.weaponAttack.autoHit}} /> {{localize 'SKSK.WeaponAttack.AutoHit'}}</label>
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.weaponAttack.noCrit" {{checked entry.weaponAttack.noCrit}} /> {{localize 'SKSK.WeaponAttack.NoCrit'}}</label>
+    <label class="checkbox" title="{{localize 'SKSK.WeaponAttack.PerTargetHint'}}"><input type="checkbox" name="system.abilities.{{index}}.weaponAttack.perTarget" {{checked entry.weaponAttack.perTarget}} /> {{localize 'SKSK.WeaponAttack.PerTarget'}}</label>
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.weaponAttack.payWeaponAp" {{checked entry.weaponAttack.payWeaponAp}} /> {{localize 'SKSK.WeaponAttack.PayWeaponAp'}}</label>
   </div>
 </div>

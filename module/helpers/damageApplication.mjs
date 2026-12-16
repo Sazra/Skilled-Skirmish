@@ -494,7 +494,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
     // Magiestörend (Antimagic): double damage to Barrier.
     const entryBarrierFactor = barrierFactor * (entry.antimagic ? 2 : 1);
-    const { amount: adjusted, healing, outcome } = applyElementalDefense(defender, damageType, amount);
+    const { amount: adjusted, healing, outcome } = applyElementalDefense(defender, damageType, amount, attacker);
     if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
     if (healing) {
       healTotal += adjusted;

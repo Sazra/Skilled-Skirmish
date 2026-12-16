@@ -34,7 +34,7 @@ import {
 } from "./damageReroll.mjs";
 import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects } from "./extraDamage.mjs";
-import { applyDamageFactor } from "./damagePercent.mjs";
+import { applyDamageFactor, applyExtraDamageDice } from "./damagePercent.mjs";
 import { computeConditionalHitBonus } from "./attackBonus.mjs";
 import { rollBladeInfusion, computeInfusionHitBonus } from "./bladeInfusion.mjs";
 
@@ -283,7 +283,7 @@ export async function rollWeaponItem(item, options = {}) {
     const fireChargeBonus = actor ? getElementalFireDamageBonus(actor) : 0;
     const totalDamageBonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
     const damageFormulaBase = totalDamageBonus ? `${item.system.formula} + ${totalDamageBonus}` : item.system.formula;
-    const damageFormula = applyTechniqueDiceIncrease(damageFormulaBase, technique);
+    const damageFormula = applyExtraDamageDice(applyTechniqueDiceIncrease(damageFormulaBase, technique), actor, damageType);
     const rollTwice = actor ? hasRollTwiceWeapon(actor) : false;
     const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(damageFormula, item.getRollData(), rollTwice);
     const { total: techniqueTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData());
@@ -550,7 +550,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const fireChargeBonus = getElementalFireDamageBonus(actor);
   const bonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
   const formulaBase = bonus ? `${attack.formula} + ${bonus}` : attack.formula;
-  const formula = applyTechniqueDiceIncrease(formulaBase, technique);
+  const formula = applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, attack.damageType);
   const rollTwice = hasRollTwiceWeapon(actor);
   const { total: rollTotal, html: renderedRoll, pickedRoll } = await rollPossiblyDoubledDamage(formula, actor.getRollData(), rollTwice);
   const { total: techniqueTotal, line: techniqueBonusLine } = await applyTechniqueBonusDamage(rollTotal, technique, actor.getRollData());

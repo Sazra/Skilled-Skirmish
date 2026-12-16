@@ -190,3 +190,40 @@ export async function useCommandUndeadAbility(actor, item, ability) {
   const resultHTML = `${await roll.render()}<div class="sksk-roll-line">${L('SKSK.MagicAbility.CommandNote', { total: roll.total })}</div>`;
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
 }
+
+/**
+ * "attributeRoll" (Ranger Magie ausweichen): d20 + the modifier (and roll bonus) of the attribute named in
+ * resourceUse.saveAttribute; the note tells what the total is compared with.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useAttributeRollAbility(actor, item, ability) {
+  const name = ability.name;
+  const key = ability.resourceUse.saveAttribute || 'dex';
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  const bonus = Number(actor.system.attributeRollBonus?.[key] ?? 0) || 0;
+  const roll = await new Roll(`1d20 + @attributes.${key}.mod${bonus ? ` + ${bonus}` : ''}`, actor.getRollData()).evaluate();
+  const attribute = L(CONFIG.SKSK.attributes[key] ?? key);
+  const resultHTML = `${await roll.render()}<div class="sksk-roll-line">${L('SKSK.MagicAbility.AttributeRollLine', { attribute, total: roll.total })}</div>`;
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
+}
+
+/**
+ * "bonusDie" (Ritter Überlegenheit): rolls the dice formula of resourceUse.rate; the user adds it to an own roll.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useBonusDieAbility(actor, item, ability) {
+  const name = ability.name;
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  const formula = String(ability.resourceUse.rate || '1d6').replace(/\bL\b/g, '@lvl');
+  const roll = await new Roll(formula, actor.getRollData()).evaluate();
+  const resultHTML = `${await roll.render()}<div class="sksk-roll-line">${L('SKSK.MagicAbility.BonusDieLine', { total: roll.total })}</div>`;
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
+}

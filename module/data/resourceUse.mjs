@@ -46,6 +46,10 @@
  *   "Yang=life:3") and uses up all of it for that much Mana or Life per point.
  * - "healFromUndead" (Nekromant Negative Lebensbindung): the user chooses an amount of Life that it absorbs from the controlled Untote.
  * - "commandUndead" (Nekromant Kommandiere die Untoten): a Willenskraft roll of the user for the contest against an Untoten.
+ * - "attributeRoll" (Ranger Magie ausweichen): the ability rolls d20 + the modifier of the attribute saveAttribute (+ the actor's
+ *   own roll bonus for it); the chat card shows the total and the note (what the roll is compared with).
+ * - "bonusDie" (Ritter Überlegenheit): the ability rolls the dice formula `rate` ("1d(6 + 2 * min(floor((@lvl - 12) / 6), 2))")
+ *   and the user adds the result to an own roll (the note says which). Paid by the ability's own cost and charges.
  * - count: for "damageRoll": how many separate rolls (a formula, "@leere"); blank = 1.
  * - note: an optional line for the chat card; every {formula} in it is replaced by the evaluated formula ("Reichweite:
  *   {10 + 4 * @leere} m"). Kinds "gain", "damageRoll", "dodge".
@@ -62,7 +66,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie"]);
 
 /**
  * @param {object} fields   foundry.data.fields

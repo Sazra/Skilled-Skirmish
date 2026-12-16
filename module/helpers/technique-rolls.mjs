@@ -1,4 +1,5 @@
 import { getCombatStyleName } from './combatStyles.mjs';
+import { effectiveCooldownRounds } from './techniqueCooldown.mjs';
 import { resolveClickDefender, applyTechniqueEffectBundle } from './damageApplication.mjs';
 import { applyD20Malus, isActorsOwnTurn, isCombatActive } from './statusEffects.mjs';
 import {
@@ -67,7 +68,7 @@ function resolveCooldownStart(cooldownRounds) {
 async function grantSimulatedCooldownFp(actor, item) {
   if (!game.keyboard?.isModifierActive?.('Shift')) return;
   if (isCalendariaActive() || isCombatActive()) return;
-  const rounds = computeTechniqueCooldownStart(item.system.cooldownRounds ?? 0);
+  const rounds = computeTechniqueCooldownStart(effectiveCooldownRounds(item));
   for (let round = 0; round < rounds; round++) {
     await grantSkillUsageFp(actor, 'technique', 'techniqueCooldownRound');
   }
@@ -323,7 +324,7 @@ async function toggleDurationTechnique(actor, item) {
   if (item.system.active) {
     const effect = item.system.effectId ? actor.effects.get(item.system.effectId) : null;
     if (effect) await effect.update({ disabled: true });
-    await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(item.system.cooldownRounds) });
+    await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(effectiveCooldownRounds(item)) });
     return postTechniqueActionCard(actor, item, game.i18n.localize('SKSK.Technique.StatusLine.Deactivated'));
   }
 
@@ -446,7 +447,7 @@ export async function activateDirectEffectTechnique(actor, item) {
   if (!(await payTechniqueCost(actor, item))) return;
 
   await ensureLinkedEffect(item);
-  await item.update({ 'system.roundsRemaining': resolveCooldownStart(item.system.cooldownRounds) });
+  await item.update({ 'system.roundsRemaining': resolveCooldownStart(effectiveCooldownRounds(item)) });
   await grantSimulatedCooldownFp(actor, item);
 
   const statusText = game.i18n.localize('SKSK.Technique.StatusLine.Activated');
@@ -574,7 +575,7 @@ export async function consumePrimedTechnique(actor, contextType = null, weapon =
   const bonuses = getActiveStyleBonuses(actor, item.system.combatStyle);
   const isAttackBonus = item.system.category === 'attackBonus';
   const isEffect = item.system.category === 'effect';
-  await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(item.system.cooldownRounds) });
+  await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(effectiveCooldownRounds(item)) });
 
   return {
     item,

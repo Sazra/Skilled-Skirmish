@@ -19,7 +19,8 @@ import { formatRollCardHeading } from './rollCard.mjs';
  */
 export function collectAttackWeapons(actor, wa) {
   return actor.items.filter(item => item.type === 'weapon' && item.system.equipped
-    && (wa.weaponKind !== 'ranged' || hasEffectiveProperty(item.system, 'ranged')));
+    && (wa.weaponKind !== 'ranged' || hasEffectiveProperty(item.system, 'ranged'))
+    && (wa.weaponKind !== 'melee' || !hasEffectiveProperty(item.system, 'ranged')));
 }
 
 /**

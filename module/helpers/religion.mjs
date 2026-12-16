@@ -110,6 +110,19 @@ export function getActorDeitySlots(actor) {
 }
 
 /**
+ * How often per day the actor can use the Kanalisiere Göttlichkeit of its Patron: the number in "(Nx am Tag)" in the first line of
+ * the text of the Patron's ability 2 (0 if the text has none - passive effects, no text yet, no Patron).
+ * @param {Actor|null} actor
+ * @returns {number}
+ */
+export function getPatronChannelUses(actor) {
+  const patron = actor ? getActorPatron(actor) : null;
+  const text = String(patron?.abilities?.[1]?.description ?? '').split('\n')[0];
+  const match = text.match(/\((\d+)\s*x\s*am Tag\)/i);
+  return match ? Number(match[1]) : 0;
+}
+
+/**
  * The Paktpartner a "Paktgebundene Klasse" (class.pactPartnerClass) takes its life die, starting skills and
  * ability texts from: the first chosen partner of the actor (null while none is chosen).
  * @param {Actor} actor
