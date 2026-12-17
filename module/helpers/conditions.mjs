@@ -373,6 +373,8 @@ let evaluatingSuppression = false;
  */
 export function isEffectOfUnmetConditions(effect) {
   if (evaluatingSuppression) return false;
+  // The managed effects of a talent's skill/element choices are the player's choice, not part of the gated ability.
+  if (effect.getFlag?.('sksk', 'skillChoiceEffect') || effect.getFlag?.('sksk', 'elementChoiceEffect')) return false;
   const item = effect.parent;
   if (item?.documentName !== 'Item') return false;
   const actor = item.parent;
