@@ -973,11 +973,19 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
   // Item-based entries for this spell's own school.
   // Percent reduction for spells that deal damage of certain types (Pestilenzdoktor: Gift/Säure) - the best matching type counts.
   const typePercent = Math.max(0, ...(spellSystem.damages ?? []).map(damage => Number(actor.system.manaCostReductionPercentByDamageType?.[damage.damageType]) || 0));
-  const grantedPercent = itemPercent + (actor.system.manaCostReductionPercent ?? 0) + typePercent;
+  // Elementare Affinität: the best percent among the elements the spell matches (damage type or school of the same name);
+  // spells matching no exempt element cost more (manaAffinityOtherPercent).
+  const matchedElements = new Set((spellSystem.damages ?? []).map(damage => damage.damageType).filter(Boolean));
+  if (school) matchedElements.add(school);
+  const affinityPercent = Math.max(0, ...[...matchedElements].map(element => Number(actor.system.manaAffinityPercent?.[element]) || 0));
+  const affinityExtra = (Number(actor.system.manaAffinityOtherPercent) || 0) > 0
+    && ![...matchedElements].some(element => (actor.system.manaAffinityExempt?.[element] ?? 0) > 0)
+    ? Number(actor.system.manaAffinityOtherPercent) : 0;
+  const grantedPercent = itemPercent + (actor.system.manaCostReductionPercent ?? 0) + typePercent + affinityPercent;
   const grantedFlat = itemFlat + (actor.system.manaCostReductionFlat ?? 0)
     + (actor.system.manaCostReductionPerSpellLevelBySchool?.[school] ?? 0) * (spellSystem.spellLevel ?? 0)
     + computePatronSchoolManaReduction(actor, spellSystem);
-  const totalPercent = Math.min(100, discountPercent + grantedPercent);
+  const totalPercent = Math.min(100, discountPercent + grantedPercent) - affinityExtra;
 
   // Flat reductions apply first, then percentage ones.
   cost = (cost - grantedFlat) * (1 - totalPercent / 100);

@@ -15,6 +15,7 @@ import { findResource, changeResource, parseCures, evaluateRate, rateHasDice, ro
 import { renderApplyDamageButton } from './damageApplication.mjs';
 import { collectAttackWeapons, promptAttackWeapons, promptMartialArtsAttack, hasAbilityNamed } from './weaponAttack.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
+import { getEntryElements, expandElementText, pickAbilityElement } from './abilityElements.mjs';
 import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
 import { getInspirationDieSize } from './inspiration.mjs';
 import { chooseInfusion, setWeaponInfusion } from './bladeInfusion.mjs';
@@ -1142,6 +1143,14 @@ async function useSelfEffectAbility(actor, item, ability) {
     return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, line(game.i18n.format('SKSK.SelfEffect.Ended', { name })));
   }
 
+  // A self effect that depends on an element (Elementarmagier: Affinität): the user picks one of the chosen schools.
+  let placedEffect = effect;
+  if (/\{(element|school)\}/.test(effect.changes ?? '')) {
+    const element = await pickAbilityElement(name, ability.index === null ? [] : getEntryElements(item, ability.index));
+    if (element === false) return;
+    placedEffect = { ...effect, changes: expandElementText(effect.changes, element) };
+  }
+
   const lifeCost = String(effect.lifeCost ?? '').trim() ? Math.max(0, Math.floor(evaluateChargeFormula(effect.lifeCost, actor))) : 0;
   const alternatives = affordableAltCosts(actor, effect.altCosts);
   const hasPrice = lifeCost > 0 || !!String(effect.altCosts ?? '').trim();
@@ -1184,13 +1193,50 @@ async function useSelfEffectAbility(actor, item, ability) {
     const change = await changeResource(actor, alt.label, -alt.cost);
     resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
   }
-  const damage = await placeSelfEffect(actor, item, name, effect, lifeReduction);
+  const damage = await placeSelfEffect(actor, item, name, placedEffect, lifeReduction);
   resultLines.push(line(game.i18n.format(effect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : 'SKSK.SelfEffect.Applied', { name, minutes: selfEffectMinutes(actor, effect), damage: damage || '-' })));
   const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultLines.join('') + descriptionHTML);
+}
+
+/**
+ * Energiekultivierung (system.meditationPayment): offer to pay an ability that spends a resource (a Mana-Verstärkung) with
+ * Meditation dice instead - the dice are rolled like a Meditation roll and their sum (x5 if it replaces Mana) replaces the
+ * amount of the resource, up to the ability's natural maximum.
+ * @param {Actor} actor
+ * @param {string} name
+ * @param {{costResource?: string, maxFormula?: string}} boost
+ * @param {number} stack
+ * @return {Promise<{count: number, total: number, value: number}|null|false>}   null = pay normally, false = cancelled.
+ */
+async function offerMeditationPayment(actor, name, boost, stack) {
+  const charges = actor.system.meditationCharges?.value ?? 0;
+  if (!(actor.system.meditationPayment > 0) || charges < 1) return null;
+  const L = game.i18n.localize.bind(game.i18n);
+  const count = await foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.format('SKSK.MeditationPayment.Prompt', { max: charges })}</p>
+      <div class="form-group"><label>${L('SKSK.MeditationPayment.Dice')}</label>
+      <input type="number" name="dice" value="1" min="1" max="${charges}" step="1" /></div>`,
+    buttons: [
+      { action: 'dice', label: L('SKSK.MeditationPayment.Use'), default: true, callback: (event, button) => Math.max(1, Math.min(charges, Math.floor(Number(button.form.elements.dice.value)) || 1)) },
+      { action: 'normal', label: L('SKSK.MeditationPayment.Normal'), callback: () => 0 },
+    ],
+    rejectClose: false,
+  });
+  if (count === null || count === undefined) return false;
+  if (!count) return null;
+  const aura = actor.system.attributes?.aur?.value ?? 0;
+  const bonus = getActorSkillLevel(actor, 'manaRegeneration') + getActorSkillLevel(actor, 'sourceBound');
+  const formula = aura > 0 ? `1d${aura} + ${bonus}` : String(bonus);
+  let total = 0;
+  for (let i = 0; i < count; i++) total += (await new Roll(formula, actor.getRollData()).evaluate()).total;
+  const naturalMax = String(boost.maxFormula ?? '').trim() ? evaluateChargeFormula(boost.maxFormula, actor) * stack : Infinity;
+  const value = Math.min(boost.costResource ? total : total * 5, naturalMax);
+  return { count, total, value };
 }
 
 /**
@@ -1210,27 +1256,46 @@ async function useManaBoostAbility(actor, item, ability) {
   const perMana = computePerMana(actor, boost);
   if (perMana <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.NoDamage', { name }));
   const stack = computeStackCount(actor, name, boost);
-  const max = computeBoostMax(actor, boost, ability.manaCost, stack);
-  if (max <= 0) return ui.notifications.warn(game.i18n.localize('SKSK.Ability.NotEnoughMana'));
   const diceMode = boost.dieFaces > 0;
   const step = Math.max(1, boost.manaPerDie);
+  const meditation = await offerMeditationPayment(actor, name, boost, stack);
+  if (meditation === false) return;
+  const max = computeBoostMax(actor, boost, ability.manaCost, stack);
+  if (!meditation && max <= 0) return ui.notifications.warn(game.i18n.localize('SKSK.Ability.NotEnoughMana'));
   const elements = boost.patronElement ? patronElements(actor) : [];
   const costResource = boost.costResource ? findResource(actor, boost.costResource) : null;
   const unit = boost.costResource ? (costResource?.name ?? boost.costResource) : '';
-  const choice = await promptBoostMana(name, {
-    max, perMana, elements, unit,
-    dice: diceMode ? { faces: boost.dieFaces, dice: perMana * stack, step } : null,
-  });
+  let choice;
+  if (meditation) {
+    // The Meditation dice replace the resource: no prompt, the rolled value is the amount (whole steps for dice).
+    choice = { mana: Math.floor(meditation.value / step) * step, element: elements[0] ?? null };
+    if (elements.length > 1) choice = { ...choice, element: (await promptBoostMana(name, { max: choice.mana, perMana, elements, unit, dice: diceMode ? { faces: boost.dieFaces, dice: perMana * stack, step } : null }))?.element ?? elements[0] };
+  } else {
+    choice = await promptBoostMana(name, {
+      max, perMana, elements, unit,
+      dice: diceMode ? { faces: boost.dieFaces, dice: perMana * stack, step } : null,
+    });
+  }
   const mana = choice?.mana ?? 0;
   if (!mana) return;
 
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
   const charges = getChargeState(actor, ability);
-  const paidLines = boost.costResource
-    ? await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, { resource: boost.costResource, amount: String(mana) })
-    : await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + mana, ability.resourceCost);
+  const paidLines = meditation
+    ? await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, boost.costResource ? null : ability.resourceCost)
+    : boost.costResource
+      ? await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, { resource: boost.costResource, amount: String(mana) })
+      : await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost + mana, ability.resourceCost);
   if (paidLines === null) return;
+  let meditationLine = '';
+  if (meditation) {
+    await actor.update({ 'system.meditationCharges.value': Math.max(0, (actor.system.meditationCharges?.value ?? 0) - meditation.count) });
+    const soulforce = (game.combat && actor.system.soulforceMeditationCombatFpEnabled)
+      ? await grantSkillUsageFp(actor, 'soulforce', 'meditationUsedInCombat', meditation.count)
+      : null;
+    meditationLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.MeditationPayment.Paid', { count: meditation.count, total: meditation.total, amount: meditation.value, unit: unit || game.i18n.localize('SKSK.ManaBoost.Mana') })}</div>` + formatSkillFpGrantLine(soulforce);
+  }
   if (charges.has) {
     await changeCharges(actor, ability, -1);
     if (charges.used === 0) await startChargeClocks(ability);
@@ -1244,15 +1309,16 @@ async function useManaBoostAbility(actor, item, ability) {
   const diceCount = diceMode ? Math.floor(mana / step) * perMana * stack : 0;
   const amount = diceMode ? `${diceCount}d${boost.dieFaces}${choice.element ? `[${choice.element}]` : ''}` : mana * perMana;
   const amountLabel = diceMode ? `${diceCount}d${boost.dieFaces}` : String(amount);
-  await placeBoostEffect(actor, item, name, boost, amount, mana, amountLabel);
-  const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + (boost.costResource ? 0 : mana) }, combatActive && offTurn), ...paidLines];
+  // Paid with Meditation dice no resource is generated (Leerenmaid: no Leere).
+  await placeBoostEffect(actor, item, name, meditation ? { ...boost, gainResource: '' } : boost, amount, mana, amountLabel);
+  const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + (boost.costResource || meditation ? 0 : mana) }, combatActive && offTurn), ...paidLines];
   const typeKey = choice.element ?? null;
   const typeLabel = typeKey ? game.i18n.localize(CONFIG.SKSK.damageTypes[typeKey]) : game.i18n.localize('SKSK.ManaBoost.TypeOfAttack');
   const boostLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaBoost.Applied', { amount: amountLabel, mana, type: typeLabel, unit: unit || game.i18n.localize('SKSK.ManaBoost.Mana') })}</div>`;
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';
-  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + boostLine + descriptionHTML);
+  return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + meditationLine + boostLine + descriptionHTML);
 }
 
 /**

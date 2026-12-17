@@ -110,6 +110,22 @@ export const CHECKS = {
     group: 'equipment', scope: 'actor', param: 'material',
     value: (actor, param) => equippedArmor(actor).filter(armor => armor.system.material === param).length,
   },
+  // Duellant: the main weapon (the first equipped one) is held with one hand, and the other hand is free or holds a dagger.
+  mainHandOneHanded: {
+    group: 'equipment', scope: 'actor', param: null, bool: true,
+    value: actor => {
+      const main = equippedWeapons(actor)[0];
+      return main && main.system.weaponType !== 'bow' && !isHeldTwoHanded(actor, main.system) ? 1 : 0;
+    },
+  },
+  offHandFreeOrDagger: {
+    group: 'equipment', scope: 'actor', param: null, bool: true,
+    value: actor => {
+      const list = equippedWeapons(actor);
+      if (list.length <= 1) return 1;
+      return list.length === 2 && list[1].system.weaponType === 'dagger' && !isHeldTwoHanded(actor, list[1].system) ? 1 : 0;
+    },
+  },
   secondWeaponUsable: {
     group: 'equipment', scope: 'actor', param: null, bool: true,
     value: (actor) => {

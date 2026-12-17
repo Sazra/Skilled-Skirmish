@@ -1,4 +1,5 @@
 import { findSkillDefinition, getActorSkillLevel, getSkillLabel } from './skills.mjs';
+import { listChargeAbilities } from './abilityCharges.mjs';
 
 /**
  * Skill choices of a Talent (system.skillChoices, e.g. Anfänger der Kriegskunst: "any weapon skill"). The talent entry says
@@ -9,6 +10,11 @@ import { findSkillDefinition, getActorSkillLevel, getSkillLabel } from './skills
 
 /** Marks the managed effect of a talent's skill choices. */
 const EFFECT_FLAG = 'skillChoiceEffect';
+/** Marks the managed effect of a talent's element choice. */
+const ELEMENT_EFFECT_FLAG = 'elementChoiceEffect';
+
+/** The damage types an element choice offers when the talent names none. */
+export const DEFAULT_CHOICE_ELEMENTS = ['fire', 'water', 'earth', 'air', 'light', 'dark', 'death', 'life', 'mental', 'nature', 'poison', 'acid', 'electricity', 'cold', 'heat', 'ice'];
 
 function tokensOf(text) {
   return String(text ?? '').split(/[,;\s]+/).map(token => token.trim()).filter(Boolean);
@@ -124,4 +130,127 @@ export async function chooseTalentSkills(item) {
   });
   await item.update({ 'system.skillChoices': entries });
   await syncSkillChoiceEffect(item);
+}
+
+/**
+ * The simple magic school of an element (the school of the same name), or null.
+ * @param {string} element
+ * @return {string|null}
+ */
+export function schoolOfElement(element) {
+  return element && element in CONFIG.SKSK.simpleMagicSchools ? element : null;
+}
+
+/**
+ * The Active Effect changes of an element choice: its "[type:]key=value" lines with {element}/{school} filled in.
+ * @param {string} text
+ * @param {string} element
+ * @return {object[]}
+ */
+export function buildElementChanges(text, element) {
+  const school = schoolOfElement(element);
+  const changes = [];
+  for (const raw of String(text ?? '').split('\n')) {
+    let line = raw.trim();
+    if (!line || !element) continue;
+    if (line.includes('{school}') && !school) continue;
+    line = line.replaceAll('{element}', element).replaceAll('{school}', school ?? '');
+    const match = line.match(/^(final:)?(?:(add|override|upgrade|downgrade|multiply):)?([\w.]+)\s*=\s*(.+)$/);
+    if (match) changes.push({ key: match[3], type: match[2] ?? 'add', value: match[4].trim(), phase: match[1] ? 'final' : 'initial', priority: 20 });
+  }
+  return changes;
+}
+
+/**
+ * The damage types of a talent's element choice that the actor's other copies of the same talent already took.
+ * @param {Item} item
+ * @return {Set<string>}
+ */
+function takenElements(item) {
+  const actor = item.parent;
+  return new Set(actor.items.filter(other => other.id !== item.id && other.type === 'talent' && other.name === item.name)
+    .map(other => other.system.elementChoice?.chosen).filter(Boolean));
+}
+
+/**
+ * Write the effect of a talent copy's chosen element (replacing the earlier one, none if nothing is chosen).
+ * @param {Item} item   A Talent owned by an actor.
+ * @return {Promise<void>}
+ */
+export async function syncElementChoiceEffect(item) {
+  if (!(item.parent instanceof Actor)) return;
+  const choice = item.system.elementChoice;
+  const changes = choice?.enabled ? buildElementChanges(choice.changes, choice.chosen) : [];
+  const existing = item.effects.filter(effect => effect.getFlag('sksk', ELEMENT_EFFECT_FLAG));
+  if (!changes.length) {
+    if (existing.length) await item.deleteEmbeddedDocuments('ActiveEffect', existing.map(effect => effect.id));
+    return;
+  }
+  const label = game.i18n.localize(CONFIG.SKSK.damageTypes[choice.chosen] ?? choice.chosen);
+  const data = { name: `${item.name}: ${label}`, img: item.img, transfer: true, disabled: false, 'system.changes': changes, 'flags.sksk': { [ELEMENT_EFFECT_FLAG]: true } };
+  if (existing.length) {
+    await existing[0].update(data);
+    if (existing.length > 1) await item.deleteEmbeddedDocuments('ActiveEffect', existing.slice(1).map(effect => effect.id));
+  } else {
+    await item.createEmbeddedDocuments('ActiveEffect', [foundry.utils.expandObject({ ...data, type: 'base' })]);
+  }
+}
+
+/**
+ * Let the user pick the element of a talent. A free choice can be made by the owner; a made one only by the GM.
+ * Elements another copy of the same talent already took are not offered (Elementexperte: a new element each time).
+ * @param {Item} item   A Talent owned by an actor.
+ * @return {Promise<void>}
+ */
+export async function chooseTalentElement(item) {
+  const actor = item.parent;
+  const choice = item.system.elementChoice;
+  if (!choice?.enabled || !(actor instanceof Actor)) return;
+  const current = choice.chosen ?? '';
+  if (current && !game.user.isGM) return ui.notifications.warn(game.i18n.localize('SKSK.TalentChoice.ElementLocked'));
+  const keys = tokensOf(choice.elements).length ? tokensOf(choice.elements) : DEFAULT_CHOICE_ELEMENTS;
+  const taken = takenElements(item);
+  const options = keys.filter(key => key in CONFIG.SKSK.damageTypes && !taken.has(key))
+    .map(key => ({ key, label: game.i18n.localize(CONFIG.SKSK.damageTypes[key]) }))
+    .sort((a, b) => a.label.localeCompare(b.label, game.i18n.lang));
+  const esc = foundry.utils.escapeHTML;
+  const content = `<form><div class="form-group"><label>${game.i18n.localize('SKSK.TalentChoice.Element')}</label><select name="element"><option value="">-</option>${
+    options.map(option => `<option value="${option.key}" ${option.key === current ? 'selected' : ''}>${esc(option.label)}</option>`).join('')}</select></div></form>`;
+  const result = await foundry.applications.api.DialogV2.prompt({
+    window: { title: `${item.name}: ${game.i18n.localize('SKSK.TalentChoice.ElementTitle')}` },
+    content,
+    ok: { label: game.i18n.localize('SKSK.TalentChoice.Confirm'), callback: (event, button) => button.form.elements.element.value },
+    rejectClose: false,
+  });
+  if (result === null || result === undefined) return;
+  await item.update({ 'system.elementChoice.chosen': result });
+  await syncElementChoiceEffect(item);
+}
+
+/**
+ * Let the user pick the ability of an Erleuchtet talent: one with a limited number of uses that no other copy of the talent
+ * took. A free choice can be made by the owner; a made one only by the GM.
+ * @param {Item} item   A Talent owned by an actor.
+ * @return {Promise<void>}
+ */
+export async function chooseTalentCharges(item) {
+  const actor = item.parent;
+  const choice = item.system.chargeDoubling;
+  if (!choice?.enabled || !(actor instanceof Actor)) return;
+  const current = choice.chosen ?? '';
+  if (current && !game.user.isGM) return ui.notifications.warn(game.i18n.localize('SKSK.TalentChoice.ChargesLocked'));
+  const taken = new Set(actor.items.filter(other => other.id !== item.id && other.type === 'talent').map(other => other.system.chargeDoubling?.chosen).filter(Boolean));
+  const names = [...new Set(listChargeAbilities(actor).map(ability => ability.name))].filter(name => !taken.has(name)).sort((a, b) => a.localeCompare(b, game.i18n.lang));
+  if (!names.length) return ui.notifications.warn(game.i18n.localize('SKSK.TalentChoice.ChargesNone'));
+  const esc = foundry.utils.escapeHTML;
+  const content = `<form><div class="form-group"><label>${game.i18n.localize('SKSK.TalentChoice.ChargesAbility')}</label><select name="ability"><option value="">-</option>${
+    names.map(name => `<option value="${esc(name)}" ${name === current ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></div></form>`;
+  const result = await foundry.applications.api.DialogV2.prompt({
+    window: { title: `${item.name}: ${game.i18n.localize('SKSK.TalentChoice.ChargesTitle')}` },
+    content,
+    ok: { label: game.i18n.localize('SKSK.TalentChoice.Confirm'), callback: (event, button) => button.form.elements.ability.value },
+    rejectClose: false,
+  });
+  if (result === null || result === undefined) return;
+  await item.update({ 'system.chargeDoubling.chosen': result });
 }

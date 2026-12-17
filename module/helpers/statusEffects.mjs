@@ -1977,6 +1977,32 @@ async function postCombatTurnStartCard(actor, descriptionLines, extraSections) {
 }
 
 /**
+ * The temporary effects an actor carries at the start of its turn (a running self effect or boost, a timed buff), as one
+ * section of the turn-start card - so the user and the GM are reminded of them (an aura that still has to be paid or that
+ * grows every round). Not listed: status effects (they have their own lines), the dodge state and managed talent effects.
+ * @param {Actor} actor
+ * @return {string}   The HTML section, "" if there is nothing to list.
+ */
+export function handleActiveEffectReminder(actor) {
+  const esc = foundry.utils.escapeHTML;
+  const lines = [];
+  for (const effect of actor.effects) {
+    if (effect.disabled || effect.transfer || effect.statuses?.size) continue;
+    const flags = effect.flags?.sksk ?? {};
+    if (flags.dodge || flags.skillChoiceEffect || flags.elementChoiceEffect || flags.companionOf) continue;
+    let temporary = false;
+    try { temporary = !!effect.isTemporary; } catch (error) { temporary = false; }
+    if (!temporary) continue;
+    let remaining = '';
+    try { remaining = effect.duration?.label ?? ''; } catch (error) { remaining = ''; }
+    const text = String(effect.description ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    lines.push(`<div class="sksk-roll-line"><strong>${esc(effect.name)}</strong>${remaining ? ` (${esc(remaining)})` : ''}${text ? `: ${esc(text)}` : ''}</div>`);
+  }
+  if (!lines.length) return '';
+  return `<div class="sksk-roll-description"><strong>${game.i18n.localize('SKSK.SelfEffect.ActiveReminder')}</strong></div>${lines.join('')}`;
+}
+
+/**
  * Called once for whichever actor's Combat turn is beginning (see the
  * "combatTurnChange" hook in sksk.mjs) - refills AP/RP and pays down any
  * pending spell's AP debt (see handleActionPointsTurnStart, which also
@@ -2043,6 +2069,8 @@ export async function handleCombatTurnStart(actor, round) {
     ...poison.extraSections, ...frostbite.extraSections, ...wound.extraSections, ...custom.extraSections,
     ...restrainedSections, ...unstableSections,
   ];
+  const reminder = handleActiveEffectReminder(actor);
+  if (reminder) extraSections.push(reminder);
   await postCombatTurnStartCard(actor, descriptionLines, extraSections);
 
   await checkConcentration(actor, totalDamage);

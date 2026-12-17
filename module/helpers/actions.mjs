@@ -1,5 +1,6 @@
 import { getActorSkillLevel } from "./skills.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
+import { placeDodgeEffect } from './dodge.mjs';
 import { chooseAttackResources, wantsAttackResources } from './attackResources.mjs';
 import { buildAttackContext } from './conditions.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from "./abilities.mjs";
@@ -1175,6 +1176,8 @@ export async function useDodge(actor) {
 
   const count = 1 + getActorSkillLevel(actor, 'reflexes');
   await actor.update(offTurn ? spendReactionPoints(actor, rpCost) : spendActionPoints(actor, apCost));
+  // The state the attacks against the actor are measured by (helpers/dodge.mjs): Nachteil for that many attacks, until its next turn.
+  await placeDodgeEffect(actor, count);
   const fpGrant = await grantSkillUsageFp(actor, 'reflexes', 'dodgeUsed');
 
   const extraHTML = `<div class="sksk-roll-description">${game.i18n.format('SKSK.Action.DodgeCount', { count })}</div>`

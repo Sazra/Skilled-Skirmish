@@ -456,6 +456,21 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.immunityAsResistance = perDamageType();
     schema.damageHealed = perDamageType();
     schema.manaCostReductionPercentByDamageType = perDamageType();
+    // Elementare Affinität: percent less Mana for spells of an element (they deal that damage OR belong to the school of
+    // the same name - the best match counts, not the sum); "manaAffinityExempt" (1) = spells of that element are not hit by
+    // manaAffinityOtherPercent, the percent MORE Mana every other spell costs (helpers/spells.mjs).
+    // Gelernt im Ausweichen: above 0 the Dexterity modifier counts for the AC (not in heavy armor, x2 in cloth, x3 without
+    // clothes); dodgeArmorClassBonus is the AC bonus while the Ausweichen action still covers attacks (helpers/dodge.mjs);
+    // waterFlexibilityBonus: Dexterity roll bonus while the effect "Flexibilität des Wassers" runs.
+    // Energiekultivierung: above 0 an ability that spends a resource for a stronger attack may be paid with Meditation dice
+    // instead (helpers/abilityRolls.mjs#offerMeditationPayment).
+    schema.meditationPayment = new fields.NumberField({ required: true, nullable: false, initial: 0 });
+    schema.dexArmorClass = new fields.NumberField({ required: true, nullable: false, initial: 0 });
+    schema.dodgeArmorClassBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.waterFlexibilityBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.manaAffinityPercent = perDamageType();
+    schema.manaAffinityExempt = perDamageType();
+    schema.manaAffinityOtherPercent = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // Priester (Stimme des Glaubens): percent more FP in the skills the Patron favors (100 = double), and flat Mana less
     // for the spells of a magic school the Patron favors (helpers/skillFp.mjs, helpers/spells.mjs).
     schema.patronSkillFpPercent = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
@@ -1130,6 +1145,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // recommendation, a sum of 0 recommends nothing. See
     // helpers/rollRecommendation.mjs.
     const recommendationField = () => new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Like attributeRollAdvantage, but only for the saving throws a SPELL causes (not abilities) - Gefühl für Gefahren.
+    schema.spellSaveAdvantage = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.attributes).map(key => [key, recommendationField()])
+    ));
     schema.attributeRollAdvantage = new fields.SchemaField(Object.fromEntries(
       Object.keys(CONFIG.SKSK.attributes).map(key => [key, recommendationField()])
     ));
@@ -1618,6 +1637,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // naturalMaterialBonus.value must be computed before armorClass,
       // which uses it as a floor under worn armor's own bonus.
       this.naturalMaterialBonus.value = computeNaturalMaterialBonus(this.parent);
+      // Flexibilität des Wassers (an effect of that name is running): the Dexterity roll bonus of the talent counts.
+      if (this.waterFlexibilityBonus && this.parent.effects?.some(effect => !effect.disabled && effect.name === 'Flexibilität des Wassers')) {
+        this.attributeRollBonus.dex = (this.attributeRollBonus.dex ?? 0) + this.waterFlexibilityBonus;
+      }
       this.armorClass = computeArmorClass(this.parent);
       this.magicResistance = computeMagicResistance(this.parent);
       this.meditationCharges.max = computeMaxMeditationCharges(this.parent);
@@ -1681,6 +1704,12 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
           data.skills[key] = Math.max(clamped, Math.min(def.maxLevel, this.skillLevelMin?.[key] ?? 0));
         }
       }
+    }
+
+    // "@mainWeaponSkill": the level of the skill of the main weapon (the first equipped weapon), 0 without one (Duellant).
+    if (this.parent) {
+      const main = this.parent.items?.filter(item => item.type === 'weapon' && item.system.equipped).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))[0];
+      data.mainWeaponSkill = main ? (data.skills?.[main.system.weaponType] ?? 0) : 0;
     }
 
     // Each custom resource with an abbreviation set exposes its current

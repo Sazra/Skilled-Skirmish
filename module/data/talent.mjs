@@ -63,6 +63,24 @@ export default class SKSKTalent extends SKSKItemBase {
       chosen: new fields.ArrayField(new fields.StringField({ required: true, blank: false })),
     }));
 
+    // An element chosen by the owner (Elementexperte, Elementare Affinität, Elementare Aura): "elements" = comma separated
+    // damage types to choose from (blank = the usual sixteen), "changes" = Active Effect lines "[type:]key=value" where
+    // {element} stands for the chosen damage type and {school} for its simple magic school (a line with {school} is
+    // skipped if the element has none), "chosen" = the pick (written on the actor's copy; helpers/talentChoices.mjs).
+    schema.elementChoice = new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      elements: new fields.StringField({ required: true, blank: true, initial: "" }),
+      changes: new fields.StringField({ required: true, blank: true, initial: "" }),
+      chosen: new fields.StringField({ required: true, blank: true, initial: "" }),
+    });
+
+    // Erleuchtet: the owner chooses one of their abilities with a limited number of uses; it has twice as many uses
+    // (helpers/abilityCharges.mjs#isChargeDoubled, helpers/talentChoices.mjs#chooseTalentCharges). chosen = the ability's name.
+    schema.chargeDoubling = new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      chosen: new fields.StringField({ required: true, blank: true, initial: "" }),
+    });
+
     // Kampfstärke ratings (one grade per attribute/skill) - see data/combatRatings.mjs.
     schema.combatRatings = buildCombatRatingsField(fields);
 

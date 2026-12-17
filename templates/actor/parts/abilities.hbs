@@ -63,6 +63,16 @@
         {{#if (or (eq talent.system.abilityType "active") (eq talent.system.abilityType "once"))}}
         <span class="ap-cost-label">{{talent.abilityStatusLabel}}</span>
         {{/if}}
+        {{#if talent.system.chargeDoubling.enabled}}
+        <a class="item-control" data-action="chooseTalentCharges" title="{{localize 'SKSK.TalentChoice.ChargesTitle'}}">
+          <i class="fas fa-bolt"></i>
+        </a>
+        {{/if}}
+        {{#if talent.system.elementChoice.enabled}}
+        <a class="item-control" data-action="chooseTalentElement" title="{{localize 'SKSK.TalentChoice.ElementTitle'}}">
+          <i class="fas fa-fire-flame-curved"></i>
+        </a>
+        {{/if}}
         {{#if talent.system.skillChoices.length}}
         <a class="item-control" data-action="chooseTalentSkills" title="{{localize 'SKSK.TalentChoice.Title'}}">
           <i class="fas fa-list-check"></i>

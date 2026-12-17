@@ -529,6 +529,21 @@ Hooks.once('ready', async function () {
     item.parent.update({ 'system.sizeCategory': item.system.sizeCategory });
   });
 
+  // Abilities that take their elements from the choice of another ability (Elementarmagier: Elementare Affinität) get their
+  // managed effect when the choices change or the item arrives on an actor (helpers/abilityElements.mjs).
+  Hooks.on('updateItem', async (item, changes, options, userId) => {
+    if ((item.type !== 'class' && item.type !== 'species') || !(item.parent instanceof Actor) || game.user.id !== userId) return;
+    if (foundry.utils.getProperty(changes, 'system.abilities') === undefined) return;
+    const { syncAbilityElementEffects } = await import('./helpers/abilityElements.mjs');
+    await syncAbilityElementEffects(item);
+  });
+  Hooks.on('createItem', async (item, options, userId) => {
+    if ((item.type !== 'class' && item.type !== 'species') || !(item.parent instanceof Actor) || game.user.id !== userId) return;
+    if (!(item.system.abilities ?? []).some(entry => entry.elementsFrom >= 0)) return;
+    const { syncAbilityElementEffects } = await import('./helpers/abilityElements.mjs');
+    await syncAbilityElementEffects(item);
+  });
+
   registerCompanionHooks();
 
   // Lebenszeit (Longevity - see data/actor-base.mjs#longevity, helpers/

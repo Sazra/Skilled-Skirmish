@@ -269,6 +269,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Ressource statt Mana für Fähigkeiten (Abkürzungen kommagetrennt; Überschreiben)', key: 'system.manaAlternativeAbilities' },
           { label: 'Ressourcen mit Halbwertszeit zerfallen in Pausen nicht schneller (Vampir, Zahl über 0 = an)', key: 'system.noPauseDecayAcceleration' },
           { label: 'Meditation: zusätzliches Mana pro genutztem Meditationswürfel', key: 'system.meditationManaBonus' },
+          { label: 'Mana-Verstärkungen und Ressourcen-Angriffe dürfen mit Meditationswürfeln bezahlt werden (Schalter, Energiekultivierung)', key: 'system.meditationPayment' },
+          { label: 'Seelenstärke-FP für Meditationswürfel im Kampf (Schalter)', key: 'system.soulforceMeditationCombatFpEnabled' },
           { label: 'Gefährten: hat Gefährten (zeigt das Gefährtenfenster; Überschreiben true)', key: 'system.companionsEnabled' },
           { label: 'Gefährten: zusätzliches maximales Leben jedes Gefährten (Formel wird für den Besitzer berechnet)', key: 'system.companionLifeBonus' },
           { label: 'Gefährten: zusätzlicher physischer Schaden (stumpf/schneidend/durchbohrend) jedes Gefährten', key: 'system.companionDamageBonus' },
@@ -357,6 +359,15 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.manaCostReductionPercentByDamageType.'),
       },
       {
+        title: 'Elementare Affinität: Mana-Ersparnis je Element (%)',
+        hint: 'Zauber, die Schaden dieses Elements verursachen ODER zur Magieschule gleichen Namens gehören, kosten so viel Prozent weniger Mana (der beste Treffer zählt). manaAffinityExempt (1): Zauber dieses Elements sind von manaAffinityOtherPercent ausgenommen, den Prozent MEHR Mana, die alle anderen Zauber kosten.',
+        rows: [
+          { label: 'Affinität: Mehrkosten für alle anderen Zauber (%)', key: 'system.manaAffinityOtherPercent' },
+          ...vocabRows(CONFIG.SKSK.damageTypes, 'system.manaAffinityPercent.'),
+          ...vocabRows(CONFIG.SKSK.damageTypes, 'system.manaAffinityExempt.'),
+        ],
+      },
+      {
         title: 'Priester und Ritter (Stimme des Glaubens, Meister der Techniken)',
         hint: 'patronSkillFpPercent: Prozent mehr FP in den Fertigkeiten des Patrons (100 = doppelt). patronSchoolManaReduction: Mana weniger für Zauber einer Magieschule des Patrons (min. 1, "@lvl" möglich). techniqueCooldownFactor: Faktor auf die Abklingzeit der Techniken (0.5 = halbiert, aufgerundet).',
         rows: [
@@ -386,6 +397,9 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         title: 'Flüche (senken Verteidigungswerte)',
         rows: [
           { label: 'Grund-AC senken (nicht unter 5), pro Stapel', key: 'system.groundArmorClassReduction' },
+          { label: 'AC: Geschicklichkeitsmodifikator zählt (Schalter; nicht in schwerer Rüstung, x2 in Kleidung, x3 ohne Kleidung)', key: 'system.dexArmorClass' },
+          { label: 'AC-Bonus, solange die Ausweichen-Aktion noch Angriffe abdeckt', key: 'system.dodgeArmorClassBonus' },
+          { label: 'Geschicklichkeitswurf-Bonus, solange der Effekt "Flexibilität des Wassers" läuft', key: 'system.waterFlexibilityBonus' },
           { label: 'Magieresistenz senken (nicht unter 10), pro Stapel', key: 'system.magicResistanceReduction' },
           { label: 'Zauberschaden halbiert (Wert über 0 = aktiv)', key: 'system.spellDamageHalved' },
         ],
@@ -416,6 +430,11 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
       {
         title: 'SKSK.EffectKeyReference.Category.AttributeRoll',
         rows: vocabRows(CONFIG.SKSK.attributes, 'system.attributeRollBonus.'),
+      },
+      {
+        title: 'Empfehlung Rettungswurf gegen Zauber (je Attribut)',
+        hint: 'Wie die Empfehlung für Attributswürfe, aber nur für Rettungswürfe, die ein Zauber auslöst (keine Fähigkeiten). 1 = Vorteil, -1 = Nachteil.',
+        rows: vocabRows(CONFIG.SKSK.attributes, 'system.spellSaveAdvantage.'),
       },
       {
         title: 'SKSK.EffectKeyReference.Category.AttributeReroll',

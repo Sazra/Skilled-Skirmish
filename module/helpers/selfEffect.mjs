@@ -154,6 +154,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
   }
   await actor.createEmbeddedDocuments('ActiveEffect', [{
     name: label ? `${name}: +${label}` : name,
+    description: String(selfEffect.reminder ?? '').trim(),
     img: item.img || 'icons/svg/aura.svg',
     origin: item.uuid,
     disabled: false,

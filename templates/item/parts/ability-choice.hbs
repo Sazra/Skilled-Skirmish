@@ -7,6 +7,10 @@
   <a class="item-control item-delete" data-action="removeAbilityOption" data-index="{{index}}"
     title="{{localize 'SKSK.Ability.Choice.RemoveOption'}}"><i class="fas fa-trash"></i> {{localize 'SKSK.Ability.Choice.RemoveOption'}}</a>
 </div>
+<div class="flexrow flex-center ability-choice-row">
+  <label class="resource-label" title="{{localize 'SKSK.Ability.Choice.ElementHint'}}">{{localize 'SKSK.Ability.Choice.Element'}}</label>
+  <input type="text" name="system.abilities.{{index}}.element" value="{{entry.element}}" placeholder="fire" style="max-width:8em" title="{{localize 'SKSK.Ability.Choice.ElementHint'}}" />
+</div>
 {{#if hasActor}}
 <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.chosen" {{checked entry.chosen}} /> {{localize 'SKSK.Ability.Choice.Chosen'}}</label>
 {{/if}}
@@ -18,7 +22,10 @@
   <label class="resource-label" title="{{localize 'SKSK.Ability.Choice.ExtraFromHint'}}">{{localize 'SKSK.Ability.Choice.ExtraFromField'}}</label>
   <input type="text" name="system.abilities.{{index}}.choiceExtraFrom" value="{{entry.choiceExtraFrom}}" placeholder="1"
     title="{{localize 'SKSK.Ability.Choice.ExtraFromHint'}}" style="max-width:5em" />
+  <label class="resource-label" title="{{localize 'SKSK.Ability.Choice.ElementsFromHint'}}">{{localize 'SKSK.Ability.Choice.ElementsFrom'}}</label>
+  <input type="text" name="system.abilities.{{index}}.elementsFrom" value="{{entry.elementsFrom}}" data-dtype="Number" style="max-width:4em" title="{{localize 'SKSK.Ability.Choice.ElementsFromHint'}}" />
   <a class="item-control item-create" data-action="addAbilityOption" data-index="{{index}}"
     title="{{localize 'SKSK.Ability.Choice.AddOption'}}"><i class="fas fa-plus"></i> {{localize 'SKSK.Ability.Choice.AddOption'}}</a>
 </div>
+<textarea name="system.abilities.{{index}}.elementChanges" rows="2" placeholder="final:system.magicSchoolDamageBonus.{school}=@attributes.wil.mod" title="{{localize 'SKSK.Ability.Choice.ElementChangesHint'}}">{{entry.elementChanges}}</textarea>
 {{/if}}

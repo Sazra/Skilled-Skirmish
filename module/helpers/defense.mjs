@@ -3,6 +3,7 @@ import { computeLehrenTargetBonus } from "./lehren.mjs";
 import { computeDurabilityRatio } from "./materials.mjs";
 import { getUnmetRequirements } from "./weaponProperties.mjs";
 import { getElementalEarthArmorBonus, getElementalWaterResistanceBonus } from "./elementalChargeEffects.mjs";
+import { getDodgeEffect } from "./dodge.mjs";
 
 /**
  * The level-based component of a creature's "natural" material bonus -
@@ -210,6 +211,15 @@ function computeArmorClassComponents(actor) {
     .reduce((sum, shield) => sum + computeArmorPieceBonus(shield), 0);
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.ShieldBonus'), perLevel: null, value: shieldBonus });
 
+  // Gelernt im Ausweichen: the Dexterity modifier counts for the AC - not in heavy armor, doubled in cloth, tripled without clothes.
+  if ((system.dexArmorClass ?? 0) > 0 && !heavyArmor) {
+    const factor = lightArmor ? 1 : clothArmor ? 2 : 3;
+    rows.push({ label: game.i18n.localize('SKSK.Breakdown.DexterityArmorClass'), perLevel: null, value: (system.attributes?.dex?.mod ?? 0) * factor });
+  }
+  // While the Ausweichen action covers attacks (helpers/dodge.mjs) the talent adds its bonus.
+  if ((system.dodgeArmorClassBonus ?? 0) !== 0 && getDodgeEffect(actor)) {
+    rows.push({ label: game.i18n.localize('SKSK.Breakdown.DodgeArmorClass'), perLevel: null, value: system.dodgeArmorClassBonus });
+  }
   rows.push({ label: game.i18n.localize('SKSK.GM.CustomArmorClassBonus'), perLevel: null, value: system.customArmorClassBonus ?? 0 });
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.LehrenBonus'), perLevel: null, value: computeLehrenTargetBonus(actor, 'armorClass') });
   // The Elementarist ability's own Erde-Ladungen bonus - see

@@ -22,6 +22,8 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  *   and does not lower the maximum Life.
  * - changes: more Active Effect changes the effect carries, one per line as "key=value" (mode: add),
  *   e.g. "system.skillLevelBonus.bluntResistance=1 + floor(@lvl / 6)".
+ * - reminder: a text the effect carries as its description; the turn-start card of the user lists it every round
+ *   (helpers/statusEffects.mjs#handleActiveEffectReminder), e.g. what a running aura still asks the user to do.
  * - gainResource: the abbreviation of a resource the user gets as many points of as the extra damage
  *   the effect rolls (Blutschein); blank = none. Skipped if the user has no such resource.
  */
@@ -42,8 +44,9 @@ export function buildSelfEffectField(fields) {
     altCosts: new fields.StringField({ required: true, blank: true, initial: "" }),
     gainResource: new fields.StringField({ required: true, blank: true, initial: "" }),
     changes: new fields.StringField({ required: true, blank: true, initial: "" }),
+    reminder: new fields.StringField({ required: true, blank: true, initial: "" }),
   });
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", untilTurn: false, target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "" });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", untilTurn: false, target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "" });

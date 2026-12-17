@@ -487,5 +487,18 @@
     </ol>
   </div>
 
+  <div class="resource">
+    <label class="resource-label" title="{{localize 'SKSK.TalentChoice.ElementHint'}}">{{localize 'SKSK.TalentChoice.ElementLabel'}}</label>
+    <div class="flexrow">
+      <label><input type="checkbox" name="system.elementChoice.enabled" {{checked system.elementChoice.enabled}} /> {{localize 'SKSK.TalentChoice.ElementEnabled'}}</label>
+      <input type="text" name="system.elementChoice.elements" value="{{system.elementChoice.elements}}" placeholder="fire, water, ..." title="{{localize 'SKSK.TalentChoice.ElementPool'}}" />
+    </div>
+    <textarea name="system.elementChoice.changes" rows="4" placeholder="system.resistancePenetration.{element}=10">{{system.elementChoice.changes}}</textarea>
+  </div>
+
+  <div class="resource">
+    <label class="checkbox" title="{{localize 'SKSK.TalentChoice.ChargesHint'}}"><input type="checkbox" name="system.chargeDoubling.enabled" {{checked system.chargeDoubling.enabled}} /> {{localize 'SKSK.TalentChoice.ChargesLabel'}}</label>
+  </div>
+
   {{> "systems/sksk/templates/item/parts/combat-ratings.hbs"}}
 </section>

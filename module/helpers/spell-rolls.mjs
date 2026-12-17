@@ -1876,6 +1876,7 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
     testAttributes: save.testAttributes, testSkills: save.testSkills,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
+    fromSpell: getSpellSchool(item.system) !== 'special',
   }));
   if (!mode) return;
 
@@ -1964,6 +1965,7 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
     testAttributes: save.testAttributes, testSkills: save.testSkills,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
+    fromSpell: getSpellSchool(item.system) !== 'special',
   }));
   if (!mode) return;
 

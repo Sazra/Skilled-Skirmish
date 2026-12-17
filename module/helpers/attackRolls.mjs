@@ -24,6 +24,7 @@ import { renderRerollButton, wrapRerollIcons } from './luck.mjs';
 import { renderAttributeRerollButton } from './attributeReroll.mjs';
 import { hasRollTwiceWeapon, hasRollTwiceSpell, rollPossiblyDoubledDamage, autoRerollDamage } from './damageReroll.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { consumeDodgeCharge } from './dodge.mjs';
 import { sortActorsByDistance } from './tokenDistance.mjs';
 import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abilityTriggers.mjs';
 import { buildAttackContext } from './conditions.mjs';
@@ -946,14 +947,17 @@ async function evaluateHitAgainstDefender({
  * @return {Promise<string>}   The chat lines.
  */
 async function consumeMarkerEffects(defender, effectIds, direct = false) {
-  if (!defender || !effectIds?.length) return '';
+  if (!defender) return '';
+  // One of the attacks the defender's Ausweichen covers is used up by this evaluation (helpers/dodge.mjs).
+  const dodgeHTML = await consumeDodgeCharge(defender, direct);
+  if (!effectIds?.length) return dodgeHTML;
   const names = effectIds.map(id => defender.effects.get(id)?.name).filter(Boolean);
   if (direct || defender.isOwner) {
     await defender.deleteEmbeddedDocuments('ActiveEffect', effectIds.filter(id => defender.effects.has(id)));
   } else if (!requestGmAction('removeEffects', { defenderUuid: defender.uuid, effectIds })) {
     return '';
   }
-  return names
+  return dodgeHTML + names
     .map(name => `<div class="sksk-roll-line sksk-roll-effect-consumed">${game.i18n.format('SKSK.Roll.EffectConsumed', { name: foundry.utils.escapeHTML(name) })}</div>`)
     .join('');
 }

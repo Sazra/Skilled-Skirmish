@@ -30,18 +30,53 @@ const UNIT_SECONDS = { minutes: 60, hours: 3600, days: 86400 };
  * Evaluate a charge formula for an actor.
  * @param {string} formula
  * @param {Actor} actor
+ * @param {string|null} [abilityName]   The ability the formula belongs to - enables "@copies".
  * @return {number}   Rounded down, at least 0 (0 for a blank/invalid formula).
  */
-export function evaluateChargeFormula(formula, actor) {
+export function evaluateChargeFormula(formula, actor, abilityName = null) {
   const text = String(formula ?? '').trim();
   if (!text) return 0;
   try {
     const expression = text.replace(/\bL\b/g, '@lvl').replace(/\^/g, '**');
-    const total = new Roll(expression, actor.getRollData()).evaluateSync({ strict: false }).total;
+    const data = actor.getRollData();
+    // "@copies": how often the actor has the ability of that name (an ability that is learned twice, e.g. from two Classes).
+    if (abilityName) data.copies = countAbilityCopies(actor, abilityName);
+    const total = new Roll(expression, data).evaluateSync({ strict: false }).total;
     return Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
   } catch (error) {
     return 0;
   }
+}
+
+/**
+ * How many times the actor has the ability of that name: every available Class/Species entry of that name (an option only if
+ * chosen) and every Talent of that name.
+ * @param {Actor} actor
+ * @param {string} name
+ * @return {number}
+ */
+export function countAbilityCopies(actor, name) {
+  let count = 0;
+  for (const item of actor.items) {
+    if (item.type === 'talent') {
+      if (item.name === name) count++;
+    } else if (item.type === 'class' || item.type === 'species') {
+      (item.system.abilities ?? []).forEach((entry, index) => {
+        if ((entry.name || item.name) === name && isAbilityAvailable(actor, item, index)) count++;
+      });
+    }
+  }
+  return count;
+}
+
+/**
+ * Whether a Talent of the actor (Erleuchtet) doubles the uses of the ability of that name.
+ * @param {Actor} actor
+ * @param {string} name
+ * @return {boolean}
+ */
+export function isChargeDoubled(actor, name) {
+  return actor.items.some(item => item.type === 'talent' && item.system.chargeDoubling?.enabled && item.system.chargeDoubling.chosen === name);
 }
 
 /**
@@ -201,7 +236,7 @@ export function listChargeAbilities(actor) {
  */
 export function getChargeState(actor, ability) {
   if (!ability.chargesFormula?.trim()) return { has: false, max: 0, used: 0, current: 0 };
-  const max = evaluateChargeFormula(ability.chargesFormula, actor);
+  const max = evaluateChargeFormula(ability.chargesFormula, actor, ability.name) * (isChargeDoubled(actor, ability.name) ? 2 : 1);
   const used = Math.max(0, Math.min(ability.chargesUsed ?? 0, max));
   return { has: true, max, used, current: max - used };
 }
