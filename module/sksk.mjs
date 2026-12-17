@@ -48,6 +48,7 @@ import { EXTRA_DAMAGE_USE_EVENT } from './helpers/extraDamage.mjs';
 import { parseVariantAttribute } from './helpers/spellVariants.mjs';
 import { registerAbilityChargeHooks } from './helpers/abilityCharges.mjs';
 import { registerCompanionHooks } from './helpers/companions.mjs';
+import { handleSpellResourceAction } from './helpers/spellResourceActions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
@@ -334,6 +335,14 @@ Hooks.once('ready', async function () {
     if (!button) return;
     event.preventDefault();
     handleAbilityTriggerFromChat(button);
+  });
+
+  // A spell's resource action button (Leben anzapfen: BP) - see helpers/spellResourceActions.mjs.
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="spellResourceAction"]');
+    if (!button) return;
+    event.preventDefault();
+    handleSpellResourceAction(button);
   });
 
   // Any damage roll's "Apply Damage" button - see

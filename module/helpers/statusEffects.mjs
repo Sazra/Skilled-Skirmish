@@ -1461,7 +1461,7 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
   const concentrationLevel = getActorSkillLevel(actor, 'concentration');
   // The Elementarist ability's own Himmlische-Magie(Licht)-Ladungen bonus -
   // see resolveRestrainedEscapeCheck above.
-  const formula = applyD20Malus(`1d20 + ${conMod} + ${concentrationLevel} + ${getElementalLightStatusRollBonus(actor)}`, actor, 'con');
+  const formula = applyD20Malus(`1d20 + ${conMod} + ${concentrationLevel} + ${getElementalLightStatusRollBonus(actor)} + ${Number(actor.system.concentrationBonus) || 0}`, actor, 'con');
   // Fully automatic (damage-triggered) check - uses the actor's own GM-tab
   // preset (system.genericCriticalRollMode) rather than a per-check dialog,
   // see helpers/criticalRolls.mjs#evaluateD20WithMode.

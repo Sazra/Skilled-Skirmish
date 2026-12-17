@@ -66,6 +66,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       addRange: SKSKItemSheet.#addRange,
       toggleSustaining: SKSKItemSheet.#toggleSustaining,
       addExtraManaCost: SKSKItemSheet.#addExtraManaCost,
+      addResourceAction: SKSKItemSheet.#addResourceAction,
       addExtraCostRangeChange: SKSKItemSheet.#addExtraCostRangeChange,
       addExtraCostSaveDcChange: SKSKItemSheet.#addExtraCostSaveDcChange,
       addExtraCostStatusStack: SKSKItemSheet.#addExtraCostStatusStack,
@@ -1263,6 +1264,10 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
 
   static async #addRange(event, target) {
     await this.#addArrayEntry('ranges', { distance: 10, indicator: 'projectile', distancePerMana: 0 });
+  }
+
+  static async #addResourceAction(event, target) {
+    await this.#addArrayEntry('resourceActions', { label: '', resource: '', mode: 'gain', prompt: '', formula: '@value', healFormula: '' });
   }
 
   static async #addExtraManaCost(event, target) {

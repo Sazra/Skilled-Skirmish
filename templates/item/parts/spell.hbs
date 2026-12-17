@@ -130,6 +130,37 @@
     </div>
 
     <div class="resource">
+      <label class="resource-label" title="{{localize 'SKSK.Spell.ResourceActions.Hint'}}">{{localize 'SKSK.Spell.ResourceActions.Label'}}</label>
+      <ol class="items-list items-list-compact">
+        {{#each system.resourceActions as |action index|}}
+        <li class="item flexrow">
+          <div class="item-name">
+            <input type="text" name="system.resourceActions.{{index}}.label" value="{{action.label}}" placeholder="{{localize 'SKSK.Spell.ResourceActions.LabelPlaceholder'}}" />
+            <input type="text" name="system.resourceActions.{{index}}.resource" value="{{action.resource}}" placeholder="BP" style="width: 5em;" title="{{localize 'SKSK.Spell.ResourceActions.Resource'}}" />
+            <select name="system.resourceActions.{{index}}.mode">
+              <option value="gain" {{#if (eq action.mode "gain")}}selected{{/if}}>{{localize 'SKSK.Spell.ResourceActions.Gain'}}</option>
+              <option value="spend" {{#if (eq action.mode "spend")}}selected{{/if}}>{{localize 'SKSK.Spell.ResourceActions.Spend'}}</option>
+            </select>
+          </div>
+          <div class="item-name">
+            <input type="text" name="system.resourceActions.{{index}}.prompt" value="{{action.prompt}}" placeholder="{{localize 'SKSK.Spell.ResourceActions.Prompt'}}" />
+            <input type="text" name="system.resourceActions.{{index}}.formula" value="{{action.formula}}" title="{{localize 'SKSK.Spell.ResourceActions.Formula'}}" placeholder="floor(@value * 3)" />
+            <input type="text" name="system.resourceActions.{{index}}.healFormula" value="{{action.healFormula}}" title="{{localize 'SKSK.Spell.ResourceActions.HealFormula'}}" placeholder="floor(@value * 1.5)" />
+          </div>
+          <div class="item-controls">
+            <a class="item-control item-delete" data-action="removeArrayEntry" data-field="resourceActions" data-index="{{index}}" title="Remove"><i class="fas fa-trash"></i></a>
+          </div>
+        </li>
+        {{/each}}
+        <li class="item flexrow">
+          <div class="item-controls">
+            <a class="item-control item-create" data-action="addResourceAction" title="{{localize 'SKSK.Spell.ResourceActions.Add'}}"><i class="fas fa-plus"></i> {{localize 'SKSK.Spell.ResourceActions.Add'}}</a>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="resource">
       <label class="resource-label" title="{{localize 'SKSK.Spell.ExtraManaCostsHint'}}">{{localize 'SKSK.Spell.ExtraManaCostsLabel'}}</label>
       <ol class="items-list items-list-compact">
         <li class="item flexrow items-header">

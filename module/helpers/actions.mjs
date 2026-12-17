@@ -682,8 +682,10 @@ export async function rollRegeneration(actor, { count = 1, noCharges = false, ap
     return ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughRegenerationCharges'));
   }
 
-  const dice = getRegenerationDieSizes(actor).map(size => `1d${size}`);
   const conMod = actor.system.attributes?.con?.mod ?? 0;
+  // Beständig: every die is at least the Constitution modifier (min. 2).
+  const dieMinimum = actor.system.regenerationDieMinFromCon > 0 ? Math.max(2, conMod) : 0;
+  const dice = getRegenerationDieSizes(actor).map(size => `1d${size}${dieMinimum > 0 ? `min${dieMinimum}` : ''}`);
   const healthLevel = getActorSkillLevel(actor, 'health');
   const formula = [...dice, conMod, healthLevel].join(' + ');
   const rolls = [];

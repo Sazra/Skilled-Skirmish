@@ -6,6 +6,7 @@ import {
   computeExtraCostEffects, computeExtraUpkeep, isSavingThrowActive, computeEffectiveRanges, formatRangeLabel,
   getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast, computeCastRegeneration,
 } from './spells.mjs';
+import { renderSpellResourceActionButtons } from './spellResourceActions.mjs';
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
 import { changeResource } from './resourceUse.mjs';
@@ -654,6 +655,7 @@ async function renderSavingThrowButton(save, index, item, overchargeCount = 0, d
  * @return {Promise<ChatMessage>}
  */
 async function postSpellChatCard(item, parts, flavor = item.name) {
+  parts = [...parts, renderSpellResourceActionButtons(item)];
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor: item.actor }),
     flavor,

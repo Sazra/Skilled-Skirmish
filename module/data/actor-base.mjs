@@ -748,6 +748,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // game.time.worldTime (seconds) at the last increase of a resource whose definition decays (decayMinutes,
       // helpers/resourceDefinitions.mjs): the whole value is gone once that long has passed since.
       lastGainTime: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
+      // Seconds of the current half-life period already gone (resources with a half-life, helpers/resourceDefinitions.mjs).
+      decayProgress: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
       // Whether this resource can be spent instead of Mana - see helpers/
       // customResources.mjs#getManaAlternativeResources/
       // computeManaAlternativeCoverage, chosen at spell-cast time via the
@@ -943,6 +945,18 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // (shows the Gefährten window), the bonuses its companions get (maximum Life, physical damage - written to them as a
     // managed effect) and the attack Vorteil/Nachteil recommendations within 10 m.
     // Mana every Meditation roll restores on top (Arkane Ausdauer), see helpers/actions.mjs#rollMeditation.
+    // Resource abbreviations (comma separated) that may be spent instead of Mana, 1:1, for spells/techniques/abilities - set by
+    // items (Blutmagier: "BP"), see helpers/customResources.mjs#effectiveManaAlternative.
+    // Climbing is at least as fast as walking (Athlet), concentration checks get a flat bonus (Trance), and every Regeneration
+    // die is at least the Constitution modifier (min. 2) - Beständig.
+    schema.climbFromWalking = new fields.NumberField({ required: true, nullable: false, initial: 0 });
+    schema.concentrationBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.regenerationDieMinFromCon = new fields.NumberField({ required: true, nullable: false, initial: 0 });
+    schema.manaAlternativeSpells = new fields.StringField({ required: true, blank: true, initial: "" });
+    schema.manaAlternativeTechniques = new fields.StringField({ required: true, blank: true, initial: "" });
+    schema.manaAlternativeAbilities = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Vampires: resources with a half-life (halfLifeMinutes) do not decay faster during a Pause.
+    schema.noPauseDecayAcceleration = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.meditationManaBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.companions = new fields.ArrayField(new fields.SchemaField({
       uuid: new fields.StringField({ required: true, blank: true, initial: "" }),

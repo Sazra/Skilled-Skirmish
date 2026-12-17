@@ -15,6 +15,9 @@
  * - decayMinutes: > 0 = the whole value is lost this many minutes (world time) after the resource last increased
  *   (Instabile Essenz: 1). Read lazily (applyResourceDefinitions) and written away on a time change
  *   (removeDecayedResources); the increase time is recorded by decayGainHook (preUpdateActor).
+ * - halfLifeMinutes: > 0 = the value halves (rounded down) every this many minutes of world time (Blutpool: 720). The
+ *   progress is kept per entry (decayProgress); a Pause of the owner counts that long once more, unless the actor has
+ *   system.noPauseDecayAcceleration (Vampire). See applyHalfLifeDecay.
  * - maxFormula: like the charge formulas of abilities ("L" = level,
  *   "@attributes.con.mod", "@skills.<skill>", floor()/min()/...); blank = no
  *   maximum.
@@ -152,10 +155,55 @@ export function recordResourceGains(actor, changes) {
   const before = actor._source.system.customResources ?? [];
   for (const [index, entry] of next.entries()) {
     const def = entry?.definitionId ? getResourceDefinition(entry.definitionId) : null;
+    // A resource with a half-life starts a fresh period when it rises from nothing.
+    if (def && Number(def.halfLifeMinutes) > 0 && (entry.value ?? 0) > 0 && !((before[index]?.value ?? 0) > 0)) entry.decayProgress = 0;
     if (!def || !(Number(def.decayMinutes) > 0)) continue;
     const old = before[index];
     if ((entry.value ?? 0) > (old?.value ?? 0)) entry.lastGainTime = game.time.worldTime;
   }
+}
+
+/**
+ * Let time pass for the actor's resources with a half-life: every full half-life halves the value (rounded down).
+ * @param {Actor} actor
+ * @param {number} seconds
+ * @return {Promise<boolean>}   Whether anything changed.
+ */
+export async function applyHalfLifeDecay(actor, seconds) {
+  if (!(seconds > 0)) return false;
+  const source = actor._source.system.customResources ?? [];
+  const resources = foundry.utils.deepClone(source);
+  let changed = false;
+  for (const entry of resources) {
+    const def = entry.definitionId ? getResourceDefinition(entry.definitionId) : null;
+    const half = (Number(def?.halfLifeMinutes) || 0) * 60;
+    if (!(half > 0) || !(entry.value > 0)) continue;
+    let progress = (entry.decayProgress ?? 0) + seconds;
+    const steps = Math.floor(progress / half);
+    progress -= steps * half;
+    let value = entry.value;
+    if (steps > 0) value = Math.floor(value / 2 ** Math.min(steps, 60));
+    if (value <= 0) { value = 0; progress = 0; }
+    if (value !== entry.value || progress !== (entry.decayProgress ?? 0)) {
+      entry.value = value;
+      entry.decayProgress = progress;
+      changed = true;
+    }
+  }
+  if (changed) await actor.update({ 'system.customResources': resources });
+  return changed;
+}
+
+/**
+ * On a change of the world time (GM): let it pass for every actor's resources with a half-life.
+ * @param {number} seconds
+ * @return {Promise<void>}
+ */
+async function decayHalfLifeResources(seconds) {
+  if (!(seconds > 0) || !getResourceDefinitions().some(def => Number(def.halfLifeMinutes) > 0)) return;
+  const actors = new Set(game.actors.contents);
+  for (const token of canvas.scene?.tokens ?? []) if (token.actor) actors.add(token.actor);
+  for (const actor of actors) await applyHalfLifeDecay(actor, seconds);
 }
 
 /**
@@ -412,8 +460,10 @@ export function registerResourceHooks() {
 
   // Decaying resources (decayMinutes): note every increase, and write the lost value away as the time passes.
   Hooks.on('preUpdateActor', (actor, changes) => recordResourceGains(actor, changes));
-  Hooks.on('updateWorldTime', () => {
-    if (game.user.id === game.users.activeGM?.id) removeDecayedResources();
+  Hooks.on('updateWorldTime', (worldTime, dt) => {
+    if (game.user.id !== game.users.activeGM?.id) return;
+    removeDecayedResources();
+    decayHalfLifeResources(dt);
   });
 
   // Called from the 'ready' hook, so the world is open already.

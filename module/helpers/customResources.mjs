@@ -28,6 +28,15 @@ import { getSpellSchool } from './spells.mjs';
 export function effectiveManaAlternative(entry, usageType, item = null, actor = null) {
   if (entry.isManaAlternative) return entry;
   const def = entry.definitionId ? getResourceDefinition(entry.definitionId) : null;
+  // Granted by the actor itself (Blutmagier: BP for spells): 1 resource point = 1 Mana.
+  const grantedList = actor?.system?.[usageType === 'abilities' ? 'manaAlternativeAbilities' : usageType === 'techniques' ? 'manaAlternativeTechniques' : 'manaAlternativeSpells'];
+  const grantedKeys = String(grantedList ?? '').split(',').map(key => key.trim().toLowerCase()).filter(Boolean);
+  if (grantedKeys.length && [entry.abbreviation, entry.name, def?.abbreviation].some(text => grantedKeys.includes(String(text ?? '').trim().toLowerCase()))) {
+    return {
+      ...entry, isManaAlternative: true, manaAlternativeMode: 'rate', manaAlternativeRateResource: 1, manaAlternativeRateMana: 1,
+      manaAlternativeForSpells: usageType === 'spells', manaAlternativeForTechniques: usageType === 'techniques', manaAlternativeForAbilities: usageType === 'abilities',
+    };
+  }
   const alt = def?.manaAlternative;
   if (!alt?.enabled) return null;
   const usage = usageType === 'abilities' ? alt.abilities : alt.spells;

@@ -13,7 +13,7 @@ import { removeBoostEffects } from './manaBoost.mjs';
 import { removeSelfEffects } from './selfEffect.mjs';
 import { applyElapsedRegen } from './passiveRegen.mjs';
 import { grantBarrierOnRest } from './livingBarrier.mjs';
-import { recoverResources } from './resourceDefinitions.mjs';
+import { recoverResources, applyHalfLifeDecay } from './resourceDefinitions.mjs';
 import { offerResourceExchange } from './resourceExchange.mjs';
 import { computeChargeRestore } from './chargeRestore.mjs';
 
@@ -509,6 +509,8 @@ export async function applyRest(actor, options) {
   updates['system.meditationCharges.value'] = meditationCharges;
   updates['system.manaRegenerationAccumulator'] = manaRegenerationAccumulator;
   await actor.update(updates);
+  // Resources with a half-life (Blutpool) decay twice as fast during a Pause, unless the creature is immune (Vampire).
+  if (tier && !actor.system.noPauseDecayAcceleration) await applyHalfLifeDecay(actor, segments * SEGMENT_MINUTES * 60);
 
   // Charges of "once" abilities: per Abschnitt of a Pause, and - without
   // Calendaria - the "change of day" recovery after an Anpassungspause.

@@ -143,6 +143,8 @@ export function computeMovementSpeeds(actor) {
 
   // Wings (Leerenplünderer Mutation, Active Effect key system.flightFromWalking): flying is at least as fast as walking.
   if ((actor.system.flightFromWalking ?? 0) > 0) speeds.flying = Math.max(speeds.flying, speeds.walking);
+  // Athlet (system.climbFromWalking): climbing is at least as fast as walking.
+  if ((actor.system.climbFromWalking ?? 0) > 0) speeds.climbing = Math.max(speeds.climbing ?? 0, speeds.walking);
 
   if (unlockedTypes.size) {
     const minimums = SIZE_MOVEMENT_MINIMUMS[getActorSizeCategory(actor)] ?? SIZE_MOVEMENT_MINIMUMS.medium;

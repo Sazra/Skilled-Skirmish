@@ -161,6 +161,16 @@ export default class SKSKSpell extends SKSKItemBase {
     // (Overcharge) - see helpers/spell-rolls.mjs#chooseSpellCastOptions. A
     // damages entry can gate on a specific tier via trigger "extraCost" +
     // extraCostIndex below (0-based, i.e. extraCostIndex 0 = tier 1).
+    // Buttons on the spell's chat card that gain or pay points of a custom resource from a number the caster enters
+    // (helpers/spellResourceActions.mjs): amount = formula(@value), optional healing of the caster = healFormula(@value, @amount).
+    schema.resourceActions = new fields.ArrayField(new fields.SchemaField({
+      label: new fields.StringField({ required: true, blank: true, initial: "" }),
+      resource: new fields.StringField({ required: true, blank: true, initial: "" }),
+      mode: new fields.StringField({ required: true, blank: false, initial: "gain", choices: ["gain", "spend"] }),
+      prompt: new fields.StringField({ required: true, blank: true, initial: "" }),
+      formula: new fields.StringField({ required: true, blank: true, initial: "@value" }),
+      healFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }));
     schema.extraManaCosts = new fields.ArrayField(new fields.SchemaField({
       label: new fields.StringField({ required: true, blank: true }),
       manaCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),

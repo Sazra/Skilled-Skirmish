@@ -58,6 +58,7 @@ export default class SKSKTalent extends SKSKItemBase {
       grantLevel: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       levelBonus: new fields.NumberField({ ...requiredInteger, initial: 0 }),
       fpDouble: new fields.BooleanField({ initial: false }),
+      fpPercent: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       fpExtra: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       chosen: new fields.ArrayField(new fields.StringField({ required: true, blank: false })),
     }));

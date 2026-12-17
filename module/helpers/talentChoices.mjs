@@ -54,7 +54,7 @@ export async function syncSkillChoiceEffect(item) {
     for (const skill of entry.chosen ?? []) {
       if (entry.grantLevel > 0) changes.push({ key: `system.skillLevelMin.${skill}`, type: 'upgrade', value: String(entry.grantLevel), phase: 'initial', priority: 20 });
       if (entry.levelBonus) changes.push({ key: `system.skillLevelBonus.${skill}`, type: 'add', value: String(entry.levelBonus), phase: 'initial', priority: 20 });
-      if (entry.fpDouble) fpGainBonuses.push({ skill, bonusType: 'multiplicative', amount: 100, allowZero: false });
+      if (entry.fpDouble || entry.fpPercent > 0) fpGainBonuses.push({ skill, bonusType: 'multiplicative', amount: Math.max(100 * !!entry.fpDouble, entry.fpPercent), allowZero: false });
       if (entry.fpExtra) fpGainBonuses.push({ skill, bonusType: 'positive', amount: entry.fpExtra, allowZero: false });
     }
   }
