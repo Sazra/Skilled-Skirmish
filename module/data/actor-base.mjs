@@ -1001,6 +1001,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.statusSaveAdvantage = new fields.SchemaField(Object.fromEntries(
       CONFIG.SKSK.predefinedStatusEffects.map(def => [def.id, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
+    // Legendärer Schutz (Talent Legendär): above 0 the creature may ward off a hit with points of its resource "LS"
+    // (helpers/damageMitigation.mjs).
+    schema.legendaryProtection = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.concentrationDisadvantageOnHit = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.spellSaveAdvantageNearCaster = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.spellRangeMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });

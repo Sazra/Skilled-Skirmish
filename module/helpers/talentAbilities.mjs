@@ -296,3 +296,41 @@ export async function useNextSpellAbility(actor, item, ability) {
   }
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + result + renderAbilityNote(use.note, actor));
 }
+
+/**
+ * Legendäre Resistenz einsetzen (kind "legendaryResistance"): a failed saving throw counts as passed. Costs 1 point of the resource,
+ * nothing if the creature that caused the save is at least 12 levels below the user.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useLegendaryResistanceAbility(actor, item, ability) {
+  const name = ability.name;
+  const use = ability.resourceUse;
+  const key = use.resource || 'LR';
+  const found = findResource(actor, key);
+  if (!found) return ui.notifications.warn(L('SKSK.ResourceUse.NoResource', { name, resource: key }));
+  const ownLevel = actor.system.resources?.level?.value ?? 0;
+  const guess = Array.from(game.user.targets ?? [])[0]?.actor?.system?.resources?.level?.value ?? Array.from(game.user.targets ?? [])[0]?.actor?.system?.level;
+  const causer = await foundry.applications.api.DialogV2.prompt({
+    window: { title: esc(name) },
+    content: `<p>${L('SKSK.Legendary.ResistancePrompt', { level: ownLevel })}</p><div class="form-group"><label>${L('SKSK.Legendary.CauserLevel')}</label><input type="number" name="level" value="${Number.isFinite(guess) ? guess : ''}" min="0" step="1" autofocus></div>`,
+    ok: { label: L('SKSK.ResourceUse.Confirm'), callback: (event, button) => button.form.elements.level.value },
+    rejectClose: false,
+  });
+  if (causer === null || causer === undefined || causer === '') return;
+  const causerLevel = Math.max(0, Math.floor(Number(causer) || 0));
+  const free = ownLevel - causerLevel >= 12;
+  if (!free && found.value < 1) return ui.notifications.warn(L('SKSK.Legendary.NoResistance', { resource: found.name }));
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  let result;
+  if (free) {
+    result = line(L('SKSK.Legendary.ResistanceFree', { level: causerLevel }));
+  } else {
+    const change = await changeResource(actor, key, -1);
+    result = line(L('SKSK.ResourceUse.CostPaid', { amount: 1, resource: esc(found.name), from: change?.from ?? 0, to: change?.to ?? 0 }));
+  }
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + line(`<strong>${L('SKSK.Legendary.ResistanceUsed', { name: esc(actor.name) })}</strong>`) + result + renderAbilityNote(use.note, actor));
+}

@@ -18,6 +18,7 @@ import { findTriggerAbilities, spendTriggerAbility, describeCost } from './abili
 import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
 import { buildAttackContext } from './conditions.mjs';
+import { findResource, changeResource } from './resourceUse.mjs';
 
 /** Entries that are no damage (a Barrier grant, restored Mana) are never reduced. */
 const isDamageEntry = entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill';
@@ -145,6 +146,29 @@ function collectOptions(defender, entries, kind, used, attackContext) {
 }
 
 /**
+ * Legendärer Schutz (system.legendaryProtection, resource "LS"): the defender may ward off the whole hit of a creature that has no
+ * talent Legendär and a level not above its own. It costs as many LS as the level of the attacker and 1 RP (RP only in combat);
+ * both are free if the attacker is at least 12 levels below the defender.
+ * @param {Actor} defender
+ * @param {Actor|null} attacker
+ * @return {{ls: number, rp: number, free: boolean}|null}   null if it cannot be used now.
+ */
+export function getLegendaryProtectionOffer(defender, attacker) {
+  if ((defender?.system?.legendaryProtection ?? 0) <= 0 || !attacker || attacker === defender) return null;
+  const resource = findResource(defender, 'LS');
+  if (!resource) return null;
+  const ownLevel = defender.system.resources?.level?.value ?? 0;
+  const attackerLevel = attacker.system.resources?.level?.value ?? 0;
+  if (attackerLevel > ownLevel) return null;
+  if (attacker.items.some(item => item.type === 'talent' && item.name === 'Legendär')) return null;
+  const free = ownLevel - attackerLevel >= 12;
+  const ls = free ? 0 : attackerLevel;
+  const rp = free || !isCombatActive() ? 0 : 1;
+  if (resource.value < ls || (defender.system.reactionPoints?.value ?? 0) < rp) return null;
+  return { ls, rp, free };
+}
+
+/**
  * Offer the defender to use its "mitigate" abilities against the damage of an
  * attack that hit, and carry out what it picks. Asked only where the defender
  * can be written to (its owner, or the GM who resolves the attack for it).
@@ -171,9 +195,15 @@ export async function offerDamageMitigation({ defender, attacker, entries, kind 
   // One ability after the other until the defender declines or nothing fits any more.
   for (;;) {
     const options = collectOptions(defender, current, kind, used, attackContext);
+    const protection = used.has('legendary') ? null : getLegendaryProtectionOffer(defender, attacker);
+    if (protection) options.push({ legendary: protection });
     if (!options.length) break;
 
-    const buttons = options.map(({ ability, item }, index) => {
+    const buttons = options.map(({ ability, item, legendary }, index) => {
+      if (legendary) {
+        const parts = [legendary.ls ? `${legendary.ls} LS` : '', legendary.rp ? `${legendary.rp} RP` : ''].filter(Boolean).join(', ') || game.i18n.localize('SKSK.Legendary.ProtectionFree');
+        return { action: `m${index}`, label: game.i18n.format('SKSK.Legendary.ProtectionOption', { cost: parts }), callback: () => index };
+      }
       const cost = describeCost(defender, ability);
       const label = game.i18n.format('SKSK.Mitigation.Option', {
         name: ability.name, item: item ? ` – ${item.name}` : '', cost: cost ? ` (${cost})` : '',
@@ -189,6 +219,20 @@ export async function offerDamageMitigation({ defender, attacker, entries, kind 
       rejectClose: false,
     });
     if (typeof choice !== 'number' || choice < 0) break;
+
+    if (options[choice].legendary) {
+      // Legendärer Schutz: the whole damage (and with it wounds and technique effects) is warded off.
+      const { ls, rp } = options[choice].legendary;
+      used.add('legendary');
+      if (ls > 0) await changeResource(defender, 'LS', -ls);
+      if (rp > 0) await defender.update({ 'system.reactionPoints.value': Math.max(0, defender.system.reactionPoints.value - rp) });
+      current = mitigateEntries(current, { mode: 'negate', damageTypes: [] }, 0).entries;
+      lines.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Legendary.ProtectionUsed', { defender: foundry.utils.escapeHTML(defender.name) })}</strong></div>`);
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Legendary.ProtectionPaid', { ls, rp })}</div>`);
+      lines.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Mitigation.Negated')}</div>`);
+      if (!current.some(entry => isDamageEntry(entry) && entry.amount > 0)) break;
+      continue;
+    }
 
     const { ability, item } = options[choice];
     used.add(`${ability.item.uuid}#${ability.index}`);

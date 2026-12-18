@@ -274,6 +274,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Ressource statt Mana für Fähigkeiten (Abkürzungen kommagetrennt; Überschreiben)', key: 'system.manaAlternativeAbilities' },
           { label: 'Ressourcen mit Halbwertszeit zerfallen in Pausen nicht schneller (Vampir, Zahl über 0 = an)', key: 'system.noPauseDecayAcceleration' },
           { label: 'Meditation: zusätzliches Mana pro genutztem Meditationswürfel', key: 'system.meditationManaBonus' },
+          { label: 'Legendärer Schutz: Treffer mit der Ressource LS abwehren (Zahl über 0 = an)', key: 'system.legendaryProtection' },
           { label: 'Konzentration: Wer von dieser Kreatur Schaden nimmt, hat Nachteil auf den Konzentrationswurf (Zahl über 0 = an)', key: 'system.concentrationDisadvantageOnHit' },
           { label: 'Rettungswürfe gegen Zauber: Erinnerung auf Vorteil, wenn der Zaubernde in Waffenreichweite ist (Zahl über 0 = an)', key: 'system.spellSaveAdvantageNearCaster' },
           { label: 'Zauber: Faktor auf die erste Reichweite von Schadens-/Heilzaubern (nicht Selbst/Berührung; Überschreiben, z.B. 2)', key: 'system.spellRangeMultiplier' },

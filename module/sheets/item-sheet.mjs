@@ -555,6 +555,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         heroism: 'SKSK.ResourceUse.Kind.heroism',
         rally: 'SKSK.ResourceUse.Kind.rally',
         nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',
+        legendaryResistance: 'SKSK.ResourceUse.Kind.legendaryResistance',
         cure: 'SKSK.ResourceUse.Kind.cure',
         restoreRegen: 'SKSK.ResourceUse.Kind.restoreRegen',
         healNegativeLife: 'SKSK.ResourceUse.Kind.healNegativeLife',

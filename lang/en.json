@@ -1503,6 +1503,17 @@
       "ManaRestored": "Mana restored: {amount}.",
       "MarkerPlaced": "The next spell is changed: {label}."
     },
+    "Legendary": {
+      "ResistancePrompt": "A failed saving throw counts as passed instead. Your level: {level}.",
+      "CauserLevel": "Level of the creature that caused the saving throw",
+      "NoResistance": "No {resource} left.",
+      "ResistanceFree": "Free: the causer (level {level}) is at least 12 levels below you.",
+      "ResistanceUsed": "{name} passes the saving throw despite failing it (Legendary Resistance).",
+      "ProtectionOption": "Legendary Protection ({cost})",
+      "ProtectionFree": "free",
+      "ProtectionUsed": "{defender} wards off the hit with Legendary Protection.",
+      "ProtectionPaid": "Paid: {ls} LS, {rp} RP."
+    },
     "TalentChoice": {
       "Title": "Choose skills",
       "Confirm": "Apply",
@@ -2346,7 +2357,8 @@
             "bonusDie": "Die for an own roll",
             "heroism": "Spend Heroism (option list)",
             "rally": "Inspiring speech (targets: Inspiration and Barrier)",
-            "nextSpell": "Change the next spell or regain Mana (option list)"
+            "nextSpell": "Change the next spell or regain Mana (option list)",
+            "legendaryResistance": "Legendary Resistance (pass a saving throw, asks the level)"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {

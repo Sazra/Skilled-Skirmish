@@ -57,6 +57,9 @@
  *   `cures`, "Label=Name of a spell item of the world"; that spell's variants of the scope "next" change the next spell cast, like an
  *   infusion) or, if the formula `rate` is set, regaining Mana ("@manaRegen * 5": @manaRegen = the passive Mana regeneration per time
  *   segment). Paid by the ability's own cost and charges.
+ * - "legendaryResistance" (Talent Legendär): the user asks for the level of the creature that caused the saving throw; the failed
+ *   save counts as passed and costs 1 point of the resource `resource` ("LR"), or nothing if that level is at least 12 below the
+ *   user's own. Paid by the ability's own cost and charges.
  * - count: for "damageRoll": how many separate rolls (a formula, "@leere"); blank = 1.
  * - note: an optional line for the chat card; every {formula} in it is replaced by the evaluated formula ("Reichweite:
  *   {10 + 4 * @leere} m"). Kinds "gain", "damageRoll", "dodge".
@@ -73,7 +76,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance"]);
 
 /**
  * @param {object} fields   foundry.data.fields

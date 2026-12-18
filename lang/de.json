@@ -1503,6 +1503,17 @@
             "ManaRestored": "Mana wiederhergestellt: {amount}.",
             "MarkerPlaced": "Der nächste Zauber wird verändert: {label}."
         },
+        "Legendary": {
+            "ResistancePrompt": "Ein Rettungswurf schlägt fehl und zählt stattdessen als geschafft. Dein Level: {level}.",
+            "CauserLevel": "Level der Kreatur, die den Rettungswurf verursacht",
+            "NoResistance": "Keine {resource} mehr übrig.",
+            "ResistanceFree": "Kostenlos: der Verursacher (Level {level}) ist mindestens 12 Level unter dir.",
+            "ResistanceUsed": "{name} besteht den Rettungswurf trotz Fehlschlag (Legendäre Resistenz).",
+            "ProtectionOption": "Legendärer Schutz ({cost})",
+            "ProtectionFree": "kostenlos",
+            "ProtectionUsed": "{defender} wehrt den Treffer mit Legendärem Schutz ab.",
+            "ProtectionPaid": "Bezahlt: {ls} LS, {rp} RP."
+        },
         "TalentChoice": {
             "Title": "Fertigkeiten wählen",
             "Confirm": "Übernehmen",
@@ -2346,7 +2357,8 @@
                 "bonusDie": "Würfel auf einen eigenen Wurf",
                 "heroism": "Heldenhaftigkeit einsetzen (Optionsliste)",
                 "rally": "Inspirierende Rede (Ziele: Inspiration und Barriere)",
-                "nextSpell": "Nächster Zauber verändern oder Mana regenerieren (Optionsliste)"
+                "nextSpell": "Nächster Zauber verändern oder Mana regenerieren (Optionsliste)",
+                "legendaryResistance": "Legendäre Resistenz (Rettungswurf bestehen, Level-Abfrage)"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
