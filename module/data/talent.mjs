@@ -81,6 +81,13 @@ export default class SKSKTalent extends SKSKItemBase {
       chosen: new fields.StringField({ required: true, blank: true, initial: "" }),
     });
 
+    // Klassenspezialist: the owner adopts an ability of a class as a talent of their own (helpers/classAbilityCopy.mjs).
+    // chosen = what was adopted ("Klasse: Fähigkeit").
+    schema.classSpecialist = new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      chosen: new fields.StringField({ required: true, blank: true, initial: "" }),
+    });
+
     // Kampfstärke ratings (one grade per attribute/skill) - see data/combatRatings.mjs.
     schema.combatRatings = buildCombatRatingsField(fields);
 

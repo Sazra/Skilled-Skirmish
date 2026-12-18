@@ -25,6 +25,8 @@ import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
+import { useHeroismAbility, useRallyAbility } from './talentAbilities.mjs';
+import { placeDodgeEffect } from './dodge.mjs';
 import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility } from './magicAbilities.mjs';
 
 /**
@@ -725,6 +727,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'commandUndead') return useCommandUndeadAbility(actor, item, ability);
   if (use.kind === 'attributeRoll') return useAttributeRollAbility(actor, item, ability);
   if (use.kind === 'bonusDie') return useBonusDieAbility(actor, item, ability);
+  if (use.kind === 'heroism') return useHeroismAbility(actor, item, ability);
+  if (use.kind === 'rally') return useRallyAbility(actor, item, ability);
   // "manaToLife" has no resource of its own.
   const noResource = use.kind === 'manaToLife';
   const found = noResource ? null : findResource(actor, use.resource);
@@ -1073,6 +1077,7 @@ async function useDodgeAbility(actor, item, ability) {
   const count = Math.max(0, Math.floor(evaluateAbilityFormula(use.rate || '1', actor)));
   const costLines = await payPlainAbility(actor, ability);
   if (costLines === null) return;
+  if (count > 0) await placeDodgeEffect(actor, count, { label: name });
   const fpGrant = await grantSkillUsageFp(actor, 'reflexes', 'dodgeUsed');
   const resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.DodgeCount', { count })}</div>` + formatSkillFpGrantLine(fpGrant);
   const descriptionHTML = ability.description

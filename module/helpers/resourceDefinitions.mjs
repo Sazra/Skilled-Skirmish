@@ -25,7 +25,7 @@
  *   owner's Combat turn), "turnEnd" (when the owner's Combat turn ends), "segments" (every `interval` Abschnitte of a
  *   Pause), "day" (change of day - Calendaria; without it after an
  *   Anpassungspause). direction "increase"/"decrease" by the amount, or "set"
- *   the value to it.
+ *   the value to it. Mode "genesung": once after a Genesungspause (Heldenhaftigkeit).
  *
  * - perPoint: effects every point of the resource has, [{key, type, phase,
  *   value}] like the Changes of an Active Effect: "@value" in the value stands
@@ -39,7 +39,7 @@
 
 import { isAbilityAvailable } from './abilityChoice.mjs';
 
-export const RESOURCE_RECOVERY_MODES = ['turnStart', 'turnEnd', 'segments', 'day'];
+export const RESOURCE_RECOVERY_MODES = ['turnStart', 'turnEnd', 'segments', 'day', 'genesung'];
 export const RESOURCE_RECOVERY_DIRECTIONS = ['increase', 'decrease', 'set'];
 export const RESOURCE_EFFECT_TYPES = ['add', 'multiply', 'override', 'upgrade', 'downgrade', 'custom'];
 export const RESOURCE_EFFECT_PHASES = ['initial', 'final'];
@@ -412,6 +412,8 @@ export async function recoverResources(actor, event) {
           const times = Math.floor(total / interval);
           carry[ruleIndex] = total - times * interval;
           apply(rule, times);
+        } else if (rule.mode === 'genesung' && event.tier === 'genesung') {
+          apply(rule, 1);
         } else if (rule.mode === 'day' && !event.calendariaActive && (event.tier === 'anpassung' || event.tier === 'genesung')) {
           apply(rule, 1);
         }

@@ -3,6 +3,47 @@ import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { resolveClickDefender } from './damageApplication.mjs';
 import { isCombatActive } from './statusEffects.mjs';
+import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
+
+// Everything that writes to ANOTHER creature (the die a granter gives, the FP the granter earns when it is used) goes
+// through the active GM when the clicking user does not own that creature - players cannot update actors they do not own.
+registerGmRelayAction('setInspirationDie', async (data) => {
+  const actor = await fromUuid(data.actorUuid);
+  if (actor) await actor.update({ 'system.inspirationDie': data.die });
+});
+registerGmRelayAction('inspirationUsedFp', async (data) => {
+  const granter = await fromUuid(data.granterUuid);
+  if (granter) await grantSkillUsageFp(granter, 'inspiration', 'inspirationUsed');
+});
+
+/**
+ * Give an actor an Inspiration die (or clear it with size 0), relayed to the GM if the user does not own the actor.
+ * @param {Actor} actor
+ * @param {{size: number, grantedByUuid: string, grantedByName: string}} die
+ * @return {Promise<boolean>}   Whether it was written (or handed to a GM).
+ */
+export async function setInspirationDie(actor, die) {
+  if (actor.isOwner) {
+    await actor.update({ 'system.inspirationDie': die });
+    return true;
+  }
+  if (requestGmAction('setInspirationDie', { actorUuid: actor.uuid, die })) return true;
+  ui.notifications.warn(game.i18n.localize('SKSK.Inspiration.NoGm'));
+  return false;
+}
+
+/**
+ * Credit the granter's Inspiration skill with the FP of a die that was used: directly where the user owns the granter,
+ * otherwise by the GM (the chat line is then left out).
+ * @param {Actor|null} granter
+ * @return {Promise<string>}   The chat line.
+ */
+async function creditInspirationUse(granter) {
+  if (!granter) return '';
+  if (granter.isOwner) return formatSkillFpGrantLine(await grantSkillUsageFp(granter, 'inspiration', 'inspirationUsed'));
+  requestGmAction('inspirationUsedFp', { granterUuid: granter.uuid });
+  return '';
+}
 
 /**
  * Inspiration die face counts by the granting actor's own Inspiration skill
@@ -82,7 +123,7 @@ function renderClaimButton(granter, dieSize) {
  * @param {number} newSize
  * @return {boolean}
  */
-function isUpgrade(actor, newSize) {
+export function isUpgrade(actor, newSize) {
   return (actor.system.inspirationDie?.size ?? 0) < newSize;
 }
 
@@ -109,9 +150,7 @@ export async function grantInspirationDie(actor) {
   if (!(await payInspirationCost(actor))) return;
 
   if (targetActor) {
-    await targetActor.update({
-      'system.inspirationDie': { size: dieSize, grantedByUuid: actor.uuid, grantedByName: actor.name },
-    });
+    if (!(await setInspirationDie(targetActor, { size: dieSize, grantedByUuid: actor.uuid, grantedByName: actor.name }))) return;
     const resultLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.Inspiration.GrantedTo', { name: targetActor.name, die: dieSize })}</div>`;
     return postActionChatCard(actor, game.i18n.localize('SKSK.Inspiration.Title'), null, 0, costLine(actor.system.inspirationApCost ?? 0) + resultLine);
   }
@@ -167,12 +206,16 @@ export async function rollGrantedInspirationDie(actor) {
   if (!die?.size) return ui.notifications.warn(game.i18n.localize('SKSK.Inspiration.NoDieHeld'));
 
   const roll = await new Roll(`1d${die.size}`, actor.getRollData()).evaluate();
-  await actor.update({ 'system.inspirationDie': { size: 0, grantedByUuid: '', grantedByName: '' } });
+  await setInspirationDie(actor, { size: 0, grantedByUuid: '', grantedByName: '' });
 
+  // The roll card comes first: whatever happens to the granter's FP must never swallow it.
   let fpHTML = '';
   if (die.grantedByUuid) {
-    const granter = await fromUuid(die.grantedByUuid);
-    if (granter) fpHTML = formatSkillFpGrantLine(await grantSkillUsageFp(granter, 'inspiration', 'inspirationUsed'));
+    try {
+      fpHTML = await creditInspirationUse(await fromUuid(die.grantedByUuid));
+    } catch (error) {
+      console.warn('sksk | inspiration FP for the granter failed', error);
+    }
   }
   return postActionChatCard(actor, game.i18n.localize('SKSK.Inspiration.DieUsed'), roll, 0, fpHTML);
 }
@@ -198,9 +241,7 @@ export async function claimInspirationDie(button) {
   }
 
   const granter = granterUuid ? await fromUuid(granterUuid) : null;
-  await claimant.update({
-    'system.inspirationDie': { size: dieSize, grantedByUuid: granterUuid, grantedByName: granter?.name ?? '' },
-  });
+  if (!(await setInspirationDie(claimant, { size: dieSize, grantedByUuid: granterUuid, grantedByName: granter?.name ?? '' }))) return;
 
   const resultLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.Inspiration.Claimed', { name: claimant.name, die: dieSize })}</div>`;
   return postActionChatCard(claimant, game.i18n.localize('SKSK.Inspiration.Title'), null, 0, resultLine);

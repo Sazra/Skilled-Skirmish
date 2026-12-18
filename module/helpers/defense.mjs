@@ -217,7 +217,7 @@ function computeArmorClassComponents(actor) {
     rows.push({ label: game.i18n.localize('SKSK.Breakdown.DexterityArmorClass'), perLevel: null, value: (system.attributes?.dex?.mod ?? 0) * factor });
   }
   // While the Ausweichen action covers attacks (helpers/dodge.mjs) the talent adds its bonus.
-  if ((system.dodgeArmorClassBonus ?? 0) !== 0 && getDodgeEffect(actor)) {
+  if ((system.dodgeArmorClassBonus ?? 0) !== 0 && getDodgeEffect(actor)?.getFlag('sksk', 'dodge')?.acBonus !== false && getDodgeEffect(actor)) {
     rows.push({ label: game.i18n.localize('SKSK.Breakdown.DodgeArmorClass'), perLevel: null, value: system.dodgeArmorClassBonus });
   }
   rows.push({ label: game.i18n.localize('SKSK.GM.CustomArmorClassBonus'), perLevel: null, value: system.customArmorClassBonus ?? 0 });

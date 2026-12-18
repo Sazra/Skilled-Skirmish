@@ -177,6 +177,7 @@ export const CHECKS = {
   },
   attributeValue: { group: 'creature', scope: 'actor', param: 'attribute', value: (actor, param) => actor.system.attributes?.[param]?.value ?? 0 },
   attributeMod: { group: 'creature', scope: 'actor', param: 'attribute', value: (actor, param) => actor.system.attributes?.[param]?.mod ?? 0 },
+  inspirationCharges: { group: 'creature', scope: 'actor', param: null, value: actor => actor.system.inspirationCharges?.value ?? 0 },
   inCombat: { group: 'creature', scope: 'actor', param: null, bool: true, value: () => (isCombatActive() ? 1 : 0) },
   ownTurn: { group: 'creature', scope: 'actor', param: null, bool: true, value: actor => (isCombatActive() && isActorsOwnTurn(actor) ? 1 : 0) },
   summonCount: { group: 'creature', scope: 'actor', param: null, value: actor => (actor.system.summons ?? []).filter(summon => summon.summoned).length },

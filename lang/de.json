@@ -534,6 +534,7 @@
                 "Mode": {
                     "turnStart": "Zugbeginn (Kampf)",
                     "turnEnd": "Zugende (Kampf)",
+                    "genesung": "Genesungspause",
                     "segments": "Pause (pro Intervall)",
                     "day": "Tageswechsel (ohne Calendaria: Anpassungspause)"
                 },
@@ -1426,6 +1427,51 @@
             "Normal": "Normal bezahlen",
             "Paid": "{count} Meditationswürfel (Summe {total}) ersetzen die Kosten: {amount} {unit}."
         },
+        "HealAdvantage": {
+            "Name": "Gut ausgeruht: Vorteil nach Heilung"
+        },
+        "Heroism": {
+            "Prompt": "Heldenhaftigkeit einsetzen ({value} {resource} übrig). Wähle eine Option:",
+            "NoGm": "Kein GM ist online, der die Wirkung auf eine fremde Kreatur übertragen kann.",
+            "NothingToRestore": "Keine Fähigkeit mit verbrauchten Nutzungen, die nur eine Pause dieser Länge braucht.",
+            "RestorePrompt": "Welche Fähigkeit bekommt eine Nutzung zurück?",
+            "NoNegativeLife": "Das negative Leben ist nicht angegriffen.",
+            "DisadvantageAttackSet": "Der nächste Angriff gegen diese Kreatur erhält Nachteil.",
+            "Restored": "{name}: {count} Nutzung wiederhergestellt.",
+            "Prevented": "{name}: das negative Leben wird verhindert (Puffer aufgefüllt), 1 Leben wiederhergestellt.",
+            "Genesung": "Alle Nutzen einer Genesungspause erhalten.",
+            "HealedNegative": "Die Hälfte des negativen Lebens geheilt ({amount}).",
+            "Rallied": "Die Rede stärkt {names}: Inspirationswürfel d{die}, Barriere {barrier}.",
+            "RallyLimit": "Es können höchstens {limit} Ziele gestärkt werden.",
+            "Option": {
+                "advantage": "1 HP: Vorteil auf einen beliebigen Wurf (freie Aktion)",
+                "disadvantageSave": "1 HP, 1 AP: Nachteil auf den ersten Rettungswurf gegen einen Effekt dieser Kreatur",
+                "disadvantageAttack": "1 HP, 1 AP: Nachteil auf den ersten Angriffswurf gegen diese Kreatur",
+                "regeneration": "1 HP, 1 AP: einen Regenerationswürfel nutzen",
+                "restoreErholung": "2 HP, 1 AP: eine Nutzung einer Fähigkeit (Erholungspause) wiederherstellen",
+                "preventSelf": "2 HP, 3 RP: eigenes negatives Leben verhindern, 1 Leben heilen",
+                "restoreAnpassung": "3 HP, 2 AP: eine Nutzung einer Fähigkeit (Anpassungspause) wiederherstellen",
+                "preventOther": "3 HP, 3 RP: negatives Leben des Ziels verhindern, 1 Leben heilen",
+                "genesung": "4 HP, ganze Runde: alle Nutzen einer Genesungspause",
+                "healNegative": "4 HP, ganze Runde: die Hälfte des negativen Lebens heilen",
+                "extraTurn": "5 HP, 2 AP: zusätzlicher Zug (beendet den Zug)"
+            }
+        },
+        "ClassSpecialist": {
+            "Title": "Klassenfähigkeit übernehmen",
+            "Label": "Klassenspezialist (Fähigkeit einer Klasse übernehmen)",
+            "Hint": "Der Besitzer übernimmt eine Fähigkeit einer Klasse als eigene Fähigkeit: die erste mit Stufe 1, jede weitere bis Stufe 6.",
+            "Prompt": "Wähle eine Klasse und eine ihrer Fähigkeiten (höchstens Stufe {max}).",
+            "Class": "Klasse",
+            "Ability": "Fähigkeit",
+            "Level": "ab Stufe {level}",
+            "Confirm": "Übernehmen",
+            "None": "Keine Klassenfähigkeit zur Auswahl.",
+            "Locked": "Bereits übernommen: {name}. Nur der GM kann das ändern.",
+            "Adopted": "{name} wurde als eigenes Talent übernommen.",
+            "Dropped": "{name} wurde übernommen, aber diese Teile ließen sich nicht übertragen: {fields}.",
+            "GmNote": "Von {talent} erzeugte Kopie einer Klassenfähigkeit."
+        },
         "TalentChoice": {
             "Title": "Fertigkeiten wählen",
             "Confirm": "Übernehmen",
@@ -1527,6 +1573,7 @@
             "Title": "Inspiration",
             "Cost": "-{ap} AP, -1 Inspirationsladung",
             "GrantedTo": "Hat {name} einen d{die}-Inspirationswürfel vergeben.",
+            "NoGm": "Kein GM ist online, der die Inspiration auf eine fremde Kreatur übertragen kann.",
             "AlreadyHasBetter": "{name} hält bereits einen gleichwertigen oder besseren Inspirationswürfel.",
             "ClaimButton": "d{die}-Inspirationswürfel beanspruchen",
             "Claimed": "{name} beansprucht den d{die}-Inspirationswürfel.",
@@ -2032,6 +2079,7 @@
                 "armorCount": "Anzahl getragener Rüstungen einer Art (inkl. Schilde)",
                 "armorPropertyCount": "Anzahl getragener Rüstungen mit Eigenschaft",
                 "armorMaterialCount": "Anzahl getragener Rüstungen aus Material",
+                "inspirationCharges": "Inspirationsladungen",
                 "mainHandOneHanded": "Hauptwaffe einhändig geführt",
                 "offHandFreeOrDagger": "Nebenhand frei oder mit Dolch",
                 "secondWeaponUsable": "Zweitwaffe mit Beidhändigkeit führbar",
@@ -2261,7 +2309,9 @@
                 "healFromUndead": "Leben von kontrollierten Untoten absorbieren",
                 "commandUndead": "Untote kommandieren (Willenskraft-Wurf)",
                 "attributeRoll": "Attributswurf (d20 + Modifikator)",
-                "bonusDie": "Würfel auf einen eigenen Wurf"
+                "bonusDie": "Würfel auf einen eigenen Wurf",
+                "heroism": "Heldenhaftigkeit einsetzen (Optionsliste)",
+                "rally": "Inspirierende Rede (Ziele: Inspiration und Barriere)"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {

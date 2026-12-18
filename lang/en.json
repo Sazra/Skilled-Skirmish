@@ -534,7 +534,8 @@
             "Mode": {
                 "turnStart": "Turn start (Combat)",
                 "turnEnd": "Turn end (Combat)",
-                "segments": "Pause (per interval)",
+                "genesung": "Genesungspause",
+          "segments": "Pause (per interval)",
                 "day": "Change of day (without Calendaria: Anpassungspause)"
             },
             "Direction": {
@@ -1426,6 +1427,51 @@
       "Normal": "Pay normally",
       "Paid": "{count} Meditation dice (total {total}) replace the cost: {amount} {unit}."
     },
+    "HealAdvantage": {
+      "Name": "Well rested: Advantage after healing"
+    },
+    "Heroism": {
+      "Prompt": "Spend Heroism ({value} {resource} left). Choose an option:",
+      "NoGm": "No GM is online who can apply the effect to a creature you do not own.",
+      "NothingToRestore": "No ability with used uses that only needs a Pause of that length.",
+      "RestorePrompt": "Which ability gets a use back?",
+      "NoNegativeLife": "The negative Life is untouched.",
+      "DisadvantageAttackSet": "The next attack against this creature has Disadvantage.",
+      "Restored": "{name}: {count} use restored.",
+      "Prevented": "{name}: the negative Life is prevented (buffer refilled), 1 Life restored.",
+      "Genesung": "All benefits of a Genesungspause received.",
+      "HealedNegative": "Half of the negative Life healed ({amount}).",
+      "Rallied": "The speech strengthens {names}: Inspiration die d{die}, Barrier {barrier}.",
+      "RallyLimit": "At most {limit} targets can be strengthened.",
+      "Option": {
+        "advantage": "1 HP: Advantage on any roll (free action)",
+        "disadvantageSave": "1 HP, 1 AP: Disadvantage on the first saving throw against an effect of this creature",
+        "disadvantageAttack": "1 HP, 1 AP: Disadvantage on the first attack roll against this creature",
+        "regeneration": "1 HP, 1 AP: use a Regeneration die",
+        "restoreErholung": "2 HP, 1 AP: restore a use of an ability (Erholungspause)",
+        "preventSelf": "2 HP, 3 RP: prevent own negative Life, heal 1 Life",
+        "restoreAnpassung": "3 HP, 2 AP: restore a use of an ability (Anpassungspause)",
+        "preventOther": "3 HP, 3 RP: prevent the target's negative Life, heal 1 Life",
+        "genesung": "4 HP, whole round: all benefits of a Genesungspause",
+        "healNegative": "4 HP, whole round: heal half of the negative Life",
+        "extraTurn": "5 HP, 2 AP: an extra turn (ends the turn)"
+      }
+    },
+    "ClassSpecialist": {
+      "Title": "Adopt a class ability",
+      "Label": "Class specialist (adopt an ability of a class)",
+      "Hint": "The owner adopts an ability of a class as their own: the first one of level 1, every further one up to level 6.",
+      "Prompt": "Choose a class and one of its abilities (level {max} at most).",
+      "Class": "Class",
+      "Ability": "Ability",
+      "Level": "from level {level}",
+      "Confirm": "Adopt",
+      "None": "No class ability to choose from.",
+      "Locked": "Already adopted: {name}. Only the GM can change that.",
+      "Adopted": "{name} was adopted as a talent of its own.",
+      "Dropped": "{name} was adopted, but these parts could not be carried over: {fields}.",
+      "GmNote": "Copy of a class ability made by {talent}."
+    },
     "TalentChoice": {
       "Title": "Choose skills",
       "Confirm": "Apply",
@@ -1527,6 +1573,7 @@
       "Title": "Inspiration",
       "Cost": "-{ap} AP, -1 Inspiration Charge",
       "GrantedTo": "Granted a d{die} Inspiration die to {name}.",
+      "NoGm": "No GM is online who can hand the Inspiration to a creature you do not own.",
       "AlreadyHasBetter": "{name} already holds an equal or better Inspiration die.",
       "ClaimButton": "Claim d{die} Inspiration Die",
       "Claimed": "{name} claims the d{die} Inspiration die.",
@@ -2032,6 +2079,7 @@
         "armorCount": "Worn armor of a type, shields included (number)",
         "armorPropertyCount": "Worn armor with a property (number)",
         "armorMaterialCount": "Worn armor made of a material (number)",
+        "inspirationCharges": "Inspiration charges",
         "mainHandOneHanded": "Main weapon held one-handed",
         "offHandFreeOrDagger": "Off hand free or holding a dagger",
         "secondWeaponUsable": "Second weapon usable with Ambidextrous",
@@ -2261,7 +2309,9 @@
             "healFromUndead": "Absorb Life from controlled undead",
             "commandUndead": "Command undead (Willpower roll)",
             "attributeRoll": "Attribute roll (d20 + modifier)",
-            "bonusDie": "Die for an own roll"
+            "bonusDie": "Die for an own roll",
+            "heroism": "Spend Heroism (option list)",
+            "rally": "Inspiring speech (targets: Inspiration and Barrier)"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {

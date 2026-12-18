@@ -60,6 +60,7 @@ import { SKSKSummoningDialog } from '../apps/summoning-dialog.mjs';
 import { SKSKTotemDialog } from '../apps/totem-dialog.mjs';
 import { SKSKCompanionDialog } from '../apps/companion-dialog.mjs';
 import { chooseTalentSkills, chooseTalentElement, chooseTalentCharges } from '../helpers/talentChoices.mjs';
+import { adoptClassAbility } from '../helpers/classAbilityCopy.mjs';
 import { SKSKSourceDialog } from '../apps/source-dialog.mjs';
 import { SKSKProductionFpDialog } from '../apps/production-fp-dialog.mjs';
 import { SKSKLehrenDialog } from '../apps/lehren-dialog.mjs';
@@ -196,6 +197,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       chooseTalentSkills: SKSKActorSheet.#chooseTalentSkills,
       chooseTalentElement: SKSKActorSheet.#chooseTalentElement,
       chooseTalentCharges: SKSKActorSheet.#chooseTalentCharges,
+      adoptClassAbility: SKSKActorSheet.#adoptClassAbility,
       openSourceDialog: SKSKActorSheet.#openSourceDialog,
       openProductionFpDialog: SKSKActorSheet.#openProductionFpDialog,
       openLehrenDialog: SKSKActorSheet.#openLehrenDialog,
@@ -2298,6 +2300,12 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
   static async #chooseTalentCharges(event, target) {
     const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
     if (item?.type === 'talent') await chooseTalentCharges(item);
+  }
+
+  /** Klassenspezialist: adopt a class ability as a talent (helpers/classAbilityCopy.mjs). */
+  static async #adoptClassAbility(event, target) {
+    const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
+    if (item?.type === 'talent') await adoptClassAbility(item);
   }
 
   /** Pick the element of a Talent (helpers/talentChoices.mjs). */

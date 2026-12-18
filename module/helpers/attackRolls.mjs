@@ -467,7 +467,8 @@ export function getDamageDieSizes(formula) {
  * @return {Promise<Array<{damageType: string, total: number, html: string}>>}
  */
 export async function rollCriticalBonusDamage(actor, damageDice, kind) {
-  const diceCount = 1 + (actor ? getActorSkillLevel(actor, 'brutality') : 0);
+  // Kritische Waffen: critExtraDiceWeapon more dice of every size.
+  const diceCount = 1 + (actor ? getActorSkillLevel(actor, 'brutality') : 0) + (kind === 'weapon' ? (actor?.system.critExtraDiceWeapon ?? 0) : 0);
   const shouldDouble = kind === 'spell' ? hasRollTwiceSpell(actor) : hasRollTwiceWeapon(actor);
   const results = [];
   for (const { damageType, dieSizes } of damageDice) {
@@ -475,6 +476,12 @@ export async function rollCriticalBonusDamage(actor, damageDice, kind) {
     const formula = dieSizes.map(size => `${diceCount}d${size}`).join(' + ');
     const { total, html } = await rollPossiblyDoubledDamage(formula, actor?.getRollData(), shouldDouble);
     results.push({ damageType, total, html });
+  }
+  // Kritische Magie: extra damage of the first damage type of the spell (system.critExtraFormulaSpell, "1d10").
+  const extraFormula = kind === 'spell' ? String(actor?.system.critExtraFormulaSpell ?? '').trim() : '';
+  if (extraFormula && results.length) {
+    const { total, html } = await rollPossiblyDoubledDamage(extraFormula, actor?.getRollData(), shouldDouble);
+    results.push({ damageType: results[0].damageType, total, html });
   }
   return results;
 }
@@ -588,8 +595,8 @@ export async function maybeRollPrecision(actor, isOrdinaryHit) {
  */
 export async function renderAttackPairHTML([rollA, rollB], comparisonType, actor, damageInfo = {}) {
   const { damageDice = [], killSkillKey = null, flanking = false, bonus = 0, label = '', attributeKeys = [], noFp = false, isArea = false, noCrit = false } = damageInfo;
-  const critA = suppressCrit(getAttackCriticalType(rollA, actor), noCrit);
-  const critB = suppressCrit(getAttackCriticalType(rollB, actor), noCrit);
+  const critA = suppressCrit(getAttackCriticalType(rollA, actor, comparisonType), noCrit);
+  const critB = suppressCrit(getAttackCriticalType(rollB, actor, comparisonType), noCrit);
   const renderedA = wrapCriticalBlock(await rollA.render(), critA);
   const renderedB = wrapCriticalBlock(await rollB.render(), critB);
   // A random id, unique per rendered pair (not per attack/item) - a spell
@@ -1220,8 +1227,8 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   // caller shows them in its damage blocks (damageReroll.mjs#applyAutoRerollToBlock).
   for (const spec of rerolls) await autoRerollDamage(attacker, spec);
 
-  const critA = autoHit ? null : suppressCrit(getAttackCriticalType(rollA, attacker), noCrit);
-  const critB = autoHit ? null : suppressCrit(getAttackCriticalType(rollB, attacker), noCrit);
+  const critA = autoHit ? null : suppressCrit(getAttackCriticalType(rollA, attacker, comparisonType), noCrit);
+  const critB = autoHit ? null : suppressCrit(getAttackCriticalType(rollB, attacker, comparisonType), noCrit);
   // The attack's own modifier (both d20s carry the same one) - a redirected attack rolls anew with it.
   const attackBonus = autoHit ? 0 : rollA.total - (getNaturalD20(rollA) ?? 0);
 

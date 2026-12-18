@@ -311,6 +311,18 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // helpers/criticalRolls.mjs#getGenericCriticalType.
     schema.criticalHitThreshold = new fields.NumberField({ ...requiredInteger, initial: 20, min: 10, max: 20 });
     schema.criticalFailureThreshold = new fields.NumberField({ ...requiredInteger, initial: 1, min: 1, max: 10 });
+    // Kritische Magie / Kritische Waffen: the critical threshold of spell / weapon attacks is that much lower (1 = 19 counts too);
+    // critExtraDiceWeapon: that many more dice of every damage die size on a critical weapon attack, critExtraFormulaSpell:
+    // extra damage (a dice formula, "1d10") on a critical spell attack (helpers/attackRolls.mjs#rollCriticalBonusDamage).
+    schema.spellCriticalThresholdReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.weaponCriticalThresholdReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.critExtraDiceWeapon = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.critExtraFormulaSpell = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Größere Überladung: this many Überladungen per spell cast cost no extra AP; Gut ausgeruht: extra dice for every
+    // Regeneration die ("1d6") and the rounds of Vorteil on all non-attack rolls after receiving healing.
+    schema.overchargeFreeApCount = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.regenerationExtraDice = new fields.StringField({ required: true, blank: true, initial: "" });
+    schema.healAdvantageRounds = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // The Neutral/Vorteil/Nachteil mode preset used by generic (non-
     // Angriffswurf) D20 rolls that trigger fully automatically, with no
     // player-facing choice dialog (Restrained's own turn-start/end escape
@@ -1160,6 +1172,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       Object.keys(CONFIG.SKSK.skills.weapons).map(key => [key, recommendationField()])
     ));
     schema.allRollsAdvantage = recommendationField();
+    // Vorteil/Nachteil on every roll that is not an attack (Gut ausgeruht).
+    schema.nonAttackRollsAdvantage = recommendationField();
     schema.attackAdvantageAll = recommendationField();
     schema.weaponAttackAdvantageAll = recommendationField();
     schema.spellAttackAdvantageAll = recommendationField();

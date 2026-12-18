@@ -24,9 +24,11 @@ const GENERIC_THRESHOLDS = Object.freeze({ success: 20, failure: 1 });
  * @param {Actor|null} actor
  * @return {{success: number, failure: number}}
  */
-export function getAttackCriticalThresholds(actor) {
+export function getAttackCriticalThresholds(actor, comparisonType = 'armorClass') {
   if (!actor) return GENERIC_THRESHOLDS;
-  const success = Math.min(20, Math.max(10, actor.system.criticalHitThreshold ?? 20));
+  // Kritische Magie / Kritische Waffen: the threshold of spell / weapon attacks is lower by an extra amount.
+  const reduction = comparisonType === 'magicResistance' ? (actor.system.spellCriticalThresholdReduction ?? 0) : (actor.system.weaponCriticalThresholdReduction ?? 0);
+  const success = Math.min(20, Math.max(10, (actor.system.criticalHitThreshold ?? 20) - reduction));
   const failure = Math.min(10, Math.max(1, actor.system.criticalFailureThreshold ?? 1));
   return { success, failure };
 }
@@ -52,10 +54,11 @@ export function getCriticalType(natural, thresholds) {
  * getAttackCriticalThresholds for where its variable thresholds come from.
  * @param {Roll} roll
  * @param {Actor|null} actor   The attacker (whose thresholds apply).
+ * @param {"armorClass"|"magicResistance"} [comparisonType]   Spell attacks use the spell threshold.
  * @return {"success"|"failure"|null}
  */
-export function getAttackCriticalType(roll, actor) {
-  return getCriticalType(getNaturalD20(roll), getAttackCriticalThresholds(actor));
+export function getAttackCriticalType(roll, actor, comparisonType = 'armorClass') {
+  return getCriticalType(getNaturalD20(roll), getAttackCriticalThresholds(actor, comparisonType));
 }
 
 /**

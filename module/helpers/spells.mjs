@@ -1057,7 +1057,9 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
   }
 
   const floor = (spellSystem.rpCost ?? 0) > 0 ? 0 : 1;
-  return Math.max(floor, Math.floor(apCost)) + getOverchargeSurcharges(spellSystem, actor).apCost * overchargeCount;
+  // Größere Überladung: the first overchargeFreeApCount Überladungen cost no extra AP.
+  const paidOvercharges = Math.max(0, overchargeCount - (actor.system.overchargeFreeApCount ?? 0));
+  return Math.max(floor, Math.floor(apCost)) + getOverchargeSurcharges(spellSystem, actor).apCost * paidOvercharges;
 }
 
 /**

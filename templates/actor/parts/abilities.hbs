@@ -68,6 +68,11 @@
           <i class="fas fa-bolt"></i>
         </a>
         {{/if}}
+        {{#if talent.system.classSpecialist.enabled}}
+        <a class="item-control" data-action="adoptClassAbility" title="{{localize 'SKSK.ClassSpecialist.Title'}}{{#if talent.system.classSpecialist.chosen}}: {{talent.system.classSpecialist.chosen}}{{/if}}">
+          <i class="fas fa-book-open-reader"></i>
+        </a>
+        {{/if}}
         {{#if talent.system.elementChoice.enabled}}
         <a class="item-control" data-action="chooseTalentElement" title="{{localize 'SKSK.TalentChoice.ElementTitle'}}">
           <i class="fas fa-fire-flame-curved"></i>

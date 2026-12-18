@@ -688,7 +688,9 @@ export async function rollRegeneration(actor, { count = 1, noCharges = false, ap
   const dieMinimum = actor.system.regenerationDieMinFromCon > 0 ? Math.max(2, conMod) : 0;
   const dice = getRegenerationDieSizes(actor).map(size => `1d${size}${dieMinimum > 0 ? `min${dieMinimum}` : ''}`);
   const healthLevel = getActorSkillLevel(actor, 'health');
-  const formula = [...dice, conMod, healthLevel].join(' + ');
+  // Gut ausgeruht: every die also heals extra dice (system.regenerationExtraDice, "1d6").
+  const extraDice = String(actor.system.regenerationExtraDice ?? '').trim();
+  const formula = [...dice, ...(extraDice ? [`(${extraDice})`] : []), conMod, healthLevel].join(' + ');
   const rolls = [];
   for (let i = 0; i < count; i++) rolls.push(await new Roll(formula, actor.getRollData()).evaluate());
   const total = rolls.reduce((sum, r) => sum + r.total, 0);

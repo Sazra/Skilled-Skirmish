@@ -61,6 +61,7 @@ export function getRollScore(actor, { attributes = [], skillKey = null } = {}) {
   return sum(
     zeroLifeScore(actor),
     system.allRollsAdvantage,
+    system.nonAttackRollsAdvantage,
     ...attributes.map(key => system.attributeRollAdvantage?.[key]),
     skillKey ? system.skillRollAdvantage?.[skillKey] : 0,
   );

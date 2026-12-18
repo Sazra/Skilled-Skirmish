@@ -23,19 +23,21 @@ export function getDodgeEffect(actor) {
  * Put the dodge effect on an actor (replacing an earlier one).
  * @param {Actor} actor
  * @param {number} count   How many attacks get the Nachteil.
+ * @param {{label?: string, acBonus?: boolean}} [options]   label: the name of the effect (default "Ausweichen (n)"); acBonus
+ *   false: no system.dodgeArmorClassBonus while it lasts (Heldenhaftigkeit).
  * @return {Promise<void>}
  */
-export async function placeDodgeEffect(actor, count) {
+export async function placeDodgeEffect(actor, count, { label = '', acBonus = true } = {}) {
   const old = actor.effects.filter(effect => effect.getFlag('sksk', DODGE_FLAG)).map(effect => effect.id);
   if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old);
   await actor.createEmbeddedDocuments('ActiveEffect', [{
-    name: game.i18n.format('SKSK.Action.DodgeEffect', { count }),
+    name: label ? `${label} (${count})` : game.i18n.format('SKSK.Action.DodgeEffect', { count }),
     img: 'icons/svg/shield.svg',
     disabled: false,
     transfer: false,
     changes: [{ key: 'system.attackedAdvantageAll', type: 'add', value: '-1', phase: 'initial', priority: 20 }],
     duration: { value: 1, units: 'rounds', expiry: 'turnStart' },
-    flags: { sksk: { [DODGE_FLAG]: { remaining: count } } },
+    flags: { sksk: { [DODGE_FLAG]: { remaining: count, acBonus, label } } },
   }]);
 }
 
@@ -45,7 +47,8 @@ async function useUpDodge(actor) {
   const remaining = (effect.getFlag('sksk', DODGE_FLAG)?.remaining ?? 1) - 1;
   if (remaining <= 0) await effect.delete();
   else {
-    await effect.update({ name: game.i18n.format('SKSK.Action.DodgeEffect', { count: remaining }), [`flags.sksk.${DODGE_FLAG}.remaining`]: remaining });
+    const label = effect.getFlag('sksk', DODGE_FLAG)?.label;
+    await effect.update({ name: label ? `${label} (${remaining})` : game.i18n.format('SKSK.Action.DodgeEffect', { count: remaining }), [`flags.sksk.${DODGE_FLAG}.remaining`]: remaining });
   }
 }
 

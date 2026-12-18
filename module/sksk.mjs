@@ -37,6 +37,7 @@ import { clampSingleAttributeSelection } from './helpers/models.mjs';
 import { registerCalendariaIntegration } from './helpers/calendarIntegration.mjs';
 import { isEffectOfUnchosenOption, isAbilityAvailable } from './helpers/abilityChoice.mjs';
 import { isEffectOfUnmetConditions, evaluateConditions } from './helpers/conditions.mjs';
+import { registerHealAdvantageHooks } from './helpers/healAdvantage.mjs';
 import { applyCustomActiveEffectChange, addPhaseSelectToActiveEffectChanges } from './helpers/effects.mjs';
 import { attachEffectKeyAutocomplete } from './helpers/effectKeyAutocomplete.mjs';
 import { attachEffectValueAutocomplete } from './helpers/effectValueAutocomplete.mjs';
@@ -545,6 +546,7 @@ Hooks.once('ready', async function () {
   });
 
   registerCompanionHooks();
+  registerHealAdvantageHooks();
 
   // Lebenszeit (Longevity - see data/actor-base.mjs#longevity, helpers/
   // longevity.mjs) otherwise grows automatically from permanent max

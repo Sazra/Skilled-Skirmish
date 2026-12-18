@@ -550,6 +550,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         healHitDice: 'SKSK.ResourceUse.Kind.healHitDice',
         attributeRoll: 'SKSK.ResourceUse.Kind.attributeRoll',
         bonusDie: 'SKSK.ResourceUse.Kind.bonusDie',
+        heroism: 'SKSK.ResourceUse.Kind.heroism',
+        rally: 'SKSK.ResourceUse.Kind.rally',
         cure: 'SKSK.ResourceUse.Kind.cure',
         restoreRegen: 'SKSK.ResourceUse.Kind.restoreRegen',
         healNegativeLife: 'SKSK.ResourceUse.Kind.healNegativeLife',
