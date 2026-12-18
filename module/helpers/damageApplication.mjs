@@ -1,4 +1,4 @@
-import { applyElementalDefense, getDurabilityAffectedArmor } from './defense.mjs';
+import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
   applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, increaseStatusStacks, getStatusEffectDefinitions,
@@ -484,6 +484,16 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Reflektierend item reflects back - see helpers/weaponProperties.mjs.
   const propertyNotes = new Set();
   const reflectEntries = [];
+  // The flat reduction of the defender's armor skills (weapon / Kampfkunst damage) and of magic (spells, magical weapons): one pool
+  // each per call, i.e. once per attack - the first damage entry takes it first, what is left goes to the next. Manual damage and
+  // retaliation (noMitigation) are never reduced. It comes off before Resistance (helpers/defense.mjs#applyElementalDefense).
+  const reductionBudgets = options.noMitigation
+    ? { weapon: { remaining: 0, total: 0 }, magic: { remaining: 0, total: 0 } }
+    : (() => {
+      const weapon = computeWeaponDamageReduction(defender);
+      const magic = computeMagicDamageReduction(defender);
+      return { weapon: { remaining: weapon, total: weapon }, magic: { remaining: magic, total: magic } };
+    })();
   for (const entry of entries.filter(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill')) {
     const { damageType, ignoresBarrier } = entry;
     let amount = entry.amount;
@@ -510,7 +520,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     // A weapon or Martial Arts hit is non-magical unless the attacker has a magical effect on it (system.magicalAttacks);
     // spells (reflectable entries) and manual damage (no weapon skill) are magical.
     const nonMagical = !!killSkillKey && !entry.reflectable && !entry.magical && !attacker?.system?.magicalAttacks;
-    const { amount: adjusted, healing, outcome } = applyElementalDefense(defender, damageType, amount, attacker, { nonMagical });
+    const { amount: adjusted, healing, outcome } = applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: nonMagical ? reductionBudgets.weapon : reductionBudgets.magic });
     if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
     if (healing) {
       healTotal += adjusted;
@@ -550,6 +560,15 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       // whoever caused it (the attacker), not the defender, scaled by the
       // healed amount.
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'healer', 'healedCreature', adjusted)));
+    }
+  }
+
+  // What the armor / magic reduction took off (not shown for NPCs: it would reveal their defenses).
+  if (defender.type !== 'npc') {
+    for (const [kind, key] of [['weapon', 'SKSK.AttackRoll.WeaponReduction'], ['magic', 'SKSK.AttackRoll.MagicReduction']]) {
+      const budget = reductionBudgets[kind];
+      const used = budget.total - budget.remaining;
+      if (used > 0) lines.push(`<div class="sksk-roll-line">${game.i18n.format(key, { amount: used })}</div>`);
     }
   }
 
@@ -636,7 +655,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // naturally excluded without any extra guard.
   // Magiestörend (Antimagic): the attacked creature has disadvantage on its
   // Concentration check.
-  await checkConcentration(defender, damageDealt, { disadvantage: entries.some(entry => entry.antimagic) });
+  await checkConcentration(defender, damageDealt, { disadvantage: entries.some(entry => entry.antimagic) || (attacker?.system?.concentrationDisadvantageOnHit ?? 0) > 0 });
 
   const isDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
   if (isDead && !wasAlreadyDead) {

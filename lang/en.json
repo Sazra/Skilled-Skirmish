@@ -51,6 +51,11 @@
         "Hint": "Training methods Characters can use (via the sheet header's Training button) to generate pending FP for a main skill and any number of secondary skills, per hour spent training.",
         "Label": "Configure Training Methods"
       },
+      "Languages": {
+        "Name": "Languages",
+        "Hint": "The languages of the world. Species, classes and talents grant languages from it (fixed or free choice); the Character tab of an actor shows which ones the character speaks.",
+        "Label": "Configure Languages"
+      },
       "CombatStyles": {
         "Name": "Combat Styles",
         "Hint": "The named Kampfstile (combat/technique styles) Technique items can belong to - see the Technique item sheet's own Style field.",
@@ -427,6 +432,8 @@
         "DamageBonus": "Damage Bonus",
         "ArmorClass": "AC Bonus",
         "MagicResistance": "MR Bonus",
+        "WeaponDamageReduction": "Weapon damage reduction (flat)",
+        "MagicDamageReduction": "Magic damage reduction (flat)",
         "Life": "Max Life Bonus",
         "Mana": "Max Mana Bonus",
         "ActionPoints": "Max AP Bonus",
@@ -670,6 +677,10 @@
       "ClassLife": "{name} (Life)",
       "Ability": "Ability: {name}",
       "AdvancedClassBonus": "Advanced Class Bonus",
+      "WeaponReductionTitle": "Weapon damage reduction (before resistances)",
+      "MagicReductionTitle": "Magic damage reduction (before resistances)",
+      "WeaponReductionPercent": "Percent on the weapon damage reduction (%)",
+      "WeaponReductionFlat": "Weapon damage reduction (bonus/malus)",
       "ToughnessMultiplier": "Tenacity Multiplier (Tenacity Level {level})",
       "Subtotal": "Subtotal",
       "EffectsBonus": "Bonus (Effects)",
@@ -1472,6 +1483,26 @@
       "Dropped": "{name} was adopted, but these parts could not be carried over: {fields}.",
       "GmNote": "Copy of a class ability made by {talent}."
     },
+    "Language": {
+      "Title": "Languages",
+      "Name": "Language",
+      "Add": "Add language",
+      "Remove": "Remove",
+      "None": "No languages created yet.",
+      "NoneKnown": "Speaks no language yet.",
+      "OpenChoice": "{count} language(s) to choose",
+      "ChooseTitle": "Choose languages",
+      "NoneConfigured": "No languages are set up in the SKSK settings yet.",
+      "ItemHint": "Languages this item always grants, and how many more the owner chooses freely (from the world language list).",
+      "ChoiceCount": "Languages to choose freely"
+    },
+    "NextSpell": {
+      "Prompt": "Which option do you use?",
+      "Mana": "Regain Mana: {amount}",
+      "NoOptions": "{name}: no options are set up.",
+      "ManaRestored": "Mana restored: {amount}.",
+      "MarkerPlaced": "The next spell is changed: {label}."
+    },
     "TalentChoice": {
       "Title": "Choose skills",
       "Confirm": "Apply",
@@ -1670,6 +1701,9 @@
       "AssassinationDamage": "Assassination Bonus Damage",
       "ApplyDamage": "Apply Damage",
       "DamageApplied": "{type} damage applied: {amount}",
+      "WeaponReduction": "Armor reduces the weapon damage of this attack by {amount}.",
+      "MagicReduction": "Magic damage reduction reduces the magical damage of this attack by {amount}.",
+      "MagicResistanceIgnored": "The spell ignores {amount} Magic Resistance.",
       "DamageAbsorbedIntoHealing": "{type} damage absorbed - {amount} healing instead",
       "NpcDamageNormal": "Takes unmitigated {type} damage.",
       "NpcDamageResisted": "Resists {type} damage.",
@@ -2311,7 +2345,8 @@
             "attributeRoll": "Attribute roll (d20 + modifier)",
             "bonusDie": "Die for an own roll",
             "heroism": "Spend Heroism (option list)",
-            "rally": "Inspiring speech (targets: Inspiration and Barrier)"
+            "rally": "Inspiring speech (targets: Inspiration and Barrier)",
+            "nextSpell": "Change the next spell or regain Mana (option list)"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {
@@ -2950,6 +2985,8 @@
       "ApCostMin": "Min. AP",
       "ApCostMinHint": "Lowest AP amount that can be chosen when casting.",
       "ApCostFixed": "AP cost cannot be reduced",
+      "LevelOneApExempt": "Exception to the level 1 AP price",
+      "LevelOneApExemptHint": "Meister der Anfängermagie lets level 1 spells be cast for 1 AP - this spell is excepted (Eldritsch-Strahl).",
       "ApCostFixedHint": "This spell's AP cost cannot be reduced (neither by abilities/effects nor by Chant Shortening). Overcharging still increases it.",
       "RequiresInfusionWeapon": "Must be cast with an Infusion weapon",
       "RequiresInfusionWeaponHint": "This spell can only be cast while the caster has an equipped weapon with the Infusion property. Also applies to abilities with an attached spell.",
@@ -2984,6 +3021,7 @@
         "TypeSet": "Set",
         "TypeAdd": "Add",
         "TypeMultiply": "Multiply",
+        "TypeMaximize": "Maximize dice (formula)",
         "TypeAppend": "Append",
         "AddDamages": "Extra damage",
         "AddDamage": "Add damage",
@@ -3139,6 +3177,7 @@
         "CriticalFailure": "Critical Failure",
         "NoCharacter": "You have no character assigned and no token of yours selected - cannot roll.",
         "ItemNotFound": "Could not find the spell for this saving throw.",
+        "SaveNearCasterReminder": "Reminder: Advantage on this saving throw if the caster is within weapon range (Magieschlächter).",
         "ManaShortfallFromLife": "{amount} of that Mana cost is paid from Life instead",
         "ManaGainOnCast": "Mana regained: {amount}",
         "LifeGainOnCast": "Life regained: {amount}",

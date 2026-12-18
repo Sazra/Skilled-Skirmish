@@ -88,7 +88,7 @@ export function recommendRollMode(actor, options = {}) {
  *   testAttributes: {attributeKey: boolean}; getSkillLevel resolves a skill's level; fromSpell: the save is caused by a spell.
  * @return {"advantage"|"disadvantage"|null}
  */
-export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false } = {}) {
+export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [] } = {}) {
   let best = null;
   for (const [attributeKey, enabled] of Object.entries(testAttributes ?? {})) {
     if (!enabled) continue;
@@ -101,7 +101,9 @@ export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [],
   }
   // The saves a spell causes: system.spellSaveAdvantage.<attribute> counts on top (Gefühl für Gefahren).
   const spellScore = fromSpell && best?.attributes?.length ? sum(actor?.system?.spellSaveAdvantage?.[best.attributes[0]]) : 0;
-  return recommendationFromScore(getRollScore(actor, best ?? {}) + spellScore);
+  // Saves against the effects of a status (Körperkontrolle: Umgeworfen, Festgehalten, ...): system.statusSaveAdvantage.<status>.
+  const statusScore = sum(...[...new Set(statuses ?? [])].map(id => actor?.system?.statusSaveAdvantage?.[id]));
+  return recommendationFromScore(getRollScore(actor, best ?? {}) + spellScore + statusScore);
 }
 
 /**

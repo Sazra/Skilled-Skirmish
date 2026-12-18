@@ -37,7 +37,7 @@ import { getLifeBreakdown, getNegativeLifeBreakdown } from '../helpers/life.mjs'
 import { getManaBreakdown } from '../helpers/mana.mjs';
 import { getBarrierTotal, renderBarrierTooltip } from '../helpers/barrier.mjs';
 import { daysToBreakdown, applyPendingLongevityGrowth, adjustLongevity, resetLongevityToFull } from '../helpers/longevity.mjs';
-import { getArmorClassBreakdown, getMagicResistanceBreakdown, computeArmorPieceBonus } from '../helpers/defense.mjs';
+import { getArmorClassBreakdown, getMagicResistanceBreakdown, computeArmorPieceBonus, computeWeaponDamageReductionComponents, computeMagicDamageReductionComponents } from '../helpers/defense.mjs';
 import { isDurabilityEnabled } from '../helpers/materials.mjs';
 import { prepareElementalChargeSlots, consumeElementalCharge } from '../helpers/elementalCharges.mjs';
 import { prepareRuneSlots, useRune, isRunesEnabled } from '../helpers/runes.mjs';
@@ -60,6 +60,7 @@ import { SKSKSummoningDialog } from '../apps/summoning-dialog.mjs';
 import { SKSKTotemDialog } from '../apps/totem-dialog.mjs';
 import { SKSKCompanionDialog } from '../apps/companion-dialog.mjs';
 import { chooseTalentSkills, chooseTalentElement, chooseTalentCharges } from '../helpers/talentChoices.mjs';
+import { collectActorLanguages, listLanguageChoiceItems, chooseLanguages } from '../helpers/languages.mjs';
 import { adoptClassAbility } from '../helpers/classAbilityCopy.mjs';
 import { SKSKSourceDialog } from '../apps/source-dialog.mjs';
 import { SKSKProductionFpDialog } from '../apps/production-fp-dialog.mjs';
@@ -194,6 +195,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       openSummoningDialog: SKSKActorSheet.#openSummoningDialog,
       openTotemDialog: SKSKActorSheet.#openTotemDialog,
       openCompanionDialog: SKSKActorSheet.#openCompanionDialog,
+      chooseLanguages: SKSKActorSheet.#chooseLanguages,
       chooseTalentSkills: SKSKActorSheet.#chooseTalentSkills,
       chooseTalentElement: SKSKActorSheet.#chooseTalentElement,
       chooseTalentCharges: SKSKActorSheet.#chooseTalentCharges,
@@ -844,7 +846,12 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // Barrier layers (helpers/barrier.mjs) on top of the manual pool in the input.
     context.barrierTooltip = renderBarrierTooltip(actor);
     context.barrierTotal = getBarrierTotal(actor);
-    context.armorClassTooltip = renderBreakdownHtml(game.i18n.localize('SKSK.Resource.AC'), getArmorClassBreakdown(actor));
+    // Under the AC: the flat damage reductions (weapon / Kampfkunst from armor skills, magic), shown only when they are above 0.
+    const weaponReduction = computeWeaponDamageReductionComponents(actor);
+    const magicReduction = computeMagicDamageReductionComponents(actor);
+    context.armorClassTooltip = renderBreakdownHtml(game.i18n.localize('SKSK.Resource.AC'), getArmorClassBreakdown(actor))
+      + (weaponReduction.total > 0 ? renderBreakdownHtml(game.i18n.localize('SKSK.Breakdown.WeaponReductionTitle'), weaponReduction) : '')
+      + (magicReduction.total > 0 ? renderBreakdownHtml(game.i18n.localize('SKSK.Breakdown.MagicReductionTitle'), magicReduction) : '');
     context.magicResistanceTooltip = renderBreakdownHtml(
       game.i18n.localize('SKSK.Resource.MR'), getMagicResistanceBreakdown(actor)
     );
@@ -1337,6 +1344,9 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // character.hbs) - see getActorSizeCategory.
     context.sizeCategory = actor.system.sizeCategory || 'medium';
     context.sizeCategoryChoices = CONFIG.SKSK.sizeCategories;
+    // The languages the character speaks (helpers/languages.mjs) and the items that let it choose some.
+    context.actorLanguages = collectActorLanguages(actor);
+    context.languageChoiceItems = listLanguageChoiceItems(actor);
 
     context.passivePerception = computePassivePerception(actor);
 
@@ -2288,6 +2298,12 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
    */
   static #openTotemDialog(event, target) {
     new SKSKTotemDialog(this.actor).render(true);
+  }
+
+  /** Pick the languages of a Spezies/Klasse/Talent (helpers/languages.mjs). */
+  static async #chooseLanguages(event, target) {
+    const item = this.actor.items.get(target.dataset.itemId);
+    if (item) await chooseLanguages(item);
   }
 
   /** Pick the skills of a Talent (helpers/talentChoices.mjs). */

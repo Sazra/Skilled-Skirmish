@@ -15,6 +15,7 @@ const EXPORTABLE_SETTINGS = [
   'weaponModels',
   'armorModels',
   'combatStyles',
+  'languages',
   'trainingMethods',
   'lehren',
   'skillUsageFp',

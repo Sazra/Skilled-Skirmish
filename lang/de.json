@@ -51,6 +51,11 @@
                 "Hint": "Trainingsmethoden, die Charaktere (über den Trainings-Button im Kopfbereich) nutzen können, um pro trainierter Stunde noch nicht integrierte FP für eine Hauptfertigkeit und beliebig viele Nebenfertigkeiten zu generieren.",
                 "Label": "Trainingsmethoden konfigurieren"
             },
+            "Languages": {
+                "Name": "Sprachen",
+                "Hint": "Die Sprachen der Welt. Spezies, Klassen und Talente gewähren daraus Sprachen (feste oder zur freien Wahl); der Charakter-Reiter des Actors zeigt, welche der Charakter spricht.",
+                "Label": "Sprachen konfigurieren"
+            },
             "CombatStyles": {
                 "Name": "Kampfstile",
                 "Hint": "Die benannten Kampfstile (Technik-Stile), denen Technik-Items zugeordnet werden können - siehe das Stil-Feld auf dem Technik-Item-Sheet.",
@@ -427,6 +432,8 @@
                 "DamageBonus": "Schadensbonus",
                 "ArmorClass": "AC-Bonus",
                 "MagicResistance": "MR-Bonus",
+                "WeaponDamageReduction": "Waffen-Schadensreduzierung (flach)",
+                "MagicDamageReduction": "Magie-Schadensreduzierung (flach)",
                 "Life": "Bonus auf maximales Leben",
                 "Mana": "Bonus auf maximale Mana",
                 "ActionPoints": "Bonus auf maximale AP",
@@ -670,6 +677,10 @@
             "ClassLife": "{name} (Leben)",
             "Ability": "Fähigkeit: {name}",
             "AdvancedClassBonus": "Fortgeschrittene-Klasse-Bonus",
+            "WeaponReductionTitle": "Waffen-Schadensreduzierung (vor Resistenzen)",
+            "MagicReductionTitle": "Magie-Schadensreduzierung (vor Resistenzen)",
+            "WeaponReductionPercent": "Prozent auf die Waffen-Schadensreduzierung (%)",
+            "WeaponReductionFlat": "Waffen-Schadensreduzierung (Bonus/Malus)",
             "ToughnessMultiplier": "Zähigkeits-Multiplikator (Zähigkeit Stufe {level})",
             "Subtotal": "Zwischensumme",
             "EffectsBonus": "Bonus (Effekte)",
@@ -1472,6 +1483,26 @@
             "Dropped": "{name} wurde übernommen, aber diese Teile ließen sich nicht übertragen: {fields}.",
             "GmNote": "Von {talent} erzeugte Kopie einer Klassenfähigkeit."
         },
+        "Language": {
+            "Title": "Sprachen",
+            "Name": "Sprache",
+            "Add": "Sprache hinzufügen",
+            "Remove": "Entfernen",
+            "None": "Noch keine Sprachen angelegt.",
+            "NoneKnown": "Spricht noch keine Sprache.",
+            "OpenChoice": "{count} Sprache(n) zur Wahl",
+            "ChooseTitle": "Sprachen wählen",
+            "NoneConfigured": "In den SKSK-Einstellungen sind noch keine Sprachen angelegt.",
+            "ItemHint": "Sprachen, die dieses Item immer gewährt, und wie viele weitere der Besitzer frei wählt (aus der Sprachenliste der Welt).",
+            "ChoiceCount": "Sprachen zur freien Wahl"
+        },
+        "NextSpell": {
+            "Prompt": "Welche Option nutzt du?",
+            "Mana": "Mana regenerieren: {amount}",
+            "NoOptions": "{name}: Es sind keine Optionen eingerichtet.",
+            "ManaRestored": "Mana wiederhergestellt: {amount}.",
+            "MarkerPlaced": "Der nächste Zauber wird verändert: {label}."
+        },
         "TalentChoice": {
             "Title": "Fertigkeiten wählen",
             "Confirm": "Übernehmen",
@@ -1670,6 +1701,9 @@
             "AssassinationDamage": "Attentat-Zusatzschaden",
             "ApplyDamage": "Schaden anwenden",
             "DamageApplied": "{type}-Schaden angewendet: {amount}",
+            "WeaponReduction": "Die Rüstung senkt den Waffenschaden dieses Angriffs um {amount}.",
+            "MagicReduction": "Die Magie-Schadensreduzierung senkt den magischen Schaden dieses Angriffs um {amount}.",
+            "MagicResistanceIgnored": "Der Zauber ignoriert {amount} Magieresistenz.",
             "DamageAbsorbedIntoHealing": "{type}-Schaden absorbiert - stattdessen {amount} Heilung",
             "NpcDamageNormal": "Nimmt unveränderten {type}-Schaden.",
             "NpcDamageResisted": "Resistiert {type}-Schaden.",
@@ -2311,7 +2345,8 @@
                 "attributeRoll": "Attributswurf (d20 + Modifikator)",
                 "bonusDie": "Würfel auf einen eigenen Wurf",
                 "heroism": "Heldenhaftigkeit einsetzen (Optionsliste)",
-                "rally": "Inspirierende Rede (Ziele: Inspiration und Barriere)"
+                "rally": "Inspirierende Rede (Ziele: Inspiration und Barriere)",
+                "nextSpell": "Nächster Zauber verändern oder Mana regenerieren (Optionsliste)"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {
@@ -2950,6 +2985,8 @@
             "ApCostMin": "Min. AP",
             "ApCostMinHint": "Geringste AP-Menge, die beim Wirken gewählt werden kann.",
             "ApCostFixed": "AP-Kosten nicht reduzierbar",
+            "LevelOneApExempt": "Ausnahme beim Stufe-1-AP-Preis",
+            "LevelOneApExemptHint": "Meister der Anfängermagie lässt Zauber der Stufe 1 für 1 AP wirken - dieser Zauber ist davon ausgenommen (Eldritsch-Strahl).",
             "ApCostFixedHint": "Die AP-Kosten dieses Zaubers können nicht verringert werden (weder durch Fähigkeiten/Effekte noch durch Spruchkürzung). Überladen erhöht sie weiterhin.",
             "RequiresInfusionWeapon": "Muss mit Infusionswaffe gewirkt werden",
             "RequiresInfusionWeaponHint": "Dieser Zauber kann nur gewirkt werden, solange der Wirkende eine ausgerüstete Waffe mit der Eigenschaft Infusion besitzt. Gilt auch für Fähigkeiten mit angehängtem Zauber.",
@@ -2984,6 +3021,7 @@
                 "TypeSet": "Setzen",
                 "TypeAdd": "Addieren",
                 "TypeMultiply": "Multiplizieren",
+                "TypeMaximize": "Würfel maximieren (Formel)",
                 "TypeAppend": "Anhängen",
                 "AddDamages": "Zusätzlicher Schaden",
                 "AddDamage": "Schaden hinzufügen",
@@ -3139,6 +3177,7 @@
                 "CriticalFailure": "Kritischer Misserfolg",
                 "NoCharacter": "Dir ist kein Charakter zugewiesen und kein eigenes Token ist ausgewählt - kann nicht würfeln.",
                 "ItemNotFound": "Zauber für diesen Rettungswurf nicht gefunden.",
+                "SaveNearCasterReminder": "Erinnerung: Vorteil auf diesen Rettungswurf, wenn der Zaubernde sich in Waffenreichweite befindet (Magieschlächter).",
                 "ManaShortfallFromLife": "{amount} dieser Manakosten werden stattdessen vom Leben bezahlt",
                 "ManaGainOnCast": "Mana wiederhergestellt: {amount}",
                 "LifeGainOnCast": "Leben wiederhergestellt: {amount}",

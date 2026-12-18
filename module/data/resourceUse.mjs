@@ -53,6 +53,10 @@
  * - "heroism" (Talent Heroisch): the user spends points of the resource `resource` on one of a list of options
  *   (helpers/talentAbilities.mjs); "rally" (Talent Inspirierender Anführer): the targeted creatures (at most the formula `rate`)
  *   get an Inspiration die and Barrier of the formula `bonus`.
+ * - "nextSpell" (Talent Ley-Leser: Leylinie anzapfen): the user picks one option - a marker for the NEXT spell (one line per option in
+ *   `cures`, "Label=Name of a spell item of the world"; that spell's variants of the scope "next" change the next spell cast, like an
+ *   infusion) or, if the formula `rate` is set, regaining Mana ("@manaRegen * 5": @manaRegen = the passive Mana regeneration per time
+ *   segment). Paid by the ability's own cost and charges.
  * - count: for "damageRoll": how many separate rolls (a formula, "@leere"); blank = 1.
  * - note: an optional line for the chat card; every {formula} in it is replaced by the evaluated formula ("Reichweite:
  *   {10 + 4 * @leere} m"). Kinds "gain", "damageRoll", "dodge".
@@ -69,7 +73,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell"]);
 
 /**
  * @param {object} fields   foundry.data.fields

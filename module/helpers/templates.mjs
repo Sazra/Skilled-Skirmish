@@ -26,5 +26,6 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/sksk/templates/item/parts/ability-attribute-points.hbs',
     'systems/sksk/templates/item/parts/ability-resources.hbs',
     'systems/sksk/templates/item/parts/combat-ratings.hbs',
+    'systems/sksk/templates/item/parts/languages.hbs',
   ]);
 };

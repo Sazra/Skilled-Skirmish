@@ -16,6 +16,8 @@ import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
 import { getInspirationDieSize, isUpgrade, setInspirationDie } from './inspiration.mjs';
 import { grantBarrier } from './barrier.mjs';
 import { placeDodgeEffect, getDodgeEffect } from './dodge.mjs';
+import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
+import { computePassiveManaRegenPerSegment } from './rest.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -248,5 +250,49 @@ export async function useRallyAbility(actor, item, ability) {
   const names = chosen.map(target => esc(target.name)).join(', ');
   const result = line(L('SKSK.Heroism.Rallied', { names, die: dieSize || '-', barrier }))
     + (targets.length > chosen.length ? line(L('SKSK.Heroism.RallyLimit', { limit })) : '');
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + result + renderAbilityNote(use.note, actor));
+}
+
+/**
+ * "Leylinie anzapfen" (kind "nextSpell"): one option of a list - a marker for the next spell or Mana regeneration.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useNextSpellAbility(actor, item, ability) {
+  const name = ability.name;
+  const use = ability.resourceUse;
+  const options = [];
+  for (const raw of String(use.cures ?? '').split('\n')) {
+    const [label, spellName] = raw.split('=').map(part => part.trim());
+    if (!label || !spellName) continue;
+    const spell = game.items.find(entry => entry.type === 'spell' && entry.name === spellName);
+    if (spell) options.push({ value: `spell:${spell.uuid}`, label, spell });
+  }
+  const manaFormula = String(use.rate ?? '').trim();
+  const mana = manaFormula && manaFormula !== '1'
+    ? Math.max(0, Math.floor(evaluateAbilityFormula(manaFormula, actor, { manaRegen: Math.max(0, computePassiveManaRegenPerSegment(actor)) })))
+    : 0;
+  if (mana > 0) options.unshift({ value: 'mana', label: L('SKSK.NextSpell.Mana', { amount: mana }) });
+  if (!options.length) return ui.notifications.warn(L('SKSK.NextSpell.NoOptions', { name }));
+  const picked = await pickOne(name, L('SKSK.NextSpell.Prompt'), options);
+  if (!picked) return;
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  let result = '';
+  if (picked === 'mana') {
+    const before = actor.system.mana.value;
+    const after = Math.min(actor.system.mana.max, before + mana);
+    await actor.update({ 'system.mana.value': after });
+    result = line(L('SKSK.NextSpell.ManaRestored', { amount: after - before }));
+  } else {
+    const option = options.find(entry => entry.value === picked);
+    await actor.createEmbeddedDocuments('ActiveEffect', [{
+      name: `${name}: ${option.label}`, img: option.spell.img, origin: option.spell.uuid, disabled: false, transfer: false,
+      duration: { expiry: EXTRA_DAMAGE_USE_EVENT },
+    }]);
+    result = line(L('SKSK.NextSpell.MarkerPlaced', { label: esc(option.label) }));
+  }
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + result + renderAbilityNote(use.note, actor));
 }

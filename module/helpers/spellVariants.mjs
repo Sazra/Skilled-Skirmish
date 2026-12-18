@@ -288,6 +288,9 @@ function applySingleChange(data, path, { type, value }) {
     next = typeof current === 'number' ? current + Number(value) : `${current}${value}`;
   } else if (type === 'multiply') {
     next = typeof current === 'number' ? current * Number(value) : current;
+  } else if (type === 'maximize') {
+    // Every dice term of a formula is replaced by its maximum (2d6 -> 12).
+    next = typeof current === 'string' ? current.replace(/(\d+)d(\d+)/gi, (match, count, faces) => String(Number(count) * Number(faces))) : current;
   } else if (type === 'append') {
     const text = String(current ?? '');
     next = text && !/\s$/.test(text) ? `${text} ${value}` : `${text}${value}`;

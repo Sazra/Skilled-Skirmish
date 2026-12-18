@@ -769,9 +769,13 @@ async function evaluateHitAgainstDefender({
   // Markierung: the defender carries a Trefferbonus for attackers (e.g.
   // Ionisierender Funken) - the attack counts as that much higher.
   const marked = defender ? computeHitBonusAgainst(defender, damageDice.map(d => d.damageType)) : { bonus: 0, effectIds: [] };
+  // Magischer Scharfschütze: the spells of the attacker ignore part of the Magieresistenz.
+  const ignoredMr = defender && comparisonType === 'magicResistance'
+    ? Math.min(Math.max(0, Number(attacker?.system?.spellMagicResistanceIgnore) || 0), Math.max(0, defender.system.magicResistance ?? 0))
+    : 0;
   const statValue = defender
     ? (comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass)
-      + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus
+      + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr
     : null;
 
   // With no defender to compare against (forceHit), the attack counts as a
@@ -787,6 +791,7 @@ async function evaluateHitAgainstDefender({
   let extraHTML = defenderFlanks
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.FlankingDefenseBonus', { bonus: FLANKING_AC_BONUS, defender: defender.name })}</div>`
     : '';
+  if (ignoredMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.MagicResistanceIgnored', { amount: ignoredMr })}</div>`;
   if (!defender) {
     extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.NoDefenderForcedHit')}</div>`;
   }

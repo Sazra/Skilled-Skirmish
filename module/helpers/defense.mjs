@@ -1,4 +1,4 @@
-import { getActorSkillLevel, isActorSkillUnlocked, getSkillStacks } from "./skills.mjs";
+import { getActorSkillLevel, isActorSkillUnlocked, getSkillStacks, getSkillLabel } from "./skills.mjs";
 import { computeLehrenTargetBonus } from "./lehren.mjs";
 import { computeDurabilityRatio } from "./materials.mjs";
 import { getUnmetRequirements } from "./weaponProperties.mjs";
@@ -312,6 +312,84 @@ export function getMagicResistanceBreakdown(actor) {
   return computeMagicResistanceComponents(actor);
 }
 
+/**
+ * The flat damage reduction against WEAPON and Kampfkunst attacks (not spells) that the worn armor skills give. Light armor
+ * (skill level 6+) and heavy armor (skill level 6+) give (level - 5), the shield skill gives its level; the Lehren of that skill
+ * with the target "weaponDamageReduction" add to it. Each part counts only while that armor type is worn (and its requirements are
+ * met) and can be raised or lowered in percent per armor type (system.weaponDamageReductionPercentByArmor, Meister der Rüstung
+ * +100). The sum can then get a percent (weaponDamageReductionPercent) and a flat (weaponDamageReductionFlat) bonus/malus.
+ * Lehren of other skills with that target count in full.
+ * @param {Actor} actor
+ * @return {{rows: Array<{label: string, perLevel: null, value: number}>, total: number}}
+ */
+export function computeWeaponDamageReductionComponents(actor) {
+  const system = actor?.system;
+  const rows = [];
+  if (!system) return { rows, total: 0 };
+  const lightArmor = getEquippedArmorByType(actor, 'lightArmor')[0] ?? null;
+  const heavyArmor = getEquippedArmorByType(actor, 'heavyArmor')[0] ?? null;
+  const shield = getEquippedArmorByType(actor, 'shield').find(item => !getUnmetRequirements(actor, item.system).length) ?? null;
+  const active = {
+    lightArmor: !!lightArmor && !getUnmetRequirements(actor, lightArmor.system).length,
+    heavyArmor: !!heavyArmor && !lightArmor && !getUnmetRequirements(actor, heavyArmor.system).length,
+    shield: !!shield,
+  };
+  let sum = 0;
+  let armorLehren = 0;
+  for (const key of ['lightArmor', 'heavyArmor', 'shield']) {
+    const lehre = computeLehrenTargetBonus(actor, 'weaponDamageReduction', { ownerSkill: key });
+    armorLehren += lehre;
+    if (!active[key]) continue;
+    const level = getActorSkillLevel(actor, key);
+    const base = (key === 'shield' ? level : Math.max(0, level - 5)) + lehre;
+    const percent = Number(system.weaponDamageReductionPercentByArmor?.[key]) || 0;
+    const value = Math.max(0, Math.floor(base * Math.max(0, 1 + percent / 100)));
+    sum += value;
+    if (value) rows.push({ label: game.i18n.localize(getSkillLabel(key)), perLevel: null, value });
+  }
+  const otherLehren = computeLehrenTargetBonus(actor, 'weaponDamageReduction') - armorLehren;
+  if (otherLehren) {
+    sum += otherLehren;
+    rows.push({ label: game.i18n.localize('SKSK.Breakdown.LehrenBonus'), perLevel: null, value: otherLehren });
+  }
+  const percent = Number(system.weaponDamageReductionPercent) || 0;
+  const flat = Number(system.weaponDamageReductionFlat) || 0;
+  const total = Math.max(0, Math.floor(sum * Math.max(0, 1 + percent / 100)) + flat);
+  if (percent) rows.push({ label: game.i18n.localize('SKSK.Breakdown.WeaponReductionPercent'), perLevel: null, value: percent });
+  if (flat) rows.push({ label: game.i18n.localize('SKSK.Breakdown.WeaponReductionFlat'), perLevel: null, value: flat });
+  return { rows, total };
+}
+
+/** @param {Actor} actor  @return {number} */
+export function computeWeaponDamageReduction(actor) {
+  return computeWeaponDamageReductionComponents(actor).total;
+}
+
+/**
+ * The flat damage reduction against MAGICAL damage (spells and magical weapons): the Lehren with the target
+ * "magicDamageReduction", then a percent (system.magicDamageReductionPercent) and a flat (system.magicDamageReductionFlat)
+ * bonus/malus. Like the weapon reduction it is counted once per attack (see applyElementalDefense).
+ * @param {Actor} actor
+ * @return {{rows: Array<{label: string, perLevel: null, value: number}>, total: number}}
+ */
+export function computeMagicDamageReductionComponents(actor) {
+  const system = actor?.system;
+  const rows = [];
+  if (!system) return { rows, total: 0 };
+  const lehren = computeLehrenTargetBonus(actor, 'magicDamageReduction');
+  if (lehren) rows.push({ label: game.i18n.localize('SKSK.Breakdown.LehrenBonus'), perLevel: null, value: lehren });
+  const percent = Number(system.magicDamageReductionPercent) || 0;
+  const flat = Number(system.magicDamageReductionFlat) || 0;
+  if (percent) rows.push({ label: game.i18n.localize('SKSK.Breakdown.WeaponReductionPercent'), perLevel: null, value: percent });
+  if (flat) rows.push({ label: game.i18n.localize('SKSK.Breakdown.WeaponReductionFlat'), perLevel: null, value: flat });
+  return { rows, total: Math.max(0, Math.floor(lehren * Math.max(0, 1 + percent / 100)) + flat) };
+}
+
+/** @param {Actor} actor  @return {number} */
+export function computeMagicDamageReduction(actor) {
+  return computeMagicDamageReductionComponents(actor).total;
+}
+
 /** The damage types counted as physical for the flat damage reduction. */
 const PHYSICAL_DAMAGE_TYPES = ['blunt', 'sharp', 'piercing'];
 
@@ -382,6 +460,10 @@ export function computeHitBonusAgainst(defender, damageTypes) {
  * @param {Actor} actor
  * @param {string} damageType   A CONFIG.SKSK.damageTypes key.
  * @param {number} amount       Positive raw damage before defenses.
+ * @param {object} [options]
+ *   reductionBudget: {remaining: number} - the flat reduction of armor/magic that is still left for this attack (weapon or magical
+ *   damage, see computeWeaponDamageReduction); it is taken off the damage BEFORE Resistance/Weakness and used up, so it counts once
+ *   per attack even when it has several damage entries (the first entry takes it first).
  * @return {{amount: number, healing: boolean, outcome: "normal"|"resisted"|"weakened"|"immune"|"absorbed"}}
  *   outcome categorizes which of the four branches above (or netFraction's
  *   own effect on Resistance/Weakness) actually applied - purely for
@@ -390,7 +472,7 @@ export function computeHitBonusAgainst(defender, damageTypes) {
  *   instead of the real amount so players can't reverse-engineer an NPC's
  *   exact Resistance/Weakness/Life total from it.
  */
-export function applyElementalDefense(actor, damageType, amount, attacker = null, { nonMagical = false } = {}) {
+export function applyElementalDefense(actor, damageType, amount, attacker = null, { nonMagical = false, reductionBudget = null } = {}) {
   if (amount <= 0) return { amount: 0, healing: false, outcome: 'normal' };
   // Damage of this type heals the actor instead (Pestilenzdoktor Geißel der Plage: Krankheitsschaden).
   if ((Number(actor.system.damageHealed?.[damageType]) || 0) > 0) return { amount, healing: true, outcome: 'absorbed' };
@@ -411,6 +493,15 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
     immunityDowngraded = true;
   }
 
+  // The flat reduction of armor / magic comes off first, before Resistance and Weakness (aether is true damage).
+  let working = amount;
+  let reducedByBudget = 0;
+  if (reductionBudget && damageType !== 'aether' && reductionBudget.remaining > 0) {
+    reducedByBudget = Math.min(reductionBudget.remaining, working);
+    reductionBudget.remaining -= reducedByBudget;
+    working -= reducedByBudget;
+  }
+
   const resistanceLevel = immunityDowngraded
     ? immunityLevel
     : Math.max(0, getActorSkillLevel(actor, `${damageType}Resistance`) + (nonMagical ? (Number(actor.system.nonMagicalResistance?.[damageType]) || 0) : 0) - penetration);
@@ -419,7 +510,7 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
   const netFraction = 1 + weaknessStacks - resistancePercent / 100;
   let outcome = netFraction < 1 ? 'resisted' : netFraction > 1 ? 'weakened' : 'normal';
   const flatReduction = computeFlatDamageReduction(actor, damageType);
-  const reduced = Math.max(0, Math.floor(amount * netFraction) - flatReduction);
-  if (flatReduction > 0 && outcome === 'normal' && reduced < amount) outcome = 'resisted';
+  const reduced = Math.max(0, Math.floor(working * netFraction) - flatReduction);
+  if ((flatReduction > 0 || reducedByBudget > 0) && outcome === 'normal' && reduced < amount) outcome = 'resisted';
   return { amount: reduced, healing: false, outcome };
 }

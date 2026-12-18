@@ -126,6 +126,8 @@ export default class SKSKSpell extends SKSKItemBase {
     // Active-Effect AP reductions nor by Chant Shortening (see helpers/
     // spells.mjs#computeSpellApCost). Überladen's surcharge still applies.
     schema.apCostFixed = new fields.BooleanField({ required: true, initial: false });
+    // Exception to the level 1 AP discount of Meister der Anfängermagie (actor key levelOneSpellApCost): Eldritsch-Strahl.
+    schema.levelOneApExempt = new fields.BooleanField({ required: true, initial: false });
     // The spell can only be cast while the caster has an equipped weapon with
     // the Infusion (Infusion) property - see helpers/spell-rolls.mjs#rollSpellItem.
     schema.requiresInfusionWeapon = new fields.BooleanField({ required: true, initial: false });
@@ -531,7 +533,7 @@ export default class SKSKSpell extends SKSKItemBase {
       })),
       changes: new fields.ArrayField(new fields.SchemaField({
         key: new fields.StringField({ required: true, blank: true, initial: "" }),
-        type: new fields.StringField({ required: true, blank: false, initial: "add", choices: ["set", "add", "multiply", "append"] }),
+        type: new fields.StringField({ required: true, blank: false, initial: "add", choices: ["set", "add", "multiply", "maximize", "append"] }),
         value: new fields.StringField({ required: true, blank: true, initial: "" }),
       })),
       addDamages: new fields.ArrayField(new fields.SchemaField({

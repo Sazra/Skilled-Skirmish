@@ -25,7 +25,7 @@ import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
-import { useHeroismAbility, useRallyAbility } from './talentAbilities.mjs';
+import { useHeroismAbility, useRallyAbility, useNextSpellAbility } from './talentAbilities.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility } from './magicAbilities.mjs';
 
@@ -729,6 +729,7 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'bonusDie') return useBonusDieAbility(actor, item, ability);
   if (use.kind === 'heroism') return useHeroismAbility(actor, item, ability);
   if (use.kind === 'rally') return useRallyAbility(actor, item, ability);
+  if (use.kind === 'nextSpell') return useNextSpellAbility(actor, item, ability);
   // "manaToLife" has no resource of its own.
   const noResource = use.kind === 'manaToLife';
   const found = noResource ? null : findResource(actor, use.resource);

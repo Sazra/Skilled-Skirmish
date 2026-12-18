@@ -985,6 +985,39 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Vampires: resources with a half-life (halfLifeMinutes) do not decay faster during a Pause.
     schema.noPauseDecayAcceleration = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.meditationManaBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Talent package 5 (Körperkontrolle, Magieschlächter, Magischer Scharfschütze, Magisches Genie, Meister der Anfängermagie,
+    // Meister der einfachen Kleidung, Meister der Rüstung):
+    // - statusSaveAdvantage.<status>: recommendation (1 = Vorteil) for saves against the effects of that status.
+    // - concentrationDisadvantageOnHit: damage this creature deals gives the hurt creature Nachteil on the Konzentrationswurf.
+    // - spellSaveAdvantageNearCaster: chat reminder on saves against spells (Vorteil if the caster is within weapon range).
+    // - spellRangeMultiplier: factor for the first range of damage/heal spells (not self/touch); spellMagicResistanceIgnore: MR the
+    //   spells ignore; spellDamageSaveMalus: malus on the target's roll when a spell has no attack roll but a save for its damage.
+    // - wildMagicFreeByMagicControl: spells short of the school level (up to the usual +3) cost no surcharge while their level is
+    //   at most the Magiekontrolle level.
+    // - levelOneSpellApCost: level 1 spells (not Eldritsch-Strahl, not space/time) cost at most this many AP (0 = off).
+    // - meditationRestoreMultiplier: factor for the Meditationswürfel a Pause gives back.
+    // - weaponDamageReduction*: flat reduction of weapon / Kampfkunst damage from armor skills (helpers/defense.mjs), flat and
+    //   percent bonus on it, and a percent bonus per worn armor type.
+    schema.statusSaveAdvantage = new fields.SchemaField(Object.fromEntries(
+      CONFIG.SKSK.predefinedStatusEffects.map(def => [def.id, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+    schema.concentrationDisadvantageOnHit = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.spellSaveAdvantageNearCaster = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.spellRangeMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
+    schema.spellMagicResistanceIgnore = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.spellDamageSaveMalus = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.wildMagicFreeByMagicControl = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.levelOneSpellApCost = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.meditationRestoreMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
+    schema.weaponDamageReductionFlat = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.weaponDamageReductionPercent = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.magicDamageReductionFlat = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.magicDamageReductionPercent = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.weaponDamageReductionPercentByArmor = new fields.SchemaField({
+      lightArmor: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      heavyArmor: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      shield: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+    });
     schema.companions = new fields.ArrayField(new fields.SchemaField({
       uuid: new fields.StringField({ required: true, blank: true, initial: "" }),
       name: new fields.StringField({ required: true, blank: true, initial: "" }),

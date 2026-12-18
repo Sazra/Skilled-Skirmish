@@ -81,6 +81,30 @@
       </ol>
     </div>
 
+    <div class="resource">
+      <label class="resource-label">{{localize 'SKSK.Language.Title'}}</label>
+      <ol class="items-list items-list-compact">
+        {{#each actorLanguages as |language|}}
+        <li class="item flexrow">
+          <div class="item-name">{{language.name}}</div>
+          <div class="item-description">{{#each language.sources as |source index|}}{{#if index}}, {{/if}}{{source}}{{/each}}</div>
+        </li>
+        {{else}}
+        <li class="item flexrow"><div class="item-name">{{localize 'SKSK.Language.NoneKnown'}}</div></li>
+        {{/each}}
+        {{#each languageChoiceItems as |entry|}}
+        <li class="item flexrow">
+          <div class="item-name">{{entry.name}}: {{#if entry.names}}{{entry.names}}{{else}}{{localize 'SKSK.Language.OpenChoice' count=entry.count}}{{/if}}</div>
+          <div class="item-controls">
+            <a class="item-control" data-action="chooseLanguages" data-item-id="{{entry.id}}" title="{{localize 'SKSK.Language.ChooseTitle'}}">
+              <i class="fas fa-language"></i>
+            </a>
+          </div>
+        </li>
+        {{/each}}
+      </ol>
+    </div>
+
   </section>
 
   <section class="tab" data-group="characterSections" data-tab="biography">

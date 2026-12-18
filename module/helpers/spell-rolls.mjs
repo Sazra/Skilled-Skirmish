@@ -820,7 +820,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     // elementalChargeEffects.mjs) applies on top of Überladen's own
     // percentage scaling, not before it.
     const airChargeBonus = actor ? getElementalAirRangeBonus(actor) : 0;
-    const rangeLabel = computeOverchargedRanges(computeEffectiveRanges(system, extraCostTier, extraCostCounts, variableMana), effectiveOvercharge, oc)
+    const rangeLabel = computeOverchargedRanges(computeEffectiveRanges(system, extraCostTier, extraCostCounts, variableMana, actor), effectiveOvercharge, oc)
       .map(r => formatRangeLabel(r, airChargeBonus))
       .join(', ');
     parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.OverchargeRanges', { ranges: rangeLabel })}</div>`);
@@ -1608,7 +1608,7 @@ async function renderSpellInfoParts(item, ctx, compact) {
     // elementalChargeEffects.mjs) - +2m per charge on top of the spell's
     // own stored range (never on a cuboid's volume).
     const airChargeBonus = actor ? getElementalAirRangeBonus(actor) : 0;
-    const rangesLabel = computeEffectiveRanges(system, ctx.extraCostTier, ctx.extraCostCounts, ctx.variableMana)
+    const rangesLabel = computeEffectiveRanges(system, ctx.extraCostTier, ctx.extraCostCounts, ctx.variableMana, actor)
       .map(r => formatRangeLabel(r, airChargeBonus))
       .join(', ');
     parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.Ranges')}:</strong> ${rangesLabel}</div>`);
@@ -1819,7 +1819,11 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   const dc = contestTotal ?? computeSavingThrowValue(save, casterItem.actor, overchargeCount, dcBonus, casterItem.system);
   // Saves against a spell get the flat bonus of the key system.saveBonusVsMagic (Runenaura).
   const magicBonus = casterItem.type === 'spell' ? (rollingActor.system.saveBonusVsMagic ?? 0) : 0;
-  const formula = applyD20Malus(`1d20 + ${best.value + magicBonus}`, rollingActor, best.attributeKey);
+  // Magischer Scharfschütze: a spell without an attack roll whose damage a save decides gives the target a malus on that roll.
+  const damageMalus = casterItem.type === 'spell' && !casterItem.system.attackRoll?.enabled
+    && (casterItem.system.damages ?? []).some(damage => damage.trigger === 'save' && (damage.savingThrowIndex ?? 0) === saveIndex)
+    ? Math.max(0, Number(casterItem.actor?.system?.spellDamageSaveMalus) || 0) : 0;
+  const formula = applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus}`, rollingActor, best.attributeKey);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
   const { roll, criticalType, doubleCritical } = result;
   const success = resolveCheckSuccess(roll.total, dc, criticalType);
@@ -1840,6 +1844,17 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   }
 
   return { dc, roll, criticalType, success, saveLabel, outcome, luckHTML, best, result, isContest: contestTotal != null };
+}
+
+/**
+ * Reminder lines under a saving throw against a spell (Magieschlächter: Vorteil, wenn der Zaubernde in Waffenreichweite ist).
+ * @param {Actor} actor   The one who rolls.
+ * @param {Item} item   The spell.
+ * @return {string}
+ */
+function renderSaveReminders(actor, item) {
+  if (item?.type !== 'spell' || (actor?.system?.spellSaveAdvantageNearCaster ?? 0) <= 0) return '';
+  return `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.SaveNearCasterReminder')}</div>`;
 }
 
 /**
@@ -1887,7 +1902,7 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor,
-    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}</div>`,
+    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}${renderSaveReminders(actor, item)}</div>`,
     rolls: [r.roll],
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
@@ -1966,6 +1981,7 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     testAttributes: save.testAttributes, testSkills: save.testSkills,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
     fromSpell: getSpellSchool(item.system) !== 'special',
+    statuses: (item.system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && (entry.savingThrowIndex ?? 0) === saveIndex).map(entry => entry.statusId),
   }));
   if (!mode) return;
 
@@ -1977,7 +1993,7 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor,
-    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}${appliedHTML}</div>`,
+    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}${renderSaveReminders(actor, item)}${appliedHTML}</div>`,
     rolls: [r.roll],
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));

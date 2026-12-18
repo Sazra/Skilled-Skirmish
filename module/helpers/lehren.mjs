@@ -138,10 +138,11 @@ export async function setInvestedLehreLevel(actor, skillKey, lehreId, newLevel) 
  * @param {{skillKey?: string|null, kind?: ('weapon'|'spell')|null}} [context]
  * @return {number}
  */
-export function computeLehrenTargetBonus(actor, target, { skillKey = null, kind = null } = {}) {
+export function computeLehrenTargetBonus(actor, target, { skillKey = null, kind = null, ownerSkill = null } = {}) {
   const catalog = getAllLehrenDefinitions();
   let total = 0;
   for (const [ownerSkillKey, defs] of Object.entries(catalog)) {
+    if (ownerSkill && ownerSkillKey !== ownerSkill) continue;
     const invested = actor.system.skills?.[ownerSkillKey]?.lehren ?? {};
     for (const def of defs) {
       const level = invested[def.id] ?? 0;

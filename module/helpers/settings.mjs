@@ -3,6 +3,7 @@ import { SKSKModelsConfig } from '../apps/models-config.mjs';
 import { SKSKStatusEffectsConfig } from '../apps/status-effects-config.mjs';
 import { SKSKTrainingMethodsConfig } from '../apps/training-methods-config.mjs';
 import { SKSKCombatStylesConfig } from '../apps/combat-styles-config.mjs';
+import { SKSKLanguagesConfig } from '../apps/languages-config.mjs';
 import { SKSKSettingsExportImport } from '../apps/settings-export-import.mjs';
 import { SKSKSkillUsageFpConfig } from '../apps/skill-usage-fp-config.mjs';
 import { SKSKSkillRollApCostConfig } from '../apps/skill-roll-ap-cost-config.mjs';
@@ -184,6 +185,24 @@ export function registerSettings() {
     label: 'SKSK.Settings.CombatStyles.Label',
     icon: 'fas fa-fist-raised',
     type: SKSKCombatStylesConfig,
+    restricted: true,
+  });
+
+  // GM-configurable list of languages (each entry {id, name}) - see apps/languages-config.mjs and helpers/languages.mjs. Spezies,
+  // Klassen and Talente grant languages from it; the actor sheet shows them (Allgemein > Charakter).
+  game.settings.register('sksk', 'languages', {
+    scope: 'world',
+    config: false,
+    type: Array,
+    default: [],
+  });
+
+  game.settings.registerMenu('sksk', 'languagesMenu', {
+    name: 'SKSK.Settings.Languages.Name',
+    hint: 'SKSK.Settings.Languages.Hint',
+    label: 'SKSK.Settings.Languages.Label',
+    icon: 'fas fa-language',
+    type: SKSKLanguagesConfig,
     restricted: true,
   });
 

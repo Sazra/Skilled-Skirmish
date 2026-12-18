@@ -1,0 +1,32 @@
+<div class="sksk-languages-config">
+  <p class="hint">{{localize 'SKSK.Settings.Languages.Hint'}}</p>
+
+  <ol class="items-list">
+    <li class="item flexrow items-header">
+      <div class="item-name">{{localize 'SKSK.Language.Name'}}</div>
+      <div class="item-controls">
+        <a class="item-control" data-action="addLanguage" title="{{localize 'SKSK.Language.Add'}}">
+          <i class="fas fa-plus"></i>
+        </a>
+      </div>
+    </li>
+    {{#each languages as |language index|}}
+    <li class="item flexrow">
+      <div class="item-name">
+        <input type="text" name="languages.{{index}}.name" value="{{language.name}}"
+          placeholder="{{localize 'SKSK.Language.Name'}}" />
+      </div>
+      <div class="item-controls">
+        <a class="item-control item-delete" data-action="removeLanguage" data-index="{{index}}"
+          title="{{localize 'SKSK.Language.Remove'}}">
+          <i class="fas fa-trash"></i>
+        </a>
+      </div>
+    </li>
+    {{else}}
+    <li class="item flexrow">
+      <div class="item-name">{{localize 'SKSK.Language.None'}}</div>
+    </li>
+    {{/each}}
+  </ol>
+</div>

@@ -61,5 +61,7 @@ export function computeChargeRestore(actor, resource, tier, hours) {
     amount = Math.max(amount, defaults[key](actor) + (bonus[key] ?? 0));
   }
   amount += Math.floor(Math.max(0, hours)) * (defaults.perHour(actor) + (bonus.perHour ?? 0));
+  // Meister der einfachen Kleidung: a Pause gives back more Meditationswürfel (system.meditationRestoreMultiplier).
+  if (resource === 'meditation') amount *= Math.max(1, Number(actor.system.meditationRestoreMultiplier) || 1);
   return Math.max(0, Math.round(amount));
 }

@@ -1,6 +1,7 @@
 import SKSKItemBase from "./item-base.mjs";
 import { buildTalentOnceAbilityFields } from "./abilityOnce.mjs";
 import { buildCombatRatingsField } from "./combatRatings.mjs";
+import { buildLanguageFields } from "./languages.mjs";
 
 export default class SKSKTalent extends SKSKItemBase {
 
@@ -90,6 +91,9 @@ export default class SKSKTalent extends SKSKItemBase {
 
     // Kampfstärke ratings (one grade per attribute/skill) - see data/combatRatings.mjs.
     schema.combatRatings = buildCombatRatingsField(fields);
+
+    // Languages granted / chosen (see data/languages.mjs).
+    Object.assign(schema, buildLanguageFields(fields));
 
     // A talent grants exactly one ability, described here (no name needed).
     // Any Active Effects on the item itself belong to this ability.

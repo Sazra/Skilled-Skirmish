@@ -273,6 +273,8 @@ SKSK.lehrenBonusTargets = {
   damageBonus: 'SKSK.LehrenConfig.Target.DamageBonus',
   armorClass: 'SKSK.LehrenConfig.Target.ArmorClass',
   magicResistance: 'SKSK.LehrenConfig.Target.MagicResistance',
+  weaponDamageReduction: 'SKSK.LehrenConfig.Target.WeaponDamageReduction',
+  magicDamageReduction: 'SKSK.LehrenConfig.Target.MagicDamageReduction',
   life: 'SKSK.LehrenConfig.Target.Life',
   mana: 'SKSK.LehrenConfig.Target.Mana',
   actionPoints: 'SKSK.LehrenConfig.Target.ActionPoints',

@@ -505,6 +505,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
 
     if (item.type === 'species' || item.type === 'class' || item.type === 'talent') {
       context.skillBonusChoices = getSkillBonusChoices();
+      // Languages the item grants (data/languages.mjs): the world list with the granted ones marked.
+      context.worldLanguages = (game.settings.get('sksk', 'languages') ?? []).map(language => ({ ...language, selected: (item.system.languages ?? []).includes(language.id) }));
       // Kampfstärke ratings (see helpers/combatStrength.mjs): attributes and leveled skills.
       context.combatRatingTargetChoices = getCombatRatingTargetChoices();
       context.combatRatingTierChoices = getCombatRatingTierChoices();
@@ -552,6 +554,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         bonusDie: 'SKSK.ResourceUse.Kind.bonusDie',
         heroism: 'SKSK.ResourceUse.Kind.heroism',
         rally: 'SKSK.ResourceUse.Kind.rally',
+        nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',
         cure: 'SKSK.ResourceUse.Kind.cure',
         restoreRegen: 'SKSK.ResourceUse.Kind.restoreRegen',
         healNegativeLife: 'SKSK.ResourceUse.Kind.healNegativeLife',
@@ -942,6 +945,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         set: 'SKSK.Spell.Variant.TypeSet',
         add: 'SKSK.Spell.Variant.TypeAdd',
         multiply: 'SKSK.Spell.Variant.TypeMultiply',
+        maximize: 'SKSK.Spell.Variant.TypeMaximize',
         append: 'SKSK.Spell.Variant.TypeAppend',
       };
       context.variantChangeKeys = [

@@ -7,6 +7,7 @@ import { SELF_EFFECT_DEFAULTS } from "./selfEffect.mjs";
 import { buildChoiceAbilityFields, CHOICE_ABILITY_DEFAULTS } from "./abilityChoice.mjs";
 import { buildAbilityResourceFields, ABILITY_RESOURCE_DEFAULTS } from "./abilityResources.mjs";
 import { buildCombatRatingsField } from "./combatRatings.mjs";
+import { buildLanguageFields } from "./languages.mjs";
 
 export default class SKSKClass extends SKSKItemBase {
 
@@ -54,6 +55,9 @@ export default class SKSKClass extends SKSKItemBase {
 
     // Kampfstärke ratings (one grade per attribute/skill) - see data/combatRatings.mjs.
     schema.combatRatings = buildCombatRatingsField(fields);
+
+    // Languages granted / chosen (see data/languages.mjs).
+    Object.assign(schema, buildLanguageFields(fields));
 
     // Starting bonuses to skills. Player-extensible list; "skill" holds a
     // key from CONFIG.SKSK.skills (multi-level skills only). "bonus" is a

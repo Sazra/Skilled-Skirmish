@@ -672,17 +672,19 @@ export function isSavingThrowActive(spellSystem, saveIndex, tier) {
  * @param {number|null} [variableMana=null]
  * @return {Array<{distance: number, indicator: string}>}
  */
-export function computeEffectiveRanges(spellSystem, tier = 0, counts = [], variableMana = null) {
+export function computeEffectiveRanges(spellSystem, tier = 0, counts = [], variableMana = null, actor = null) {
   const fx = computeExtraCostEffects(spellSystem, tier, counts);
   const mana = Number(variableMana ?? spellSystem.variableManaPaid ?? 0) || 0;
+  // Magischer Scharfschütze: the first range of a damage or heal spell is multiplied (not self or touch).
+  const factor = Math.max(1, Number(actor?.system?.spellRangeMultiplier) || 1);
+  const multiplies = factor > 1 && (spellSystem.damages ?? []).length > 0;
   return (spellSystem.ranges ?? []).map((range, index) => {
     const perMana = spellSystem.manaCostVariable
       ? floorRangeValue((range.distancePerMana ?? 0) * mana, range.distancePerMana ?? 0) : 0;
-    return {
-      ...range,
-      distance: roundRangeValue(Math.max(0, (range.distance ?? 0) + perMana + (fx.rangeDistanceBonus[index] ?? 0))),
-      indicator: fx.rangeIndicator[index] ?? range.indicator,
-    };
+    const indicator = fx.rangeIndicator[index] ?? range.indicator;
+    let distance = Math.max(0, (range.distance ?? 0) + perMana + (fx.rangeDistanceBonus[index] ?? 0));
+    if (multiplies && index === 0 && indicator !== 'self' && indicator !== 'touch') distance *= factor;
+    return { ...range, distance: roundRangeValue(distance), indicator };
   });
 }
 
@@ -958,8 +960,13 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
   if (spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced') {
     const { diff } = checkSimpleOrAdvancedSpellPrerequisite(spellSystem, actor);
     if (diff > 0) {
-      cost *= 1 + diff;
-      increased = true;
+      // Magisches Genie (wilde Magie): up to the Magiekontrolle level the shortfall costs nothing extra.
+      const wildMagicFree = (actor?.system?.wildMagicFreeByMagicControl ?? 0) > 0
+        && (spellSystem.spellLevel ?? 0) <= getActorSkillLevel(actor, 'magicControl');
+      if (!wildMagicFree) {
+        cost *= 1 + diff;
+        increased = true;
+      }
     }
   }
   if (!increased && isSpellDiscountEligible(spellSystem, actor)) {
@@ -1054,6 +1061,13 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
   const apFactor = getApCostMultiplier(actor, getSpellSchool(spellSystem));
   if (apFactor > 1 || (apFactor < 1 && !spellSystem.apCostFixed && eligible)) {
     apCost = Math.ceil(apCost * apFactor - 1e-9);
+  }
+
+  // Meister der Anfängermagie: level 1 spells cost at most levelOneSpellApCost AP (not the exceptions, not space/time magic).
+  const levelOneCap = Number(actor?.system?.levelOneSpellApCost) || 0;
+  if (levelOneCap > 0 && (spellSystem.spellLevel ?? 0) === 1 && (spellSystem.apCostUnit ?? 'ap') === 'ap' && !spellSystem.levelOneApExempt
+    && !['space', 'time'].includes(getSpellSchool(spellSystem))) {
+    apCost = Math.min(apCost, levelOneCap);
   }
 
   const floor = (spellSystem.rpCost ?? 0) > 0 ? 0 : 1;
