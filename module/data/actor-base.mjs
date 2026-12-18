@@ -1001,6 +1001,35 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.statusSaveAdvantage = new fields.SchemaField(Object.fromEntries(
       CONFIG.SKSK.predefinedStatusEffects.map(def => [def.id, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
+    // Talent package 6 (Meisterhafte Fähigkeiten, Mystische Sinne, Niedere Gunst, Perfektionierte Heilung, Scharf schießen):
+    // - attributeRollFloor.<attribute>: rolls with that attribute count at least as much as its value (attacks: half), helpers/attributeFloor.mjs.
+    // - spellSkillSaveAdvantage.<skill>: recommendation (1 = Vorteil) for skill checks that are saving throws against a spell.
+    // - extraPatronGunstMin: the Gunst level a Zusatzpatron has at least; extraPatronClassEffects: the Priester ability effects
+    //   (more FP, less Mana) also count for the skills of a Zusatzpatron, at half strength.
+    // - healingMaximized: dice of healing spells roll their maximum.
+    // - rangedWeaponRangePercent: percent more range for ranged weapons; weaponCritDamageMultiplier: factor on the damage of a critical
+    //   hit with a ranged weapon.
+    const skillKeys = Object.values(CONFIG.SKSK.skills).flatMap(category => Object.keys(category));
+    schema.attributeRollFloor = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.attributes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+    schema.spellSkillSaveAdvantage = new fields.SchemaField(Object.fromEntries(
+      skillKeys.map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+    // Schildmeister: the armor class of the shield counts for the Magieresistenz against spells with a line or projectile (above 0 = on).
+    schema.shieldArmorClassVsLineSpells = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Ritualmagier: ritualCasting (above 0) lets the creature cast any spell as a Ritual (the spell counts as a Ritual, is overcharged
+    // at least once - the Überladung's extra AP are the longer casting time - and a spell above its school level costs no surcharge
+    // but 5 AP more); ritualismMultiplier: factor on the Ritualist discount of Rituals; ritualOverchargeBoost (above 0): Überladung
+    // scales Rituals this creature casts by +100% damage, +3 DC and +50% range per level (helpers/spells.mjs#getCastOverchargeSettings).
+    schema.ritualCasting = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.ritualismMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
+    schema.ritualOverchargeBoost = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.extraPatronGunstMin = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.extraPatronClassEffects = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.healingMaximized = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.rangedWeaponRangePercent = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.weaponCritDamageMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
     // Legendärer Schutz (Talent Legendär): above 0 the creature may ward off a hit with points of its resource "LS"
     // (helpers/damageMitigation.mjs).
     schema.legendaryProtection = new fields.NumberField({ ...requiredInteger, initial: 0 });
@@ -1341,6 +1370,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // helpers/spell-rolls.mjs#resolvePendingSpell), so a deferred
       // overcharged cast still scales its saving throws/ranges/damage.
       overchargeCount: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // The cast was a Ritual-Zauber of the Ritualmagier (the spell counts as a Ritual when it resolves).
+      ritual: new fields.BooleanField({ initial: false }),
       // Which "Es kann mehr Mana gezahlt werden" tier (see data/spell.mjs#
       // extraManaCosts) this pending spell's cast paid, carried through the
       // same way overchargeCount is - see helpers/spell-rolls.mjs#

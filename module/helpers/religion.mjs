@@ -199,7 +199,8 @@ export function getExtraFaithList(actor) {
  */
 export function getPatronGunstLevel(actor, kind, index = 0) {
   if (kind !== 'extraPatron') return getActorSkillLevel(actor, 'faith');
-  return getSkillLevel(getExtraFaithList(actor)[index]?.points ?? 0, 10, 0);
+  // Niedere Gunst: the Gunst of a Zusatzpatron starts at a minimum level.
+  return Math.max(Math.max(0, Math.floor(Number(actor?.system?.extraPatronGunstMin) || 0)), getSkillLevel(getExtraFaithList(actor)[index]?.points ?? 0, 10, 0));
 }
 
 /**

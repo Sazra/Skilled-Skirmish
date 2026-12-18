@@ -33,6 +33,7 @@ import {
   isAbilityChosen, isOptionEntry, getAbilityUnlockLevel, getChoiceLabel, openAbilityChoice,
 } from '../helpers/abilityChoice.mjs';
 import { getActorPatrons, getEffectiveClassPatron, getClassPactPartner, isPatronSkill } from '../helpers/religion.mjs';
+import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from '../helpers/attributeFloor.mjs';
 import { getLifeBreakdown, getNegativeLifeBreakdown } from '../helpers/life.mjs';
 import { getManaBreakdown } from '../helpers/mana.mjs';
 import { getBarrierTotal, renderBarrierTooltip } from '../helpers/barrier.mjs';
@@ -2801,12 +2802,15 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       const formula = applyD20Malus(rollFormula, this.actor, dataset.attributeKey ?? null);
       const result = await evaluateD20WithMode(formula, this.actor.getRollData(), mode);
       const { roll, criticalType, doubleCritical } = result;
+      // Meisterhafte Fähigkeiten: the roll counts at least as much as the attribute's value.
+      const rollFloor = getAttributeRollFloor(this.actor, dataset.attributeKey ? [dataset.attributeKey] : []);
+      const floorRaised = raiseRollToFloor(roll, criticalType, rollFloor);
       await this.actor.update(offTurn ? spendReactionPoints(this.actor, rpCost) : spendActionPoints(this.actor, apCost));
 
       // A pure attribute roll (not a skill check) generates FP for that
       // attribute's own "Unbegrenzte X" skill, if configured - see
       // helpers/skillFp.mjs and CONFIG.SKSK.unlimitedAttributeSkills.
-      let fpHTML = '';
+      let fpHTML = floorRaised ? floorNoteHTML(rollFloor) : '';
       const unlimitedSkill = dataset.attributeKey ? CONFIG.SKSK.unlimitedAttributeSkills[dataset.attributeKey] : null;
       if (unlimitedSkill) {
         fpHTML = formatSkillFpGrantLine(await grantSkillUsageFp(this.actor, unlimitedSkill, 'attributeRoll'));

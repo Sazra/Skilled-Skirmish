@@ -1,4 +1,5 @@
 import { getActorSkillLevel } from "./skills.mjs";
+import { RANGED_WEAPON_TYPES } from "../data/weapon.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { chooseAttackResources, wantsAttackResources } from './attackResources.mjs';
@@ -308,7 +309,7 @@ export async function rollWeaponItem(item, options = {}) {
     rerollSpec = { entry: mainEntry, damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
     // Zusatzschaden from Active Effects (helpers/extraDamage.mjs) - its own
     // roll and entries, so defenses treat it separately.
-    const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion') }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects, attackContext: conditionalContext });
+    const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion'), ranged: distant || RANGED_WEAPON_TYPES.includes(item.system.weaponType) }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects, attackContext: conditionalContext });
     parts.push(extraDamage.html);
     damageEntries.push(...extraDamage.entries);
     // Klingentänzer: the elemental infusion of this weapon.
@@ -371,7 +372,7 @@ export async function rollWeaponItem(item, options = {}) {
   if (actor) {
     parts.push(await consumeUsedEffects(actor, {
       kind: 'weapon', damageType, damageTypes: damageEntries.map(entry => entry.damageType),
-      skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion'), rolled: !!(rolls || item.system.formula), attackRolled: !!rolls,
+      skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion'), ranged: distant || RANGED_WEAPON_TYPES.includes(item.system.weaponType), rolled: !!(rolls || item.system.formula), attackRolled: !!rolls,
     }, usedEffects));
   }
 

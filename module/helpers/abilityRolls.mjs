@@ -20,7 +20,7 @@ import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost,
 import { getInspirationDieSize } from './inspiration.mjs';
 import { chooseInfusion, setWeaponInfusion } from './bladeInfusion.mjs';
 import { refillBarrierAtTurnStart } from './livingBarrier.mjs';
-import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
+import { grantSkillUsageFp, formatSkillFpGrantLine, grantFlatSkillFp } from './skillFp.mjs';
 import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
@@ -1201,7 +1201,13 @@ async function useSelfEffectAbility(actor, item, ability) {
     resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
   }
   const damage = await placeSelfEffect(actor, item, name, placedEffect, lifeReduction);
-  resultLines.push(line(game.i18n.format(effect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : 'SKSK.SelfEffect.Applied', { name, minutes: selfEffectMinutes(actor, effect), damage: damage || '-' })));
+  resultLines.push(line(game.i18n.format(effect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : effect.untilUsed ? 'SKSK.SelfEffect.AppliedUsed' : 'SKSK.SelfEffect.Applied', { name, minutes: selfEffectMinutes(actor, effect), damage: damage || '-' })));
+  // Opportunist: skill points for using the ability.
+  const fpMatch = String(effect.grantFp ?? '').trim().match(/^(\w+)\s*=\s*(\d+)$/);
+  if (fpMatch) {
+    const grant = await grantFlatSkillFp(actor, fpMatch[1], Number(fpMatch[2]));
+    if (grant) resultLines.push(formatSkillFpGrantLine(grant));
+  }
   const costLines = [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines];
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`

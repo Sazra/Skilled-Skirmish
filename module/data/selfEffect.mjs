@@ -22,6 +22,9 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  *   and does not lower the maximum Life.
  * - changes: more Active Effect changes the effect carries, one per line as "key=value" (mode: add),
  *   e.g. "system.skillLevelBonus.bluntResistance=1 + floor(@lvl / 6)".
+ * - untilUsed: the effect lasts until an attack uses it (its extra damage or attack bonus is "Bis Nutzung"), at most "minutes" minutes
+ *   (Opportunist, Scharfer Schuss). Ignored with untilTurn.
+ * - grantFp: skill points the user gets when the ability is used, one "skill=amount" ("assassination=1").
  * - reminder: a text the effect carries as its description; the turn-start card of the user lists it every round
  *   (helpers/statusEffects.mjs#handleActiveEffectReminder), e.g. what a running aura still asks the user to do.
  * - gainResource: the abbreviation of a resource the user gets as many points of as the extra damage
@@ -38,6 +41,8 @@ export function buildSelfEffectField(fields) {
     minutes: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 5 }),
     minutesFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
     untilTurn: new fields.BooleanField({ initial: false }),
+    untilUsed: new fields.BooleanField({ initial: false }),
+    grantFp: new fields.StringField({ required: true, blank: true, initial: "" }),
     target: new fields.StringField({ required: true, blank: false, initial: "martialArtsAndWeapons", choices: Object.keys(MANA_BOOST_TARGETS) }),
     damage: new fields.StringField({ required: true, blank: true, initial: "" }),
     lifeCost: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -49,4 +54,4 @@ export function buildSelfEffectField(fields) {
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", untilTurn: false, target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "" });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "" });

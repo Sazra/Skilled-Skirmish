@@ -33,6 +33,15 @@ export function isAreaSpell(spellSystem) {
   return (spellSystem?.ranges ?? []).some(range => AREA_INDICATORS.has(range.indicator));
 }
 
+/**
+ * Whether a spell's effect has a line or a projectile (Parieren can only turn such spells away).
+ * @param {object} spellSystem
+ * @return {boolean}
+ */
+export function hasLineOrProjectile(spellSystem) {
+  return (spellSystem?.ranges ?? []).some(range => range.indicator === 'line' || range.indicator === 'projectile');
+}
+
 function attributeLabel(key) {
   return game.i18n.localize(`SKSK.Attribute.${key.charAt(0).toUpperCase()}${key.slice(1)}.long`);
 }

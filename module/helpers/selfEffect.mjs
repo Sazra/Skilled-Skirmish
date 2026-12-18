@@ -160,7 +160,9 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     disabled: false,
     transfer: false,
     changes,
-    duration: selfEffect.untilTurn ? { value: 1, units: 'rounds', expiry: 'turnStart' } : { value: selfEffectMinutes(actor, selfEffect), units: 'minutes' },
+    duration: selfEffect.untilTurn ? { value: 1, units: 'rounds', expiry: 'turnStart' }
+      : selfEffect.untilUsed ? { value: selfEffectMinutes(actor, selfEffect), units: 'minutes', expiry: 'used' }
+      : { value: selfEffectMinutes(actor, selfEffect), units: 'minutes' },
     flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction } } },
   }]);
 

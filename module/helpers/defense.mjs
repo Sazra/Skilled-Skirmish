@@ -66,6 +66,15 @@ export function computeArmorPieceBonus(armorItem) {
 }
 
 /**
+ * The armor class the equipped shields give (Schildmeister: it counts for the Magieresistenz against spells with a line or projectile).
+ * @param {Actor} actor
+ * @return {number}
+ */
+export function computeShieldArmorClass(actor) {
+  return getEquippedArmorByType(actor, 'shield').reduce((sum, shield) => sum + computeArmorPieceBonus(shield), 0);
+}
+
+/**
  * The AC bonus an actor has from SPELLS: the Armor Class bonuses of Active
  * Effects that came from a Spell item (an effect a spell applied to it) and
  * the Elementarist's Erde-Ladungen (charged by casting). An attack with a

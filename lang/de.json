@@ -1503,6 +1503,18 @@
             "ManaRestored": "Mana wiederhergestellt: {amount}.",
             "MarkerPlaced": "Der nächste Zauber wird verändert: {label}."
         },
+        "AttributeFloor": {
+            "Line": "Meisterhafte Fähigkeiten: Der Wurf zählt mindestens als {floor} (Attributswert).",
+            "AttackLine": "Meisterhafte Fähigkeiten: Der Angriffswurf zählt mindestens als {floor} (halber Attributswert)."
+        },
+        "Parry": {
+            "Title": "Parieren ({defender})",
+            "Prompt": "{attacker} trifft {defender}: Wurf {total} gegen {stat} {value}. Mit {weapon} zählen +{bonus} auf {stat} - der Angriff würde fehlschlagen.",
+            "Button": "{name}{cost}",
+            "None": "Nicht parieren",
+            "Used": "{defender} pariert mit {weapon}: +{bonus} auf AC/MR.",
+            "SpellParried": "Der Zauber wurde pariert und verursacht keinen Schaden (Nebeneffekte treten trotzdem ein)."
+        },
         "Legendary": {
             "ResistancePrompt": "Ein Rettungswurf schlägt fehl und zählt stattdessen als geschafft. Dein Level: {level}.",
             "CauserLevel": "Level der Kreatur, die den Rettungswurf verursacht",
@@ -1684,6 +1696,8 @@
             "ReloadDescription": "{name} lädt {weapon} nach.",
             "FlankingDefenseBonus": "{defender} flankiert den Angreifer: +{bonus} Rüstungsklasse",
             "MarkedHitBonus": "{defender} ist markiert: +{bonus} Trefferbonus gegen dieses Ziel",
+            "ShieldMagicResistance": "Schildmeister: Die Schild-AC zählt zur Magieresistenz (+{amount}).",
+            "CritDamageMultiplied": "Kritischer Treffer mit Fernkampfwaffe: Schaden x{factor}.",
             "NoDefender": "Du hast weder ein Ziel ausgewählt noch einen zugewiesenen Charakter - kann nicht ausgewertet werden.",
             "NoPermissionToApply": "Du besitzt dieses Ziel nicht, und es ist aktuell kein GM online, der das übernehmen könnte - nur der GM (oder ein Besitzer) kann den Schaden hier anwenden.",
             "NoDefenderForcedHit": "Kein Ziel ausgewählt - automatisch als Treffer gewertet (Shift+Klick).",
@@ -2179,6 +2193,7 @@
                 "weapons": "Waffenangriffe (ohne Kampfkunst)",
                 "weaponsAll": "Alle Waffenangriffe (Kampfkunst halbiert)",
                 "martialArtsAndWeapons": "Alle Angriffe mit Waffe oder unbewaffnet",
+                "rangedWeapons": "Fernkampfwaffenangriffe",
                 "allDamage": "Alle Schadenswürfe (Waffe, unbewaffnet, Zauber)"
             },
             "Prompt": "Wie viel {unit} setzt du ein? Maximal {max}, jedes {unit} verursacht {perMana} Zusatzschaden beim nächsten Angriff.",
@@ -2324,7 +2339,12 @@
             "Applied": "{name} wirkt {minutes} Minuten: Zusatzschaden {damage} pro Treffer. Ein weiterer Einsatz beendet den Effekt.",
             "Ended": "{name} ist beendet.",
             "UntilTurn": "Bis zum nächsten eigenen Zug",
-            "AppliedTurn": "{name} wirkt bis zum Beginn deines nächsten Zuges. Ein weiterer Einsatz beendet den Effekt."
+            "AppliedTurn": "{name} wirkt bis zum Beginn deines nächsten Zuges. Ein weiterer Einsatz beendet den Effekt.",
+            "UntilUsed": "Bis zur Nutzung (Angriff)",
+            "UntilUsedHint": "Der Effekt hält an, bis ein passender Angriff seinen Zusatzschaden oder Angriffsbonus nutzt (höchstens die Dauer in Minuten).",
+            "GrantFp": "FP beim Einsatz (Fertigkeit=Menge)",
+            "GrantFpHint": "Fertigkeitspunkte, die der Nutzer beim Einsatz erhält, z.B. assassination=1",
+            "AppliedUsed": "{name} wirkt bis zum nächsten passenden Angriff (höchstens {minutes} Minuten). Ein weiterer Einsatz beendet den Effekt."
         },
         "ResourceUse": {
             "Title": "Ressource einsetzen",
@@ -2681,7 +2701,8 @@
                     "none": "Keine",
                     "followUp": "Folgeangriffe",
                     "forceHit": "Treffer erzwingen",
-                    "mitigate": "Schaden mindern"
+                    "mitigate": "Schaden mindern",
+                    "parry": "Parieren (AC/MR erhöhen)"
                 },
                 "Kinds": "Gilt für (nichts angehakt = alle Arten)",
                 "Kind": {
@@ -3199,6 +3220,9 @@
                 "InfusionWeaponRequired": "Dieser Zauber muss mit einer Infusionswaffe gewirkt werden - rüste zuerst eine Waffe mit der Eigenschaft Infusion aus.",
                 "SpellCancelled": "Der kanalisierte Zauber wird abgebrochen - seine Manakosten sind verloren.",
                 "RitualMinutesStarted": "Ritual begonnen - {minutes} Minuten Wirkzeit ({rounds} Runden). Jede Runde werden alle AP verbraucht.",
+                "RitualCastLabel": "Als Ritual wirken (Ritualmagier)",
+                "RitualCastHint": "Der Zauber zählt als Ritual: Er wird mindestens einmal überladen (die AP der Überladung sind die längere Wirkzeit). Über der Schulstufe entfällt der Mana-Aufschlag, dafür dauert er 5 AP länger.",
+                "RitualCastLine": "Als Ritual gewirkt: Überladung {count}.",
                 "RitualRoundPassed": "Ritual-Runde vollzogen - {remaining} Runden verbleibend.",
                 "RitualDowntime": "Wirkzeit: {value} {unit} - als Downtime-Ritual gewirkt, keine AP-Kosten.",
                 "RitualBlockedOffTurn": "Ritual-Zauber (Minuten/Stunden/Tage) können nicht außerhalb des eigenen Zuges gewirkt werden.",

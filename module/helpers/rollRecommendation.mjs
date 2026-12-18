@@ -101,9 +101,11 @@ export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [],
   }
   // The saves a spell causes: system.spellSaveAdvantage.<attribute> counts on top (Gefühl für Gefahren).
   const spellScore = fromSpell && best?.attributes?.length ? sum(actor?.system?.spellSaveAdvantage?.[best.attributes[0]]) : 0;
+  // Skill checks that are saves against a spell (Mystische Sinne: Beobachtung): system.spellSkillSaveAdvantage.<skill>.
+  const spellSkillScore = fromSpell && best?.skillKey ? sum(actor?.system?.spellSkillSaveAdvantage?.[best.skillKey]) : 0;
   // Saves against the effects of a status (Körperkontrolle: Umgeworfen, Festgehalten, ...): system.statusSaveAdvantage.<status>.
   const statusScore = sum(...[...new Set(statuses ?? [])].map(id => actor?.system?.statusSaveAdvantage?.[id]));
-  return recommendationFromScore(getRollScore(actor, best ?? {}) + spellScore + statusScore);
+  return recommendationFromScore(getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore);
 }
 
 /**

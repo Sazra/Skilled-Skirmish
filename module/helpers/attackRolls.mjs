@@ -7,6 +7,9 @@ import { computeNaturalMaterialBonus } from './defense.mjs';
 import { applyD20Malus, getStatusStacks, setStatusStacks, increaseStatusStacks, isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
 import { getAttackCriticalType, getNaturalD20, resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline } from './criticalRolls.mjs';
 import { offerDefenderReactions } from './reactions.mjs';
+import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attributeFloor.mjs';
+import { offerParry } from './parry.mjs';
+import { computeShieldArmorClass } from './defense.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { getEquippedArmorSkillKeys, computeSpellArmorClassBonus, computeHitBonusAgainst } from './defense.mjs';
 import {
@@ -258,7 +261,8 @@ export function computeWeaponRangeLabel(weaponItem, actor = null) {
 
   const rangedEntry = find('ranged');
   if (rangedEntry) {
-    const range = (rangedEntry.value ?? 0) + (actor ? getElementalAirRangeBonus(actor) : 0);
+    const percent = Number(actor?.system?.rangedWeaponRangePercent) || 0;
+    const range = Math.floor(((rangedEntry.value ?? 0) + (actor ? getElementalAirRangeBonus(actor) : 0)) * (1 + percent / 100));
     return `(${range}m/${range * 2}m)`;
   }
 
@@ -594,9 +598,12 @@ export async function maybeRollPrecision(actor, isOrdinaryHit) {
  * @return {Promise<string>}
  */
 export async function renderAttackPairHTML([rollA, rollB], comparisonType, actor, damageInfo = {}) {
-  const { damageDice = [], killSkillKey = null, flanking = false, bonus = 0, label = '', attributeKeys = [], noFp = false, isArea = false, noCrit = false } = damageInfo;
+  const { damageDice = [], killSkillKey = null, flanking = false, bonus = 0, label = '', attributeKeys = [], noFp = false, isArea = false, noCrit = false, lineProjectile = false } = damageInfo;
   const critA = suppressCrit(getAttackCriticalType(rollA, actor, comparisonType), noCrit);
   const critB = suppressCrit(getAttackCriticalType(rollB, actor, comparisonType), noCrit);
+  // Meisterhafte Fähigkeiten: an attack roll counts at least half of the attribute value (not after a critical failure).
+  const attackFloor = getAttributeRollFloor(actor, attributeKeys, { attack: true });
+  const attackFloorRaised = [[rollA, critA], [rollB, critB]].map(([roll, crit]) => raiseRollToFloor(roll, crit, attackFloor)).some(Boolean);
   const renderedA = wrapCriticalBlock(await rollA.render(), critA);
   const renderedB = wrapCriticalBlock(await rollB.render(), critB);
   // A random id, unique per rendered pair (not per attack/item) - a spell
@@ -616,7 +623,7 @@ export async function renderAttackPairHTML([rollA, rollB], comparisonType, actor
   const suggestedMode = damageInfo.suggestedMode !== undefined
     ? damageInfo.suggestedMode
     : (recommendAttackMode(actor, { comparisonType, killSkillKey, flanking, damageDice, defender: singleTargetedActor(actor) }) ?? '');
-  const rerollPayload = { blockId, bonus, comparisonType, damageDice, killSkillKey, flanking, label, attributeKeys, noFp, isArea, suggestedMode, noCrit };
+  const rerollPayload = { blockId, bonus, comparisonType, damageDice, killSkillKey, flanking, label, attributeKeys, noFp, isArea, lineProjectile, suggestedMode, noCrit };
   const attributeRerollHTML = renderAttributeRerollButton(actor, attributeKeys, 'attack', rerollPayload);
   const rerollHTML = renderRerollButton(actor, 'attack', rerollPayload);
   return `
@@ -630,12 +637,13 @@ export async function renderAttackPairHTML([rollA, rollB], comparisonType, actor
         ${renderedB}
       </div>
     </div>
+    ${attackFloorRaised ? floorNoteHTML(attackFloor, true) : ''}
     <button type="button" class="sksk-roll-hit-eval" data-action="resolveHitEvaluation"
       data-roll-a="${rollA.total}" data-roll-b="${rollB.total}" data-comparison-type="${comparisonType}"
       data-crit-a="${critA ?? ''}" data-crit-b="${critB ?? ''}" data-attacker-uuid="${actor?.uuid ?? ''}"
       data-damage-dice="${encodeURIComponent(JSON.stringify(damageDice))}"
       data-kill-skill="${killSkillKey ?? ''}" data-flanking="${flanking}" data-no-fp="${noFp}"
-      data-attack-bonus="${bonus}" data-is-area="${isArea}" data-suggested-mode="${suggestedMode ?? ''}"
+      data-attack-bonus="${bonus}" data-is-area="${isArea}" data-line-projectile="${lineProjectile}" data-suggested-mode="${suggestedMode ?? ''}"
       title="${game.i18n.localize('SKSK.AttackRoll.EvaluateShiftHint')}">
       ${game.i18n.localize('SKSK.AttackRoll.Evaluate')}
     </button>
@@ -723,7 +731,7 @@ export function stripRerollButton(html) {
  * @return {Promise<{hit: boolean, criticalType: string|null, line: string, fpHTML: string, title: string, stunStacks: number}>}
  */
 async function evaluateHitAgainstDefender({
-  defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp = false, autoHit = false,
+  defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp = false, autoHit = false, defenseBonus = 0, lineProjectile = false,
 }) {
   // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll - the spell
   // hits, never critically (nothing was rolled).
@@ -773,9 +781,12 @@ async function evaluateHitAgainstDefender({
   const ignoredMr = defender && comparisonType === 'magicResistance'
     ? Math.min(Math.max(0, Number(attacker?.system?.spellMagicResistanceIgnore) || 0), Math.max(0, defender.system.magicResistance ?? 0))
     : 0;
+  // Schildmeister: the shield's armor class counts for the Magieresistenz against a spell with a line or projectile (not at Life 0).
+  const shieldMr = defender && comparisonType === 'magicResistance' && lineProjectile && (Number(defender.system.shieldArmorClassVsLineSpells) || 0) > 0 && defender.system.life.value > 0
+    ? computeShieldArmorClass(defender) : 0;
   const statValue = defender
     ? (comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass)
-      + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr
+      + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr + shieldMr + defenseBonus
     : null;
 
   // With no defender to compare against (forceHit), the attack counts as a
@@ -791,6 +802,7 @@ async function evaluateHitAgainstDefender({
   let extraHTML = defenderFlanks
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.FlankingDefenseBonus', { bonus: FLANKING_AC_BONUS, defender: defender.name })}</div>`
     : '';
+  if (shieldMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.ShieldMagicResistance', { amount: shieldMr })}</div>`;
   if (ignoredMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.MagicResistanceIgnored', { amount: ignoredMr })}</div>`;
   if (!defender) {
     extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.NoDefenderForcedHit')}</div>`;
@@ -1022,10 +1034,18 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
   let critA = button.dataset.critA || null;
   let critB = button.dataset.critB || null;
   let reactionHTML = '';
+  let manualParry = { bonus: 0, html: '' };
   if (defender) {
     const reaction = await offerDefenderReactions({
       defender, attacker, comparisonType: button.dataset.comparisonType, damageDice, isArea: button.dataset.isArea === 'true',
     });
+    manualParry = reaction.kind === 'none' || reaction.kind === undefined
+      ? await offerParry({
+        defender, attacker, mode, rollA, rollB, critA, critB, comparisonType: button.dataset.comparisonType, damageDice, killSkillKey,
+        lineProjectile: button.dataset.lineProjectile === 'true',
+      })
+      : manualParry;
+    if (manualParry.html) reaction.html = (reaction.html ?? '') + manualParry.html;
     reactionHTML = reaction.html;
     if (reaction.kind === 'failed') {
       const failTitle = game.i18n.format('SKSK.AttackRoll.EvaluationTitle', { defender: defender.name });
@@ -1047,7 +1067,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     defender: evalDefender, attacker, mode,
     rollA, rollB, critA, critB,
     comparisonType: button.dataset.comparisonType, damageDice, killSkillKey,
-    noFp: button.dataset.noFp === 'true',
+    noFp: button.dataset.noFp === 'true', defenseBonus: manualParry.bonus, lineProjectile: button.dataset.lineProjectile === 'true',
   });
   const markerHTML = await consumeMarkerEffects(evalDefender, usedEffectIds);
 
@@ -1216,7 +1236,7 @@ export function greyOutManualEvalButtons(html) {
  * @return {Promise<string>}
  */
 export async function autoResolveAttackForTargets(rolls, comparisonType, attacker, options = {}) {
-  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0 } = options;
+  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0 } = options;
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
   // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
@@ -1245,12 +1265,12 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
       relayedCount += requestGmAction('autoResolveHit', {
         defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, mode,
         rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB,
-        comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, autoHit,
+        comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit,
       }) ? 1 : 0;
       continue;
     }
     const resolveArgs = {
-      mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, autoHit,
+      mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit,
     };
     const result = await resolveAndApplyOneAttack(defender, attacker, resolveArgs);
     blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs));
@@ -1293,7 +1313,7 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
 async function resolveAndApplyOneAttack(defender, attacker, args) {
   const {
     mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries, techniqueItemUuid,
-    noFp = false, wounds = 0, attackBonus = 0, isArea = false, noReactions = false, autoHit = false,
+    noFp = false, wounds = 0, attackBonus = 0, isArea = false, noReactions = false, autoHit = false, lineProjectile = false,
   } = args;
 
   // Entwaffnend/Umleitung: the defender may react before the hit is evaluated.
@@ -1329,10 +1349,24 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     }
   }
 
-  const { hit, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
-    defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit,
+  // Parieren: the defender may add its weapon and skill to the AC/MR before the hit is evaluated.
+  const parry = !noReactions && !autoHit
+    ? await offerParry({ defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, lineProjectile })
+    : { bonus: 0, html: '' };
+  reactionHTML += parry.html;
+
+  const { hit, criticalType: hitCrit, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
+    defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit, defenseBonus: parry.bonus, lineProjectile,
   });
-  const line = reactionHTML + evaluationLine + await consumeMarkerEffects(defender, usedEffectIds, true);
+  const parried = parry.bonus > 0 && !hit;
+  let line = reactionHTML + evaluationLine + await consumeMarkerEffects(defender, usedEffectIds, true);
+  // Scharf schießen: a critical hit with a ranged weapon deals more damage (after every bonus and malus).
+  let appliedEntries = damageEntries;
+  const critFactor = Number(attacker?.system?.weaponCritDamageMultiplier) || 1;
+  if (hit && hitCrit === 'success' && critFactor > 1 && comparisonType === 'armorClass' && classifyAttack({ comparisonType, killSkillKey, damageDice }) === 'rangedWeapon') {
+    appliedEntries = damageEntries.map(entry => (['kill', 'barrier', 'manaRestore'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * critFactor) }));
+    line += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.CritDamageMultiplied', { factor: critFactor })}</div>`;
+  }
 
   let damageHTML = '';
   // This runs where the defender can be written to (the owner, or the GM via the relay).
@@ -1340,12 +1374,14 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   damageHTML += await applyAttackStatuses(defender, statusApplications, true, attacker);
   if (hit) {
     if (damageEntries.length || techniqueItemUuid || wounds) {
-      const { lines } = await applyResolvedDamageEntries(defender, attacker, damageEntries, killSkillKey, techniqueItemUuid, wounds);
+      const { lines } = await applyResolvedDamageEntries(defender, attacker, appliedEntries, killSkillKey, techniqueItemUuid, wounds);
       damageHTML += lines.join('');
     }
     // Todesstich: a hit from Concealment - the target saves or takes the damage a second time.
     const sneak = assassinated && damageEntries.length ? findSneakSave(attacker) : null;
     if (sneak) damageHTML += renderSneakSaveHTML(attacker, sneak.name, sneak, damageEntries, killSkillKey);
+  } else if (parried && comparisonType === 'magicResistance') {
+    damageHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Parry.SpellParried')}</div>`;
   } else if (comparisonType === 'magicResistance' && !defender.system.improvedMagicResistance) {
     const halved = halveDamageEntries(damageEntries);
     if (halved.length) {

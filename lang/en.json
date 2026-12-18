@@ -1503,6 +1503,18 @@
       "ManaRestored": "Mana restored: {amount}.",
       "MarkerPlaced": "The next spell is changed: {label}."
     },
+    "AttributeFloor": {
+      "Line": "Meisterhafte Fähigkeiten: the roll counts as at least {floor} (attribute value).",
+      "AttackLine": "Meisterhafte Fähigkeiten: the attack roll counts as at least {floor} (half the attribute value)."
+    },
+    "Parry": {
+      "Title": "Parry ({defender})",
+      "Prompt": "{attacker} hits {defender}: roll {total} against {stat} {value}. With {weapon} +{bonus} count on {stat} - the attack would miss.",
+      "Button": "{name}{cost}",
+      "None": "Do not parry",
+      "Used": "{defender} parries with {weapon}: +{bonus} on AC/MR.",
+      "SpellParried": "The spell was parried and deals no damage (side effects still happen)."
+    },
     "Legendary": {
       "ResistancePrompt": "A failed saving throw counts as passed instead. Your level: {level}.",
       "CauserLevel": "Level of the creature that caused the saving throw",
@@ -1684,6 +1696,8 @@
       "ReloadDescription": "{name} reloads {weapon}.",
       "FlankingDefenseBonus": "{defender} is flanking the attacker: +{bonus} AC",
       "MarkedHitBonus": "{defender} is marked: +{bonus} hit bonus against this target",
+      "ShieldMagicResistance": "Shield master: the shield AC counts for the Magic Resistance (+{amount}).",
+      "CritDamageMultiplied": "Critical hit with a ranged weapon: damage x{factor}.",
       "NoDefender": "You have no target selected and no assigned character - cannot evaluate.",
       "NoPermissionToApply": "You don't own this target, and no GM is currently connected to relay it to - only the GM (or an owner) can apply damage here.",
       "NoDefenderForcedHit": "No target selected - automatically counted as a hit (Shift+click).",
@@ -2179,6 +2193,7 @@
             "weapons": "Weapon attacks (Martial Arts excluded)",
             "weaponsAll": "All weapon attacks (Martial Arts halved)",
             "martialArtsAndWeapons": "All attacks with a weapon or unarmed",
+            "rangedWeapons": "Ranged weapon attacks",
             "allDamage": "Every damage roll (weapon, unarmed, spell)"
         },
         "Prompt": "How much {unit} do you spend? At most {max}, every {unit} adds {perMana} extra damage to the next attack.",
@@ -2324,7 +2339,12 @@
         "Applied": "{name} lasts {minutes} minutes: extra damage {damage} per hit. Using it again ends the effect.",
         "Ended": "{name} has ended.",
         "UntilTurn": "Until your next turn",
-        "AppliedTurn": "{name} lasts until the start of your next turn. Using it again ends the effect."
+        "AppliedTurn": "{name} lasts until the start of your next turn. Using it again ends the effect.",
+        "UntilUsed": "Until used (attack)",
+        "UntilUsedHint": "The effect stays until a fitting attack uses its extra damage or attack bonus (at most the duration in minutes).",
+        "GrantFp": "FP on use (skill=amount)",
+        "GrantFpHint": "Skill points the user gets when using the ability, e.g. assassination=1",
+        "AppliedUsed": "{name} lasts until the next fitting attack (at most {minutes} minutes). Using it again ends the effect."
     },
     "ResourceUse": {
         "Title": "Use a resource",
@@ -2681,7 +2701,8 @@
               "none": "None",
               "followUp": "Follow-up attacks",
               "forceHit": "Force a hit",
-              "mitigate": "Reduce damage"
+              "mitigate": "Reduce damage",
+              "parry": "Parry (raise AC/MR)"
           },
           "Kinds": "Applies to (none checked = every kind)",
           "Kind": {
@@ -3199,6 +3220,9 @@
         "InfusionWeaponRequired": "This spell must be cast with an Infusion weapon - equip a weapon with the Infusion property first.",
         "SpellCancelled": "The spell being channeled is cancelled - its Mana cost is lost.",
         "RitualMinutesStarted": "Ritual begun - {minutes} minutes casting time ({rounds} rounds). All AP is spent every round.",
+        "RitualCastLabel": "Cast as a Ritual (Ritualmagier)",
+        "RitualCastHint": "The spell counts as a Ritual: it is overcharged at least once (the Überladung's AP are the longer casting time). Above the school level the Mana surcharge is dropped, but it takes 5 AP longer.",
+        "RitualCastLine": "Cast as a Ritual: Überladung {count}.",
         "RitualRoundPassed": "Ritual round completed - {remaining} rounds remaining.",
         "RitualDowntime": "Casting time: {value} {unit} - cast as a downtime ritual, no AP cost.",
         "RitualBlockedOffTurn": "Ritual spells (Minutes/Hours/Days) can't be cast outside your own turn.",

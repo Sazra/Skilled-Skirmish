@@ -1,7 +1,7 @@
 import {
   getSkillLabel, getActorSkillLevel, findSkillDefinition, getSkillPointThreshold, computeSkillBonusTotals,
 } from './skills.mjs';
-import { getExtraFaithList, getActorPatron, isPatronSkill } from './religion.mjs';
+import { getExtraFaithList, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 
 /**
  * Resistances' own special cap (the only skill category with one): pending
@@ -63,8 +63,14 @@ function collectSkillFpGainBonusEntries(actor, skillKey) {
   }
   // Priester (Stimme des Glaubens): more FP in the skills the Patron favors.
   const patronPercent = Number(actor.system?.patronSkillFpPercent) || 0;
-  if (patronPercent > 0 && isPatronSkill(getActorPatron(actor), skillKey)) {
-    entries.push({ skill: skillKey, bonusType: 'multiplicative', amount: patronPercent, allowZero: false });
+  if (patronPercent > 0) {
+    if (isPatronSkill(getActorPatron(actor), skillKey)) {
+      entries.push({ skill: skillKey, bonusType: 'multiplicative', amount: patronPercent, allowZero: false });
+    } else if ((Number(actor.system?.extraPatronClassEffects) || 0) > 0
+      && getActorPatrons(actor).some(({ kind, deity }) => kind === 'extraPatron' && isPatronSkill(deity, skillKey))) {
+      // Niedere Gunst: a Zusatzpatron counts too, at half strength.
+      entries.push({ skill: skillKey, bonusType: 'multiplicative', amount: Math.floor(patronPercent / 2), allowZero: false });
+    }
   }
   return entries;
 }

@@ -90,7 +90,7 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       // "followUp": more attacks of the same kind (Schlaghagel); "forceHit": the
       // missed attack hits after all and cannot be averted (Zielsicher);
       // "mitigate": the damage of the hit is reduced.
-      effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate"] }),
+      effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry"] }),
       // followUp: how many attacks, whether they cost no AP, and whether they cannot hit critically.
       followUpCount: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
       followUpFree: new fields.BooleanField({ initial: true }),

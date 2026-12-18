@@ -1,7 +1,7 @@
 import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, resolveBonusSkill } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { evaluateCondition } from './conditions.mjs';
-import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, isPatronSkill } from './religion.mjs';
+import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
 
 /**
@@ -521,17 +521,19 @@ function getApCostReduction(actor, spellType, school) {
  * @param {Actor} actor
  * @return {number}
  */
-function computeMagicControlOrRitualismDiscountPercent(spellSystem, actor) {
-  const isRitual = !!spellSystem.castingMethods?.ritual;
-  const level = getActorSkillLevel(actor, isRitual ? 'ritualism' : 'magicControl');
-  const cap = isRitual ? 25 : 50;
-  let percent = Math.min(cap, level * 5);
+function computeMagicControlOrRitualismDiscountPercent(spellSystem, actor, ritualCast = false) {
+  const isRitual = !!spellSystem.castingMethods?.ritual || ritualCast;
+  if (!isRitual) return Math.min(50, getActorSkillLevel(actor, 'magicControl') * 5);
+  // Ritualmagier: the Ritualist discount counts double.
+  const factor = Math.max(1, Number(actor.system.ritualismMultiplier) || 1);
+  const ritualism = Math.min(25 * factor, getActorSkillLevel(actor, 'ritualism') * 5 * factor);
   // With the actor's "rituals use Magic Control" switch, a Ritual spell is
-  // discounted by Magic Control as well, on top of Ritualism.
-  if (isRitual && actor.system.ritualsUseMagicControl) {
-    percent += Math.min(50, getActorSkillLevel(actor, 'magicControl') * 5);
+  // discounted by Magic Control as well - multiplied with the Ritualist discount, not added.
+  if (actor.system.ritualsUseMagicControl) {
+    const magicControl = Math.min(50, getActorSkillLevel(actor, 'magicControl') * 5);
+    return 100 * (1 - (1 - ritualism / 100) * (1 - magicControl / 100));
   }
-  return percent;
+  return ritualism;
 }
 
 /**
@@ -845,6 +847,20 @@ export function getOverchargeSettings(spellSystem) {
 }
 
 /**
+ * The Überladen settings of one cast: Ritualmagier (system.ritualOverchargeBoost) scales the Überladung of a Ritual stronger -
+ * damage +100%, saving throw DC +3 and range +50% per level (never less than the spell's own values).
+ * @param {object} spellSystem
+ * @param {Actor|null} actor
+ * @param {boolean} ritual   The cast is a Ritual (the spell is one, or was cast as one).
+ * @return {typeof OVERCHARGE_DEFAULTS}
+ */
+export function getCastOverchargeSettings(spellSystem, actor, ritual) {
+  const oc = getOverchargeSettings(spellSystem);
+  if (!ritual || (Number(actor?.system?.ritualOverchargeBoost) || 0) <= 0 || oc.effect !== 'scaling') return oc;
+  return { ...oc, damagePercent: Math.max(oc.damagePercent, 100), dcBonus: Math.max(oc.dcBonus, 3), rangePercent: Math.max(oc.rangePercent, 50) };
+}
+
+/**
  * The per-Überladung cost surcharge for a spell cast by an actor: the
  * spell's own Überladen settings (getOverchargeSettings) plus the caster's
  * Active-Effect adjustments (overchargeManaPercentBonus/
@@ -891,9 +907,15 @@ export function formatOverchargeDuration(text, n) {
 function computePatronSchoolManaReduction(actor, spellSystem) {
   const reduction = Number(actor.system.patronSchoolManaReduction) || 0;
   if (reduction <= 0) return 0;
+  const schools = getSpellSchoolKeys(spellSystem);
   const patron = getActorPatron(actor);
-  if (!patron) return 0;
-  return getSpellSchoolKeys(spellSystem).some(key => isPatronSkill(patron, key)) ? reduction : 0;
+  if (patron && schools.some(key => isPatronSkill(patron, key))) return reduction;
+  // Niedere Gunst: a Zusatzpatron counts too, at half strength.
+  if ((Number(actor.system.extraPatronClassEffects) || 0) > 0
+    && getActorPatrons(actor).some(({ kind, deity }) => kind === 'extraPatron' && schools.some(key => isPatronSkill(deity, key)))) {
+    return Math.floor(reduction / 2);
+  }
+  return 0;
 }
 
 /**
@@ -943,7 +965,7 @@ function computePatronSchoolManaReduction(actor, spellSystem) {
  *   other discounts brought the final number back below the base cost) -
  *   the UI uses it to flag the cost in red.
  */
-export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null) {
+export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, ritualCast = false) {
   const baseCost = spellSystem.manaCostVariable
     ? Math.max(0, Number(variableMana ?? spellSystem.variableManaPaid ?? 0) || 0)
     : (spellSystem.manaCost ?? 0);
@@ -963,14 +985,15 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
       // Magisches Genie (wilde Magie): up to the Magiekontrolle level the shortfall costs nothing extra.
       const wildMagicFree = (actor?.system?.wildMagicFreeByMagicControl ?? 0) > 0
         && (spellSystem.spellLevel ?? 0) <= getActorSkillLevel(actor, 'magicControl');
-      if (!wildMagicFree) {
+      // Ritualmagier: cast as a Ritual, the shortfall costs no extra Mana (it costs 5 AP more instead, see computeSpellApCost).
+      if (!wildMagicFree && !ritualCast) {
         cost *= 1 + diff;
         increased = true;
       }
     }
   }
   if (!increased && isSpellDiscountEligible(spellSystem, actor)) {
-    discountPercent = computeMagicControlOrRitualismDiscountPercent(spellSystem, actor);
+    discountPercent = computeMagicControlOrRitualismDiscountPercent(spellSystem, actor, ritualCast);
   }
 
   const school = getSpellSchool(spellSystem);
@@ -1036,7 +1059,7 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
  *   amount of the last cast. Never below the spell's own apCostMin.
  * @return {number}
  */
-export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, variableAp = null) {
+export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, variableAp = null, ritualCast = false) {
   let apCost = spellSystem.apCost ?? 1;
   if (spellSystem.apCostVariable && (spellSystem.apCostUnit ?? 'ap') === 'ap') {
     apCost = Math.max(spellSystem.apCostMin ?? 0, Number(variableAp ?? spellSystem.variableApPaid ?? 0) || 0);
@@ -1073,7 +1096,10 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
   const floor = (spellSystem.rpCost ?? 0) > 0 ? 0 : 1;
   // Größere Überladung: the first overchargeFreeApCount Überladungen cost no extra AP.
   const paidOvercharges = Math.max(0, overchargeCount - (actor.system.overchargeFreeApCount ?? 0));
-  return Math.max(floor, Math.floor(apCost)) + getOverchargeSurcharges(spellSystem, actor).apCost * paidOvercharges;
+  // Ritualmagier: a Ritual cast above the school level takes 5 AP longer (on top of the Überladung's AP).
+  const ritualShortfallAp = ritualCast && (spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced')
+    && checkSimpleOrAdvancedSpellPrerequisite(spellSystem, actor).diff > 0 ? 5 : 0;
+  return Math.max(floor, Math.floor(apCost)) + getOverchargeSurcharges(spellSystem, actor).apCost * paidOvercharges + ritualShortfallAp;
 }
 
 /**

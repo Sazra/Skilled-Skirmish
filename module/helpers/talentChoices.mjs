@@ -186,7 +186,7 @@ export async function syncElementChoiceEffect(item) {
     if (existing.length) await item.deleteEmbeddedDocuments('ActiveEffect', existing.map(effect => effect.id));
     return;
   }
-  const label = game.i18n.localize(CONFIG.SKSK.damageTypes[choice.chosen] ?? choice.chosen);
+  const label = game.i18n.localize(CONFIG.SKSK.damageTypes[choice.chosen] ?? CONFIG.SKSK.attributes[choice.chosen] ?? choice.chosen);
   const data = { name: `${item.name}: ${label}`, img: item.img, transfer: true, disabled: false, 'system.changes': changes, 'flags.sksk': { [ELEMENT_EFFECT_FLAG]: true } };
   if (existing.length) {
     await existing[0].update(data);
@@ -210,8 +210,9 @@ export async function chooseTalentElement(item) {
   if (current && !game.user.isGM) return ui.notifications.warn(game.i18n.localize('SKSK.TalentChoice.ElementLocked'));
   const keys = tokensOf(choice.elements).length ? tokensOf(choice.elements) : DEFAULT_CHOICE_ELEMENTS;
   const taken = takenElements(item);
-  const options = keys.filter(key => key in CONFIG.SKSK.damageTypes && !taken.has(key))
-    .map(key => ({ key, label: game.i18n.localize(CONFIG.SKSK.damageTypes[key]) }))
+  // The choice may also be an attribute (Meisterhafte Fähigkeiten): keys of CONFIG.SKSK.attributes.
+  const options = keys.filter(key => (key in CONFIG.SKSK.damageTypes || key in CONFIG.SKSK.attributes) && !taken.has(key))
+    .map(key => ({ key, label: game.i18n.localize(CONFIG.SKSK.damageTypes[key] ?? CONFIG.SKSK.attributes[key]) }))
     .sort((a, b) => a.label.localeCompare(b.label, game.i18n.lang));
   const esc = foundry.utils.escapeHTML;
   const content = `<form><div class="form-group"><label>${game.i18n.localize('SKSK.TalentChoice.Element')}</label><select name="element"><option value="">-</option>${

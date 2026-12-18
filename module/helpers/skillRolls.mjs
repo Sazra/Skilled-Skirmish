@@ -12,6 +12,7 @@ import { SKSKSkillRollDialog } from '../apps/skill-roll-dialog.mjs';
 import { renderRerollButton, wrapRerollIcons } from './luck.mjs';
 import { renderAttributeRerollButton } from './attributeReroll.mjs';
 import { getStealthRecommendations } from './weaponProperties.mjs';
+import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attributeFloor.mjs';
 
 /**
  * The skill's own config entry (CONFIG.SKSK.skills[category][skillKey]) if
@@ -229,6 +230,9 @@ export async function rollSkillCheck(actor, skillKey, chosenAttributes, variant 
 
   const result = await evaluateD20WithMode(formula, actor.getRollData(), mode);
   const { roll, criticalType, doubleCritical } = result;
+  // Meisterhafte Fähigkeiten: the roll counts at least as much as the value of a chosen attribute.
+  const rollFloor = getAttributeRollFloor(actor, chosenAttributes);
+  const floorRaised = raiseRollToFloor(roll, criticalType, rollFloor);
   await actor.update(offTurn ? spendReactionPoints(actor, rpCost) : spendActionPoints(actor, apCost));
   // The heading is always just the skill's own name (see rollCard.mjs#
   // formatRollCardHeading) - a chosen variant's own "what's being done"
@@ -241,7 +245,7 @@ export async function rollSkillCheck(actor, skillKey, chosenAttributes, variant 
   const descriptionHTML = descriptionKey
     ? `<div class="sksk-roll-description">${game.i18n.format(descriptionKey, { name: actor.name })}</div>`
     : '';
-  let extraHTML = descriptionHTML + formatSkillFpGrantLine(fpGrant);
+  let extraHTML = descriptionHTML + formatSkillFpGrantLine(fpGrant) + (floorRaised ? floorNoteHTML(rollFloor) : '');
   // Laut (Loud) and heavy armor: only a RECOMMENDATION of disadvantage on a
   // stealth roll - whether it applies is up to the situation (and the GM).
   if (skillKey === 'stealth') {

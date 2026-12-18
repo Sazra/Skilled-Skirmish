@@ -532,6 +532,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         unarmedOrInfusion: 'SKSK.ManaBoost.Target.unarmedOrInfusion',
         martialArts: 'SKSK.ManaBoost.Target.martialArts',
         weapons: 'SKSK.ManaBoost.Target.weapons',
+        rangedWeapons: 'SKSK.ManaBoost.Target.rangedWeapons',
         weaponsAll: 'SKSK.ManaBoost.Target.weaponsAll',
         martialArtsAndWeapons: 'SKSK.ManaBoost.Target.martialArtsAndWeapons',
         allDamage: 'SKSK.ManaBoost.Target.allDamage',
@@ -596,6 +597,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           followUp: 'SKSK.Ability.Reaction.Effect.followUp',
           forceHit: 'SKSK.Ability.Reaction.Effect.forceHit',
           mitigate: 'SKSK.Ability.Reaction.Effect.mitigate',
+          parry: 'SKSK.Ability.Reaction.Effect.parry',
         },
         // The setting of "mitigate" (data/mitigation.mjs, templates/item/parts/mitigation.hbs).
         mitigation: {

@@ -100,6 +100,8 @@
     <input type="text" name="system.abilities.{{index}}.selfEffect.minutes" value="{{entry.selfEffect.minutes}}" data-dtype="Number" />
     <input type="text" name="system.abilities.{{index}}.selfEffect.minutesFormula" value="{{entry.selfEffect.minutesFormula}}" placeholder="{{localize 'SKSK.SelfEffect.MinutesFormula'}}" title="{{localize 'SKSK.SelfEffect.MinutesFormulaHint'}}" />
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.untilTurn" {{checked entry.selfEffect.untilTurn}} /> {{localize 'SKSK.SelfEffect.UntilTurn'}}</label>
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.untilUsed" {{checked entry.selfEffect.untilUsed}} title="{{localize 'SKSK.SelfEffect.UntilUsedHint'}}" /> {{localize 'SKSK.SelfEffect.UntilUsed'}}</label>
+    <input type="text" name="system.abilities.{{index}}.selfEffect.grantFp" value="{{entry.selfEffect.grantFp}}" placeholder="{{localize 'SKSK.SelfEffect.GrantFp'}}" title="{{localize 'SKSK.SelfEffect.GrantFpHint'}}" />
   </div>
   {{/if}}
 </div>

@@ -31,6 +31,7 @@ export const MANA_BOOST_TARGETS = Object.freeze({
   unarmedOrInfusion: ['system.extraDamage.martialArts', 'system.extraDamage.infusionWeapons'],
   martialArts: ['system.extraDamage.martialArts'],
   weapons: ['system.extraDamage.weapons'],
+  rangedWeapons: ['system.extraDamage.rangedWeapons'],
   martialArtsAndWeapons: ['system.extraDamage.martialArts', 'system.extraDamage.weapons'],
   weaponsAll: ['system.extraDamage.weaponsAll'],
   allDamage: ['system.extraDamage.weapons', 'system.extraDamage.martialArts', 'system.extraDamage.spells'],

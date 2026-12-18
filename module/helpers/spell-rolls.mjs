@@ -1,6 +1,6 @@
 import {
   computeDamageBonus, computeSavingThrowValue, computeSavingThrowBonusSum, computeSpellManaCost, computeSpellApCost,
-  computeRitualHours, computeMaxOverchargeCount, computeOverchargedRanges, computeExtraManaCostSum,
+  computeRitualHours, computeMaxOverchargeCount, getCastOverchargeSettings, computeOverchargedRanges, computeExtraManaCostSum,
   getOverchargeSettings, formatOverchargeDuration, resolveSpellStatusStacks, isSpellFoundryEffectActive,
   computeMaxExtraCostTier, normalizeExtraCostCounts, computeCombinedSpellFpTargets,
   computeExtraCostEffects, computeExtraUpkeep, isSavingThrowActive, computeEffectiveRanges, formatRangeLabel,
@@ -47,7 +47,8 @@ import { getDamageFactor, applyExtraDamageDice } from './damagePercent.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { buildAttackContext } from './conditions.mjs';
 import { computeConditionalHitBonus } from './attackBonus.mjs';
-import { isAreaSpell } from './reactions.mjs';
+import { isAreaSpell, hasLineOrProjectile } from './reactions.mjs';
+import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attributeFloor.mjs';
 import {
   hasRollTwiceSpell, rollPossiblyDoubledDamage, renderDamageRerollOnesIcon, wrapDamageBlock, applyAutoRerollToBlock,
 } from './damageReroll.mjs';
@@ -187,6 +188,11 @@ export async function chooseSpellCastOptions(actor, item) {
   const hasAltResources = altResources.length > 0;
   // Leerenmaid: take 1 Leere to Überladen the spell for free (helpers/freeOvercharge.mjs).
   const freeOption = findFreeOvercharge(actor);
+  // Ritualmagier: cast any spell as a Ritual (it is overcharged at least once; see helpers/spells.mjs).
+  const ritualAllowed = (actor.system.ritualCasting ?? 0) > 0 && !item.system.castingMethods?.ritual;
+  const ritualFieldHTML = ritualAllowed
+    ? `<div class="form-group"><label title="${game.i18n.localize('SKSK.Spell.Roll.RitualCastHint')}">${game.i18n.localize('SKSK.Spell.Roll.RitualCastLabel')}</label><input type="checkbox" name="ritualCast" /></div>`
+    : '';
   const freeFieldHTML = freeOption
     ? `<div class="form-group"><label>${foundry.utils.escapeHTML(freeOption.name)}</label><select name="freeOvercharge"><option value="0">${game.i18n.localize('SKSK.FreeOvercharge.None')}</option><option value="1">${game.i18n.format('SKSK.FreeOvercharge.Option', { resource: foundry.utils.escapeHTML(freeOption.resourceName), levels: Math.min(freeOption.levels, max + 1) })}</option></select></div>`
     : '';
@@ -266,8 +272,10 @@ export async function chooseSpellCastOptions(actor, item) {
       if (!tierEntry.repeatable || extraCostTier < index + 1) return 1;
       return Number(button.form?.elements?.[`extraCostCount${index}`]?.value ?? 1);
     });
+    const ritualCast = ritualAllowed && !!button.form?.elements?.ritualCast?.checked;
     return {
-    overchargeCount,
+    overchargeCount: ritualCast ? Math.max(1, overchargeCount) : overchargeCount,
+    ritualCast,
     extraCostTier,
     variableMana: isVariable ? Math.max(0, Math.floor(Number(button.form?.elements?.variableMana?.value ?? variableDefault)) || 0) : null,
     extraCostCounts: normalizeExtraCostCounts(item.system, extraCostCounts),
@@ -293,7 +301,7 @@ export async function chooseSpellCastOptions(actor, item) {
   }
   return foundry.applications.api.DialogV2.wait({
     window: { title: game.i18n.format('SKSK.Spell.Roll.OverchargeTitle', { name: item.name }) },
-    content: `<p>${game.i18n.localize('SKSK.Spell.Roll.ChooseOverchargePrompt')}</p>${variableFieldHTML}${castCountFieldHTML}${extraCostFieldHTML}${altResourceFieldHTML}${freeFieldHTML}`,
+    content: `<p>${game.i18n.localize('SKSK.Spell.Roll.ChooseOverchargePrompt')}</p>${ritualFieldHTML}${variableFieldHTML}${castCountFieldHTML}${extraCostFieldHTML}${altResourceFieldHTML}${freeFieldHTML}`,
     buttons,
     render: (event, dialog) => {
       const root = dialog?.element ?? event?.target?.element;
@@ -313,13 +321,16 @@ export async function chooseSpellCastOptions(actor, item) {
           entry.repeatable && tier >= index + 1 ? Number(root.querySelector(`input[name="extraCostCount${index}"]`)?.value ?? 1) : 1
         )));
         const mana = isVariable ? Math.max(0, Math.floor(Number(variableInput?.value)) || 0) : null;
-        const costFor = (n) => computeSpellManaCost(item.system, actor, n, tier, counts, mana).cost;
+        const ritual = ritualAllowed && !!root.querySelector('input[name="ritualCast"]')?.checked;
+        const costFor = (n) => computeSpellManaCost(item.system, actor, ritual ? Math.max(1, n) : n, tier, counts, mana, ritual).cost;
         const casts = canMulti
           ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(root.querySelector('input[name="castCount"]')?.value)) || 1))
           : 1;
         for (let n = 0; n <= max; n++) {
           const button = root.querySelector(`button[data-action="${n ? `overcharge${n}` : 'noOvercharge'}"]`);
           if (!button) continue;
+          // A Ritual is overcharged at least once.
+          if (!n) button.style.display = ritual ? 'none' : '';
           const cost = costFor(n);
           button.textContent = casts > 1
             ? `${buttonLabels[n]} (${casts}× ${cost} = ${cost * casts} Mana)`
@@ -523,7 +534,7 @@ export async function setSpellSustaining(item, sustaining = !item.system.sustain
  * than threading that late adjustment back through this function too.
  * @return {Promise<{html: string, entry: {damageType: string, amount: number}}>}
  */
-async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem = null, technique = null, source = null) {
+async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem = null, technique = null, source = null, ocSettings = null) {
   const isBarrier = damage.damageType === SPELL_BARRIER;
   const isRestore = damage.damageType === SPELL_MANA_RESTORE;
   const bonus = computeDamageBonus(damage, actor, spellSystem);
@@ -539,7 +550,15 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
     rollData.mana = source?.mana ?? 0;
     rollData.manaRegen = Math.max(0, computePassiveManaRegenPerSegment(actor));
   }
-  const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(formula, rollData, rollTwice);
+  // Perfektionierte Heilung: the dice of a healing spell show their maximum.
+  let rollResult;
+  if (damage.damageType === 'life' && (Number(actor?.system?.healingMaximized) || 0) > 0) {
+    const maxRoll = await new Roll(formula, rollData).evaluate({ maximize: true });
+    rollResult = { total: maxRoll.total, html: await maxRoll.render(), pickedRoll: maxRoll };
+  } else {
+    rollResult = await rollPossiblyDoubledDamage(formula, rollData, rollTwice);
+  }
+  const { total: rollTotal, html: rendered, pickedRoll } = rollResult;
   const typeLabel = game.i18n.localize(isBarrier ? 'SKSK.Barrier.DamageType' : isRestore ? 'SKSK.ManaRestore.DamageType' : (CONFIG.SKSK.damageTypes[damage.damageType] ?? damage.damageType));
   // A Spell with its own "ignores Barrier" switch tags every damage entry it
   // produces - see helpers/damageApplication.mjs#applyResolvedDamageEntries.
@@ -547,7 +566,7 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   let amount = rollTotal;
   let overchargeHTML = '';
   const overchargeOnly = overchargeCount > 0
-    ? (100 + getOverchargeSettings(spellSystem).damagePercent * overchargeCount) / 100 : null;
+    ? (100 + (ocSettings ?? getOverchargeSettings(spellSystem)).damagePercent * overchargeCount) / 100 : null;
   // Percent modifiers of the caster (Elementarstärkung +50%, Fluch der magischen Impotenz halves) - not for Barrier/Mana.
   const percentFactor = isBarrier || isRestore ? 1 : getDamageFactor(actor, damage.damageType, 'spell');
   const overchargeMultiplier = overchargeOnly || percentFactor !== 1 ? (overchargeOnly ?? 1) * percentFactor : null;
@@ -707,7 +726,7 @@ async function postSpellChatCard(item, parts, flavor = item.name) {
  * @param {number} [manaPaid=0]   The Mana the cast cost (resource triggers of the attack roll can refund it).
  * @return {Promise<string[]>}
  */
-async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0, paidOvercharge = null) {
+async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0, paidOvercharge = null, ritualCast = false) {
   const actor = item.actor;
   const system = item.system;
   const parts = [];
@@ -722,7 +741,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // DC/range/damage scaling only applies in "scaling" mode (and with the
   // auto-effects switch on) - in "extraAttack" mode each Überladung is one
   // more attack instead (see the attack section below).
-  const oc = getOverchargeSettings(system);
+  const oc = getCastOverchargeSettings(system, actor, ritualCast || !!system.castingMethods?.ritual);
   const effectiveOvercharge = system.overchargeAutoEffects !== false && oc.effect === 'scaling' ? overchargeCount : 0;
   const ocDc = effectiveOvercharge * oc.dcBonus;
   // What the paid extra-cost steps change besides the cost: additional
@@ -773,16 +792,16 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       const barrierRoll = await renderDamageRoll(damage, actor, effectiveOvercharge, system, null, {
         name: item.name, uuid: item.uuid,
         mana: system.manaCostVariable ? Math.max(0, Number(variableMana ?? system.variableManaPaid ?? 0) || 0) : (system.manaCost ?? 0),
-      });
+      }, oc);
       return { html: barrierRoll.html, entry: barrierRoll.entry, extras: [] };
     }
     // A Mana restore entry is no damage either: no technique bonus, no extra damage.
     if (damage.damageType === SPELL_MANA_RESTORE) {
-      const restoreRoll = await renderDamageRoll(damage, actor, effectiveOvercharge, system, null, { name: item.name, uuid: item.uuid, mana: 0 });
+      const restoreRoll = await renderDamageRoll(damage, actor, effectiveOvercharge, system, null, { name: item.name, uuid: item.uuid, mana: 0 }, oc);
       return { html: restoreRoll.html, entry: restoreRoll.entry, extras: [] };
     }
     const applyTech = technique && !techniqueDamageApplied;
-    const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null);
+    const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc);
     Object.assign(entry, reflectFlag, schoolFlag);
     let fullHTML = html;
     if (applyTech) {
@@ -869,7 +888,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         if (actor) {
           const autoHTML = await autoResolveAttackForTargets(null, 'magicResistance', actor, {
             damageEntries: autoEntries, damageDice, killSkillKey: null, techniqueItemUuid: autoTechnique?.itemUuid ?? null,
-            isArea: isAreaSpell(system), autoHit: true, rerolls: autoRerolls,
+            isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), autoHit: true, rerolls: autoRerolls,
           });
           if (autoHTML) {
             for (const spec of autoRerolls) parts[spec.partIndex] = applyAutoRerollToBlock(parts[spec.partIndex], spec);
@@ -884,7 +903,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       // The attacks an Überladung adds come last and give no FP.
       const isOverchargeAttack = i > baseAttackCount;
       const rendered = await renderAttackPairHTML(rolls, 'magicResistance', actor, {
-        damageDice, bonus: attackBonus, noFp: isOverchargeAttack, isArea: isAreaSpell(system),
+        damageDice, bonus: attackBonus, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system),
         label: isOverchargeAttack
           ? game.i18n.format('SKSK.Spell.Roll.OverchargeAttack', { number: i - baseAttackCount })
           : game.i18n.format('SKSK.Spell.Roll.Attack', { number: i }),
@@ -920,7 +939,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       // this actually did something.
       if (actor) {
         const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'magicResistance', actor, {
-          damageEntries, damageDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system), rerolls: attackRerolls,
+          damageEntries, damageDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), rerolls: attackRerolls,
         });
         if (autoResolveHTML) {
           parts[attackBlockIndex] = stripRerollButton(greyOutManualEvalButtons(parts[attackBlockIndex]));
@@ -1094,7 +1113,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
  *   points of the custom resource `resource` are spent. Only a single cast.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false) {
+export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false) {
   const actor = item.actor;
   const system = item.system;
 
@@ -1131,6 +1150,9 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     }
   }
 
+  // Ritualmagier: a spell cast as a Ritual is overcharged at least once.
+  ritualCast = !!ritualCast && !!actor && (actor.system.ritualCasting ?? 0) > 0 && !system.castingMethods?.ritual;
+  if (ritualCast && overchargeCount < 1) overchargeCount = 1;
   if (actor) overchargeCount = Math.min(overchargeCount, computeMaxOverchargeCount(actor));
   extraCostTier = Math.max(0, Math.min(extraCostTier, computeMaxExtraCostTier(system)));
   extraCostCounts = normalizeExtraCostCounts(system, extraCostCounts);
@@ -1196,12 +1218,13 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   castCount = !abilityOptions && !freeCast && canCastSpellMultiple(item)
     ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(castCount)) || 1))
     : 1;
-  const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast };
+  const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast };
 
   // 1. Heading, 2. Magic school (an ability shows its own name instead).
   const parts = [formatRollCardHeading(abilityOptions?.name ?? item.name)];
   const schoolLabel = abilityOptions ? '' : resolveSpellSchoolLabel(system);
   if (schoolLabel) parts.push(`<div class="sksk-roll-magic-school">${schoolLabel}</div>`);
+  if (ritualCast) parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Spell.Roll.RitualCastLine', { count: overchargeCount })}</strong></div>`);
 
   if (castCount > 1) {
     // Only the values that matter (ranges, duration, per-cast costs) and
@@ -1226,10 +1249,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       const markerHTML = await consumeVariantMarkers(actor, found.markerIds);
       const entry = [`<div class="sksk-multicast-heading">${game.i18n.format('SKSK.Spell.Roll.MultiCastNumber', { number, total: castCount })}</div>`, renderVariantLines(item, found.indexes), markerHTML, cast.html, ...paid.parts];
       if (!paid.deferred) {
-        entry.push(...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost)));
+        entry.push(...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost, null, ritualCast)));
         if (castItem.system.metaDouble) {
           entry.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
-            ...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost)));
+            ...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost, null, ritualCast)));
         }
       }
       parts.push(`<div class="sksk-multicast-entry">${entry.join('')}</div>`);
@@ -1280,11 +1303,11 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (abilityOptions?.descriptionHTML) parts.push(abilityOptions.descriptionHTML);
   parts.push(...(await renderSpellInfoParts(castItem, ctx, !!abilityOptions)));
   if (!paid.deferred) {
-    parts.push(...(await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount)));
+    parts.push(...(await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount, ritualCast)));
     // Verdopple (Metamagie): the spell takes effect a second time.
     if (castItem.system.metaDouble) {
       parts.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
-        ...(await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount)));
+        ...(await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount, ritualCast)));
     }
   }
 
@@ -1356,6 +1379,7 @@ async function paySpellCast(item, ctx) {
   const actor = item.actor;
   const system = item.system;
   const { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex } = ctx;
+  const ritualCast = !!ctx.ritual;
   const parts = [];
   let manaCost = 0;
   let deferred = false;
@@ -1383,7 +1407,7 @@ async function paySpellCast(item, ctx) {
           return { aborted: true, parts: [], deferred: false, manaCost: 0 };
         }
         const totalRounds = Math.max(1, system.apCost) * ROUNDS_PER_MINUTE;
-        await actor.update({ 'system.pendingSpell': { itemId: item.id, apCost: 0, roundsRemaining: totalRounds, overchargeCount, extraCostTier, extraCostCounts, variableMana: variableMana ?? 0, element: ctx.element ?? '', variants: ctx.variants ?? [] } });
+        await actor.update({ 'system.pendingSpell': { itemId: item.id, apCost: 0, roundsRemaining: totalRounds, overchargeCount, ritual: ritualCast, extraCostTier, extraCostCounts, variableMana: variableMana ?? 0, element: ctx.element ?? '', variants: ctx.variants ?? [] } });
         await setStatusStacks(actor, 'concentration', 1);
         parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.RitualMinutesStarted', { minutes: system.apCost, rounds: totalRounds })}</div>`);
         deferred = true;
@@ -1396,7 +1420,7 @@ async function paySpellCast(item, ctx) {
         ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.ReactiveOnlyBlocked'));
         return { aborted: true, parts: [], deferred: false, manaCost: 0 };
       }
-      const rpCost = computeSpellApCost(system, actor, overchargeCount, variableAp);
+      const rpCost = computeSpellApCost(system, actor, overchargeCount, variableAp, ritualCast);
       const rp = actor.system.reactionPoints.value;
       if (rp < rpCost) {
         ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughRP'));
@@ -1406,7 +1430,7 @@ async function paySpellCast(item, ctx) {
       await actor.update({ 'system.reactionPoints.value': rp - rpCost });
       parts.push(formatSkillFpGrantLine(await checkReflexActionTrigger(actor)));
     } else if (offTurn) {
-      const apCost = computeSpellApCost(system, actor, overchargeCount, variableAp);
+      const apCost = computeSpellApCost(system, actor, overchargeCount, variableAp, ritualCast);
       const rpCost = (system.rpCost ?? 0) > 0 ? system.rpCost : apCost;
       const rp = actor.system.reactionPoints.value;
       if (rp < rpCost) {
@@ -1417,7 +1441,7 @@ async function paySpellCast(item, ctx) {
       await actor.update({ 'system.reactionPoints.value': rp - rpCost });
       parts.push(formatSkillFpGrantLine(await checkReflexActionTrigger(actor)));
     } else {
-      const apCost = computeSpellApCost(system, actor, overchargeCount, variableAp);
+      const apCost = computeSpellApCost(system, actor, overchargeCount, variableAp, ritualCast);
       parts.push(`<div class="sksk-roll-ap-cost"><strong>${game.i18n.localize('SKSK.Spell.APCost')}:</strong> ${apCost}</div>`);
 
       if (!isCombatActive()) {
@@ -1441,7 +1465,7 @@ async function paySpellCast(item, ctx) {
         }
 
         if (remaining > 0) {
-          await actor.update({ 'system.pendingSpell': { itemId: item.id, apCost: remaining, roundsRemaining: 0, overchargeCount, extraCostTier, extraCostCounts, variableMana: variableMana ?? 0, element: ctx.element ?? '', variants: ctx.variants ?? [] } });
+          await actor.update({ 'system.pendingSpell': { itemId: item.id, apCost: remaining, roundsRemaining: 0, overchargeCount, ritual: ritualCast, extraCostTier, extraCostCounts, variableMana: variableMana ?? 0, element: ctx.element ?? '', variants: ctx.variants ?? [] } });
           await setStatusStacks(actor, 'concentration', 1);
           parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.ApOwed', { paid: paidNow, remaining })}</div>`);
           deferred = true;
@@ -1450,7 +1474,7 @@ async function paySpellCast(item, ctx) {
     }
 
     // 4. Mana cost.
-    const manaResult = computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana);
+    const manaResult = computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana, ritualCast);
     manaCost = ctx.freeMana ? 0 : manaResult.cost;
     const increased = manaResult.increased;
     const costClass = increased ? 'sksk-roll-mana-cost-increased' : '';
@@ -1674,7 +1698,7 @@ async function postPendingSpellProgress(actor, label, lineHTML, reflexGrant) {
  * @param {number} [extraCostTier=0]
  * @return {Promise<void>}
  */
-async function resolvePendingSpell(actor, item, reflexGrant, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, variants = []) {
+async function resolvePendingSpell(actor, item, reflexGrant, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, variants = [], ritualCast = false) {
   await actor.update({ 'system.pendingSpell.itemId': '' });
   await setStatusStacks(actor, 'concentration', 0);
   if (!item) return;
@@ -1684,10 +1708,10 @@ async function resolvePendingSpell(actor, item, reflexGrant, overchargeCount = 0
     parts.push(`<div class="sksk-roll-line sksk-roll-element"><strong>${game.i18n.localize('SKSK.Spell.Element.Label')}:</strong> ${game.i18n.localize(CONFIG.SKSK.damageTypes[element] ?? element)}</div>`);
   }
   const pendingItem = createVariantItem(item, variants);
-  parts.push(...(await renderSpellEffectParts(pendingItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, element)));
+  parts.push(...(await renderSpellEffectParts(pendingItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, element, 0, null, ritualCast)));
   if (pendingItem.system.metaDouble) {
     parts.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
-      ...(await renderSpellEffectParts(pendingItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, element)));
+      ...(await renderSpellEffectParts(pendingItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, element, 0, null, ritualCast)));
   }
   parts.push(formatSkillFpGrantLine(reflexGrant));
   await postSpellChatCard(item, parts);
@@ -1740,7 +1764,7 @@ export async function handlePendingSpellTurnStart(actor) {
       return;
     }
 
-    await resolvePendingSpell(actor, item, reflexGrant, overchargeCount, extraCostTier, extraCostCounts, variableMana, element, variants);
+    await resolvePendingSpell(actor, item, reflexGrant, overchargeCount, extraCostTier, extraCostCounts, variableMana, element, variants, !!pending.ritual);
     return;
   }
 
@@ -1762,7 +1786,7 @@ export async function handlePendingSpellTurnStart(actor) {
     return;
   }
 
-  await resolvePendingSpell(actor, item, reflexGrant, overchargeCount, extraCostTier, extraCostCounts, variableMana, element, variants);
+  await resolvePendingSpell(actor, item, reflexGrant, overchargeCount, extraCostTier, extraCostCounts, variableMana, element, variants, !!pending.ritual);
 }
 
 /**
@@ -1826,6 +1850,9 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   const formula = applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus}`, rollingActor, best.attributeKey);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
   const { roll, criticalType, doubleCritical } = result;
+  // Meisterhafte Fähigkeiten: the save counts at least as much as the value of the attribute it uses.
+  const saveFloor = getAttributeRollFloor(rollingActor, best.attributeKey ? [best.attributeKey] : []);
+  const saveRaised = raiseRollToFloor(roll, criticalType, saveFloor);
   const success = resolveCheckSuccess(roll.total, dc, criticalType);
   const saveLabel = save.label || game.i18n.format('SKSK.Spell.SavingThrow.Numbered', { number: saveIndex + 1 });
   const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
@@ -1836,9 +1863,9 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   // Luck's own "criticalRoll"/"doubleCriticalRoll" FP - any generic (non-
   // Angriffswurf) D20 roll's critical success/double critical, see
   // helpers/criticalRolls.mjs#evaluateD20WithMode.
-  let luckHTML = criticalType === 'success'
+  let luckHTML = (saveRaised ? floorNoteHTML(saveFloor) : '') + (criticalType === 'success'
     ? formatSkillFpGrantLine(await grantSkillUsageFp(rollingActor, 'luck', 'criticalRoll'))
-    : '';
+    : '');
   if (doubleCritical) {
     luckHTML += formatSkillFpGrantLine(await grantSkillUsageFp(rollingActor, 'luck', 'doubleCriticalRoll'));
   }
@@ -2076,7 +2103,7 @@ export async function castSpellFromSheet(actor, item, shiftKey = false) {
     }
     const choice = await chooseSpellCastOptions(actor, item);
     if (!choice) return;
-    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge);
+    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge, choice.ritualCast);
   }
   return item.roll();
 }
