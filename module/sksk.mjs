@@ -117,7 +117,7 @@ Hooks.once('init', function () {
   // getRollData; "@initiativeBonus" is that same method's flat Active-
   // Effect-only bonus (data/actor-base.mjs#initiativeBonus).
   CONFIG.Combat.initiative = {
-    formula: '1d20 + @attributes.dex.mod + @initiativeBonus',
+    formula: '@initiativeD20 + @attributes.dex.mod + @initiativeBonus',
     decimals: 2,
   };
 

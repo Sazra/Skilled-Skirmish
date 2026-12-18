@@ -890,8 +890,10 @@ async function evaluateHitAgainstDefender({
   // attacker isn't Concealed to begin with.
   // Versteckt (Concealed weapon): the attack does not remove Tarnung by itself.
   const keepsConcealment = damageDice.some(d => d.keepsConcealment);
+  // Schleicher: a missed ranged attack does not end the Tarnung either.
+  const keptOnRangedMiss = (attacker?.system?.concealmentKeptOnRangedMiss ?? 0) > 0 && attackKind === 'rangedWeapon';
   if (attacker && getStatusStacks(attacker, 'concealed') > 0 && !attacker.system.concealmentNeverBreaksOnAttack && !keepsConcealment
-    && (hit || !attacker.system.concealmentBreaksOnlyOnHit)) {
+    && (hit || !(attacker.system.concealmentBreaksOnlyOnHit || keptOnRangedMiss))) {
     await setStatusStacks(attacker, 'concealed', 0);
     extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.ConcealmentBroken')}</div>`;
   } else if (keepsConcealment && hit && attacker && getStatusStacks(attacker, 'concealed') > 0) {
@@ -1359,6 +1361,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit, defenseBonus: parry.bonus, lineProjectile,
   });
   const parried = parry.bonus > 0 && !hit;
+  const restrainedPercent = Number(attacker?.system?.unarmedDamagePercentVsRestrained) || 0;
   let line = reactionHTML + evaluationLine + await consumeMarkerEffects(defender, usedEffectIds, true);
   // Scharf schießen: a critical hit with a ranged weapon deals more damage (after every bonus and malus).
   let appliedEntries = damageEntries;
@@ -1366,6 +1369,11 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   if (hit && hitCrit === 'success' && critFactor > 1 && comparisonType === 'armorClass' && classifyAttack({ comparisonType, killSkillKey, damageDice }) === 'rangedWeapon') {
     appliedEntries = damageEntries.map(entry => (['kill', 'barrier', 'manaRestore'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * critFactor) }));
     line += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.CritDamageMultiplied', { factor: critFactor })}</div>`;
+  }
+  // Tavernenschläger: unarmed attacks deal more damage against a restrained target.
+  if (hit && restrainedPercent > 0 && killSkillKey === 'martialArts' && getStatusStacks(defender, 'restrained') > 0) {
+    appliedEntries = appliedEntries.map(entry => (['kill', 'barrier', 'manaRestore'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * (100 + restrainedPercent) / 100) }));
+    line += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.RestrainedDamageBonus', { percent: restrainedPercent })}</div>`;
   }
 
   let damageHTML = '';

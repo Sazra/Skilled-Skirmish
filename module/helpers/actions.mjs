@@ -1,5 +1,6 @@
 import { getActorSkillLevel } from "./skills.mjs";
 import { RANGED_WEAPON_TYPES } from "../data/weapon.mjs";
+import { stepDamageDice } from "./unarmedDice.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { chooseAttackResources, wantsAttackResources } from './attackResources.mjs';
@@ -525,7 +526,9 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const resourceUse = !followUp && wantsAttackResources(actor) ? await chooseAttackResources(actor) : null;
   if (resourceUse?.aborted) return;
   if (resourceUse?.noCrit) noCrit = resourceUse.noCrit;
-  const damageDice = [{ damageType: attack.damageType, dieSizes: getDamageDieSizes(attack.formula), melee: true }];
+  // Tavernenschläger: unarmed dice rise by a step.
+  const unarmedFormula = stepDamageDice(attack.formula, actor.system.unarmedDieSteps);
+  const damageDice = [{ damageType: attack.damageType, dieSizes: getDamageDieSizes(unarmedFormula), melee: true }];
   const technique = followUp ? null : await consumePrimedTechnique(actor, 'martialArts');
   const flank = resolveAttackFlanking(actor);
   const flankBonus = flank.flanking ? getActorSkillLevel(actor, 'tactic') : 0;
@@ -551,7 +554,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // comment above rollWeaponItem's own totalDamageBonus.
   const fireChargeBonus = getElementalFireDamageBonus(actor);
   const bonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
-  const formulaBase = bonus ? `${attack.formula} + ${bonus}` : attack.formula;
+  const formulaBase = bonus ? `${unarmedFormula} + ${bonus}` : unarmedFormula;
   const formula = applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, attack.damageType);
   const rollTwice = hasRollTwiceWeapon(actor);
   const { total: rollTotal, html: renderedRoll, pickedRoll } = await rollPossiblyDoubledDamage(formula, actor.getRollData(), rollTwice);

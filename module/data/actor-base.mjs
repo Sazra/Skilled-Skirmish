@@ -1025,6 +1025,15 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.ritualCasting = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.ritualismMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
     schema.ritualOverchargeBoost = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Talent package 7: initiativeAdvantage (above 0: the initiative is rolled with Vorteil), concealmentKeptOnRangedMiss (a missed ranged
+    // attack does not end the Tarnung), unarmedDieSteps (unarmed damage dice rise by that many steps, max d12),
+    // unarmedDamagePercentVsRestrained (percent more unarmed damage against a restrained target), techniqueCooldownReduction (rounds
+    // less Abklingzeit for every Technique, at least 1 while it has one).
+    schema.initiativeAdvantage = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.concealmentKeptOnRangedMiss = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.unarmedDieSteps = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.unarmedDamagePercentVsRestrained = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.techniqueCooldownReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.extraPatronGunstMin = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.extraPatronClassEffects = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.healingMaximized = new fields.NumberField({ ...requiredInteger, initial: 0 });
@@ -1757,6 +1766,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // For CONFIG.Combat.initiative's formula (see sksk.mjs) - the flat
     // Active-Effect-only bonus defined above.
     data.initiativeBonus = this.initiativeBonus ?? 0;
+    // Schnelle Bewegung: the initiative is rolled with Vorteil (the dice term of CONFIG.Combat.initiative).
+    data.initiativeD20 = (this.initiativeAdvantage ?? 0) > 0 ? '2d20kh1' : '1d20';
 
     // Every skill's current level, so world-configurable formulas (e.g.
     // the carry-weight setting) can reference "@skills.<key>" - 0 for
