@@ -72,7 +72,8 @@ export function listAdoptableAbilities(actor, maxLevel) {
   for (const item of game.items.filter(i => i.type === 'class')) {
     const levels = getClassAbilityLevels(item.system.classType, hasAdvanced);
     (item.system.abilities ?? []).forEach((entry, index) => {
-      if (isOptionEntry(entry) || (entry.choiceCount ?? '')) return;
+      // Only the three main abilities of a class (the later entries belong to a choice or a sub-system of them).
+      if (index >= levels.length || isOptionEntry(entry) || (entry.choiceCount ?? '')) return;
       const level = getAbilityUnlockLevel(levels, item.system.abilities, index);
       if (level <= maxLevel) result.push({ item, index, entry, level });
     });
