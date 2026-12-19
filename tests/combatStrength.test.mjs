@@ -13,7 +13,10 @@ globalThis.CONFIG = {
     },
   },
 };
-const settings = { skillPointsLevel10: 200, skillPointsLevel5: 400 };
+const settings = {
+  skillPointsLevel10: 200, skillPointsLevel5: 400,
+  deities: [{ id: 'krieg', name: 'Krieg', elements: ['blunt'], skills: ['unlimitedStrength'], combatRatings: [], pactCombatRatings: [] }],
+};
 globalThis.game = { i18n: { localize: key => key }, settings: { get: (namespace, key) => settings[key] ?? null } };
 
 const { computeCombatStrength } = await import('../module/helpers/combatStrength.mjs');
@@ -59,4 +62,13 @@ test('an unlocked Immunity counts as level 1 and takes its rating', () => {
   assert.equal(row.value, 1);
   assert.equal(row.tier, 'strong');
   assert.equal(row.points, 4);
+});
+
+test('a Patron gives Vorteil on its weapons; its attributes only to a Glaubensklasse', () => {
+  const withPatron = items => ({ ...makeActor(items), system: { ...makeActor(items).system, religion: { patronId: 'krieg' } } });
+  const plain = computeCombatStrength(withPatron([]));
+  assert.equal(plain.entries.find(entry => entry.target === 'skill:sword').tier, 'advantage');
+  assert.equal(plain.entries.find(entry => entry.target === 'attr:str').tier, 'neutral');
+  const faith = computeCombatStrength(withPatron([item('class', 'Priester', { classType: 'first', isFaithClass: true, combatRatings: [] })]));
+  assert.equal(faith.entries.find(entry => entry.target === 'attr:str').tier, 'advantage');
 });

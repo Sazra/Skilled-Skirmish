@@ -1,6 +1,7 @@
 import { resolveRating, computeRatingPoints, DEFAULT_COMBAT_RATES, COMBAT_RATING_TIERS } from './combatRatings.mjs';
 import { getActorSkillLevel, getSkillBonusChoices, findSkillDefinition, isActorSkillUnlocked } from './skills.mjs';
 import { getActorRatedDeities } from './religion.mjs';
+import { deriveDeityTargets } from './deityRatings.mjs';
 
 /**
  * Kampfstärke (combat strength) of an actor - a points score for simulation:
@@ -126,8 +127,8 @@ const CLASS_ORDER = ['first', 'second', 'third', 'advanced'];
 /**
  * Every rating mark the actor's items give, per target ("attr:dex"/"skill:sword").
  * Class items come first (first class to advanced), then the Species, then
- * the Talents, then the chosen deities (Patrons give their combatRatings, Paktpartner their
- * pactCombatRatings; a deity counts once per role) - the order is only for display, it never changes the result.
+ * the Talents, then the chosen deities (derived Vorteil, see helpers/deityRatings.mjs, plus the manual combatRatings of a Patron /
+ * pactCombatRatings of a Paktpartner; a deity counts once per role) - the order is only for display, it never changes the result.
  * @param {Actor} actor
  * @return {Map<string, Array<{tier: string, source: string, sourceType: string}>>}
  */
@@ -144,8 +145,18 @@ export function collectCombatRatingMarks(actor) {
       marks.get(rating.target).push({ tier: rating.tier, source: item.name, sourceType: item.type });
     }
   }
-  for (const { role, deity } of getActorRatedDeities(actor)) {
-    for (const rating of (role === 'patron' ? deity.combatRatings : deity.pactCombatRatings) ?? []) {
+  // A Patron/Paktpartner gives Vorteil on its own skills and attributes only to an actor whose class depends on it
+  // (Glaubensklasse / Paktgebundene Klasse); otherwise only on Gunst and the weapons/school of its elements (see
+  // helpers/deityRatings.mjs). The deity's own rating lists are manual additions on top.
+  const hasRoleClass = {
+    patron: classes.some(item => item.system.isFaithClass),
+    pactPartner: classes.some(item => item.system.pactPartnerClass),
+  };
+  const weaponSkills = Object.keys(CONFIG.SKSK.skills.weapons ?? {});
+  for (const { role, kind, deity } of getActorRatedDeities(actor)) {
+    const derived = deriveDeityTargets({ role, kind, deity, hasRoleClass: hasRoleClass[role], weaponSkills })
+      .map(target => ({ target, tier: 'advantage' }));
+    for (const rating of [...derived, ...((role === 'patron' ? deity.combatRatings : deity.pactCombatRatings) ?? [])]) {
       if (!marks.has(rating.target)) marks.set(rating.target, []);
       marks.get(rating.target).push({ tier: rating.tier, source: deity.name, sourceType: role });
     }

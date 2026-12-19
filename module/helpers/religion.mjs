@@ -228,7 +228,7 @@ export function computeExtraFaithIntegration(actor) {
  * Every deity the actor has chosen in any slot, once per (deity, Patron/pact partner role) - the sources
  * of Kampfstärke ratings.
  * @param {Actor} actor
- * @returns {Array<{role: "patron"|"pactPartner", deity: object}>}
+ * @returns {Array<{role: "patron"|"pactPartner", kind: string, deity: object}>} kind: the first slot kind the deity was found in
  */
 export function getActorRatedDeities(actor) {
   const seen = new Set();
@@ -239,7 +239,7 @@ export function getActorRatedDeities(actor) {
     const key = `${role}:${deity.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    result.push({ role, deity });
+    result.push({ role, kind, deity });
   }
   return result;
 }
