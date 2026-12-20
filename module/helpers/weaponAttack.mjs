@@ -1,5 +1,5 @@
 import { hasEffectiveProperty } from './weaponProperties.mjs';
-import { isAbilityAvailable } from './abilityChoice.mjs';
+import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { renderApplyDamageButton, resolveClickRoller } from './damageApplication.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode, resolveCheckSuccess, wrapCriticalInline } from './criticalRolls.mjs';
 import { recommendSaveMode } from './rollRecommendation.mjs';
@@ -32,7 +32,7 @@ export function collectAttackWeapons(actor, wa) {
  */
 export function hasAbilityNamed(actor, prefix) {
   for (const item of actor.items) {
-    if (item.type === 'class' || item.type === 'species') {
+    if (holdsAbilityList(item)) {
       if ((item.system.abilities ?? []).some((entry, index) => String(entry.name).startsWith(prefix) && isAbilityAvailable(actor, item, index))) return true;
     } else if (item.type === 'talent' && item.name.startsWith(prefix)) return true;
   }

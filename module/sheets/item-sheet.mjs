@@ -561,7 +561,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.bloodlineMaxShare = item.actor ? maxShareFor(item.actor.items, item.id) : 100;
     }
 
-    if (item.type === 'species' || item.type === 'class' || item.type === 'talent') {
+    if (item.type === 'species' || item.type === 'class' || item.type === 'talent' || item.type === 'bloodline') {
       context.skillBonusChoices = getSkillBonusChoices();
       // Languages the item grants (data/languages.mjs): the world list with the granted ones marked.
       context.worldLanguages = (game.settings.get('sksk', 'languages') ?? []).map(language => ({ ...language, selected: (item.system.languages ?? []).includes(language.id) }));

@@ -1,4 +1,4 @@
-import { isAbilityChosen, isAbilityAvailable } from './abilityChoice.mjs';
+import { isAbilityChosen, isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
 import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
 import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes } from './selfEffect.mjs';
@@ -1101,7 +1101,7 @@ async function useDodgeAbility(actor, item, ability) {
  */
 export async function useCombatStartAbilities(actor) {
   for (const item of actor.items) {
-    if (item.type !== 'class' && item.type !== 'species') continue;
+    if (!holdsAbilityList(item)) continue;
     for (const [index, entry] of (item.system.abilities ?? []).entries()) {
       if (!entry.onCombatStart || entry.type !== 'once') continue;
       if (!isAbilityAvailable(actor, item, index) || !evaluateConditions(actor, entry.conditions)) continue;
@@ -1120,7 +1120,7 @@ export async function useCombatStartAbilities(actor) {
 async function dodgeTurnStartLines(actor) {
   const lines = [];
   for (const item of actor.items) {
-    if (item.type !== 'class' && item.type !== 'species') continue;
+    if (!holdsAbilityList(item)) continue;
     for (const [index, entry] of (item.system.abilities ?? []).entries()) {
       if (entry.resourceUse?.kind !== 'dodge' || !String(entry.resourceUse.count ?? '').trim()) continue;
       if (!isAbilityAvailable(actor, item, index) || !evaluateConditions(actor, entry.conditions)) continue;

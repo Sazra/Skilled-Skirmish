@@ -1,4 +1,4 @@
-import { isAbilityAvailable } from './abilityChoice.mjs';
+import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { REACTION_DEFAULTS } from '../data/abilityOnce.mjs';
 import { MANA_BOOST_DEFAULTS } from '../data/manaBoost.mjs';
 import { RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from '../data/resourceUse.mjs';
@@ -61,7 +61,7 @@ export function countAbilityCopies(actor, name) {
   for (const item of actor.items) {
     if (item.type === 'talent') {
       if (item.name === name) count++;
-    } else if (item.type === 'class' || item.type === 'species') {
+    } else if (holdsAbilityList(item)) {
       (item.system.abilities ?? []).forEach((entry, index) => {
         if ((entry.name || item.name) === name && isAbilityAvailable(actor, item, index)) count++;
       });
@@ -192,7 +192,7 @@ export async function updateAbility(ability, patch) {
  * @return {boolean}
  */
 function isAbilityUnlocked(actor, item, index) {
-  if (item.type !== 'class' && item.type !== 'species') return true;
+  if (!holdsAbilityList(item)) return true;
   return isAbilityAvailable(actor, item, index);
 }
 
@@ -208,7 +208,7 @@ export function listOnceAbilities(actor) {
     if (item.type === 'talent') {
       const ability = readAbility(item);
       if (ability.type === 'once') result.push(ability);
-    } else if (item.type === 'class' || item.type === 'species') {
+    } else if (holdsAbilityList(item)) {
       for (const index of (item.system.abilities ?? []).keys()) {
         const ability = readAbility(item, index);
         if (ability?.type !== 'once') continue;
@@ -232,7 +232,7 @@ export function listChargeAbilities(actor) {
     if (item.type !== 'bloodline' || !hasBloodlineEffect(item.system.share)) continue;
     for (const index of (item.system.abilities ?? []).keys()) {
       const ability = readAbility(item, index);
-      if (ability?.type !== 'passive' && ability?.chargesFormula?.trim()) result.push(ability);
+      if (ability?.type === 'active' && ability.chargesFormula?.trim()) result.push(ability);
     }
   }
   return result;
@@ -478,7 +478,7 @@ export function registerAbilityChargeHooks() {
   Hooks.on('updateWorldTime', async (worldTime, dt) => {
     if (game.user.id !== game.users.activeGM?.id || !(dt > 0)) return;
     for (const actor of getTickActors()) {
-      if (!actor.items.some(item => item.type === 'class' || item.type === 'species' || item.type === 'talent')) continue;
+      if (!actor.items.some(item => holdsAbilityList(item) || item.type === 'talent')) continue;
       await postChargeLines(actor, await tickChargeTimers(actor));
     }
   });

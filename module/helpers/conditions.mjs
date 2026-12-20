@@ -28,7 +28,7 @@ import { getStatusStacks, getStatusEffectDefinitions, isCombatActive, isActorsOw
 import { getResourceDefinitions, resourceRollKey } from './resourceDefinitions.mjs';
 import { getMaterials } from './materials.mjs';
 import { checkFlanking } from './flanking.mjs';
-import { isAbilityAvailable, isOptionEntry } from './abilityChoice.mjs';
+import { isAbilityAvailable, isOptionEntry, holdsAbilityList } from './abilityChoice.mjs';
 import { isSelfEffectRunning } from './selfEffect.mjs';
 
 /** The kinds of attack (same as helpers/abilityTriggers.mjs#ATTACK_KINDS). */
@@ -334,7 +334,7 @@ export function getAbilityAttackAdvantage(actor, attackContext) {
     if (item.type === 'talent') {
       const value = item.system.abilityAttackAdvantage ?? 0;
       if (value && evaluateConditions(actor, item.system.abilityConditions, { attack: attackContext })) score += value;
-    } else if (item.type === 'class' || item.type === 'species') {
+    } else if (holdsAbilityList(item)) {
       (item.system.abilities ?? []).forEach((entry, index) => {
         if (!entry.attackAdvantage || !isAbilityAvailable(actor, item, index)) return;
         if (evaluateConditions(actor, entry.conditions, { attack: attackContext })) score += entry.attackAdvantage;
@@ -383,7 +383,7 @@ export function isEffectOfUnmetConditions(effect) {
   let conditions = null;
   if (item.type === 'talent') {
     conditions = item.system.abilityConditions;
-  } else if (item.type === 'class' || item.type === 'species') {
+  } else if (holdsAbilityList(item)) {
     const index = effect.getFlag?.('sksk', 'abilityIndex');
     if (Number.isInteger(index)) conditions = item.system.abilities?.[index]?.conditions;
   }
@@ -411,7 +411,7 @@ function selfEffectAbilityNames() {
   for (const item of game.items) {
     if (item.type === 'talent') {
       if (item.system.abilitySelfEffect?.enabled) names.add(item.name);
-    } else if (item.type === 'class' || item.type === 'species') {
+    } else if (holdsAbilityList(item)) {
       for (const entry of item.system.abilities ?? []) if (entry.selfEffect?.enabled) names.add(entry.name || item.name);
     }
   }

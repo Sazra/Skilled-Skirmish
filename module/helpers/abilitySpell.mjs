@@ -74,7 +74,7 @@ export async function ensureAbilitySpell(actor, uuid) {
  */
 export async function removeAbilitySpellCopies(item) {
   const actor = item.parent;
-  if (!actor || !['class', 'species', 'talent'].includes(item.type)) return;
+  if (!actor || !['class', 'species', 'talent', 'bloodline'].includes(item.type)) return;
 
   const linked = new Set();
   if (item.type === 'talent') {
@@ -86,7 +86,7 @@ export async function removeAbilitySpellCopies(item) {
 
   const stillLinked = new Set();
   for (const other of actor.items) {
-    if (other.id === item.id || !['class', 'species', 'talent'].includes(other.type)) continue;
+    if (other.id === item.id || !['class', 'species', 'talent', 'bloodline'].includes(other.type)) continue;
     const abilities = other.type === 'talent' ? [readAbility(other)] : (other.system.abilities ?? []).map((_, i) => readAbility(other, i));
     for (const ability of abilities) if (ability?.effectSpellUuid) stillLinked.add(ability.effectSpellUuid);
   }

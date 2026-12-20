@@ -1,6 +1,6 @@
 import SKSKItemBase from "./item-base.mjs";
 import { buildCombatRatingsField } from "./combatRatings.mjs";
-import { buildChargeFields } from "./abilityOnce.mjs";
+import { buildOnceAbilityFields } from "./abilityOnce.mjs";
 
 /**
  * A Blutlinie. An actor owns several of them and splits its 100% Blutlinienkapazität between them: each owned copy
@@ -103,7 +103,7 @@ export default class SKSKBloodline extends SKSKItemBase {
       // Effects (on this item, flag sksk.abilityIndex) only work while the ability is on and the share is 20% or more.
       type: new fields.StringField({ required: true, blank: false, initial: "passive", choices: ["passive", "active", "once"] }),
       // Charges (a formula, "@bloodlineValues.<key>" for the value of the current tier) and how they come back.
-      ...buildChargeFields(fields, requiredInteger),
+      ...buildOnceAbilityFields(fields, requiredInteger),
       apCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       rpCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       manaCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),

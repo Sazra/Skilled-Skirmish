@@ -178,7 +178,7 @@
           <i class="fas fa-trash"></i>
         </a>
       </div>
-      {{#unless (eq entry.type "passive")}}
+      {{#if (eq entry.type "active")}}
       <div class="grid grid-5col">
         <div class="grid-span-1">
           <label class="resource-label">{{localize 'SKSK.Ability.ApCost'}}</label>
@@ -243,15 +243,19 @@
         {{/each}}
       </ol>
       {{/if}}
-      {{/unless}}
-      {{#if ../item.actor}}{{#unless (eq entry.type "passive")}}
+      {{/if}}
+      {{#if ../item.actor}}{{#if (eq entry.type "active")}}
       <div class="flexrow flex-center action-row-controls">
         <span class="ap-cost-label">{{lookup ../abilityStatuses index}}</span>
         <button type="button" data-action="toggleClassSpeciesAbility" data-item-id="{{../item.id}}" data-index="{{index}}">
           {{localize (lookup ../abilityActionLabels index)}}
         </button>
       </div>
-      {{/unless}}{{/if}}
+      {{/if}}{{/if}}
+      {{> "systems/sksk/templates/item/parts/ability-once.hbs" entry=entry index=index spellName=(lookup ../abilityEffectSpellNames index) recoveryModeChoices=../abilityRecoveryModeChoices recoveryUnitChoices=../abilityRecoveryUnitChoices reactionChoices=../reactionChoices hasActor=../item.actor statusLabel=(lookup ../abilityStatuses index) actionLabel=(lookup ../abilityActionLabels index) itemId=../item.id manaBoostTargetChoices=../manaBoostTargetChoices weaponAttackKindChoices=../weaponAttackKindChoices resourceUseSaveAttributeChoices=../resourceUseSaveAttributeChoices weaponAttackAttributeChoices=../weaponAttackAttributeChoices resourceUseKindChoices=../resourceUseKindChoices resourceUseDamageTypeChoices=../resourceUseDamageTypeChoices}}
+      {{#unless (eq entry.type "passive")}}
+      {{> "systems/sksk/templates/item/parts/ability-conditions.hbs" prefix=(concat "system.abilities." index ".conditions") conditions=entry.conditions choices=../conditionChoices index=index advantageName=(concat "system.abilities." index ".attackAdvantage") advantage=entry.attackAdvantage}}
+      {{/unless}}
       <label class="resource-label">{{localize 'SKSK.Bloodline.AbilityText'}}</label>
       <textarea name="system.abilities.{{index}}.description" rows="3">{{entry.description}}</textarea>
       {{#each entry.tiers as |tierText tierIndex|}}

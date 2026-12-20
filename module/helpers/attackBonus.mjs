@@ -12,7 +12,7 @@
  * Used by Fanatiker "Zeichen des Fanatikers" (extra damage and hit bonus against marked creatures).
  */
 
-import { isAbilityAvailable } from './abilityChoice.mjs';
+import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { attackKindMatches } from './attackStatus.mjs';
@@ -28,7 +28,7 @@ function applicableEntries(actor, attackContext) {
   const found = [];
   if (!actor || !attackContext) return found;
   for (const item of actor.items) {
-    if (item.type !== 'class' && item.type !== 'species') continue;
+    if (!holdsAbilityList(item)) continue;
     (item.system.abilities ?? []).forEach((entry, index) => {
       const data = entry.attackBonus;
       if (!data?.enabled || !isAbilityAvailable(actor, item, index)) return;

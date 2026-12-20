@@ -4,7 +4,7 @@
  * (and may heal the owner). Called from helpers/damageApplication.mjs#applyResolvedDamageEntries.
  */
 
-import { isAbilityAvailable } from './abilityChoice.mjs';
+import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
 import { applyLifeChange, getStatusStacks } from './statusEffects.mjs';
@@ -21,7 +21,7 @@ export function findResourceTriggers(actor, event) {
   if (!actor) return [];
   const found = [];
   for (const item of actor.items) {
-    if (item.type !== 'class' && item.type !== 'species') continue;
+    if (!holdsAbilityList(item)) continue;
     (item.system.abilities ?? []).forEach((entry, index) => {
       const triggers = (entry.resourceTriggers ?? []).filter(trigger => trigger.event === event && (String(trigger.resource ?? '').trim() || String(trigger.heal ?? '').trim()));
       if (!triggers.length || !isAbilityAvailable(actor, item, index)) return;

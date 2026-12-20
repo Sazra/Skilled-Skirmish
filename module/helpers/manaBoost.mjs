@@ -1,7 +1,7 @@
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
-import { isAbilityAvailable } from './abilityChoice.mjs';
+import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { getActorPatrons } from './religion.mjs';
 import { findResource } from './resourceUse.mjs';
@@ -26,7 +26,7 @@ const LIFETIME_MINUTES = 1;
 function collectBoosts(actor) {
   const result = [];
   for (const item of actor.items) {
-    if (item.type === 'class' || item.type === 'species') {
+    if (holdsAbilityList(item)) {
       (item.system.abilities ?? []).forEach((entry, index) => {
         if (!entry.manaBoost?.enabled || entry.type !== 'once') return;
         if (!isAbilityAvailable(actor, item, index) || !evaluateConditions(actor, entry.conditions)) return;
