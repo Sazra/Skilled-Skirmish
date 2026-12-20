@@ -4,6 +4,7 @@ import { computeDurabilityRatio } from "./materials.mjs";
 import { getUnmetRequirements } from "./weaponProperties.mjs";
 import { getElementalEarthArmorBonus, getElementalWaterResistanceBonus } from "./elementalChargeEffects.mjs";
 import { getDodgeEffect } from "./dodge.mjs";
+import { percentReductionFactor } from "./percentReduction.mjs";
 
 /**
  * The level-based component of a creature's "natural" material bonus -
@@ -519,7 +520,8 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
   const netFraction = 1 + weaknessStacks - resistancePercent / 100;
   let outcome = netFraction < 1 ? 'resisted' : netFraction > 1 ? 'weakened' : 'normal';
   const flatReduction = computeFlatDamageReduction(actor, damageType);
-  const reduced = Math.max(0, Math.floor(working * netFraction) - flatReduction);
-  if ((flatReduction > 0 || reducedByBudget > 0) && outcome === 'normal' && reduced < amount) outcome = 'resisted';
+  const percentFactor = percentReductionFactor(actor.system, damageType);
+  const reduced = Math.max(0, Math.floor(working * netFraction * percentFactor) - flatReduction);
+  if ((flatReduction > 0 || reducedByBudget > 0 || percentFactor < 1) && outcome === 'normal' && reduced < amount) outcome = 'resisted';
   return { amount: reduced, healing: false, outcome };
 }

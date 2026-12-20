@@ -1180,6 +1180,16 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
 
+    // Percent damage reduction (Schlammschuppen of the morastige Dracos): the damage is multiplied with (1 - percent/100) AFTER
+    // Resistance/Weakness, never against Aether. damageReductionPercentPhysical (blunt/sharp/piercing),
+    // damageReductionPercentMagical (every other type) and damageReductionPercent.<type> multiply with each other.
+    // See helpers/percentReduction.mjs.
+    schema.damageReductionPercentPhysical = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.damageReductionPercentMagical = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.damageReductionPercent = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+
     // Markierung (Active Effect targets on the DEFENDER): attacks against this
     // actor get this Trefferbonus (the attack counts as that much higher
     // against AC/Magic Resistance). hitBonusAgainstAll counts for every

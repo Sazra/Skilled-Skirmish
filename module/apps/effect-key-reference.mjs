@@ -504,6 +504,9 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Schadensreduktion: physisch (stumpf, schneidend, stechend)', key: 'system.damageReductionPhysical' },
           { label: 'Schadensreduktion: magisch (alle außer physisch und Äther)', key: 'system.damageReductionMagical' },
           ...vocabRows(CONFIG.SKSK.damageTypes, 'system.damageReduction.'),
+          { label: 'Schadensreduzierung in %: physisch (stumpf, schneidend, stechend)', key: 'system.damageReductionPercentPhysical' },
+          { label: 'Schadensreduzierung in %: magisch (alle außer physisch und Äther)', key: 'system.damageReductionPercentMagical' },
+          ...vocabRows(CONFIG.SKSK.damageTypes, 'system.damageReductionPercent.'),
         ],
       },
       {

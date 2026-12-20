@@ -1065,7 +1065,7 @@
                 "MagicSchoolAttack": "Magieschul-Angriffsboni",
                 "WeaponAttack": "Waffentyp-Angriffsboni",
                 "DamageReduction": "Schadensreduktion",
-                "DamageReductionHint": "Pauschale Verringerung jedes eingehenden Schadenseintrags um diese Punkte (nach Resistenz/Schwäche, nie unter 0). Äther (echter Schaden) und Heilung werden nicht reduziert. Die Werte addieren sich: \"alle\", \"physisch\", \"magisch\" und die einzelne Schadensart.",
+                "DamageReductionHint": "Pauschale Verringerung jedes eingehenden Schadenseintrags um diese Punkte (nach Resistenz/Schwäche, nie unter 0). Äther (echter Schaden) und Heilung werden nicht reduziert. Die Werte addieren sich: \"alle\", \"physisch\", \"magisch\" und die einzelne Schadensart. Die prozentuale Schadensreduzierung (system.damageReductionPercent...) wird mit Resistenz/Schwäche multipliziert und gilt ebenfalls nie gegen Äther.",
                 "HitBonusAgainst": "Markierung (Trefferbonus gegen dieses Ziel)",
                 "HitBonusAgainstHint": "Wird auf das markierte Ziel gelegt (Zauber-Effekt auf dem Ziel): Angriffe gegen dieses Ziel zählen um so viel höher gegen Rüstungsklasse/Magieresistenz. \"alle\" gilt für jeden Angriff, ein Schadenselement nur für Angriffe mit diesem Schadenstyp (der beste passende Wert zählt). Mit der Effektdauer \"Bis Nutzung\" verbraucht der nächste passende Angriff die Markierung.",
                 "RollAdvantage": "Vorteil-/Nachteil-Empfehlungen",

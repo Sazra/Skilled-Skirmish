@@ -1065,7 +1065,7 @@
         "MagicSchoolAttack": "Magic School Attack Bonuses",
         "WeaponAttack": "Weapon Type Attack Bonuses",
         "DamageReduction": "Damage reduction",
-        "DamageReductionHint": "Flat reduction of every incoming damage entry by these points (after Resistance/Weakness, never below 0). Aether (true damage) and healing are not reduced. The values add up: \"all\", \"physical\", \"magical\" and the single damage type.",
+        "DamageReductionHint": "Flat reduction of every incoming damage entry by these points (after Resistance/Weakness, never below 0). Aether (true damage) and healing are not reduced. The values add up: \"all\", \"physical\", \"magical\" and the single damage type. Percent reductions (system.damageReductionPercent...) are multiplied with Resistance/Weakness and never apply to Aether.",
         "HitBonusAgainst": "Marked (hit bonus against this target)",
         "HitBonusAgainstHint": "Put on the marked target (spell effect on the target): attacks against it count as that much higher against Armor Class/Magic Resistance. \"all\" counts for every attack, an element only for attacks dealing that damage type (the best matching value counts). With the effect duration \"Until used\" the next matching attack uses the marker up.",
         "RollAdvantage": "Advantage/Disadvantage recommendations",
