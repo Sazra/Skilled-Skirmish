@@ -229,6 +229,10 @@ export async function useOnceAbility(actor, item, index = null) {
   }
   const name = ability.name;
   if (abilityLockedOrWarn(actor, item, name)) return;
+  // A Blutlinie's abilities only work from 20% share.
+  if (item.type === 'bloodline' && !hasBloodlineEffect(item.system.share)) {
+    return ui.notifications.warn(game.i18n.format('SKSK.Bloodline.TooLow', { name }));
+  }
   if (!conditionsMetOrWarn(actor, name, ability.conditions)) return;
   // The spell comes from the Patron (Paladin) - without a Patron weapon spell there is nothing to cast.
   if (index !== null && item.system.abilities?.[index]?.effectSpellFromPatron && !ability.effectSpellUuid) {
@@ -1377,8 +1381,19 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
   }
 
   if (!conditionsMetOrWarn(actor, name, entry.conditions)) return;
+  // An ability of a Blutlinie can have charges (each activation spends one).
+  const chargeAbility = item.type === 'bloodline' ? readAbility(item, index) : null;
+  const charges = chargeAbility ? getChargeState(actor, chargeAbility) : { has: false };
+  if (charges.has && charges.current <= 0) {
+    return ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
+  }
   const lines = await payAbilityCost(actor, entry.apCost, entry.rpCost, entry.manaCost);
   if (lines === null) return;
+  if (charges.has) {
+    await changeCharges(actor, chargeAbility, -1);
+    if (charges.used === 0) await startChargeClocks(chargeAbility);
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: charges.current - 1, max: charges.max })}</div>`);
+  }
 
   // A Blutlinie's effects sit on the item itself and are switched by the "active" flag (see sksk.mjs); every other
   // item gets a marker effect on the actor.

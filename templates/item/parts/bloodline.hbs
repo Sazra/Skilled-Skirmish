@@ -142,7 +142,7 @@
           <i class="fas fa-trash"></i>
         </a>
       </div>
-      {{#if (eq entry.type "active")}}
+      {{#unless (eq entry.type "passive")}}
       <div class="grid grid-5col">
         <div class="grid-span-1">
           <label class="resource-label">{{localize 'SKSK.Ability.ApCost'}}</label>
@@ -165,15 +165,57 @@
           <input type="text" name="system.abilities.{{index}}.cooldownRounds" value="{{entry.cooldownRounds}}" data-dtype="Number" />
         </div>
       </div>
+      <label class="resource-label" title="{{localize 'SKSK.Ability.Charges.FormulaHint'}}">{{localize 'SKSK.Ability.Charges.Formula'}}</label>
+      <input type="text" name="system.abilities.{{index}}.chargesFormula" value="{{entry.chargesFormula}}"
+        title="{{localize 'SKSK.Ability.Charges.FormulaHint'}}" placeholder="@bloodlineValues.{{#if entry.key}}{{entry.key}}{{else}}key{{/if}}" />
+      {{#if entry.chargesFormula}}
+      <label class="resource-label" title="{{localize 'SKSK.Ability.Charges.RecoveryHint'}}">
+        {{localize 'SKSK.Ability.Charges.Recovery'}}
+        <a class="item-control item-create" data-action="addAbilityChargeRecovery" data-parent-index="{{index}}"
+          title="{{localize 'SKSK.Ability.Charges.AddRecovery'}}"><i class="fas fa-plus"></i></a>
+      </label>
+      <ol class="items-list items-list-compact">
+        {{#each entry.chargeRecovery as |rec ri|}}
+        <li class="item flexrow">
+          <div class="item-name">
+            <select name="system.abilities.{{index}}.chargeRecovery.{{ri}}.mode">
+              {{selectOptions ../../abilityRecoveryModeChoices selected=rec.mode localize=true}}
+            </select>
+          </div>
+          {{#if (or (eq rec.mode "segments") (eq rec.mode "time"))}}
+          <div class="item-name">
+            <input type="text" name="system.abilities.{{index}}.chargeRecovery.{{ri}}.interval" value="{{rec.interval}}"
+              data-dtype="Number" title="{{localize 'SKSK.Ability.Charges.Interval'}}" />
+          </div>
+          {{/if}}
+          {{#if (eq rec.mode "time")}}
+          <div class="item-name">
+            <select name="system.abilities.{{index}}.chargeRecovery.{{ri}}.unit">
+              {{selectOptions ../../abilityRecoveryUnitChoices selected=rec.unit localize=true}}
+            </select>
+          </div>
+          {{/if}}
+          <div class="item-name">
+            <input type="text" name="system.abilities.{{index}}.chargeRecovery.{{ri}}.amountFormula" value="{{rec.amountFormula}}"
+              title="{{localize 'SKSK.Ability.Charges.AmountHint'}}" placeholder="1" />
+          </div>
+          <div class="item-controls">
+            <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"
+              data-parent-index="{{index}}" data-field="chargeRecovery" data-index="{{ri}}"><i class="fas fa-trash"></i></a>
+          </div>
+        </li>
+        {{/each}}
+      </ol>
       {{/if}}
-      {{#if ../item.actor}}{{#if (eq entry.type "active")}}
+      {{/unless}}
+      {{#if ../item.actor}}{{#unless (eq entry.type "passive")}}
       <div class="flexrow flex-center action-row-controls">
         <span class="ap-cost-label">{{lookup ../abilityStatuses index}}</span>
         <button type="button" data-action="toggleClassSpeciesAbility" data-item-id="{{../item.id}}" data-index="{{index}}">
           {{localize (lookup ../abilityActionLabels index)}}
         </button>
       </div>
-      {{/if}}{{/if}}
+      {{/unless}}{{/if}}
       <label class="resource-label">{{localize 'SKSK.Bloodline.AbilityText'}}</label>
       <textarea name="system.abilities.{{index}}.description" rows="3">{{entry.description}}</textarea>
       {{#each entry.tiers as |tierText tierIndex|}}

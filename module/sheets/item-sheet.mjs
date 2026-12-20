@@ -522,7 +522,19 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.skillBonusChoices = getSkillBonusChoices();
       context.combatRatingTargetChoices = getCombatRatingTargetChoices();
       context.combatRatingTierChoices = getCombatRatingTierChoices();
-      context.abilityTypeChoices = { passive: CONFIG.SKSK.abilityTypes.passive, active: CONFIG.SKSK.abilityTypes.active };
+      context.abilityTypeChoices = CONFIG.SKSK.abilityTypes;
+      context.abilityRecoveryModeChoices = {
+        turnStart: 'SKSK.Ability.Charges.Mode.turnStart',
+        segments: 'SKSK.Ability.Charges.Mode.segments',
+        day: 'SKSK.Ability.Charges.Mode.day',
+        rest: 'SKSK.Ability.Charges.Mode.rest',
+        time: 'SKSK.Ability.Charges.Mode.time',
+      };
+      context.abilityRecoveryUnitChoices = {
+        minutes: 'SKSK.Ability.Charges.UnitChoice.minutes',
+        hours: 'SKSK.Ability.Charges.UnitChoice.hours',
+        days: 'SKSK.Ability.Charges.UnitChoice.days',
+      };
       context.movementTypeChoices = { all: 'SKSK.Movement.All', ...CONFIG.SKSK.movementTypes };
       // Active Effects scoped to an ability (flag sksk.abilityIndex) and the state of the active abilities.
       context.abilityEffects = (item.system.abilities ?? []).map((ability, index) =>
@@ -555,6 +567,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         turnStart: 'SKSK.Ability.Charges.Mode.turnStart',
         segments: 'SKSK.Ability.Charges.Mode.segments',
         day: 'SKSK.Ability.Charges.Mode.day',
+        rest: 'SKSK.Ability.Charges.Mode.rest',
         time: 'SKSK.Ability.Charges.Mode.time',
       };
       // The conditions of an ability (helpers/conditions.mjs).

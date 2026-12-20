@@ -5,6 +5,7 @@ import { RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from '../data/resourceU
 import { WEAPON_ATTACK_DEFAULTS } from '../data/weaponAttack.mjs';
 import { SELF_EFFECT_DEFAULTS } from '../data/selfEffect.mjs';
 import { getEffectiveClassPatron } from './religion.mjs';
+import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 
 /**
  * Charges of a Class/Species/Talent ability of the type "once" ("Aktiv,
@@ -225,7 +226,16 @@ export function listOnceAbilities(actor) {
  * @return {AbilityDescriptor[]}
  */
 export function listChargeAbilities(actor) {
-  return listOnceAbilities(actor).filter(ability => ability.chargesFormula.trim());
+  const result = listOnceAbilities(actor).filter(ability => ability.chargesFormula.trim());
+  // The abilities of a Blutlinie (from 20% share) that have charges, active ones as well as "once" ones.
+  for (const item of actor.items) {
+    if (item.type !== 'bloodline' || !hasBloodlineEffect(item.system.share)) continue;
+    for (const index of (item.system.abilities ?? []).keys()) {
+      const ability = readAbility(item, index);
+      if (ability?.type !== 'passive' && ability?.chargesFormula?.trim()) result.push(ability);
+    }
+  }
+  return result;
 }
 
 /**
@@ -284,6 +294,7 @@ export function describeRecovery(entry) {
     turnStart: 'SKSK.Ability.Charges.DescribeTurnStart',
     segments: 'SKSK.Ability.Charges.DescribeSegments',
     day: 'SKSK.Ability.Charges.DescribeDay',
+    rest: 'SKSK.Ability.Charges.DescribeRest',
     time: 'SKSK.Ability.Charges.DescribeTime',
   }[entry.mode];
   return game.i18n.format(key, { amount, interval: entry.interval, unit });
@@ -358,6 +369,9 @@ export async function recoverChargesOnRest(actor, { segments, isBreak, tier, cal
         return { ...entry, carry };
       }
       if (entry.mode === 'day' && !calendariaActive && (tier === 'anpassung' || tier === 'genesung')) {
+        amount += evaluateChargeFormula(entry.amountFormula, actor);
+      }
+      if (entry.mode === 'rest' && (tier === 'anpassung' || tier === 'genesung')) {
         amount += evaluateChargeFormula(entry.amountFormula, actor);
       }
       return entry;

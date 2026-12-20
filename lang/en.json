@@ -2778,6 +2778,7 @@
           "turnStart": "At the start of the turn",
           "segments": "After X Abschnitte of a Pause",
           "day": "At the change of day",
+          "rest": "After an Anpassungspause",
           "time": "After X minutes/hours/days"
         },
         "UnitChoice": {
@@ -2793,6 +2794,7 @@
         "DescribeTurnStart": "At the start of the turn: +{amount}",
         "DescribeSegments": "After {interval} Abschnitte of a Pause: +{amount}",
         "DescribeDay": "At the change of day (without Calendaria after an Anpassungspause): +{amount}",
+        "DescribeRest": "After an Anpassungspause: +{amount}",
         "DescribeTime": "After {interval} {unit}: +{amount}"
       },
       "Activate": "Activate",

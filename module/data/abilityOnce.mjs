@@ -7,6 +7,40 @@ import { buildSelfEffectField, SELF_EFFECT_DEFAULTS } from "./selfEffect.mjs";
 import { buildResourceUseField, buildResourceCostField, RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from "./resourceUse.mjs";
 
 /**
+ * The charge fields of an ability (maximum formula, spent charges, recovery rules) - shared by the "once" abilities and the
+ * abilities of a Blutlinie.
+ * @param {object} fields   foundry.data.fields
+ * @param {object} requiredInteger
+ * @return {Object<string, foundry.data.fields.DataField>}
+ */
+export function buildChargeFields(fields, requiredInteger) {
+  return {
+    chargesFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+    chargesUsed: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    chargeRecovery: new fields.ArrayField(new fields.SchemaField({
+      // "turnStart": at the start of the ability owner's Combat turn.
+      // "segments": per interval Abschnitte (30 min) of a Pause.
+      // "day": at the change of day (Calendaria; without it after an
+      //   Anpassungspause).
+      // "rest": after an Anpassungspause or better, with or without Calendaria.
+      // "time": per interval minutes/hours/days of passing world time.
+      mode: new fields.StringField({ required: true, blank: false, initial: "turnStart", choices: ["turnStart", "segments", "day", "rest", "time"] }),
+      // Only for "segments" (that many Abschnitte) and "time" (that many units).
+      interval: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
+      unit: new fields.StringField({ required: true, blank: false, initial: "hours", choices: ["minutes", "hours", "days"] }),
+      // How many charges come back each time - a formula like chargesFormula,
+      // so it may depend on an attribute modifier or a skill level.
+      amountFormula: new fields.StringField({ required: true, blank: true, initial: "1" }),
+      // Runtime state - not meant to be hand-edited: the world time (seconds)
+      // a "time" recovery last ticked, and the Abschnitte of a "segments"
+      // recovery not yet adding up to a whole interval.
+      clock: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
+      carry: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    })),
+  };
+}
+
+/**
  * The extra fields of a Class/Species/Talent ability of the type "once"
  * ("Aktiv (einmaliger Effekt)": a one-off activation like casting a spell, see
  * helpers/abilityRolls.mjs#useOnceAbility). Shared by the Class/Species
@@ -33,27 +67,7 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
     effectSpellUuid: new fields.StringField({ required: true, blank: true, initial: "" }),
     // The spell comes from the actor's Patron instead (its "weaponSpellUuid", Paladin: Wissen der Paladine).
     effectSpellFromPatron: new fields.BooleanField({ initial: false }),
-    chargesFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
-    chargesUsed: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
-    chargeRecovery: new fields.ArrayField(new fields.SchemaField({
-      // "turnStart": at the start of the ability owner's Combat turn.
-      // "segments": per interval Abschnitte (30 min) of a Pause.
-      // "day": at the change of day (Calendaria; without it after an
-      //   Anpassungspause).
-      // "time": per interval minutes/hours/days of passing world time.
-      mode: new fields.StringField({ required: true, blank: false, initial: "turnStart", choices: ["turnStart", "segments", "day", "time"] }),
-      // Only for "segments" (that many Abschnitte) and "time" (that many units).
-      interval: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
-      unit: new fields.StringField({ required: true, blank: false, initial: "hours", choices: ["minutes", "hours", "days"] }),
-      // How many charges come back each time - a formula like chargesFormula,
-      // so it may depend on an attribute modifier or a skill level.
-      amountFormula: new fields.StringField({ required: true, blank: true, initial: "1" }),
-      // Runtime state - not meant to be hand-edited: the world time (seconds)
-      // a "time" recovery last ticked, and the Abschnitte of a "segments"
-      // recovery not yet adding up to a whole interval.
-      clock: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
-      carry: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
-    })),
+    ...buildChargeFields(fields, requiredInteger),
     // Checks that must all hold for the ability to count (data/conditions.mjs).
     conditions: buildConditionsField(fields),
     // Extra attribute points / bonuses for distributed points (data/attributePointRules.mjs).

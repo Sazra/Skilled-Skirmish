@@ -55,7 +55,7 @@ function pauseTierOf(ability) {
   for (const entry of ability.chargeRecovery ?? []) {
     let tier = 0;
     if (entry.mode === 'segments') tier = entry.interval >= 32 ? 3 : entry.interval >= 16 ? 2 : 1;
-    else if (entry.mode === 'day') tier = 2;
+    else if (entry.mode === 'day' || entry.mode === 'rest') tier = 2;
     if (tier && (!best || tier < best)) best = tier;
   }
   return best;

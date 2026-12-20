@@ -14,7 +14,7 @@ import { hasEffect } from './bloodlines.mjs';
  * @return {string}
  */
 export function getAbilityStatus(actor, item, index, entry) {
-  if (entry.type !== 'once') return getAbilityStatusLabel(entry);
+  if (entry.type !== 'once' && item?.type !== 'bloodline') return getAbilityStatusLabel(entry);
   const ability = item ? readAbility(item, index) : null;
   const state = ability ? getChargeState(actor, ability) : { has: false };
   const charges = state.has ? game.i18n.format('SKSK.Ability.Charges.Remaining', { current: state.current, max: state.max }) : '';
@@ -73,11 +73,11 @@ export function getActivatableAbilities(actor) {
       // A Blutlinie's abilities can only be switched on from 20% share (helpers/bloodlines.mjs).
       if (!hasEffect(item.system.share)) continue;
       (item.system.abilities ?? []).forEach((ability, index) => {
-        if ((!ability.name && !ability.description) || ability.type !== 'active') return;
+        if ((!ability.name && !ability.description) || !isActivatable(ability.type)) return;
         add(3, 0, {
           kind: 'classSpecies', itemId: item.id, index, name: ability.name || item.name, source: item.name, img: item.img,
           type: ability.type, active: !!ability.active, state: abilityState(ability),
-          statusLabel: getAbilityStatusLabel(ability), actionLabel: getAbilityActionLabel(ability),
+          statusLabel: getAbilityStatus(actor, item, index, ability), actionLabel: getAbilityActionLabel(ability),
         });
       });
     } else if (item.type === 'talent' && isActivatable(item.system.abilityType)) {
