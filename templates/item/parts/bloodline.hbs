@@ -127,7 +127,13 @@
             </a>
           </div>
         </div>
-        <div class="grid grid-5col">
+        <div class="grid grid-6col">
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.MovementSourceType'}}</label>
+            <select name="system.movementBonuses.{{index}}.sourceType">
+              {{selectOptions ../movementSourceTypeChoices selected=entry.sourceType localize=true}}
+            </select>
+          </div>
           <div class="grid-span-1">
             <label class="resource-label">{{localize 'SKSK.Bloodline.MovementValue'}}</label>
             <input type="text" name="system.movementBonuses.{{index}}.bonus" value="{{entry.bonus}}" data-dtype="Number" />
@@ -177,6 +183,28 @@
           data-index="{{index}}" title="Remove">
           <i class="fas fa-trash"></i>
         </a>
+      </div>
+      {{#unless (eq entry.type "passive")}}
+      <div class="grid grid-3col">
+        <div class="grid-span-1">
+          <label class="resource-label" title="{{localize 'SKSK.Bloodline.ApCostFormulaHint'}}">{{localize 'SKSK.Bloodline.ApCostFormula'}}</label>
+          <input type="text" name="system.abilities.{{index}}.apCostFormula" value="{{entry.apCostFormula}}" title="{{localize 'SKSK.Bloodline.ApCostFormulaHint'}}" />
+        </div>
+      </div>
+      {{/unless}}
+      <div class="grid grid-3col" title="{{localize 'SKSK.Bloodline.AbilityCategoryHint'}}">
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.Bloodline.AbilityCategory'}}</label>
+          <select name="system.abilities.{{index}}.category">
+            {{selectOptions ../creatureCategoryChoices selected=entry.category localize=true}}
+          </select>
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.Bloodline.AbilityNotCategory'}}</label>
+          <select name="system.abilities.{{index}}.notCategory">
+            {{selectOptions ../creatureCategoryChoices selected=entry.notCategory localize=true}}
+          </select>
+        </div>
       </div>
       {{#if (eq entry.type "active")}}
       <div class="grid grid-5col">

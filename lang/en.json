@@ -18,12 +18,18 @@
       "MovementBonuses": "Movement bonuses (fixed values, at 100%)",
       "MovementHint": "Fixed values (mode \"add\", source \"fixed value\") scale with the share. All other rules (a speed equal to the walking speed times a factor, a minimum, a set value) count in full from 20%. With creature category / not creature category a rule can be limited to dragons (drake, not humanoid).",
       "MovementValue": "Value (m)",
+      "MovementSourceType": "Speed of",
+      "ApCostFormula": "AP cost (formula)",
+      "ApCostFormulaHint": "A formula instead of the fixed AP cost, e.g. @bloodlineValues.<key> for the value of the current tier. Blank = fixed AP cost.",
+      "AbilityCategory": "Only for creature category",
+      "AbilityNotCategory": "Not for creature category",
+      "AbilityCategoryHint": "The ability and its effects only apply to creatures of this category (or not to this one) - e.g. dragons/Dracos: drake but not humanoid.",
       "MovementPerSize": "per size above Medium (m)",
       "MovementFactor": "Factor",
       "MovementCategory": "only creature category",
       "MovementNotCategory": "not creature category",
       "MovementMode": { "add": "add to the speed", "atLeast": "at least", "set": "set" },
-      "MovementSource": { "fixed": "fixed value", "walking": "walking speed x factor", "self": "own speed x factor" },
+      "MovementSource": { "fixed": "fixed value", "walking": "walking speed x factor", "self": "own speed x factor", "other": "speed of another type × factor" },
       "CombinedSchoolOverrides": "Access to combined schools (e.g. Stormancy, from 20%)",
       "ValueKey": "Value key",
       "ValueKeyHint": "Short name for the tier values below. The value of the current tier is available in the formulas of this ability's effects as @bloodlineValues.<key>.",
@@ -1425,6 +1431,9 @@
       "beast": "Beast",
       "construct": "Construct",
       "other": "Other"
+    },
+    "Retaliation": {
+        "Applied": "{amount} {type} damage is thrown back at the attacker ({source} of {defender})."
     },
     "ManaBurn": {
       "Burned": "{name} loses {amount} Mana (Mana burn); the extra Aether damage equals the burned Mana."

@@ -53,6 +53,7 @@ import { handleSpellResourceAction } from './helpers/spellResourceActions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
+import { getActorCreatureCategories } from './helpers/weaponProperties.mjs';
 import { clampShareToCapacity, normalizeShare, isBloodlineEffectSuppressed } from './helpers/bloodlines.mjs';
 
 Hooks.once('init', function () {
@@ -87,7 +88,7 @@ Hooks.once('init', function () {
     const item = effect.parent;
     if (item?.documentName !== 'Item' || item.type !== 'bloodline' || item.parent?.documentName !== 'Actor') return false;
     const index = effect.getFlag?.('sksk', 'abilityIndex');
-    return isBloodlineEffectSuppressed(item, Number.isInteger(index) ? index : null);
+    return isBloodlineEffectSuppressed(item, Number.isInteger(index) ? index : null, () => getActorCreatureCategories(item.parent));
   };
 
   // Effects that belong to an ability option nobody chose (helpers/

@@ -18,12 +18,18 @@
             "MovementBonuses": "Bewegungsboni (feste Werte, bei 100 %)",
             "MovementHint": "Feste Werte (Art \"zum Wert addieren\", Quelle \"fester Wert\") skalieren mit dem Anteil. Alle anderen Regeln (Geschwindigkeit gleich der Laufgeschwindigkeit mal Faktor, Mindestwert, feste Vorgabe) gelten ab 20 % in voller Höhe. Mit Kreaturenart / nicht Kreaturenart lässt sich eine Regel auf Drachen (drake, nicht humanoid) beschränken.",
             "MovementValue": "Wert (m)",
+            "MovementSourceType": "Geschwindigkeit von",
+            "ApCostFormula": "AP-Kosten (Formel)",
+            "ApCostFormulaHint": "Statt der festen AP-Kosten: eine Formel, z. B. @bloodlineValues.<Schlüssel> für den Wert der aktuellen Stufe. Leer = feste AP-Kosten.",
+            "AbilityCategory": "Nur für Kreaturenart",
+            "AbilityNotCategory": "Nicht für Kreaturenart",
+            "AbilityCategoryHint": "Die Fähigkeit und ihre Effekte gelten nur für Kreaturen dieser Art (bzw. nicht für diese Art) – z. B. Drachen/Dracos: Drache, aber nicht Humanoid.",
             "MovementPerSize": "je Größe über Mittel (m)",
             "MovementFactor": "Faktor",
             "MovementCategory": "nur Kreaturenart",
             "MovementNotCategory": "nicht Kreaturenart",
             "MovementMode": { "add": "zum Wert addieren", "atLeast": "mindestens", "set": "festsetzen" },
-            "MovementSource": { "fixed": "fester Wert", "walking": "Laufgeschwindigkeit × Faktor", "self": "eigene Geschwindigkeit × Faktor" },
+            "MovementSource": { "fixed": "fester Wert", "walking": "Laufgeschwindigkeit × Faktor", "self": "eigene Geschwindigkeit × Faktor", "other": "Geschwindigkeit eines anderen Typs × Faktor" },
             "CombinedSchoolOverrides": "Zugang zu kombinierten Schulen (z. B. Sturmmagie, ab 20 %)",
             "ValueKey": "Wert-Schlüssel",
             "ValueKeyHint": "Kurzname für die Stufenwerte unten. Der Wert der aktuellen Stufe steht in den Formeln der Effekte dieser Fähigkeit als @bloodlineValues.<Schlüssel> zur Verfügung.",
@@ -1425,6 +1431,9 @@
             "beast": "Bestie",
             "construct": "Konstrukt",
             "other": "Sonstige"
+        },
+        "Retaliation": {
+            "Applied": "{amount} {type}-Schaden fallen auf den Angreifer zurück ({source} von {defender})."
         },
         "ManaBurn": {
             "Burned": "{name} verliert {amount} Mana (Mana verbrennen); der zusätzliche Ätherschaden entspricht dem verbrannten Mana."

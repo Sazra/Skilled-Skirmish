@@ -296,10 +296,11 @@ export function bloodlineAbilityValues(items) {
  * @param {number|null} abilityIndex   The flag sksk.abilityIndex of the effect, if any.
  * @return {boolean}
  */
-export function isBloodlineEffectSuppressed(item, abilityIndex) {
+export function isBloodlineEffectSuppressed(item, abilityIndex, getCategories = null) {
   if (!hasEffect(item.system?.share)) return true;
   if (!Number.isInteger(abilityIndex)) return false;
   const ability = item.system?.abilities?.[abilityIndex];
+  if (ability && (ability.category || ability.notCategory) && getCategories && !bloodlineMovementCategoryMatches(ability, getCategories())) return true;
   return ability?.type === 'active' && !ability.active;
 }
 
@@ -339,6 +340,7 @@ export function applyBloodlineMovementRules(speeds, rules, sizeSteps = 0) {
   const valueOf = (rule, key) => {
     if (rule.source === 'walking') return Math.round(walking * (rule.factor ?? 1));
     if (rule.source === 'self') return Math.round((speeds[key] ?? 0) * (rule.factor ?? 1));
+    if (rule.source === 'other') return Math.round((speeds[rule.sourceType] ?? 0) * (rule.factor ?? 1));
     return (rule.bonus ?? 0) + (rule.perSize ?? 0) * sizeSteps;
   };
   const apply = (rule) => {

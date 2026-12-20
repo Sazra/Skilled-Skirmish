@@ -1,0 +1,72 @@
+/**
+ * Retaliation ("Schaden zurückwerfen"): Active Effect keys that make an attacker suffer damage when it hits the owner of the
+ * effect - Feuerschuppen (the attacker of a melee attack takes fire damage), thorns, burning auras.
+ *
+ * - system.retaliation.melee: a formula, rolled when a melee attack (weapon or Martial Arts) hit the owner;
+ * - system.retaliation.any: a formula, rolled when anything that deals damage hit the owner (melee, ranged, spell).
+ *
+ * The formula is a damage formula as for the extra-damage keys (helpers/extraDamage.mjs): "(@bloodlineValues.feuerschuppen)d8[fire]"
+ * - the flavor names the damage type (piercing without one), "@..." variables come from the owner. Every matching effect rolls
+ * on its own. The damage goes through the normal application on the attacker (its Resistance counts) but triggers nothing
+ * further (helpers/damageApplication.mjs#applyHitBackDamage).
+ */
+
+import { evaluateExtraFormula } from './extraDamage.mjs';
+
+const ROOT = 'system.retaliation';
+
+/** Damage types of an entry that are no damage (so they do not trigger a retaliation). */
+const NON_DAMAGE_TYPES = new Set(['barrier', 'manaRestore', 'kill', 'hitDice', 'negativeLife', 'life']);
+
+/**
+ * The actor schema of the retaliation keys - one text field (formula) each.
+ * @param {object} fields   foundry.data.fields
+ * @return {foundry.data.fields.SchemaField}
+ */
+export function buildRetaliationSchema(fields) {
+  const text = () => new fields.StringField({ required: true, blank: true, initial: '' });
+  return new fields.SchemaField({ melee: text(), any: text() });
+}
+
+/**
+ * Which retaliation keys a hit triggers.
+ * @param {Array<{damageType: string, amount: number, melee?: boolean}>} entries   The damage entries of the hit.
+ * @return {string[]}   Keys (without the root) - empty if the hit did no damage.
+ */
+export function retaliationKeysFor(entries) {
+  const damaging = (entries ?? []).filter(entry => !NON_DAMAGE_TYPES.has(entry.damageType) && entry.amount > 0);
+  if (!damaging.length) return [];
+  const keys = ['any'];
+  if (damaging.some(entry => entry.melee)) keys.push('melee');
+  return keys;
+}
+
+/**
+ * Roll the retaliation of a defender against one hit.
+ * @param {Actor} defender   The creature that was hit.
+ * @param {Array<object>} entries   The damage entries of the hit.
+ * @return {Promise<{hitBack: Array<{damageType: string, amount: number}>, lines: string[]}>}
+ */
+export async function rollRetaliation(defender, entries) {
+  const result = { hitBack: [], lines: [] };
+  const keys = retaliationKeysFor(entries).map(key => `${ROOT}.${key}`);
+  if (!keys.length) return result;
+  const rollData = defender.getRollData();
+  for (const effect of defender.appliedEffects) {
+    for (const change of effect.changes ?? []) {
+      const formula = String(change.value ?? '').trim();
+      if (!keys.includes(change.key) || !formula) continue;
+      const evaluated = await evaluateExtraFormula(formula, rollData, 'piercing');
+      if (!evaluated) continue;
+      result.lines.push(await evaluated.roll.render());
+      for (const [damageType, amount] of evaluated.amounts) {
+        if (amount <= 0) continue;
+        result.hitBack.push({ damageType, amount });
+        result.lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Retaliation.Applied', {
+          amount, type: game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType), source: foundry.utils.escapeHTML(effect.name), defender: foundry.utils.escapeHTML(defender.name),
+        })}</div>`);
+      }
+    }
+  }
+  return result;
+}

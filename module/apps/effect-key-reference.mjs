@@ -478,6 +478,14 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         ],
       },
       {
+        title: 'Schaden zurückwerfen (Vergeltung)',
+        hint: 'Der Angreifer erleidet Schaden, wenn er den Träger trifft. Wert: eine Schadensformel wie bei Zusatzschaden, z. B. "(@bloodlineValues.feuerschuppen)d8[fire]" (ohne Schadensart: Stich). Der Schaden läuft durch die Widerstände des Angreifers und löst nichts weiter aus. Änderungsart "Überschreiben".',
+        rows: [
+          { label: 'Vergeltung: Nahkampfangriff (Waffe oder Kampfkunst) hat getroffen (Formel)', key: 'system.retaliation.melee' },
+          { label: 'Vergeltung: jeder Treffer, der Schaden verursacht (Formel)', key: 'system.retaliation.any' },
+        ],
+      },
+      {
         title: 'SKSK.EffectKeyReference.Category.AttributeRoll',
         rows: vocabRows(CONFIG.SKSK.attributes, 'system.attributeRollBonus.'),
       },
@@ -508,6 +516,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Schadensreduktion: magisch (alle außer physisch und Äther)', key: 'system.damageReductionMagical' },
           ...vocabRows(CONFIG.SKSK.damageTypes, 'system.damageReduction.'),
           { label: 'Schadensreduzierung in %: physisch (stumpf, schneidend, stechend)', key: 'system.damageReductionPercentPhysical' },
+          { label: 'Schadensreduzierung in % je Größenkategorie, die der Träger größer ist als der Angreifer (nur physisch, multiplikativ)', key: 'system.sizeDamageReductionPercent' },
           { label: 'Schadensreduzierung in %: magisch (alle außer physisch und Äther)', key: 'system.damageReductionPercentMagical' },
           ...vocabRows(CONFIG.SKSK.damageTypes, 'system.damageReductionPercent.'),
         ],

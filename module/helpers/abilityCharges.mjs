@@ -146,7 +146,7 @@ export function readAbility(item, index = null) {
   if (!entry) return null;
   return {
     item, index, name: entry.name || item.name, type: entry.type, description: entry.description ?? '',
-    apCost: entry.apCost, rpCost: entry.rpCost, manaCost: entry.manaCost,
+    apCost: item.type === 'bloodline' && entry.apCostFormula?.trim() && item.actor ? evaluateChargeFormula(entry.apCostFormula, item.actor, entry.name || item.name) : entry.apCost, rpCost: entry.rpCost, manaCost: entry.manaCost,
     cooldownRounds: entry.cooldownRounds, roundsRemaining: entry.roundsRemaining,
     effectSpellUuid: entry.effectSpellFromPatron ? getPatronWeaponSpell(item) : entry.effectSpellUuid, chargesFormula: entry.chargesFormula,
     chargesUsed: entry.chargesUsed, chargeRecovery: foundry.utils.deepClone(entry.chargeRecovery ?? []),

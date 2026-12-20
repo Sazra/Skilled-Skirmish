@@ -20,3 +20,11 @@ test('100% or more removes the damage, negative values raise it', () => {
   assert.equal(percentReductionFactor({ damageReductionPercent: { fire: 150 } }, 'fire'), 0);
   assert.ok(Math.abs(percentReductionFactor({ damageReductionPercentMagical: -20 }, 'water') - 1.2) < 1e-9);
 });
+
+test('size reduction: per size category larger than the attacker, physical only', async () => {
+  const { sizeReductionFactor } = await import('../module/helpers/percentReduction.mjs');
+  assert.equal(sizeReductionFactor(25, 4, 2, 'blunt'), 0.75 * 0.75);
+  assert.equal(sizeReductionFactor(25, 2, 4, 'blunt'), 1);
+  assert.equal(sizeReductionFactor(25, 4, 2, 'fire'), 1);
+  assert.equal(sizeReductionFactor(0, 4, 2, 'blunt'), 1);
+});

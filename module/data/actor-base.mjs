@@ -13,6 +13,7 @@ import { computeMaxMana } from '../helpers/mana.mjs';
 import { computeMaxActionPoints, computeMaxReactionPoints } from '../helpers/points.mjs';
 import { computeNaturalMaterialBonus, computeArmorClass, computeMagicResistance } from '../helpers/defense.mjs';
 import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
+import { buildRetaliationSchema } from '../helpers/retaliation.mjs';
 import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
 import { countActiveBloodlines, bloodlineAbilityValues } from '../helpers/bloodlines.mjs';
 import {
@@ -520,6 +521,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // values are read straight from the effects at roll time, see
     // helpers/extraDamage.mjs.
     schema.extraDamage = buildExtraDamageSchema(fields);
+    // Damage thrown back at an attacker that hits the actor (helpers/retaliation.mjs).
+    schema.retaliation = buildRetaliationSchema(fields);
 
     // Per-attribute bonus to ONLY that attribute's own standalone roll button
     // - deliberately separate from attributeBonuses.modifier above (which
@@ -820,6 +823,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // that many steps (Bestie's Spitze der Nahrungskette) - at most Gigantisch
     // when growing; the stored sizeCategory above stays the base value.
     schema.sizeCategoryStep = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Physical damage is reduced by this many percent per size category the actor is larger than the attacker (helpers/percentReduction.mjs).
+    schema.sizeDamageReductionPercent = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 100 });
 
     // Base movement speeds (in meters), one per CONFIG.SKSK.movementTypes -
     // shown as a horizontal list on the General tab. See

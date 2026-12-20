@@ -159,3 +159,20 @@ test('movement category filter', () => {
   assert.equal(bloodlineMovementCategoryMatches(entry, new Set()), false);
   assert.equal(bloodlineMovementCategoryMatches({}, new Set()), true);
 });
+
+test('movement rules: a speed taken from another speed type, set in order', () => {
+  const speeds = { walking: 5, digging: 2, flying: 0 };
+  applyBloodlineMovementRules(speeds, [
+    { movementType: 'digging', mode: 'set', source: 'fixed', bonus: 20, perSize: 40 },
+    { movementType: 'walking', mode: 'set', source: 'other', sourceType: 'digging', factor: 1 },
+  ], 1);
+  assert.equal(speeds.digging, 60);
+  assert.equal(speeds.walking, 60);
+});
+
+test('bloodline ability with a creature category only counts for matching creatures', () => {
+  const item = { system: { share: 50, abilities: [{ type: 'passive', category: 'drake', notCategory: 'humanoid' }] } };
+  assert.equal(isBloodlineEffectSuppressed(item, 0, () => new Set(['drake'])), false);
+  assert.equal(isBloodlineEffectSuppressed(item, 0, () => new Set(['drake', 'humanoid'])), true);
+  assert.equal(isBloodlineEffectSuppressed(item, 0, () => new Set(['humanoid'])), true);
+});

@@ -20,6 +20,7 @@ import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mj
 import { triggerResources } from './resourceTriggers.mjs';
 import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
+import { rollRetaliation } from './retaliation.mjs';
 
 /** Whether a kill-skill key is a weapon skill (not Kampfkunst) - the hit comes from a weapon attack. */
 const isWeaponAttackSkill = key => !!key && key !== 'martialArts' && Object.hasOwn(CONFIG.SKSK.skills.weapons ?? {}, key);
@@ -714,6 +715,13 @@ async function applyHitBackDamage(defender, attacker, entries, reflectEntries) {
       chatLines.push(await roll.render(), `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponProperty.SpikyApplied', { attacker: attacker.name, amount: roll.total, item: item.name })}</div>`);
       hitBack.push({ damageType: 'piercing', amount: roll.total });
     }
+  }
+
+  // Retaliation effects (Active Effect keys system.retaliation.*): the attacker suffers damage when it hits the owner.
+  if (attacker !== defender) {
+    const retaliation = await rollRetaliation(defender, entries);
+    hitBack.push(...retaliation.hitBack);
+    chatLines.push(...retaliation.lines);
   }
 
   if (reflectEntries.length) {

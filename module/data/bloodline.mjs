@@ -55,7 +55,9 @@ export default class SKSKBloodline extends SKSKItemBase {
       }),
       bonus: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
       perSize: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
-      source: new fields.StringField({ required: true, blank: false, initial: "fixed", choices: ["fixed", "walking", "self"] }),
+      source: new fields.StringField({ required: true, blank: false, initial: "fixed", choices: ["fixed", "walking", "self", "other"] }),
+      // For source "other": the speed type whose current value counts (walking = digging speed).
+      sourceType: new fields.StringField({ required: true, blank: true, initial: "" }),
       factor: new fields.NumberField({ required: true, nullable: false, initial: 1 }),
       mode: new fields.StringField({ required: true, blank: false, initial: "add", choices: ["add", "atLeast", "set"] }),
       category: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -105,6 +107,11 @@ export default class SKSKBloodline extends SKSKItemBase {
       // Charges (a formula, "@bloodlineValues.<key>" for the value of the current tier) and how they come back.
       ...buildOnceAbilityFields(fields, requiredInteger),
       apCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // A formula for the AP cost instead of the fixed number ("@bloodlineValues.<key>" = the value of the current tier); blank = apCost.
+      apCostFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // The ability (and its effects) only counts for creatures of this creature category / not of this one (Drachen/Dracos).
+      category: new fields.StringField({ required: true, blank: true, initial: "" }),
+      notCategory: new fields.StringField({ required: true, blank: true, initial: "" }),
       rpCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       manaCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       durationRounds: new fields.NumberField({ ...requiredInteger, initial: 1, min: 0 }),

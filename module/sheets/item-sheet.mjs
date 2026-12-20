@@ -537,7 +537,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       };
       context.movementTypeChoices = { all: 'SKSK.Movement.All', ...CONFIG.SKSK.movementTypes };
       context.movementModeChoices = { add: 'SKSK.Bloodline.MovementMode.add', atLeast: 'SKSK.Bloodline.MovementMode.atLeast', set: 'SKSK.Bloodline.MovementMode.set' };
-      context.movementSourceChoices = { fixed: 'SKSK.Bloodline.MovementSource.fixed', walking: 'SKSK.Bloodline.MovementSource.walking', self: 'SKSK.Bloodline.MovementSource.self' };
+      context.movementSourceChoices = { fixed: 'SKSK.Bloodline.MovementSource.fixed', walking: 'SKSK.Bloodline.MovementSource.walking', self: 'SKSK.Bloodline.MovementSource.self', other: 'SKSK.Bloodline.MovementSource.other' };
+      context.movementSourceTypeChoices = { '': '—', ...CONFIG.SKSK.movementTypes };
       context.creatureCategoryChoices = { '': '—', ...CONFIG.SKSK.creatureCategories };
       context.combinedSchoolChoices = CONFIG.SKSK.combinedMagicSchools;
       context.skillGroupChoices = { '': 'SKSK.CombinedSchoolOverride.FixedSkill', ...CONFIG.SKSK.skillCategories };

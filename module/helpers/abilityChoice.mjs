@@ -19,7 +19,7 @@
 
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
-import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
+import { hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches } from './bloodlines.mjs';
 
 /** @param {{optionOf?: number}|null|undefined} entry   @return {boolean} */
 export const isOptionEntry = (entry) => (entry?.optionOf ?? -1) >= 0;
@@ -204,7 +204,11 @@ export function isAbilityAvailable(actor, item, index) {
   const abilities = item.system.abilities ?? [];
   if (!isAbilityChosen(abilities[index])) return false;
   // The abilities of a Blutlinie only count from 20% share.
-  if (item.type === 'bloodline') return hasBloodlineEffect(item.system.share);
+  if (item.type === 'bloodline') {
+    const ability = abilities[index];
+    if (!hasBloodlineEffect(item.system.share)) return false;
+    return !(ability.category || ability.notCategory) || bloodlineMovementCategoryMatches(ability, new Set(actor.items.filter(i => i.type === 'species').flatMap(i => i.system.creatureCategories ?? [])));
+  }
   if (item.type !== 'class') return true;
   const levels = getClassAbilityLevels(item.system.classType, actorHasAdvancedClass(actor));
   return (actor.system.resources?.level?.value ?? 1) >= getAbilityUnlockLevel(levels, abilities, index);

@@ -128,7 +128,7 @@ function resolveFlavorType(flavor) {
  * @return {Promise<{roll: Roll, amounts: Map<string, number>}|null>}   null
  *   if the formula is not a valid roll.
  */
-async function evaluateExtraFormula(formula, rollData, defaultType) {
+export async function evaluateExtraFormula(formula, rollData, defaultType) {
   let roll;
   try {
     roll = await new Roll(String(formula), rollData).evaluate();

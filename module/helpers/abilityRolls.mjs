@@ -1387,7 +1387,7 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
   if (charges.has && charges.current <= 0) {
     return ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
   }
-  const lines = await payAbilityCost(actor, entry.apCost, entry.rpCost, entry.manaCost);
+  const lines = await payAbilityCost(actor, chargeAbility ? chargeAbility.apCost : entry.apCost, entry.rpCost, entry.manaCost);
   if (lines === null) return;
   if (charges.has) {
     await changeCharges(actor, chargeAbility, -1);
