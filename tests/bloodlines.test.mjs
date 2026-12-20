@@ -5,7 +5,7 @@ import {
   abilityTier, hasEffect, scaledFraction, sumScaledBonus, computeBloodlineBonus, computeBloodlineSkillTotals,
   countActiveBloodlines, usedCapacity, maxShareFor, clampShareToCapacity, vampireRank, actorVampireRank,
   meetsMinimumPurity, normalizeShare, currentAbilityTexts, findExclusiveConflicts,
-  bloodlineAbilityValues, isBloodlineEffectSuppressed, computeBloodlineMovementBonus,
+  bloodlineAbilityValues, isBloodlineEffectSuppressed, computeBloodlineMovementBonus, bloodlineMovementCategoryMatches, applyBloodlineMovementRules,
 } from '../module/helpers/bloodlines.mjs';
 
 const line = (id, share, extra = {}) => ({ id, type: 'bloodline', name: id, system: { share, attributeBonuses: [], skillBonuses: [], ...extra } });
@@ -137,4 +137,25 @@ test('a fixed movement bonus scales with the share', () => {
   assert.equal(computeBloodlineMovementBonus(items, 'swimming'), 11); // 5 + 6
   assert.equal(computeBloodlineMovementBonus(items, 'digging'), 6);
   assert.equal(computeBloodlineMovementBonus(items, 'flying'), 0);
+});
+
+test('movement rules: equal to the walking speed, factors, per size, set last', () => {
+  const speeds = { walking: 10, flying: 0, hovering: 0, swimming: 12, digging: 0 };
+  applyBloodlineMovementRules(speeds, [
+    { movementType: 'walking', mode: 'set', bonus: 0 },
+    { movementType: 'flying', mode: 'atLeast', source: 'walking', factor: 1.5 },
+    { movementType: 'swimming', mode: 'atLeast', source: 'self', factor: 2 },
+    { movementType: 'hovering', mode: 'add', source: 'fixed', bonus: 20, perSize: 20 },
+  ], 2);
+  assert.deepEqual(speeds, { walking: 0, flying: 15, hovering: 60, swimming: 24, digging: 0 });
+});
+
+test('movement category filter', () => {
+  const drake = new Set(['drake']);
+  const draken = new Set(['drake', 'humanoid']);
+  const entry = { category: 'drake', notCategory: 'humanoid' };
+  assert.equal(bloodlineMovementCategoryMatches(entry, drake), true);
+  assert.equal(bloodlineMovementCategoryMatches(entry, draken), false);
+  assert.equal(bloodlineMovementCategoryMatches(entry, new Set()), false);
+  assert.equal(bloodlineMovementCategoryMatches({}, new Set()), true);
 });

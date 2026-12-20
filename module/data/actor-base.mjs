@@ -1284,6 +1284,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // While true no mental status (Bezaubert, Angst) can be put on the actor (Gedankenlose Raserei) - sksk.mjs
     // preCreateActiveEffect.
     schema.mentalImmunity = new fields.BooleanField({ initial: false });
+    // Immunity against single statuses (Active Effect targets system.statusImmunity.<status>, 1 = immune): the status cannot be put
+    // on the actor at all (sksk.mjs preCreateActiveEffect). One entry per predefined status (CONFIG.SKSK.predefinedStatusEffects).
+    schema.statusImmunity = new fields.SchemaField(Object.fromEntries(
+      CONFIG.SKSK.predefinedStatusEffects.map(status => [status.id, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
     // Untoter: immune to instant death ("kill" damage entries) unless it comes from Life magic - helpers/damageApplication.mjs.
     schema.instantDeathImmunity = new fields.BooleanField({ initial: false });
     // The Nachteil recommendation for every d20 roll at 0 Life (helpers/rollRecommendation.mjs) does not apply (Untote Konstitution).

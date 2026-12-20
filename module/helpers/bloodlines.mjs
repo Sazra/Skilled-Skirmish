@@ -313,3 +313,44 @@ export function isBloodlineEffectSuppressed(item, abilityIndex) {
 export function computeBloodlineMovementBonus(items, movementType) {
   return computeBloodlineBonus(items, 'movementBonuses', 'movementType', movementType);
 }
+
+/**
+ * Whether a movement entry of a Blutlinie holds for a creature with these creature categories (its category filter).
+ * @param {{category?: string, notCategory?: string}} entry
+ * @param {Set<string>} categories
+ * @return {boolean}
+ */
+export function bloodlineMovementCategoryMatches(entry, categories) {
+  if (entry.category && !categories.has(entry.category)) return false;
+  if (entry.notCategory && categories.has(entry.notCategory)) return false;
+  return true;
+}
+
+/**
+ * Apply the movement rules that are not a plain addition (a speed equal to the walking speed times a factor, a value of its own,
+ * a value per size category above Mittel): "atLeast" raises the speed to the value, "add" adds the value, "set" sets it (after all
+ * the others). Changes the speeds in place.
+ * @param {Object<string, number>} speeds
+ * @param {Array<{movementType: string, bonus?: number, perSize?: number, source?: string, factor?: number, mode?: string}>} rules
+ * @param {number} sizeSteps   Size categories above Mittel.
+ */
+export function applyBloodlineMovementRules(speeds, rules, sizeSteps = 0) {
+  const walking = speeds.walking ?? 0;
+  const valueOf = (rule, key) => {
+    if (rule.source === 'walking') return Math.round(walking * (rule.factor ?? 1));
+    if (rule.source === 'self') return Math.round((speeds[key] ?? 0) * (rule.factor ?? 1));
+    return (rule.bonus ?? 0) + (rule.perSize ?? 0) * sizeSteps;
+  };
+  const apply = (rule) => {
+    const keys = rule.movementType === 'all' ? Object.keys(speeds) : [rule.movementType];
+    for (const key of keys) {
+      if (!(key in speeds)) continue;
+      const value = valueOf(rule, key);
+      if (rule.mode === 'set') speeds[key] = value;
+      else if (rule.mode === 'atLeast') speeds[key] = Math.max(speeds[key], value);
+      else speeds[key] += value;
+    }
+  };
+  for (const rule of rules) if (rule.mode !== 'set') apply(rule);
+  for (const rule of rules) if (rule.mode === 'set') apply(rule);
+}

@@ -536,6 +536,14 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         days: 'SKSK.Ability.Charges.UnitChoice.days',
       };
       context.movementTypeChoices = { all: 'SKSK.Movement.All', ...CONFIG.SKSK.movementTypes };
+      context.movementModeChoices = { add: 'SKSK.Bloodline.MovementMode.add', atLeast: 'SKSK.Bloodline.MovementMode.atLeast', set: 'SKSK.Bloodline.MovementMode.set' };
+      context.movementSourceChoices = { fixed: 'SKSK.Bloodline.MovementSource.fixed', walking: 'SKSK.Bloodline.MovementSource.walking', self: 'SKSK.Bloodline.MovementSource.self' };
+      context.creatureCategoryChoices = { '': '—', ...CONFIG.SKSK.creatureCategories };
+      context.combinedSchoolChoices = CONFIG.SKSK.combinedMagicSchools;
+      context.skillGroupChoices = { '': 'SKSK.CombinedSchoolOverride.FixedSkill', ...CONFIG.SKSK.skillCategories };
+      if (item.actor) {
+        context.combinedSchoolOverrideValues = (item.system.combinedSchoolOverrides ?? []).map(entry => computeCombinedSchoolOverrideLevel(entry, item.actor));
+      }
       // Active Effects scoped to an ability (flag sksk.abilityIndex) and the state of the active abilities.
       context.abilityEffects = (item.system.abilities ?? []).map((ability, index) =>
         item.effects.filter(effect => effect.getFlag('sksk', 'abilityIndex') === index)

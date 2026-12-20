@@ -92,11 +92,10 @@
   </div>
 
   <div class="resource">
-    <label class="resource-label">{{localize 'SKSK.Bloodline.MovementBonuses'}}</label>
+    <label class="resource-label" title="{{localize 'SKSK.Bloodline.MovementHint'}}">{{localize 'SKSK.Bloodline.MovementBonuses'}}</label>
     <ol class="items-list items-list-compact">
       <li class="item flexrow items-header">
         <div class="item-name">{{localize 'SKSK.General.Type'}}</div>
-        <div class="item-name">{{localize 'SKSK.Bloodline.BonusAt100'}}</div>
         <div class="item-controls">
           <a class="item-control item-create" data-action="addMovementBonus" title="Add movement bonus">
             <i class="fas fa-plus"></i>
@@ -104,25 +103,62 @@
         </div>
       </li>
       {{#each system.movementBonuses as |entry index|}}
-      <li class="item flexrow">
-        <div class="item-name">
-          <select name="system.movementBonuses.{{index}}.movementType">
-            {{selectOptions ../movementTypeChoices selected=entry.movementType localize=true}}
-          </select>
+      <li class="item">
+        <div class="flexrow">
+          <div class="item-name">
+            <select name="system.movementBonuses.{{index}}.movementType">
+              {{selectOptions ../movementTypeChoices selected=entry.movementType localize=true}}
+            </select>
+          </div>
+          <div class="item-name">
+            <select name="system.movementBonuses.{{index}}.mode">
+              {{selectOptions ../movementModeChoices selected=entry.mode localize=true}}
+            </select>
+          </div>
+          <div class="item-name">
+            <select name="system.movementBonuses.{{index}}.source">
+              {{selectOptions ../movementSourceChoices selected=entry.source localize=true}}
+            </select>
+          </div>
+          <div class="item-controls">
+            <a class="item-control item-delete" data-action="removeArrayEntry" data-field="movementBonuses"
+              data-index="{{index}}" title="Remove">
+              <i class="fas fa-trash"></i>
+            </a>
+          </div>
         </div>
-        <div class="item-name">
-          <input type="text" name="system.movementBonuses.{{index}}.bonus" value="{{entry.bonus}}" data-dtype="Number" />
-        </div>
-        <div class="item-controls">
-          <a class="item-control item-delete" data-action="removeArrayEntry" data-field="movementBonuses"
-            data-index="{{index}}" title="Remove">
-            <i class="fas fa-trash"></i>
-          </a>
+        <div class="grid grid-5col">
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.MovementValue'}}</label>
+            <input type="text" name="system.movementBonuses.{{index}}.bonus" value="{{entry.bonus}}" data-dtype="Number" />
+          </div>
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.MovementPerSize'}}</label>
+            <input type="text" name="system.movementBonuses.{{index}}.perSize" value="{{entry.perSize}}" data-dtype="Number" />
+          </div>
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.MovementFactor'}}</label>
+            <input type="text" name="system.movementBonuses.{{index}}.factor" value="{{entry.factor}}" data-dtype="Number" />
+          </div>
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.MovementCategory'}}</label>
+            <select name="system.movementBonuses.{{index}}.category">
+              {{selectOptions ../creatureCategoryChoices selected=entry.category localize=true}}
+            </select>
+          </div>
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.MovementNotCategory'}}</label>
+            <select name="system.movementBonuses.{{index}}.notCategory">
+              {{selectOptions ../creatureCategoryChoices selected=entry.notCategory localize=true}}
+            </select>
+          </div>
         </div>
       </li>
       {{/each}}
     </ol>
   </div>
+
+  {{> "systems/sksk/templates/item/parts/combined-school-overrides.hbs"}}
 
   <div class="resource">
     <label class="resource-label">{{localize 'SKSK.Bloodline.Abilities'}}

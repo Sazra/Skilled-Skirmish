@@ -1,6 +1,7 @@
 import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, resolveBonusSkill } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { evaluateCondition } from './conditions.mjs';
+import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
 
@@ -168,7 +169,7 @@ function computeSpellPatronDamageBonus(spellSystem, actor, damageType) {
  * Item types whose combinedSchoolOverrides entries can grant an actor
  * casting access to a combined magic school.
  */
-const COMBINED_SCHOOL_OVERRIDE_ITEM_TYPES = ['class', 'species', 'talent'];
+const COMBINED_SCHOOL_OVERRIDE_ITEM_TYPES = ['class', 'species', 'talent', 'bloodline'];
 
 /**
  * Compute a single combinedSchoolOverride entry's granted max level for a
@@ -204,6 +205,8 @@ function findBestCombinedSchoolOverride(actor, combinedSchool) {
   let best = null;
   for (const item of actor.items) {
     if (!COMBINED_SCHOOL_OVERRIDE_ITEM_TYPES.includes(item.type)) continue;
+    // A Blutlinie only grants this from 20% share.
+    if (item.type === 'bloodline' && !hasBloodlineEffect(item.system.share)) continue;
     for (const override of item.system.combinedSchoolOverrides ?? []) {
       if (override.combinedSchool !== combinedSchool) continue;
       // Only while the named option of the class is chosen (Elementar: Sturm).

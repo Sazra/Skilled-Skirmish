@@ -259,6 +259,9 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Angriffe auf dieses Ziel haben keinen Vorteil (Zahl über 0 = an)', key: 'system.attackedNoAdvantage' },
           { label: 'Immun gegen mentale Statuseffekte: Bezaubert, Angst (Schalter)', key: 'system.mentalImmunity' },
           { label: 'Immun gegen Soforttod (Schalter; Lebensmagie wirkt trotzdem)', key: 'system.instantDeathImmunity' },
+          ...CONFIG.SKSK.predefinedStatusEffects.map(status => ({
+            label: `Immun gegen den Status ${game.i18n.localize(status.nameKey)} (1 = immun)`, key: `system.statusImmunity.${status.id}`,
+          })),
           { label: 'Keine Nachteil-Empfehlung bei 0 Leben (Schalter)', key: 'system.zeroLifeDisadvantageIgnored' },
           { label: 'Waffenangriffe sind magisch (Schalter, für Effekte; Zaubereffekte bekommen ihn automatisch)', key: 'system.magicalAttacks' },
           { label: 'Effekte kritischer Treffer gegen diese Kreatur wirken nicht (Schalter)', key: 'system.critEffectImmunity' },

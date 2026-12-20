@@ -1,6 +1,7 @@
 import { applyDazedMovementReduction } from './statusEffects.mjs';
 import { getActorSkillLevel } from './skills.mjs';
-import { computeBloodlineMovementBonus } from './bloodlines.mjs';
+import { computeBloodlineMovementBonus, hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches, applyBloodlineMovementRules } from './bloodlines.mjs';
+import { getActorCreatureCategories } from './weaponProperties.mjs';
 
 /**
  * Item types whose movementBonuses entries can grant an actor a bonus to
@@ -136,10 +137,10 @@ export function computeMovementSpeeds(actor) {
   }
 
   // The fixed speeds of the Blutlinien, scaled by their share (helpers/bloodlines.mjs).
-  const bloodlineItems = actor.items.filter(i => i.type === 'bloodline');
-  if (bloodlineItems.length) {
-    const allBonus = computeBloodlineMovementBonus(bloodlineItems, 'all');
-    for (const key of Object.keys(speeds)) speeds[key] += allBonus + computeBloodlineMovementBonus(bloodlineItems, key);
+  const bloodlineEntries = collectBloodlineMovement(actor);
+  if (bloodlineEntries.scaled.length) {
+    const allBonus = computeBloodlineMovementBonus(bloodlineEntries.scaled, 'all');
+    for (const key of Object.keys(speeds)) speeds[key] += allBonus + computeBloodlineMovementBonus(bloodlineEntries.scaled, key);
   }
 
   // The Active-Effect counterparts of those "bonus" entries (see
@@ -148,6 +149,10 @@ export function computeMovementSpeeds(actor) {
   for (const key of Object.keys(speeds)) {
     speeds[key] += allBonus + (actor.system.movementBonus?.[key] ?? 0);
   }
+
+  // The speeds of the Blutlinien that depend on another speed (a flying speed equal to the walking speed, ...) or set a
+  // value; they count in full from 20% share. Entries that set a value come last.
+  applyBloodlineMovementRules(speeds, bloodlineEntries.rules, getActorSizeSteps(actor));
 
   // Wings (Leerenplünderer Mutation, Active Effect key system.flightFromWalking): flying is at least as fast as walking.
   if ((actor.system.flightFromWalking ?? 0) > 0) speeds.flying = Math.max(speeds.flying, speeds.walking);
@@ -165,6 +170,43 @@ export function computeMovementSpeeds(actor) {
   // Dazed reduces every type but Hovering, floored at half of what's
   // already been computed above - see helpers/statusEffects.mjs.
   return applyDazedMovementReduction(actor, speeds);
+}
+
+/**
+ * How many size categories the actor is above Mittel (0 for Mittel and smaller).
+ * @param {Actor} actor
+ * @return {number}
+ */
+function getActorSizeSteps(actor) {
+  const order = Object.keys(CONFIG.SKSK.sizeCategories);
+  return Math.max(0, order.indexOf(getActorSizeCategory(actor)) - order.indexOf('medium'));
+}
+
+/**
+ * The movement entries of the actor's Blutlinien that pass their creature category filter: the fixed "add" ones as
+ * pseudo-items for the scaled sum (bonus plus the per-size part), and the others as plain rules for
+ * applyBloodlineMovementRules.
+ * @param {Actor} actor
+ * @return {{scaled: Array<{type: string, system: object}>, rules: object[]}}
+ */
+function collectBloodlineMovement(actor) {
+  const steps = getActorSizeSteps(actor);
+  const categories = getActorCreatureCategories(actor);
+  const scaled = [];
+  const rules = [];
+  for (const item of actor.items) {
+    if (item.type !== 'bloodline') continue;
+    const entries = (item.system.movementBonuses ?? []).filter(entry => bloodlineMovementCategoryMatches(entry, categories));
+    const fixed = entries.filter(entry => (entry.mode ?? 'add') === 'add' && (entry.source ?? 'fixed') === 'fixed');
+    if (fixed.length) {
+      scaled.push({
+        type: 'bloodline', name: item.name,
+        system: { share: item.system.share, movementBonuses: fixed.map(entry => ({ ...entry, bonus: (entry.bonus ?? 0) + (entry.perSize ?? 0) * steps })) },
+      });
+    }
+    if (hasBloodlineEffect(item.system.share)) rules.push(...entries.filter(entry => !fixed.includes(entry)));
+  }
+  return { scaled, rules };
 }
 
 /**

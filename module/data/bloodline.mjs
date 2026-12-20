@@ -43,14 +43,41 @@ export default class SKSKBloodline extends SKSKItemBase {
       bonus: new fields.NumberField({ ...requiredInteger, initial: 1 })
     }));
 
-    // Movement speeds the line gives AT 100% - only fixed values ("20m Schwimmgeschwindigkeit"); "equal to the walking
-    // speed" style effects stay text. Scaled by the share like the other bonuses (helpers/movement.mjs).
+    // Movement speeds the line gives (helpers/movement.mjs). A FIXED value ("20m Schwimmgeschwindigkeit", "add") scales with the
+    // share like the other bonuses; every other kind (a speed equal to the walking speed, "set", "atLeast") counts in full from
+    // 20% share. source: "fixed" = bonus (+ perSize for every size category above Mittel), "walking" = walking speed * factor,
+    // "self" = the speed itself * factor. mode: "add" to the speed, "atLeast" (at least that value), "set" (exactly that value).
+    // category/notCategory: only for creatures with / without that creature category (Drachen/Dracos = "drake" but not "humanoid").
     schema.movementBonuses = new fields.ArrayField(new fields.SchemaField({
       movementType: new fields.StringField({
         required: true, blank: false, initial: "swimming",
         choices: ["all", "walking", "flying", "hovering", "swimming", "climbing", "digging"]
       }),
       bonus: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
+      perSize: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
+      source: new fields.StringField({ required: true, blank: false, initial: "fixed", choices: ["fixed", "walking", "self"] }),
+      factor: new fields.NumberField({ required: true, nullable: false, initial: 1 }),
+      mode: new fields.StringField({ required: true, blank: false, initial: "add", choices: ["add", "atLeast", "set"] }),
+      category: new fields.StringField({ required: true, blank: true, initial: "" }),
+      notCategory: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }));
+
+    // Access to a combined magic school (Sturmmagie ...) up to a level, from 20% share - same fields as the Class/Species/Talent
+    // entries (helpers/spells.mjs#getCombinedSchoolOverrideLevel).
+    schema.combinedSchoolOverrides = new fields.ArrayField(new fields.SchemaField({
+      combinedSchool: new fields.StringField({ required: true, blank: false, initial: "stormancy" }),
+      baseFormula: new fields.StringField({ required: true, blank: true, initial: "0" }),
+      attributeBonuses: new fields.ArrayField(new fields.SchemaField({
+        attribute: new fields.StringField({ required: true, blank: false, initial: "wil" }),
+        useModifier: new fields.BooleanField({ initial: true }),
+        formula: new fields.StringField({ required: true, blank: true, initial: "@value" }),
+      })),
+      skillBonuses: new fields.ArrayField(new fields.SchemaField({
+        skill: new fields.StringField({ required: true, blank: false, initial: "magicControl" }),
+        formula: new fields.StringField({ required: true, blank: true, initial: "@value" }),
+        skillGroup: new fields.StringField({ required: true, blank: true, initial: "" }),
+        skillRank: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 1, min: 1 }),
+      })),
     }));
 
     // Kampfstärke ratings - they only count from 20% share (see helpers/combatStrength.mjs). Rate only what the

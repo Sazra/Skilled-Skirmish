@@ -30,7 +30,7 @@ import {
   computeMainSpeciesBaseDays, computeSubMultiplierProduct, computePermanentLifeManaTotal, recalculateDaysFromBaseline,
 } from './helpers/longevity.mjs';
 import {
-  ensurePredefinedStatusEffects, registerConfigStatusEffects, STATUS_MOVEMENT_REQUIREMENTS, MENTAL_STATUSES, handleCombatTurnStart, handleCombatTurnEnd,
+  ensurePredefinedStatusEffects, registerConfigStatusEffects, getStatusEffectDefinitions, STATUS_MOVEMENT_REQUIREMENTS, MENTAL_STATUSES, handleCombatTurnStart, handleCombatTurnEnd,
   activateActiveManaCore, deactivateActiveManaCore, handleConcentrationEnded,
 } from './helpers/statusEffects.mjs';
 import { clampSingleAttributeSelection } from './helpers/models.mjs';
@@ -243,6 +243,16 @@ Hooks.once('ready', async function () {
     if (effect.parent.system.mentalImmunity && MENTAL_STATUSES.some(statusId => effect.statuses.has(statusId))) {
       if (game.user.id === userId) {
         ui.notifications.info(game.i18n.format('SKSK.StatusEffect.MentalImmune', { name: effect.parent.name }));
+      }
+      return false;
+    }
+    // Immunity against single statuses (system.statusImmunity.<status>).
+    const immuneTo = [...effect.statuses].find(statusId => (effect.parent.system.statusImmunity?.[statusId] ?? 0) > 0);
+    if (immuneTo) {
+      if (game.user.id === userId) {
+        ui.notifications.info(game.i18n.format('SKSK.StatusEffect.StatusImmune', {
+          name: effect.parent.name, status: getStatusEffectDefinitions().find(def => def.id === immuneTo)?.name ?? immuneTo,
+        }));
       }
       return false;
     }
