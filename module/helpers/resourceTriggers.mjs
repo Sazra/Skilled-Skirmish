@@ -9,6 +9,7 @@ import { evaluateConditions } from './conditions.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
 import { applyLifeChange, getStatusStacks } from './statusEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { hasEffect } from './bloodlines.mjs';
 
 /**
  * The resource trigger rows of the actor for an event, with their ability.
@@ -51,14 +52,17 @@ function evaluateTriggerFormula(formula, actor, amount) {
 }
 
 /**
- * The magic school keys of an actor's Blutlinien-Talente: the skills they give levels in.
+ * The magic school keys of an actor's Blutlinien (the items with an effect, from 20% share, and the old Blutlinien-Talente): the
+ * skills they give levels in.
  * @param {Actor} actor
  * @return {Set<string>}
  */
 function bloodlineSchools(actor) {
   const schools = new Set();
   for (const item of actor.items) {
-    if (item.type !== 'talent' || item.system.talentType !== 'bloodline') continue;
+    const isLine = (item.type === 'bloodline' && hasEffect(item.system.share))
+      || (item.type === 'talent' && item.system.talentType === 'bloodline');
+    if (!isLine) continue;
     for (const bonus of item.system.skillBonuses ?? []) if (bonus.skill) schools.add(bonus.skill);
   }
   return schools;

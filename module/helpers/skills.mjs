@@ -1,4 +1,5 @@
 import { getClassPactSkillBonuses } from './religion.mjs';
+import { computeBloodlineSkillTotals } from './bloodlines.mjs';
 
 /**
  * Skill points required to REACH a given level of a skill - cumulative,
@@ -189,6 +190,10 @@ function computeItemSkillBonusTotals(actor) {
       if (!entry.skill) continue;
       totals[entry.skill] = (totals[entry.skill] ?? 0) + (entry.bonus ?? 0);
     }
+  }
+  // The Blutlinien give their skill bonuses scaled by their share (helpers/bloodlines.mjs).
+  for (const [skill, bonus] of Object.entries(computeBloodlineSkillTotals(actor.items))) {
+    totals[skill] = (totals[skill] ?? 0) + bonus;
   }
   return totals;
 }

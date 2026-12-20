@@ -3579,3 +3579,39 @@ span.sksk-critical-failure {
   text-decoration: line-through;
   opacity: 0.6;
 }
+
+/* Blutlinien (item type "bloodline"): capacity bar on the actor's Abilities tab, ability tiers on the item sheet. */
+.sksk .bloodline-section {
+  margin-top: 0.75rem;
+}
+
+.sksk .bloodline-capacity {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.sksk .bloodline-capacity progress {
+  flex: 1;
+  height: 0.9rem;
+}
+
+.sksk .bloodline-warning {
+  color: var(--color-level-warning, #c9822b);
+  margin: 0.15rem 0;
+}
+
+.sksk .bloodline-share-input {
+  width: 3.5rem;
+  text-align: right;
+}
+
+.sksk .bloodline-ability {
+  margin-bottom: 0.5rem;
+}
+
+.sksk .bloodline-ability .current-tier {
+  font-weight: bold;
+  text-decoration: underline;
+}

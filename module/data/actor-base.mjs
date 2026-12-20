@@ -14,6 +14,7 @@ import { computeMaxActionPoints, computeMaxReactionPoints } from '../helpers/poi
 import { computeNaturalMaterialBonus, computeArmorClass, computeMagicResistance } from '../helpers/defense.mjs';
 import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
 import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
+import { countActiveBloodlines } from '../helpers/bloodlines.mjs';
 import {
   computeMaxMeditationCharges, computeMaxRegenerationCharges,
   computeMaxInspirationCharges, computeMaxAdrenalinCharges, computeMaxLuckCharges,
@@ -1817,8 +1818,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       data[resource.abbreviation.toLowerCase()] = resource.value;
     }
 
-    // The number of the actor's Blutlinien-Talente ("@bloodlines" in formulas).
-    data.bloodlines = this.parent?.items?.filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length ?? 0;
+    // The number of the actor's Blutlinien with at least 20% share ("@bloodlines" in formulas); the old Blutlinien-Talente
+    // (talentType "bloodline") count as one each until they are migrated.
+    const ownedItems = this.parent?.items ?? [];
+    data.bloodlines = countActiveBloodlines(ownedItems)
+      + [...ownedItems].filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length;
 
     // "@channelUses" = the uses per day of the Kanalisiere Göttlichkeit of the actor's Patron ("(2x am Tag)" in its text; 0 if none).
     data.channelUses = getPatronChannelUses(this.parent);

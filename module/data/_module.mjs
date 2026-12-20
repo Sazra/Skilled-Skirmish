@@ -13,3 +13,4 @@ export { default as SKSKClass } from "./class.mjs";
 export { default as SKSKSpell } from "./spell.mjs";
 export { default as SKSKTechnique } from "./technique.mjs";
 export { default as SKSKSoulPath } from "./soulPath.mjs";
+export { default as SKSKBloodline } from "./bloodline.mjs";

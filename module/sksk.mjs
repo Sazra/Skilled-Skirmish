@@ -53,6 +53,7 @@ import { handleSpellResourceAction } from './helpers/spellResourceActions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
+import { clampShareToCapacity, normalizeShare } from './helpers/bloodlines.mjs';
 
 Hooks.once('init', function () {
   game.sksk = {
@@ -139,6 +140,7 @@ Hooks.once('init', function () {
     spell: models.SKSKSpell,
     technique: models.SKSKTechnique,
     soulPath: models.SKSKSoulPath,
+    bloodline: models.SKSKBloodline,
   });
 
   foundry.applications.apps.DocumentSheetConfig.registerSheet(Actor, 'sksk', SKSKActorSheet, {
@@ -147,7 +149,7 @@ Hooks.once('init', function () {
     label: 'SKSK.SheetLabels.Actor',
   });
   foundry.applications.apps.DocumentSheetConfig.registerSheet(Item, 'sksk', SKSKItemSheet, {
-    types: ['item', 'feature', 'talent', 'class', 'species', 'weapon', 'armor', 'spell', 'technique', 'soulPath'],
+    types: ['item', 'feature', 'talent', 'class', 'species', 'weapon', 'armor', 'spell', 'technique', 'soulPath', 'bloodline'],
     makeDefault: true,
     label: 'SKSK.SheetLabels.Item',
   });
@@ -462,6 +464,28 @@ Hooks.once('ready', async function () {
       ['str', 'dex', 'con', 'per', 'wil', 'aur', 'cha', 'app'].map(key => [key, clamped.includes(key)])
     );
     foundry.utils.setProperty(changes, 'system.attributeOverride.attributes', clampedMap);
+  });
+
+  // The Blutlinien of one actor share 100% capacity: a share that would push the sum over 100 is cut down to what is
+  // left (on creating a copy on an actor as well as on every update), and a notification says so. Runs on the
+  // initiating client only (preUpdate/preCreate are not broadcast).
+  const warnBloodlineCapacity = () => ui.notifications.warn(game.i18n.localize('SKSK.Bloodline.CapacityCut'));
+  Hooks.on('preUpdateItem', (item, changes) => {
+    if (item.type !== 'bloodline' || !item.parent) return;
+    const incoming = foundry.utils.getProperty(changes, 'system.share');
+    if (incoming === undefined) return;
+    const allowed = clampShareToCapacity(incoming, item.parent.items, item.id);
+    if (allowed !== normalizeShare(incoming)) warnBloodlineCapacity();
+    foundry.utils.setProperty(changes, 'system.share', allowed);
+  });
+  Hooks.on('preCreateItem', (item) => {
+    if (item.type !== 'bloodline' || !item.parent) return;
+    const wanted = normalizeShare(item.system?.share);
+    const allowed = clampShareToCapacity(wanted, item.parent.items, null);
+    if (allowed !== wanted) {
+      warnBloodlineCapacity();
+      item.updateSource({ 'system.share': allowed });
+    }
   });
 
   // A Species item's own default Lebens-Absorption skillBonuses grant (see

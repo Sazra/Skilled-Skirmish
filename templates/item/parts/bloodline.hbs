@@ -1,0 +1,156 @@
+<section class="tab {{tab.cssClass}}" data-group="primary" data-tab="attributes">
+
+  <p class="hint">{{localize 'SKSK.Bloodline.RulesHint'}}</p>
+
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Bloodline.Origin'}}</label>
+    <input type="text" name="system.origin" value="{{system.origin}}" />
+  </div>
+
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Bloodline.Inheritance'}}</label>
+    <textarea name="system.inheritance" rows="3">{{system.inheritance}}</textarea>
+  </div>
+
+  <div class="grid grid-2col">
+    <div class="grid-span-1">
+      <label class="resource-label" title="{{localize 'SKSK.Bloodline.ExclusiveGroupHint'}}">{{localize 'SKSK.Bloodline.ExclusiveGroup'}}</label>
+      <input type="text" name="system.exclusiveGroup" value="{{system.exclusiveGroup}}" />
+    </div>
+    <div class="grid-span-1">
+      <label class="resource-label" title="{{localize 'SKSK.Bloodline.VampireLineHint'}}">
+        <input type="checkbox" name="system.vampireLine" {{checked system.vampireLine}} />
+        {{localize 'SKSK.Bloodline.VampireLine'}}
+      </label>
+    </div>
+  </div>
+
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Bloodline.AttributeBonuses'}}</label>
+    <ol class="items-list">
+      <li class="item flexrow items-header">
+        <div class="item-name">{{localize 'SKSK.General.Attribute'}}</div>
+        <div class="item-name">{{localize 'SKSK.Bloodline.BonusAt100'}}</div>
+        <div class="item-controls">
+          <a class="item-control item-create" data-action="addAttributeBonus" title="Add attribute bonus">
+            <i class="fas fa-plus"></i>
+          </a>
+        </div>
+      </li>
+      {{#each system.attributeBonuses as |entry index|}}
+      <li class="item flexrow">
+        <div class="item-name">
+          <select name="system.attributeBonuses.{{index}}.attribute">
+            {{selectOptions ../attributeChoices selected=entry.attribute localize=true}}
+          </select>
+        </div>
+        <div class="item-name">
+          <input type="text" name="system.attributeBonuses.{{index}}.bonus" value="{{entry.bonus}}" data-dtype="Number" />
+        </div>
+        <div class="item-controls">
+          <a class="item-control item-delete" data-action="removeArrayEntry" data-field="attributeBonuses"
+            data-index="{{index}}" title="Remove">
+            <i class="fas fa-trash"></i>
+          </a>
+        </div>
+      </li>
+      {{/each}}
+    </ol>
+  </div>
+
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Bloodline.SkillBonuses'}}</label>
+    <ol class="items-list">
+      <li class="item flexrow items-header">
+        <div class="item-name">{{localize 'SKSK.General.Skill'}}</div>
+        <div class="item-name">{{localize 'SKSK.Bloodline.BonusAt100'}}</div>
+        <div class="item-controls">
+          <a class="item-control item-create" data-action="addSkillBonus" title="Add skill bonus">
+            <i class="fas fa-plus"></i>
+          </a>
+        </div>
+      </li>
+      {{#each system.skillBonuses as |entry index|}}
+      <li class="item flexrow">
+        <div class="item-name">
+          <select name="system.skillBonuses.{{index}}.skill">
+            {{selectOptions ../skillBonusChoices selected=entry.skill localize=true}}
+          </select>
+        </div>
+        <div class="item-name">
+          <input type="text" name="system.skillBonuses.{{index}}.bonus" value="{{entry.bonus}}" data-dtype="Number" />
+        </div>
+        <div class="item-controls">
+          <a class="item-control item-delete" data-action="removeArrayEntry" data-field="skillBonuses"
+            data-index="{{index}}" title="Remove">
+            <i class="fas fa-trash"></i>
+          </a>
+        </div>
+      </li>
+      {{/each}}
+    </ol>
+  </div>
+
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Bloodline.Abilities'}}
+      <a class="item-control item-create" data-action="addBloodlineAbility" title="{{localize 'SKSK.Bloodline.AddAbility'}}">
+        <i class="fas fa-plus"></i>
+      </a>
+    </label>
+    {{#each system.abilities as |entry index|}}
+    <fieldset class="bloodline-ability">
+      <div class="flexrow">
+        <input type="text" name="system.abilities.{{index}}.name" value="{{entry.name}}" placeholder="{{localize 'SKSK.Bloodline.AbilityName'}}" />
+        <select name="system.abilities.{{index}}.type">
+          {{selectOptions ../abilityTypeChoices selected=entry.type localize=true}}
+        </select>
+        <a class="item-control item-delete" data-action="removeArrayEntry" data-field="abilities"
+          data-index="{{index}}" title="Remove">
+          <i class="fas fa-trash"></i>
+        </a>
+      </div>
+      {{#if (eq entry.type "active")}}
+      <div class="grid grid-5col">
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.Ability.ApCost'}}</label>
+          <input type="text" name="system.abilities.{{index}}.apCost" value="{{entry.apCost}}" data-dtype="Number" />
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.Ability.RpCost'}}</label>
+          <input type="text" name="system.abilities.{{index}}.rpCost" value="{{entry.rpCost}}" data-dtype="Number" />
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.Ability.ManaCost'}}</label>
+          <input type="text" name="system.abilities.{{index}}.manaCost" value="{{entry.manaCost}}" data-dtype="Number" />
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.Ability.Duration'}}</label>
+          <input type="text" name="system.abilities.{{index}}.durationRounds" value="{{entry.durationRounds}}" data-dtype="Number" />
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.Ability.Cooldown'}}</label>
+          <input type="text" name="system.abilities.{{index}}.cooldownRounds" value="{{entry.cooldownRounds}}" data-dtype="Number" />
+        </div>
+      </div>
+      {{/if}}
+      <label class="resource-label">{{localize 'SKSK.Bloodline.AbilityText'}}</label>
+      <textarea name="system.abilities.{{index}}.description" rows="3">{{entry.description}}</textarea>
+      {{#each entry.tiers as |tierText tierIndex|}}
+      <label class="resource-label {{#if (eq (lookup ../../bloodlineTierNumbers tierIndex) ../../bloodlineTier)}}current-tier{{/if}}">
+        {{lookup ../../bloodlineTierLabels tierIndex}}
+      </label>
+      <textarea name="system.abilities.{{index}}.tiers.{{tierIndex}}" rows="2">{{tierText}}</textarea>
+      {{/each}}
+    </fieldset>
+    {{/each}}
+  </div>
+
+  {{#if isGM}}
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Talent.GmNotes'}}</label>
+    <textarea name="system.gmNotes" rows="3">{{system.gmNotes}}</textarea>
+  </div>
+  {{> "systems/sksk/templates/item/parts/combat-ratings.hbs"}}
+  {{/if}}
+
+</section>

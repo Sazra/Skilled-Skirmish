@@ -35,6 +35,7 @@ import { getWorldDeities, PACT_ABILITY_COUNT } from '../helpers/religion.mjs';
 import { checkOneHandedAllowed } from '../helpers/weaponProperties.mjs';
 import { getConditionChoices } from '../helpers/conditions.mjs';
 import { captureScrollPositions, restoreScrollPositions } from '../helpers/scrollPreservation.mjs';
+import { abilityTier, maxShareFor, BLOODLINE_TIERS } from '../helpers/bloodlines.mjs';
 
 /**
  * Extend the basic ItemSheet with some very simple modifications
@@ -119,6 +120,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       openSoulPathElementsDialog: SKSKItemSheet.#openSoulPathElementsDialog,
       toggleClassSpeciesAbility: SKSKItemSheet.#toggleClassSpeciesAbility,
       toggleTalentAbility: SKSKItemSheet.#toggleTalentAbility,
+      addBloodlineAbility: SKSKItemSheet.#addBloodlineAbility,
     }
   };
 
@@ -299,6 +301,13 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       parts.attributes.template = `systems/sksk/templates/item/parts/technique.hbs`;
       // No GM-only fields exist on Technique.
       delete parts.gm;
+    } else if (itemType === 'bloodline') {
+      // A Blutlinie: header with the share (owned copies), one main tab with bonuses/abilities/ratings; no item-level
+      // effects and no separate GM tab (the GM-only fields sit at the end of the main tab).
+      parts.header.template = `systems/sksk/templates/item/parts/header-bloodline.hbs`;
+      parts.attributes.template = `systems/sksk/templates/item/parts/bloodline.hbs`;
+      delete parts.effects;
+      delete parts.gm;
     } else if (itemType === 'soulPath') {
       // Soul Path replaces the shared description/attributes/effects triple
       // entirely with its own 6 tabs (see static TABS/PARTS above), nor
@@ -361,6 +370,10 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
     } else if (group === 'primary' && this.item.type === 'talent') {
       tabs.attributes.label = 'TYPES.Item.talent';
       delete tabs.effects;
+    } else if (group === 'primary' && this.item.type === 'bloodline') {
+      tabs.attributes.label = 'TYPES.Item.bloodline';
+      delete tabs.effects;
+      delete tabs.gm;
     } else if (group === 'primary' && this.item.type === 'spell') {
       tabs.attributes.label = 'TYPES.Item.spell';
       delete tabs.effects;
@@ -501,6 +514,24 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           { relativeTo: item, secrets: item.isOwner, rollData: context.rollData }
         );
       }
+    }
+
+    if (item.type === 'bloodline') {
+      context.isGM = game.user.isGM;
+      context.attributeChoices = CONFIG.SKSK.attributes;
+      context.skillBonusChoices = getSkillBonusChoices();
+      context.combatRatingTargetChoices = getCombatRatingTargetChoices();
+      context.combatRatingTierChoices = getCombatRatingTierChoices();
+      context.abilityTypeChoices = CONFIG.SKSK.abilityTypes;
+      // The five ability tiers (labels, numbers) and the tier of this copy's share; a world item (no actor) shows none.
+      const tiers = Array.from({ length: BLOODLINE_TIERS }, (_, i) => i + 1);
+      context.bloodlineTierNumbers = tiers;
+      context.bloodlineTierLabels = tiers.map(tier => game.i18n.localize(`SKSK.Bloodline.Tier${tier}`));
+      context.bloodlineTier = item.actor ? abilityTier(item.system.share) : 0;
+      context.bloodlineTierLabel = context.bloodlineTier
+        ? game.i18n.format('SKSK.Bloodline.TierCurrent', { tier: context.bloodlineTier })
+        : game.i18n.localize('SKSK.Bloodline.NoEffect');
+      context.bloodlineMaxShare = item.actor ? maxShareFor(item.actor.items, item.id) : 100;
     }
 
     if (item.type === 'species' || item.type === 'class' || item.type === 'talent') {
@@ -1200,6 +1231,10 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
 
   static async #addSkillBonus(event, target) {
     await this.#addArrayEntry('skillBonuses', { skill: 'axe', bonus: 1 });
+  }
+
+  static async #addBloodlineAbility(event, target) {
+    await this.#addArrayEntry('abilities', { name: '', description: '', tiers: ['', '', '', '', ''], type: 'passive' });
   }
 
   static async #addCombatRating(event, target) {

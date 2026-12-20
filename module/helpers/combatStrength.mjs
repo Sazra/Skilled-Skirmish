@@ -2,6 +2,7 @@ import { resolveRating, computeRatingPoints, DEFAULT_COMBAT_RATES, COMBAT_RATING
 import { getActorSkillLevel, getSkillBonusChoices, findSkillDefinition, isActorSkillUnlocked } from './skills.mjs';
 import { getActorRatedDeities } from './religion.mjs';
 import { deriveDeityTargets } from './deityRatings.mjs';
+import { hasEffect } from './bloodlines.mjs';
 
 /**
  * Kampfstärke (combat strength) of an actor - a points score for simulation:
@@ -9,7 +10,7 @@ import { deriveDeityTargets } from './deityRatings.mjs';
  * is worth "rate of its grade" points per attribute point/skill level, plus
  * a flat penalty per Nachteil stack. The grade of each attribute/skill comes
  * from the combatRatings of the actor's Class items, its Species, its
- * Talents and its chosen Patrons/Paktpartner (see data/combatRatings.mjs); how those marks combine, and the
+ * Talents, its Blutlinien (from 20% share) and its chosen Patrons/Paktpartner (see data/combatRatings.mjs); how those marks combine, and the
  * pure points maths, are in helpers/combatRatings.mjs. Nothing here changes
  * any game rule - it only reads.
  */
@@ -136,7 +137,9 @@ export function collectCombatRatingMarks(actor) {
   const items = [...actor.items];
   const classes = items.filter(item => item.type === 'class')
     .sort((a, b) => CLASS_ORDER.indexOf(a.system.classType) - CLASS_ORDER.indexOf(b.system.classType));
-  const ordered = [...classes, ...items.filter(item => item.type === 'species'), ...items.filter(item => item.type === 'talent')];
+  // A Blutlinie only rates from 20% share on (then its abilities work); the rating is not scaled by the share.
+  const bloodlines = items.filter(item => item.type === 'bloodline' && hasEffect(item.system.share));
+  const ordered = [...classes, ...items.filter(item => item.type === 'species'), ...items.filter(item => item.type === 'talent'), ...bloodlines];
 
   const marks = new Map();
   for (const item of ordered) {

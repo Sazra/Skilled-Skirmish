@@ -1,0 +1,113 @@
+// Run with: node --test tests/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  abilityTier, hasEffect, scaledFraction, sumScaledBonus, computeBloodlineBonus, computeBloodlineSkillTotals,
+  countActiveBloodlines, usedCapacity, maxShareFor, clampShareToCapacity, vampireRank, actorVampireRank,
+  meetsMinimumPurity, normalizeShare, currentAbilityTexts, findExclusiveConflicts,
+} from '../module/helpers/bloodlines.mjs';
+
+const line = (id, share, extra = {}) => ({ id, type: 'bloodline', name: id, system: { share, attributeBonuses: [], skillBonuses: [], ...extra } });
+
+test('ability tiers: nothing below 20%, then 20/40/60/80 steps, 5 only at exactly 100', () => {
+  assert.deepEqual([0, 19, 20, 39, 40, 59, 60, 79, 80, 99, 100].map(abilityTier), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5]);
+  assert.equal(hasEffect(19), false);
+  assert.equal(hasEffect(20), true);
+});
+
+test('shares are clamped to whole percent between 0 and 100', () => {
+  assert.equal(normalizeShare(-5), 0);
+  assert.equal(normalizeShare(140), 100);
+  assert.equal(normalizeShare('37.6'), 38);
+  assert.equal(normalizeShare('abc'), 0);
+});
+
+test('a bonus counts proportionally from 5% on', () => {
+  assert.equal(scaledFraction(2, 4), 0);
+  assert.equal(scaledFraction(2, 5), 0.1);
+  assert.equal(scaledFraction(2, 40), 0.8);
+});
+
+test('fractions are summed over all lines and rounded up once a line has 20%', () => {
+  assert.equal(sumScaledBonus([{ share: 20, bonus: 1 }]), 1);
+  assert.equal(sumScaledBonus([{ share: 40, bonus: 1 }, { share: 15, bonus: 1 }]), 1);
+  assert.equal(sumScaledBonus([{ share: 20, bonus: 5 }, { share: 20, bonus: 5 }, { share: 20, bonus: 5 }]), 3);
+  assert.equal(sumScaledBonus([{ share: 100, bonus: 3 }]), 3);
+});
+
+test('below 20% the fractions are only cut off, never rounded up', () => {
+  assert.equal(sumScaledBonus([{ share: 15, bonus: 1 }]), 0);
+  assert.equal(sumScaledBonus([{ share: 15, bonus: 5 }, { share: 15, bonus: 5 }]), 1);
+  assert.equal(sumScaledBonus([{ share: 4, bonus: 5 }]), 0);
+});
+
+test('negative bonuses round away from zero as well', () => {
+  assert.equal(sumScaledBonus([{ share: 30, bonus: -2 }]), -1);
+  assert.equal(sumScaledBonus([{ share: 100, bonus: -2 }]), -2);
+});
+
+test('computeBloodlineBonus sums one target over the Blutlinien items only', () => {
+  const items = [
+    line('a', 50, { attributeBonuses: [{ attribute: 'str', bonus: 1 }, { attribute: 'dex', bonus: 1 }] }),
+    line('b', 30, { attributeBonuses: [{ attribute: 'str', bonus: 2 }] }),
+    { id: 'x', type: 'talent', name: 'x', system: { share: 100, attributeBonuses: [{ attribute: 'str', bonus: 9 }] } },
+  ];
+  assert.equal(computeBloodlineBonus(items, 'attributeBonuses', 'attribute', 'str'), 2); // 0.5 + 0.6 = 1.1 -> 2
+  assert.equal(computeBloodlineBonus(items, 'attributeBonuses', 'attribute', 'dex'), 1);
+  assert.equal(computeBloodlineBonus(items, 'attributeBonuses', 'attribute', 'con'), 0);
+});
+
+test('computeBloodlineSkillTotals lists every skill with a bonus', () => {
+  const items = [line('a', 100, { skillBonuses: [{ skill: 'fire', bonus: 1 }, { skill: 'fireResistance', bonus: 1 }] }), line('b', 10, { skillBonuses: [{ skill: 'water', bonus: 1 }] })];
+  assert.deepEqual(computeBloodlineSkillTotals(items), { fire: 1, fireResistance: 1 });
+});
+
+test('@bloodlines counts the lines with at least 20%', () => {
+  assert.equal(countActiveBloodlines([line('a', 19), line('b', 20), line('c', 80), { type: 'talent', system: { share: 90 } }]), 2);
+});
+
+test('capacity: the others fill it, one line gets what is left', () => {
+  const items = [line('a', 60), line('b', 25), line('c', 0)];
+  assert.equal(usedCapacity(items), 85);
+  assert.equal(usedCapacity(items, 'a'), 25);
+  assert.equal(maxShareFor(items, 'c'), 15);
+  assert.equal(maxShareFor(items, 'a'), 75);
+  assert.equal(clampShareToCapacity(50, items, 'c'), 15);
+  assert.equal(clampShareToCapacity(10, items, 'c'), 10);
+});
+
+test('vampire rank follows the share of the vampire line', () => {
+  assert.deepEqual([0, 19, 20, 24, 25, 49, 50, 74, 75, 99, 100].map(vampireRank),
+    [null, null, 'general', 'general', 'baron', 'baron', 'count', 'count', 'ruler', 'ruler', 'pure']);
+});
+
+test('the actor rank uses its strongest vampire line', () => {
+  const items = [line('a', 30, { vampireLine: true }), line('b', 55, { vampireLine: true }), line('c', 10)];
+  assert.deepEqual(actorVampireRank(items), { rank: 'count', share: 55 });
+  assert.deepEqual(actorVampireRank([line('c', 90)]), { rank: null, share: 0 });
+});
+
+test('minimum purity is only checked, species without a minimum always pass', () => {
+  assert.equal(meetsMinimumPurity(25, 24), false);
+  assert.equal(meetsMinimumPurity(25, 25), true);
+  assert.equal(meetsMinimumPurity(0, 0), true);
+  assert.equal(meetsMinimumPurity(100, 100), true);
+});
+
+test('the ability text follows the tier of the share, nothing below 20%', () => {
+  const abilities = [{ name: 'Feuerschuppen', description: 'Flammen.', tiers: ['2d8', '4d8', '6d8', '8d8', '10d8'] }];
+  assert.deepEqual(currentAbilityTexts({ system: { share: 19, abilities } }), []);
+  assert.equal(currentAbilityTexts({ system: { share: 20, abilities } })[0].tierText, '2d8');
+  assert.equal(currentAbilityTexts({ system: { share: 79, abilities } })[0].tierText, '6d8');
+  assert.equal(currentAbilityTexts({ system: { share: 99, abilities } })[0].tierText, '8d8');
+  assert.equal(currentAbilityTexts({ system: { share: 100, abilities } })[0].tierText, '10d8');
+});
+
+test('lines of the same exclusive group conflict only when both have a share', () => {
+  const a = line('Dunkle Dracos', 30, { exclusiveGroup: 'draconic' });
+  const b = line('Dämonische Klinge', 40, { exclusiveGroup: 'demonic' });
+  const c = line('Feurige Dracos', 20, { exclusiveGroup: 'draconic' });
+  const d = line('Heilige Dracos', 0, { exclusiveGroup: 'draconic' });
+  assert.deepEqual(findExclusiveConflicts([a, b, c, d]), [['Dunkle Dracos', 'Feurige Dracos']]);
+  assert.deepEqual(findExclusiveConflicts([a, b]), []);
+});

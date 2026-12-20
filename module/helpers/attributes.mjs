@@ -1,4 +1,5 @@
 import { getActorSkillLevel, isActorSkillUnlocked, getSkillLabel, findSkillDefinition } from './skills.mjs';
+import { computeBloodlineBonus, bloodlineContributions } from './bloodlines.mjs';
 
 /**
  * Sum of the Aura value granted by every Species item (main and sub) an
@@ -86,7 +87,8 @@ export function computeBaseAttributeBonus(actor, attributeKey) {
       if (entry.attribute === attributeKey) bonus += entry.bonus ?? 0;
     }
   }
-  return bonus;
+  // The Blutlinien, scaled by their share (all fractions summed, rounded once - helpers/bloodlines.mjs).
+  return bonus + computeBloodlineBonus(actor.items, 'attributeBonuses', 'attribute', attributeKey);
 }
 
 /**
@@ -107,6 +109,18 @@ export function getAttributeBaseBonusBreakdown(actor, attributeKey) {
     for (const entry of item.system.attributeBonuses ?? []) {
       if (entry.attribute !== attributeKey || !entry.bonus) continue;
       rows.push({ label: item.name, perLevel: null, value: entry.bonus });
+    }
+  }
+  // A Blutlinie: its share of the bonus; the rounding of the sum gets its own row.
+  const lineRows = bloodlineContributions(actor.items, 'attributeBonuses', 'attribute', attributeKey);
+  for (const line of lineRows) {
+    rows.push({ label: `${line.label} (${line.share}%)`, perLevel: null, value: Math.round(line.fraction * 100) / 100 });
+  }
+  if (lineRows.length) {
+    const exact = lineRows.reduce((sum, line) => sum + line.fraction, 0);
+    const rounded = computeBloodlineBonus(actor.items, 'attributeBonuses', 'attribute', attributeKey);
+    if (Math.abs(rounded - exact) > 0.005) {
+      rows.push({ label: game.i18n.localize('SKSK.Bloodline.Rounding'), perLevel: null, value: Math.round((rounded - exact) * 100) / 100 });
     }
   }
   const flatBonus = actor.system.attributeBonuses?.[attributeKey]?.base ?? 0;

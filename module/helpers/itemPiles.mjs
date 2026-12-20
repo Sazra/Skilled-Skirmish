@@ -18,7 +18,7 @@ const INTEGRATION_VERSION = '1.1.0';
  * Item types that are character options or abilities rather than physical
  * things - they can't be dropped, looted or traded.
  */
-const NON_PHYSICAL_ITEM_TYPES = ['class', 'species', 'spell', 'technique', 'soulPath', 'talent'];
+const NON_PHYSICAL_ITEM_TYPES = ['class', 'species', 'spell', 'technique', 'soulPath', 'talent', 'bloodline'];
 
 /**
  * Carried coins (system.currency, see data/actor-base.mjs) in 100er steps,

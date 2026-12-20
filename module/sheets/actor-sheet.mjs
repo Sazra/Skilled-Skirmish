@@ -100,6 +100,9 @@ import { wrapCriticalBlock, chooseGenericRollMode, evaluateD20WithMode } from '.
 import { recommendRollMode } from '../helpers/rollRecommendation.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine, tradeSoulPowerForFp } from '../helpers/skillFp.mjs';
 import { computeAttributeRollCost } from '../helpers/skillRollCost.mjs';
+import {
+  BLOODLINE_CAPACITY, abilityTier, maxShareFor, usedCapacity, currentAbilityTexts, findExclusiveConflicts, normalizeShare,
+} from '../helpers/bloodlines.mjs';
 import { ROLL_DRAGGABLE_SELECTOR, buildRollDragData, getAttributeRollFormulas } from '../helpers/macroRolls.mjs';
 
 /**
@@ -1119,6 +1122,19 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // abilities.hbs, after this list).
     classAndSpeciesAbilities.sort((a, b) => a.sortGroup - b.sortGroup || a.requiredLevel - b.requiredLevel);
 
+    // Blutlinien (item type "bloodline"): the capacity bar, every line with its share, tier and the ability texts of
+    // that tier, and the warning about lines that cannot be combined (see helpers/bloodlines.mjs).
+    const bloodlineItems = this.actor.items.filter(item => item.type === 'bloodline');
+    context.bloodlines = bloodlineItems.map(item => ({
+      id: item.id, name: item.name, img: item.img || Item.DEFAULT_ICON, share: item.system.share,
+      tier: abilityTier(item.system.share), maxShare: maxShareFor(this.actor.items, item.id),
+      origin: item.system.origin,
+      abilities: currentAbilityTexts(item),
+    })).sort((a, b) => b.share - a.share || a.name.localeCompare(b.name));
+    const usedShare = usedCapacity(this.actor.items);
+    context.bloodlineCapacity = { used: usedShare, free: Math.max(0, BLOODLINE_CAPACITY - usedShare), percent: Math.min(100, usedShare) };
+    context.bloodlineConflicts = findExclusiveConflicts(bloodlineItems).map(([a, b]) => game.i18n.format('SKSK.Bloodline.Conflict', { a, b }));
+
     // Assign and return
     context.gear = gear;
     // Gates the Items tab's own Haltbarkeit (Durability) column - see
@@ -1754,6 +1770,15 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // Bind drop handling so existing Items (of any type) can be dragged
     // onto this sheet from the sidebar, a compendium, or another sheet.
     this.#dragDrop.forEach(d => d.bind(this.element));
+
+    // The share of a Blutlinie (abilities.hbs): written on the actor's copy; the preUpdateItem hook in sksk.mjs cuts it
+    // down to the free capacity.
+    for (const input of this.element.querySelectorAll('.bloodline-share-input')) {
+      input.addEventListener('change', async (event) => {
+        const item = this.actor.items.get(event.currentTarget.dataset.itemId);
+        if (item) await item.update({ 'system.share': normalizeShare(event.currentTarget.value) });
+      });
+    }
 
     // Attribute value edit-in-place (attributes.hbs) - revert to the
     // computed display on blur, and treat Enter the same way (plain text

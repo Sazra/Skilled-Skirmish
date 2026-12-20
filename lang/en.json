@@ -1,5 +1,45 @@
 {
   "SKSK": {
+    "Bloodline": {
+      "Share": "Share",
+      "ShareHint": "How much of this actor's 100% bloodline capacity this line fills. The sum of all lines may not exceed 100%; the rest stays free and has no effect.",
+      "CapacityCut": "The actor's bloodline capacity is used up - the share was cut to what was left.",
+      "Rounding": "Rounding (bloodlines)",
+      "RulesHint": "Bonuses are given for 100% and count proportionally from 5%; they are rounded up as soon as a line has at least 20%. Abilities and combat strength ratings work from 20% in five tiers.",
+      "Origin": "Origin (species/lineages)",
+      "Inheritance": "Inheritance",
+      "ExclusiveGroup": "Cannot be combined (group)",
+      "ExclusiveGroupHint": "Lines of the same group (e.g. draconic/demonic) cannot be combined; the actor sheet warns about it.",
+      "VampireLine": "Vampire line",
+      "VampireLineHint": "The share of this line is the vampire's blood purity (rank and minimum purity of the species).",
+      "AttributeBonuses": "Attribute bonuses",
+      "SkillBonuses": "Skill bonuses",
+      "BonusAt100": "Bonus at 100%",
+      "Abilities": "Line abilities",
+      "AddAbility": "Add ability",
+      "AbilityName": "Ability name",
+      "AbilityText": "Text (applies to every tier)",
+      "Tier1": "Tier 1 (20-39%)",
+      "Tier2": "Tier 2 (40-59%)",
+      "Tier3": "Tier 3 (60-79%)",
+      "Tier4": "Tier 4 (80-99%)",
+      "Tier5": "Tier 5 (100%)",
+      "TierCurrent": "Tier {tier}",
+      "NoEffect": "Below 20% - no effect",
+      "Section": "Bloodlines",
+      "Capacity": "Capacity",
+      "Free": "Free",
+      "Conflict": "Cannot be combined: {a} and {b}",
+      "MinPurityMissing": "Blood purity too low: {min}% needed, the vampire line has {share}%.",
+      "VampireRank": "Rank",
+      "Rank": {
+        "general": "Vampire",
+        "baron": "Baron",
+        "count": "Count",
+        "ruler": "Ruler",
+        "pure": "Pure-blood"
+      }
+    },
     "Settings": {
       "SkillPointsLevel5": {
         "Name": "Skill Points for Level 5 Skills",
@@ -3806,7 +3846,8 @@
       "species": "Species",
       "spell": "Spell",
       "technique": "Technique",
-      "soulPath": "Soul Path"
+      "soulPath": "Soul Path",
+      "bloodline": "Bloodline"
     }
   }
 }

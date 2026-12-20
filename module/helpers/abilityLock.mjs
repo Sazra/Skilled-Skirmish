@@ -4,7 +4,7 @@
  *   system.abilityLock.class     - the abilities of the actor's Classes
  *   system.abilityLock.species   - the abilities of its Species
  *   system.abilityLock.talent    - the abilities of every Talent (Blutlinien included)
- *   system.abilityLock.bloodline - only the abilities of Blutlinien-Talente (talentType "bloodline")
+ *   system.abilityLock.bloodline - only the abilities of Blutlinien (item type "bloodline"; old Blutlinien-Talente, talentType "bloodline", too)
  * Only the use of an active or once ability is blocked (helpers/abilityRolls.mjs); passive abilities and ending
  * an active ability keep working.
  */
@@ -19,6 +19,7 @@ export const ABILITY_LOCK_CATEGORIES = Object.freeze(['class', 'species', 'talen
 export function abilityLockCategories(item) {
   if (item?.type === 'class') return ['class'];
   if (item?.type === 'species') return ['species'];
+  if (item?.type === 'bloodline') return ['talent', 'bloodline'];
   if (item?.type === 'talent') return item.system?.talentType === 'bloodline' ? ['talent', 'bloodline'] : ['talent'];
   return [];
 }

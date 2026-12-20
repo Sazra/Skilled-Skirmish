@@ -1,5 +1,45 @@
 {
     "SKSK": {
+        "Bloodline": {
+            "Share": "Anteil",
+            "ShareHint": "Wie viel der 100 % Blutlinienkapazität dieser Actor mit dieser Linie füllt. Die Summe aller Linien darf 100 % nicht übersteigen; der Rest bleibt frei und ohne Wirkung.",
+            "CapacityCut": "Die Blutlinienkapazität des Actors ist erschöpft – der Anteil wurde auf den freien Rest gekürzt.",
+            "Rounding": "Rundung (Blutlinien)",
+            "RulesHint": "Die Boni gelten bei 100 % und zählen anteilig ab 5 %; aufgerundet wird, sobald eine Linie mindestens 20 % hat. Fähigkeiten und Kampfstärke-Einschätzungen wirken ab 20 % in fünf Stufen.",
+            "Origin": "Herkunft (Spezies/Linien)",
+            "Inheritance": "Vererbung",
+            "ExclusiveGroup": "Nicht kombinierbar (Gruppe)",
+            "ExclusiveGroupHint": "Linien mit derselben Gruppe (z. B. drakonisch/dämonisch) lassen sich nicht kombinieren; der Actor-Bogen warnt davor.",
+            "VampireLine": "Vampirlinie",
+            "VampireLineHint": "Der Anteil dieser Linie ist die Blutreinheit des Vampirs (Rang und Mindestreinheit der Spezies).",
+            "AttributeBonuses": "Attributsboni",
+            "SkillBonuses": "Fertigkeitsboni",
+            "BonusAt100": "Bonus bei 100 %",
+            "Abilities": "Linienfähigkeiten",
+            "AddAbility": "Fähigkeit hinzufügen",
+            "AbilityName": "Name der Fähigkeit",
+            "AbilityText": "Text (gilt für jede Stufe)",
+            "Tier1": "Stufe 1 (20–39 %)",
+            "Tier2": "Stufe 2 (40–59 %)",
+            "Tier3": "Stufe 3 (60–79 %)",
+            "Tier4": "Stufe 4 (80–99 %)",
+            "Tier5": "Stufe 5 (100 %)",
+            "TierCurrent": "Stufe {tier}",
+            "NoEffect": "Unter 20 % – keine Wirkung",
+            "Section": "Blutlinien",
+            "Capacity": "Kapazität",
+            "Free": "Frei",
+            "Conflict": "Nicht kombinierbar: {a} und {b}",
+            "MinPurityMissing": "Blutreinheit zu niedrig: {min} % nötig, die Vampirlinie hat {share} %.",
+            "VampireRank": "Rang",
+            "Rank": {
+                "general": "Vampir",
+                "baron": "Baron",
+                "count": "Graf",
+                "ruler": "Herrscher",
+                "pure": "Reinblütig"
+            }
+        },
         "Settings": {
             "SkillPointsLevel5": {
                 "Name": "Notwendige Punkte für Stufe 5 Fertigkeiten",
@@ -3806,7 +3846,8 @@
             "weapon": "Waffe",
             "spell": "Zauber",
             "technique": "Technik",
-            "soulPath": "Seelenpfad"
+            "soulPath": "Seelenpfad",
+            "bloodline": "Blutlinie"
         }
     }
 }

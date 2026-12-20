@@ -1,0 +1,13 @@
+<header class="sheet-header">
+  <img class="profile-img" src="{{item.img}}" data-action="editImage" data-edit="img" title="{{item.name}}" />
+  <div class="header-fields">
+    <h1 class="charname"><input name="name" type="text" value="{{item.name}}" placeholder="Name" /></h1>
+    {{#if item.actor}}
+    <div class="resource">
+      <label class="resource-label" title="{{localize 'SKSK.Bloodline.ShareHint'}}">{{localize 'SKSK.Bloodline.Share'}} (%)</label>
+      <input type="number" name="system.share" value="{{system.share}}" min="0" max="{{bloodlineMaxShare}}" step="1" data-dtype="Number" />
+      <span class="hint">{{bloodlineTierLabel}}</span>
+    </div>
+    {{/if}}
+  </div>
+</header>
