@@ -53,7 +53,7 @@ import { handleSpellResourceAction } from './helpers/spellResourceActions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
-import { clampShareToCapacity, normalizeShare } from './helpers/bloodlines.mjs';
+import { clampShareToCapacity, normalizeShare, isBloodlineEffectSuppressed } from './helpers/bloodlines.mjs';
 
 Hooks.once('init', function () {
   game.sksk = {
@@ -82,6 +82,14 @@ Hooks.once('init', function () {
     return baseIsExpiryEvent.call(this, event, context);
   };
 
+  // Effects of a Blutlinie only work from 20% share, and those of an active ability only while it is switched on.
+  const isEffectOfInactiveBloodline = (effect) => {
+    const item = effect.parent;
+    if (item?.documentName !== 'Item' || item.type !== 'bloodline' || item.parent?.documentName !== 'Actor') return false;
+    const index = effect.getFlag?.('sksk', 'abilityIndex');
+    return isBloodlineEffectSuppressed(item, Number.isInteger(index) ? index : null);
+  };
+
   // Effects that belong to an ability option nobody chose (helpers/
   // abilityChoice.mjs) are suppressed - they exist on the item but do nothing.
   let suppressedOwner = effectProto;
@@ -93,7 +101,7 @@ Hooks.once('init', function () {
   if (suppressedDescriptor?.get) {
     Object.defineProperty(effectProto, 'isSuppressed', {
       configurable: true,
-      get() { return isEffectOfUnchosenOption(this) || isEffectOfUnmetConditions(this) || suppressedDescriptor.get.call(this); },
+      get() { return isEffectOfUnchosenOption(this) || isEffectOfUnmetConditions(this) || isEffectOfInactiveBloodline(this) || suppressedDescriptor.get.call(this); },
     });
   }
 

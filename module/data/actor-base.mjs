@@ -14,7 +14,7 @@ import { computeMaxActionPoints, computeMaxReactionPoints } from '../helpers/poi
 import { computeNaturalMaterialBonus, computeArmorClass, computeMagicResistance } from '../helpers/defense.mjs';
 import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
 import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
-import { countActiveBloodlines } from '../helpers/bloodlines.mjs';
+import { countActiveBloodlines, bloodlineAbilityValues } from '../helpers/bloodlines.mjs';
 import {
   computeMaxMeditationCharges, computeMaxRegenerationCharges,
   computeMaxInspirationCharges, computeMaxAdrenalinCharges, computeMaxLuckCharges,
@@ -1821,6 +1821,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // The number of the actor's Blutlinien with at least 20% share ("@bloodlines" in formulas); the old Blutlinien-Talente
     // (talentType "bloodline") count as one each until they are migrated.
     const ownedItems = this.parent?.items ?? [];
+    // "@bloodlineValues.<key>" = the value of a Blutlinie ability for its current tier (helpers/bloodlines.mjs).
+    data.bloodlineValues = bloodlineAbilityValues(ownedItems);
     data.bloodlines = countActiveBloodlines(ownedItems)
       + [...ownedItems].filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length;
 

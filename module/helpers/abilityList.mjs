@@ -2,6 +2,7 @@ import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { isAbilityChosen, getAbilityUnlockLevel } from './abilityChoice.mjs';
 import { getAbilityStatusLabel, getAbilityActionLabel } from './abilityRolls.mjs';
 import { readAbility, getChargeState } from './abilityCharges.mjs';
+import { hasEffect } from './bloodlines.mjs';
 
 /**
  * The status text of an ability row: for a "once" ability its charges and
@@ -66,6 +67,17 @@ export function getActivatableAbilities(actor) {
           kind: 'classSpecies', itemId: item.id, index, name: ability.name || item.name, source: item.name, img: item.img,
           type: ability.type, active: !!ability.active, state: abilityState(ability),
           statusLabel: getAbilityStatus(actor, item, index, ability), actionLabel: getAbilityActionLabel(ability),
+        });
+      });
+    } else if (item.type === 'bloodline') {
+      // A Blutlinie's abilities can only be switched on from 20% share (helpers/bloodlines.mjs).
+      if (!hasEffect(item.system.share)) continue;
+      (item.system.abilities ?? []).forEach((ability, index) => {
+        if ((!ability.name && !ability.description) || ability.type !== 'active') return;
+        add(3, 0, {
+          kind: 'classSpecies', itemId: item.id, index, name: ability.name || item.name, source: item.name, img: item.img,
+          type: ability.type, active: !!ability.active, state: abilityState(ability),
+          statusLabel: getAbilityStatusLabel(ability), actionLabel: getAbilityActionLabel(ability),
         });
       });
     } else if (item.type === 'talent' && isActivatable(item.system.abilityType)) {

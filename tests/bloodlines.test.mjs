@@ -5,6 +5,7 @@ import {
   abilityTier, hasEffect, scaledFraction, sumScaledBonus, computeBloodlineBonus, computeBloodlineSkillTotals,
   countActiveBloodlines, usedCapacity, maxShareFor, clampShareToCapacity, vampireRank, actorVampireRank,
   meetsMinimumPurity, normalizeShare, currentAbilityTexts, findExclusiveConflicts,
+  bloodlineAbilityValues, isBloodlineEffectSuppressed, computeBloodlineMovementBonus,
 } from '../module/helpers/bloodlines.mjs';
 
 const line = (id, share, extra = {}) => ({ id, type: 'bloodline', name: id, system: { share, attributeBonuses: [], skillBonuses: [], ...extra } });
@@ -110,4 +111,30 @@ test('lines of the same exclusive group conflict only when both have a share', (
   const d = line('Heilige Dracos', 0, { exclusiveGroup: 'draconic' });
   assert.deepEqual(findExclusiveConflicts([a, b, c, d]), [['Dunkle Dracos', 'Feurige Dracos']]);
   assert.deepEqual(findExclusiveConflicts([a, b]), []);
+});
+
+test('keyed abilities give the value of their current tier, nothing below 20%', () => {
+  const abilities = [{ key: 'felsschuppen', tierValues: [7, 10, 13, 16, 20] }, { key: '', tierValues: [1, 1, 1, 1, 1] }];
+  const at = share => bloodlineAbilityValues([line('a', share, { abilities })]);
+  assert.deepEqual(at(10), {});
+  assert.deepEqual(at(20), { felsschuppen: 7 });
+  assert.deepEqual(at(79), { felsschuppen: 13 });
+  assert.deepEqual(at(100), { felsschuppen: 20 });
+});
+
+test('an effect of a line is suppressed below 20% and while its active ability is off', () => {
+  const abilities = [{ type: 'passive', active: false }, { type: 'active', active: false }, { type: 'active', active: true }];
+  const item = share => ({ system: { share, abilities } });
+  assert.equal(isBloodlineEffectSuppressed(item(19), 0), true);
+  assert.equal(isBloodlineEffectSuppressed(item(20), 0), false);
+  assert.equal(isBloodlineEffectSuppressed(item(50), 1), true);
+  assert.equal(isBloodlineEffectSuppressed(item(50), 2), false);
+  assert.equal(isBloodlineEffectSuppressed(item(50), null), false);
+});
+
+test('a fixed movement bonus scales with the share', () => {
+  const items = [line('a', 50, { movementBonuses: [{ movementType: 'swimming', bonus: 10 }] }), line('b', 30, { movementBonuses: [{ movementType: 'swimming', bonus: 20 }, { movementType: 'digging', bonus: 20 }] })];
+  assert.equal(computeBloodlineMovementBonus(items, 'swimming'), 11); // 5 + 6
+  assert.equal(computeBloodlineMovementBonus(items, 'digging'), 6);
+  assert.equal(computeBloodlineMovementBonus(items, 'flying'), 0);
 });

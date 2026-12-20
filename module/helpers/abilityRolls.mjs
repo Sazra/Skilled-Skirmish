@@ -24,6 +24,7 @@ import { grantSkillUsageFp, formatSkillFpGrantLine, grantFlatSkillFp } from './s
 import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
+import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryResistanceAbility } from './talentAbilities.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
@@ -1367,6 +1368,10 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
   }
 
   if (abilityLockedOrWarn(actor, item, name)) return;
+  // A Blutlinie's abilities only work from 20% share.
+  if (item.type === 'bloodline' && !hasBloodlineEffect(item.system.share)) {
+    return ui.notifications.warn(game.i18n.format('SKSK.Bloodline.TooLow', { name }));
+  }
   if (entry.roundsRemaining > 0) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name, rounds: entry.roundsRemaining }));
   }
@@ -1375,9 +1380,13 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
   const lines = await payAbilityCost(actor, entry.apCost, entry.rpCost, entry.manaCost);
   if (lines === null) return;
 
-  const effectId = await ensureClassSpeciesAbilityEffect(item, index);
-  const effect = actor.effects.get(effectId);
-  if (effect) await effect.update({ disabled: false });
+  // A Blutlinie's effects sit on the item itself and are switched by the "active" flag (see sksk.mjs); every other
+  // item gets a marker effect on the actor.
+  if (item.type !== 'bloodline') {
+    const effectId = await ensureClassSpeciesAbilityEffect(item, index);
+    const effect = actor.effects.get(effectId);
+    if (effect) await effect.update({ disabled: false });
+  }
 
   const updated = foundry.utils.deepClone(item.system.abilities);
   updated[index] = { ...updated[index], active: true, roundsRemaining: entry.durationRounds };
@@ -1453,7 +1462,7 @@ export async function toggleTalentAbility(actor, item) {
 export async function handleAbilityTurnStart(actor) {
   const lines = [];
 
-  for (const item of actor.items.filter(i => i.type === 'class' || i.type === 'species')) {
+  for (const item of actor.items.filter(i => i.type === 'class' || i.type === 'species' || i.type === 'bloodline')) {
     const abilities = foundry.utils.deepClone(item.system.abilities ?? []);
     let changed = false;
     for (const entry of abilities) {

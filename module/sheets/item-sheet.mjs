@@ -522,7 +522,14 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.skillBonusChoices = getSkillBonusChoices();
       context.combatRatingTargetChoices = getCombatRatingTargetChoices();
       context.combatRatingTierChoices = getCombatRatingTierChoices();
-      context.abilityTypeChoices = CONFIG.SKSK.abilityTypes;
+      context.abilityTypeChoices = { passive: CONFIG.SKSK.abilityTypes.passive, active: CONFIG.SKSK.abilityTypes.active };
+      context.movementTypeChoices = { all: 'SKSK.Movement.All', ...CONFIG.SKSK.movementTypes };
+      // Active Effects scoped to an ability (flag sksk.abilityIndex) and the state of the active abilities.
+      context.abilityEffects = (item.system.abilities ?? []).map((ability, index) =>
+        item.effects.filter(effect => effect.getFlag('sksk', 'abilityIndex') === index)
+      );
+      context.abilityStatuses = (item.system.abilities ?? []).map(getAbilityStatusLabel);
+      context.abilityActionLabels = (item.system.abilities ?? []).map(getAbilityActionLabel);
       // The five ability tiers (labels, numbers) and the tier of this copy's share; a world item (no actor) shows none.
       const tiers = Array.from({ length: BLOODLINE_TIERS }, (_, i) => i + 1);
       context.bloodlineTierNumbers = tiers;

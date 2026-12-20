@@ -42,6 +42,16 @@ export default class SKSKBloodline extends SKSKItemBase {
       bonus: new fields.NumberField({ ...requiredInteger, initial: 1 })
     }));
 
+    // Movement speeds the line gives AT 100% - only fixed values ("20m Schwimmgeschwindigkeit"); "equal to the walking
+    // speed" style effects stay text. Scaled by the share like the other bonuses (helpers/movement.mjs).
+    schema.movementBonuses = new fields.ArrayField(new fields.SchemaField({
+      movementType: new fields.StringField({
+        required: true, blank: false, initial: "swimming",
+        choices: ["all", "walking", "flying", "hovering", "swimming", "climbing", "digging"]
+      }),
+      bonus: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
+    }));
+
     // Kampfstärke ratings - they only count from 20% share (see helpers/combatStrength.mjs). Rate only what the
     // abilities of the line use, not every bonus.
     schema.combatRatings = buildCombatRatingsField(fields);
@@ -55,7 +65,15 @@ export default class SKSKBloodline extends SKSKItemBase {
       tiers: new fields.ArrayField(new fields.StringField({ required: true, blank: true }), {
         initial: ["", "", "", "", ""]
       }),
-      type: new fields.StringField({ required: true, blank: false, initial: "passive", choices: ["passive", "active", "once"] }),
+      // A short id and one number per tier: the number of the current tier is "@bloodlineValues.<key>" in the
+      // formulas of the ability's Active Effects (Grund-AC +7/+10/+13/+16/+20 -> key "felsschuppen", values 7,10,13,16,20).
+      key: new fields.StringField({ required: true, blank: true }),
+      tierValues: new fields.ArrayField(new fields.NumberField({ required: true, nullable: false, initial: 0 }), {
+        initial: [0, 0, 0, 0, 0]
+      }),
+      // "active" abilities are switched on/off like the abilities of Classes/Species (Actions window); their Active
+      // Effects (on this item, flag sksk.abilityIndex) only work while the ability is on and the share is 20% or more.
+      type: new fields.StringField({ required: true, blank: false, initial: "passive", choices: ["passive", "active"] }),
       apCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       rpCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       manaCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),

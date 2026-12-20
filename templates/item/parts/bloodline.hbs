@@ -92,6 +92,39 @@
   </div>
 
   <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Bloodline.MovementBonuses'}}</label>
+    <ol class="items-list items-list-compact">
+      <li class="item flexrow items-header">
+        <div class="item-name">{{localize 'SKSK.General.Type'}}</div>
+        <div class="item-name">{{localize 'SKSK.Bloodline.BonusAt100'}}</div>
+        <div class="item-controls">
+          <a class="item-control item-create" data-action="addMovementBonus" title="Add movement bonus">
+            <i class="fas fa-plus"></i>
+          </a>
+        </div>
+      </li>
+      {{#each system.movementBonuses as |entry index|}}
+      <li class="item flexrow">
+        <div class="item-name">
+          <select name="system.movementBonuses.{{index}}.movementType">
+            {{selectOptions ../movementTypeChoices selected=entry.movementType localize=true}}
+          </select>
+        </div>
+        <div class="item-name">
+          <input type="text" name="system.movementBonuses.{{index}}.bonus" value="{{entry.bonus}}" data-dtype="Number" />
+        </div>
+        <div class="item-controls">
+          <a class="item-control item-delete" data-action="removeArrayEntry" data-field="movementBonuses"
+            data-index="{{index}}" title="Remove">
+            <i class="fas fa-trash"></i>
+          </a>
+        </div>
+      </li>
+      {{/each}}
+    </ol>
+  </div>
+
+  <div class="resource">
     <label class="resource-label">{{localize 'SKSK.Bloodline.Abilities'}}
       <a class="item-control item-create" data-action="addBloodlineAbility" title="{{localize 'SKSK.Bloodline.AddAbility'}}">
         <i class="fas fa-plus"></i>
@@ -133,6 +166,14 @@
         </div>
       </div>
       {{/if}}
+      {{#if ../item.actor}}{{#if (eq entry.type "active")}}
+      <div class="flexrow flex-center action-row-controls">
+        <span class="ap-cost-label">{{lookup ../abilityStatuses index}}</span>
+        <button type="button" data-action="toggleClassSpeciesAbility" data-item-id="{{../item.id}}" data-index="{{index}}">
+          {{localize (lookup ../abilityActionLabels index)}}
+        </button>
+      </div>
+      {{/if}}{{/if}}
       <label class="resource-label">{{localize 'SKSK.Bloodline.AbilityText'}}</label>
       <textarea name="system.abilities.{{index}}.description" rows="3">{{entry.description}}</textarea>
       {{#each entry.tiers as |tierText tierIndex|}}
@@ -141,6 +182,42 @@
       </label>
       <textarea name="system.abilities.{{index}}.tiers.{{tierIndex}}" rows="2">{{tierText}}</textarea>
       {{/each}}
+      <label class="resource-label" title="{{localize 'SKSK.Bloodline.ValueKeyHint'}}">{{localize 'SKSK.Bloodline.ValueKey'}}</label>
+      <input type="text" name="system.abilities.{{index}}.key" value="{{entry.key}}" />
+      <div class="grid grid-5col">
+        {{#each entry.tierValues as |tierValue tierIndex|}}
+        <div class="grid-span-1">
+          <label class="resource-label">{{lookup ../../bloodlineTierNumbers tierIndex}}</label>
+          <input type="text" name="system.abilities.{{index}}.tierValues.{{tierIndex}}" value="{{tierValue}}" data-dtype="Number" />
+        </div>
+        {{/each}}
+      </div>
+      <ol class="items-list ability-effects">
+        {{#each (lookup ../abilityEffects index) as |effect|}}
+        <li class="item effect flexrow" data-effect-id="{{effect.id}}">
+          <div class="item-name effect-name flexrow">
+            <img class="item-image" src="{{effect.img}}" />
+            <h4>{{effect.name}}</h4>
+          </div>
+          <div class="item-controls effect-controls flexrow">
+            <a class="effect-control" data-action="toggle" title="{{localize 'SKSK.Effect.Toggle'}}">
+              <i class="fas {{#if effect.disabled}}fa-check{{else}}fa-times{{/if}}"></i>
+            </a>
+            <a class="effect-control" data-action="edit" title="{{localize 'DOCUMENT.Update' type='Effect'}}">
+              <i class="fas fa-edit"></i>
+            </a>
+            <a class="effect-control" data-action="delete" title="{{localize 'DOCUMENT.Delete' type='Effect'}}">
+              <i class="fas fa-trash"></i>
+            </a>
+          </div>
+        </li>
+        {{/each}}
+        <li class="item flexrow">
+          <a class="item-control item-create" data-action="addAbilityEffect" data-index="{{index}}" title="Add effect">
+            <i class="fas fa-plus"></i> Add Effect
+          </a>
+        </li>
+      </ol>
     </fieldset>
     {{/each}}
   </div>

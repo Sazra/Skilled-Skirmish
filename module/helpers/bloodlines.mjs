@@ -267,3 +267,49 @@ export function findExclusiveConflicts(items) {
   }
   return pairs;
 }
+
+/**
+ * The value of every keyed ability for the tier its line currently has: { felsschuppen: 13 } for a line at 60-79%
+ * whose ability has key "felsschuppen" and tierValues 7,10,13,16,20. Lines below 20% give nothing. This is
+ * "@bloodlineValues" in the formulas of the Active Effects (data/actor-base.mjs#getRollData).
+ * @param {Iterable<{type: string, system: object}>} items
+ * @return {Object<string, number>}
+ */
+export function bloodlineAbilityValues(items) {
+  const values = {};
+  for (const item of items) {
+    if (item.type !== 'bloodline') continue;
+    const tier = abilityTier(item.system?.share);
+    if (!tier) continue;
+    for (const ability of item.system?.abilities ?? []) {
+      if (!ability.key) continue;
+      values[ability.key] = Number(ability.tierValues?.[tier - 1]) || 0;
+    }
+  }
+  return values;
+}
+
+/**
+ * Whether an Active Effect of a line's ability is switched off: the line has less than 20%, or the ability is an
+ * active one that is not switched on.
+ * @param {{system: {share: number, abilities: Array<{type: string, active: boolean}>}}} item   The Blutlinie that holds the effect.
+ * @param {number|null} abilityIndex   The flag sksk.abilityIndex of the effect, if any.
+ * @return {boolean}
+ */
+export function isBloodlineEffectSuppressed(item, abilityIndex) {
+  if (!hasEffect(item.system?.share)) return true;
+  if (!Number.isInteger(abilityIndex)) return false;
+  const ability = item.system?.abilities?.[abilityIndex];
+  return ability?.type === 'active' && !ability.active;
+}
+
+/**
+ * The movement bonus of a speed type over the Blutlinien (fixed values scaled by the share, rounded like the other
+ * bonuses).
+ * @param {Iterable<{type: string, name?: string, system: object}>} items
+ * @param {string} movementType   A speed type or "all".
+ * @return {number}
+ */
+export function computeBloodlineMovementBonus(items, movementType) {
+  return computeBloodlineBonus(items, 'movementBonuses', 'movementType', movementType);
+}

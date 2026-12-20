@@ -1,5 +1,6 @@
 import { applyDazedMovementReduction } from './statusEffects.mjs';
 import { getActorSkillLevel } from './skills.mjs';
+import { computeBloodlineMovementBonus } from './bloodlines.mjs';
 
 /**
  * Item types whose movementBonuses entries can grant an actor a bonus to
@@ -132,6 +133,13 @@ export function computeMovementSpeeds(actor) {
     } else if (entry.movementType in speeds) {
       speeds[entry.movementType] += bonus;
     }
+  }
+
+  // The fixed speeds of the Blutlinien, scaled by their share (helpers/bloodlines.mjs).
+  const bloodlineItems = actor.items.filter(i => i.type === 'bloodline');
+  if (bloodlineItems.length) {
+    const allBonus = computeBloodlineMovementBonus(bloodlineItems, 'all');
+    for (const key of Object.keys(speeds)) speeds[key] += allBonus + computeBloodlineMovementBonus(bloodlineItems, key);
   }
 
   // The Active-Effect counterparts of those "bonus" entries (see
