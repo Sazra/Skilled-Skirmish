@@ -23,6 +23,31 @@ export function selfEffectMinutes(actor, selfEffect) {
 }
 
 /**
+ * Whether a self effect has no duration for this actor (Andauernde Wut).
+ * @param {Actor} actor
+ * @param {object} selfEffect
+ * @return {boolean}
+ */
+export function isSelfEffectEndless(actor, selfEffect) {
+  return !!selfEffect.canBeEndless && (Number(actor?.system?.selfEffectEndless) || 0) > 0;
+}
+
+/**
+ * The Active Effect duration of a self effect.
+ * @param {Actor} actor
+ * @param {object} selfEffect
+ * @return {object}
+ */
+export function selfEffectDuration(actor, selfEffect) {
+  if (isSelfEffectEndless(actor, selfEffect)) return {};
+  if (selfEffect.untilTurn) return { value: 1, units: 'rounds', expiry: 'turnStart' };
+  const rounds = Math.floor(Number(selfEffect.rounds) || 0);
+  if (rounds > 0 && !selfEffect.untilUsed) return game.combat?.started ? { value: rounds, units: 'rounds' } : { value: rounds * 6, units: 'seconds' };
+  if (selfEffect.untilUsed) return { value: selfEffectMinutes(actor, selfEffect), units: 'minutes', expiry: 'used' };
+  return { value: selfEffectMinutes(actor, selfEffect), units: 'minutes' };
+}
+
+/**
  * A name as a key of the roll data ("@fx.blutrage"): lower case letters and digits only.
  * @param {string} name
  * @return {string}
@@ -236,9 +261,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     disabled: false,
     transfer: false,
     changes,
-    duration: selfEffect.untilTurn ? { value: 1, units: 'rounds', expiry: 'turnStart' }
-      : selfEffect.untilUsed ? { value: selfEffectMinutes(actor, selfEffect), units: 'minutes', expiry: 'used' }
-      : { value: selfEffectMinutes(actor, selfEffect), units: 'minutes' },
+    duration: selfEffectDuration(actor, selfEffect),
     flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction } } },
   }]);
 

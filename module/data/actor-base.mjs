@@ -1348,6 +1348,19 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.statusImmunity = new fields.SchemaField(Object.fromEntries(
       CONFIG.SKSK.predefinedStatusEffects.map(status => [status.id, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
+    // Unsterbliche Wut: how often the creature already used its life save (the DC rises with it; reset by a rest, helpers/rest.mjs),
+    // and the lowest Life damage can take it to (an Active Effect of a succeeded save sets 1 until the creature's next turn) -
+    // helpers/lifeSave.mjs, helpers/statusEffects.mjs#applyLifeChange.
+    schema.lifeSaveUses = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.lifeFloor = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Andauernde Wut: a self effect with "can be endless" has no duration while this is above 0 (helpers/selfEffect.mjs).
+    schema.selfEffectEndless = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Inventarmeister: equipping/unequipping a weapon in a combat costs no AP/RP (helpers/weaponSwap.mjs), and using an item (a potion)
+    // costs no AP/RP either (helpers/actions.mjs#rollItemUsage). Zweiwaffenkämpfer: drawing or sheathing the second weapon of a pair
+    // in the same turn is free.
+    schema.weaponSwapFree = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.weaponSwapPair = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.itemUseFree = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Untoter: immune to instant death ("kill" damage entries) unless it comes from Life magic - helpers/damageApplication.mjs.
     schema.instantDeathImmunity = new fields.BooleanField({ initial: false });
     // The Nachteil recommendation for every d20 roll at 0 Life (helpers/rollRecommendation.mjs) does not apply (Untote Konstitution).

@@ -663,6 +663,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           afterMiss: 'SKSK.Ability.Reaction.Trigger.afterMiss',
           afterCrit: 'SKSK.Ability.Reaction.Trigger.afterCrit',
           whenHit: 'SKSK.Ability.Reaction.Trigger.whenHit',
+          afterEvaded: 'SKSK.Ability.Reaction.Trigger.afterEvaded',
+          afterResisted: 'SKSK.Ability.Reaction.Trigger.afterResisted',
         },
         effect: {
           none: 'SKSK.Ability.Reaction.Effect.none',
@@ -670,6 +672,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           forceHit: 'SKSK.Ability.Reaction.Effect.forceHit',
           mitigate: 'SKSK.Ability.Reaction.Effect.mitigate',
           parry: 'SKSK.Ability.Reaction.Effect.parry',
+          counterAttack: 'SKSK.Ability.Reaction.Effect.counterAttack',
+          reflect: 'SKSK.Ability.Reaction.Effect.reflect',
         },
         // The setting of "mitigate" (data/mitigation.mjs, templates/item/parts/mitigation.hbs).
         mitigation: {

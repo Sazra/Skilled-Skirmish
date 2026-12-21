@@ -1807,6 +1807,8 @@
           "Button": "{name}{cost}",
           "Used": "{name}: {attacker} uses the ability.",
           "ManualNote": "The attack hits and cannot be averted. Apply the damage with the attack's damage button.",
+          "NoMeleeWeapon": "No melee weapon is equipped: the counterattack is not possible.",
+          "Reflected": "The resisted damage ({amount}) goes back to {caster}. Select the caster and apply the damage.",
           "NotOwner": "Only the attacker's owner can use this.",
           "Spent": "Used."
       },
@@ -2485,6 +2487,12 @@
         "Applied": "{name} lasts {minutes} minutes: extra damage {damage} per hit. Using it again ends the effect.",
         "Ended": "{name} has ended.",
         "UntilTurn": "Until your next turn",
+        "AppliedEndless": "{name} lasts without limit: extra damage {damage} per hit. It only ends when used again, on a rest or on unconsciousness.",
+        "AppliedRounds": "{name} lasts {rounds} rounds: extra damage {damage} per hit. Using it again ends the effect.",
+        "Rounds": "Rounds",
+        "RoundsHint": "Duration in rounds instead of minutes (0 = minutes). Outside a combat a round counts 6 seconds.",
+        "CanBeEndless": "Endless with key",
+        "CanBeEndlessHint": "While the key system.selfEffectEndless is above 0 the effect has no duration (Andauernde Wut). It then only ends when used again or on a rest.",
         "AppliedTurn": "{name} lasts until the start of your next turn. Using it again ends the effect.",
         "UntilUsed": "Until used (attack)",
         "UntilUsedHint": "The effect stays until a fitting attack uses its extra damage or attack bonus (at most the duration in minutes).",
@@ -2682,6 +2690,20 @@
         "AutoHit": "{name}: {defender} has {status} - the attack hits automatically.",
         "StacksGiven": "{defender}: +{stacks} {status}."
     },
+    "LifeSave": {
+      "Title": "Survive at 0 Life",
+      "Hint": "Damage of an attack that would take the Life to 0 lets the creature roll a saving throw first. On a success its Life cannot fall to 0 until its next turn. Every use raises the DC of the next one until a Pause (Erholungspause or longer) resets the count.",
+      "Enabled": "Saving throw at 0 Life",
+      "DcHint": "DC of the first use (formula), e.g. 5",
+      "DcStep": "DC increase per use",
+      "DcStepHint": "How much the DC rises for every earlier use since the last Pause.",
+      "Succeeded": "{name}: saving throw succeeded! {actor} cannot fall to 0 Life until the next turn.",
+      "Failed": "{name}: saving throw failed."
+    },
+    "WeaponSwap": {
+      "PaidAp": "{name}: changing weapons costs {cost} AP.",
+      "PaidRp": "{name}: changing weapons costs {cost} RP."
+    },
     "SneakSave": {
         "Title": "Saving throw on a sneak attack",
         "Hint": "A hit from Concealment lets the target roll a saving throw. On a failure the damage of the attack is dealt a second time.",
@@ -2850,6 +2872,8 @@
               "afterAttack": "After my own attack",
               "afterMiss": "After my own miss",
               "afterCrit": "After my own critical hit (weapon)",
+              "afterEvaded": "When a melee attack against me fails",
+              "afterResisted": "When I resist a spell attack",
               "whenHit": "When I am hit"
           },
           "EffectLabel": "Effect",
@@ -2858,6 +2882,8 @@
               "followUp": "Follow-up attacks",
               "forceHit": "Force a hit",
               "mitigate": "Reduce damage",
+              "counterAttack": "Counterattack (melee weapon)",
+              "reflect": "Throw the resisted damage back",
               "parry": "Parry (raise AC/MR)"
           },
           "Kinds": "Applies to (none checked = every kind)",

@@ -1,7 +1,7 @@
 import { isAbilityChosen, isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
 import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
-import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, promptSelfEffectVariant, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant } from './selfEffect.mjs';
+import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant } from './selfEffect.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import {
@@ -1231,7 +1231,11 @@ async function useSelfEffectAbility(actor, item, ability) {
     resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
   }
   const damage = await placeSelfEffect(actor, item, name, placedEffect, lifeReduction);
-  resultLines.push(line(game.i18n.format(placedEffect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : placedEffect.untilUsed ? 'SKSK.SelfEffect.AppliedUsed' : 'SKSK.SelfEffect.Applied', { name: placedEffect.nameSuffix ? `${name} (${placedEffect.nameSuffix})` : name, minutes: selfEffectMinutes(actor, placedEffect), damage: damage || '-' })));
+  const appliedKey = isSelfEffectEndless(actor, placedEffect) ? 'SKSK.SelfEffect.AppliedEndless'
+    : placedEffect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn'
+    : placedEffect.untilUsed ? 'SKSK.SelfEffect.AppliedUsed'
+    : placedEffect.rounds > 0 ? 'SKSK.SelfEffect.AppliedRounds' : 'SKSK.SelfEffect.Applied';
+  resultLines.push(line(game.i18n.format(appliedKey, { name: placedEffect.nameSuffix ? `${name} (${placedEffect.nameSuffix})` : name, minutes: selfEffectMinutes(actor, placedEffect), rounds: placedEffect.rounds, damage: damage || '-' })));
   // Opportunist: skill points for using the ability.
   const fpMatch = String(effect.grantFp ?? '').trim().match(/^(\w+)\s*=\s*(\d+)$/);
   if (fpMatch) {

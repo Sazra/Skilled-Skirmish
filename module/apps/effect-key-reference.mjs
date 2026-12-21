@@ -259,6 +259,11 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Angriffe auf dieses Ziel haben keinen Vorteil (Zahl über 0 = an)', key: 'system.attackedNoAdvantage' },
           { label: 'Immun gegen mentale Statuseffekte: Bezaubert, Angst (Schalter)', key: 'system.mentalImmunity' },
           { label: 'Immun gegen Soforttod (Schalter; Lebensmagie wirkt trotzdem)', key: 'system.instantDeathImmunity' },
+          { label: 'Mindestleben: Schaden kann das Leben nicht darunter senken (Zahl; der Effekt von Unsterbliche Wut setzt 1 bis zum nächsten Zug)', key: 'system.lifeFloor' },
+          { label: 'Selbsteffekte mit "Unbegrenzt mit Schlüssel" haben keine Dauer (Zahl über 0 = an; Andauernde Wut)', key: 'system.selfEffectEndless' },
+          { label: 'Waffe ziehen/wegstecken im Kampf kostet keine AP/RP (Zahl über 0 = an; Inventarmeister)', key: 'system.weaponSwapFree' },
+          { label: 'Zwei Waffen im selben Zug für einen Schritt ziehen oder wegstecken (Zahl über 0 = an; Zweiwaffenkämpfer)', key: 'system.weaponSwapPair' },
+          { label: 'Gegenstände (Tränke) benutzen kostet keine AP/RP (Zahl über 0 = an; Inventarmeister)', key: 'system.itemUseFree' },
           ...CONFIG.SKSK.predefinedStatusEffects.map(status => ({
             label: `Immun gegen den Status ${game.i18n.localize(status.nameKey)} (1 = immun)`, key: `system.statusImmunity.${status.id}`,
           })),

@@ -9,6 +9,9 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  *
  * - enabled: the ability is such a self effect (it has no linked spell then).
  * - minutes: how long it lasts (minutes of world time); it also ends on a rest.
+ * - rounds: instead of minutes it lasts this many rounds (0 = not used); outside a combat a round counts 6 seconds (Kriegsschrei).
+ * - canBeEndless: has no duration at all while the user's key system.selfEffectEndless is above 0 (Andauernde Wut: Rage only ends by the
+ *   user's own choice, a rest or unconsciousness).
  * - minutesFormula: instead of minutes, a formula in minutes ("L" = the level; "floor(L / 2) * 60" = Level/2 hours).
  * - untilTurn: instead of minutes it lasts until the start of the user's next turn (Rücksichtsloser Angriff).
  * - target: which attacks the extra damage applies to (data/manaBoost.mjs#MANA_BOOST_TARGETS).
@@ -45,6 +48,8 @@ export function buildSelfEffectField(fields) {
     enabled: new fields.BooleanField({ initial: false }),
     minutes: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 5 }),
     minutesFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+    rounds: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
+    canBeEndless: new fields.BooleanField({ initial: false }),
     untilTurn: new fields.BooleanField({ initial: false }),
     untilUsed: new fields.BooleanField({ initial: false }),
     grantFp: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -71,4 +76,4 @@ export function buildSelfEffectField(fields) {
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", variants: [] });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, canBeEndless: false, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", variants: [] });

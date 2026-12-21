@@ -1807,6 +1807,8 @@
                 "Button": "{name}{cost}",
                 "Used": "{name}: {attacker} setzt die Fähigkeit ein.",
                 "ManualNote": "Der Angriff trifft und kann nicht abgewendet werden. Wende den Schaden mit dem Schadenknopf des Angriffs an.",
+                "NoMeleeWeapon": "Keine Nahkampfwaffe ausgerüstet: der Konter ist nicht möglich.",
+                "Reflected": "Der widerstandene Schaden ({amount}) geht auf {caster} zurück. Wähle den Zaubernden aus und wende den Schaden an.",
                 "NotOwner": "Nur der Besitzer des Angreifers kann das einsetzen.",
                 "Spent": "Eingesetzt."
             },
@@ -2485,6 +2487,12 @@
             "Applied": "{name} wirkt {minutes} Minuten: Zusatzschaden {damage} pro Treffer. Ein weiterer Einsatz beendet den Effekt.",
             "Ended": "{name} ist beendet.",
             "UntilTurn": "Bis zum nächsten eigenen Zug",
+            "AppliedEndless": "{name} wirkt unbegrenzt: Zusatzschaden {damage} pro Treffer. Der Effekt endet nur durch erneuten Einsatz, eine Pause oder Ohnmacht.",
+            "AppliedRounds": "{name} wirkt {rounds} Runden: Zusatzschaden {damage} pro Treffer. Ein weiterer Einsatz beendet den Effekt.",
+            "Rounds": "Runden",
+            "RoundsHint": "Dauer in Runden statt in Minuten (0 = Minuten). Außerhalb eines Kampfes zählt eine Runde 6 Sekunden.",
+            "CanBeEndless": "Unbegrenzt mit Schlüssel",
+            "CanBeEndlessHint": "Solange der Schlüssel system.selfEffectEndless über 0 ist, hat der Effekt keine Dauer (Andauernde Wut). Er endet dann nur durch erneuten Einsatz oder eine Pause.",
             "AppliedTurn": "{name} wirkt bis zum Beginn deines nächsten Zuges. Ein weiterer Einsatz beendet den Effekt.",
             "UntilUsed": "Bis zur Nutzung (Angriff)",
             "UntilUsedHint": "Der Effekt hält an, bis ein passender Angriff seinen Zusatzschaden oder Angriffsbonus nutzt (höchstens die Dauer in Minuten).",
@@ -2682,6 +2690,20 @@
             "AutoHit": "{name}: {defender} hat {status} - der Angriff trifft automatisch.",
             "StacksGiven": "{defender}: +{stacks} {status}."
         },
+        "LifeSave": {
+            "Title": "Überleben bei 0 Leben",
+            "Hint": "Schaden eines Angriffs, der das Leben auf 0 senken würde, lässt die Kreatur zuerst einen Rettungswurf würfeln. Gelingt er, kann ihr Leben bis zu ihrem nächsten Zug nicht auf 0 fallen. Jede Nutzung erhöht den SG der nächsten, bis eine Pause (Erholungspause oder länger) den Zähler zurücksetzt.",
+            "Enabled": "Rettungswurf bei 0 Leben",
+            "DcHint": "SG der ersten Nutzung (Formel), z. B. 5",
+            "DcStep": "SG-Anstieg je Nutzung",
+            "DcStepHint": "Wie viel der SG pro vorheriger Nutzung seit der letzten Pause steigt.",
+            "Succeeded": "{name}: Rettungswurf geschafft! {actor} kann bis zum nächsten Zug nicht auf 0 Leben fallen.",
+            "Failed": "{name}: Rettungswurf misslungen."
+        },
+        "WeaponSwap": {
+            "PaidAp": "{name}: Waffenwechsel kostet {cost} AP.",
+            "PaidRp": "{name}: Waffenwechsel kostet {cost} RP."
+        },
         "SneakSave": {
             "Title": "Rettungswurf bei Tarnangriff",
             "Hint": "Ein Treffer aus der Tarnung lässt das Ziel einen Rettungswurf würfeln. Misslingt er, wird der Schaden des Angriffs ein zweites Mal verursacht.",
@@ -2850,6 +2872,8 @@
                     "afterAttack": "Nach eigenem Angriff",
                     "afterMiss": "Nach eigenem Fehlschlag",
                     "afterCrit": "Nach eigenem kritischem Treffer (Waffe)",
+                    "afterEvaded": "Wenn ein Nahkampfangriff gegen mich fehlschlägt",
+                    "afterResisted": "Wenn ich einem Zauberangriff widerstehe",
                     "whenHit": "Wenn ich getroffen werde"
                 },
                 "EffectLabel": "Wirkung",
@@ -2858,6 +2882,8 @@
                     "followUp": "Folgeangriffe",
                     "forceHit": "Treffer erzwingen",
                     "mitigate": "Schaden mindern",
+                    "counterAttack": "Gegenangriff (Nahkampfwaffe)",
+                    "reflect": "Widerstandenen Schaden zurückwerfen",
                     "parry": "Parieren (AC/MR erhöhen)"
                 },
                 "Kinds": "Gilt für (nichts angehakt = alle Arten)",

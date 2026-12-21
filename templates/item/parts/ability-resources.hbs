@@ -159,6 +159,24 @@
   </div>
 </div>
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.LifeSave.Hint'}}">{{localize 'SKSK.LifeSave.Title'}}</label>
+<label class="checkbox" title="{{localize 'SKSK.LifeSave.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.lifeSave.enabled" {{checked entry.lifeSave.enabled}} /> {{localize 'SKSK.LifeSave.Enabled'}}</label>
+{{#if entry.lifeSave.enabled}}
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.SneakSave.Attribute'}}</label>
+    <input type="text" name="system.abilities.{{index}}.lifeSave.attribute" value="{{entry.lifeSave.attribute}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.LifeSave.DcHint'}}">{{localize 'SKSK.SneakSave.Dc'}}</label>
+    <input type="text" name="system.abilities.{{index}}.lifeSave.dc" value="{{entry.lifeSave.dc}}" title="{{localize 'SKSK.LifeSave.DcHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.LifeSave.DcStepHint'}}">{{localize 'SKSK.LifeSave.DcStep'}}</label>
+    <input type="number" name="system.abilities.{{index}}.lifeSave.dcStep" value="{{entry.lifeSave.dcStep}}" min="0" title="{{localize 'SKSK.LifeSave.DcStepHint'}}" />
+  </div>
+</div>
+{{/if}}
 <label class="resource-label" title="{{localize 'SKSK.InspirationUse.Hint'}}">{{localize 'SKSK.InspirationUse.Title'}}</label>
 <label class="checkbox" title="{{localize 'SKSK.InspirationUse.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.inspirationUse.enabled" {{checked entry.inspirationUse.enabled}} /> {{localize 'SKSK.InspirationUse.Enabled'}}</label>
 {{#if entry.inspirationUse.enabled}}

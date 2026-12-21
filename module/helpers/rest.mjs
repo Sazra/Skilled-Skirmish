@@ -342,6 +342,9 @@ export async function applyRest(actor, options) {
     manaRegenerationAccumulator += (newMana - mana.value);
   }
 
+  // A Pause of at least the Erholungspause tier (the longer tiers include it) sets the Unsterbliche Wut DC back.
+  if (tier && actor.system.lifeSaveUses > 0) updates['system.lifeSaveUses'] = 0;
+
   let regenerationCharges = actor.system.regenerationCharges.value;
   let meditationCharges = actor.system.meditationCharges.value;
 

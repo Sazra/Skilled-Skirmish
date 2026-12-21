@@ -21,10 +21,10 @@ export { attackKindMatches, attackStatusApplies };
 /**
  * The ability entries of the actor (Class/Species) that count now and have the field enabled.
  * @param {Actor|null} actor
- * @param {"attackStatus"|"sneakSave"|"statusGain"} field
+ * @param {"attackStatus"|"sneakSave"|"statusGain"|"lifeSave"} field
  * @return {Array<{name: string, data: object}>}
  */
-function activeEntries(actor, field) {
+export function activeEntries(actor, field) {
   const found = [];
   if (!actor) return found;
   for (const item of actor.items) {

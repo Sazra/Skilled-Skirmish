@@ -97,7 +97,9 @@
     <label class="resource-label">{{localize 'SKSK.SelfEffect.Minutes'}}</label>
     <input type="text" name="system.abilitySelfEffect.minutes" value="{{system.abilitySelfEffect.minutes}}" data-dtype="Number" />
     <input type="text" name="system.abilitySelfEffect.minutesFormula" value="{{system.abilitySelfEffect.minutesFormula}}" placeholder="{{localize 'SKSK.SelfEffect.MinutesFormula'}}" title="{{localize 'SKSK.SelfEffect.MinutesFormulaHint'}}" />
+    <input type="number" name="system.abilitySelfEffect.rounds" value="{{system.abilitySelfEffect.rounds}}" min="0" placeholder="{{localize 'SKSK.SelfEffect.Rounds'}}" title="{{localize 'SKSK.SelfEffect.RoundsHint'}}" />
     <label class="checkbox"><input type="checkbox" name="system.abilitySelfEffect.untilTurn" {{checked system.abilitySelfEffect.untilTurn}} /> {{localize 'SKSK.SelfEffect.UntilTurn'}}</label>
+    <label class="checkbox"><input type="checkbox" name="system.abilitySelfEffect.canBeEndless" {{checked system.abilitySelfEffect.canBeEndless}} title="{{localize 'SKSK.SelfEffect.CanBeEndlessHint'}}" /> {{localize 'SKSK.SelfEffect.CanBeEndless'}}</label>
     <label class="checkbox"><input type="checkbox" name="system.abilitySelfEffect.untilUsed" {{checked system.abilitySelfEffect.untilUsed}} title="{{localize 'SKSK.SelfEffect.UntilUsedHint'}}" /> {{localize 'SKSK.SelfEffect.UntilUsed'}}</label>
     <input type="text" name="system.abilitySelfEffect.grantFp" value="{{system.abilitySelfEffect.grantFp}}" placeholder="{{localize 'SKSK.SelfEffect.GrantFp'}}" title="{{localize 'SKSK.SelfEffect.GrantFpHint'}}" />
   </div>

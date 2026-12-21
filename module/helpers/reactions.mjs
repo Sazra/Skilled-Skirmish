@@ -60,7 +60,7 @@ function getEquippedWithProperty(actor, key) {
  * @param {number} dc
  * @return {Promise<{success: boolean, html: string}>}
  */
-async function rollAttributeCheck(actor, attribute, dc) {
+export async function rollAttributeCheck(actor, attribute, dc) {
   const mod = actor.system.attributes?.[attribute]?.mod ?? 0;
   const formula = applyD20Malus(`1d20 + ${mod}`, actor, attribute);
   const { roll, criticalType } = await evaluateD20WithMode(formula, actor.getRollData(), actor.system.genericCriticalRollMode ?? 'neutral');

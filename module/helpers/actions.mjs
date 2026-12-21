@@ -1072,8 +1072,10 @@ export async function rollItemUsage(item) {
   // of AP - system.useRpCost if explicitly set (0 = "not set"), otherwise
   // mirroring useApCost 1:1.
   const offTurn = actor && !isActorsOwnTurn(actor);
-  const apCost = system.useApCost ?? 0;
-  const rpCost = offTurn ? ((system.useRpCost ?? 0) > 0 ? system.useRpCost : apCost) : 0;
+  // Inventarmeister (system.itemUseFree): using an item costs no AP/RP.
+  const itemUseFree = (actor?.system?.itemUseFree ?? 0) > 0;
+  const apCost = itemUseFree ? 0 : (system.useApCost ?? 0);
+  const rpCost = offTurn ? (itemUseFree ? 0 : ((system.useRpCost ?? 0) > 0 ? system.useRpCost : apCost)) : 0;
   if (actor && (offTurn ? !hasEnoughReactionPoints(actor, rpCost) : !hasEnoughActionPoints(actor, apCost))) return;
 
   const usesCharges = system.charges?.enabled;

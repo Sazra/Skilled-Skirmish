@@ -1,6 +1,7 @@
 import { postActionChatCard } from './actions.mjs';
 import { effectiveCooldownRounds } from './techniqueCooldown.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
+import { lifeAfterDamage } from './lifeSaveRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { handlePendingSpellTurnStart } from './spell-rolls.mjs';
@@ -233,14 +234,19 @@ function clampResourceChange(value, max, delta) {
 export async function applyLifeChange(actor, delta) {
   if (!delta) return { lifeDelta: 0, negativeLifeDelta: 0 };
   const life = actor.system.life;
-  const newLifeValue = clampResourceChange(life.value, life.max, delta);
+  let newLifeValue = clampResourceChange(life.value, life.max, delta);
+  // Unsterbliche Wut: while system.lifeFloor is above 0 damage cannot take the Life below it (and so no Negative Life is drained).
+  // A creature that is already below the floor (at 0) is not protected any more.
+  const wantedFloor = delta < 0 ? Math.max(0, Number(actor.system.lifeFloor) || 0) : 0;
+  const floor = life.value >= wantedFloor ? wantedFloor : 0;
+  if (floor > 0) newLifeValue = lifeAfterDamage(life.value, newLifeValue - life.value, floor);
   const lifeDelta = newLifeValue - life.value;
 
   const updates = {};
   if (lifeDelta) updates['system.life.value'] = newLifeValue;
 
   let negativeLifeDelta = 0;
-  if (delta < 0) {
+  if (delta < 0 && floor <= 0) {
     const overflow = -delta + lifeDelta; // damage magnitude Life itself couldn't absorb
     if (overflow > 0) {
       const negativeLife = actor.system.negativeLife;

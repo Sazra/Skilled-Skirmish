@@ -93,8 +93,9 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
     reaction: new fields.SchemaField({
       // When the button/question appears: "afterAttack" (own attack), "afterMiss"
       // (own attack missed), "afterCrit" (own weapon attack hit critically - Sternenklinge: extra attacks),
-      // "whenHit" (an attack hit the owner).
-      trigger: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "afterAttack", "afterMiss", "afterCrit", "whenHit"] }),
+      // "whenHit" (an attack hit the owner), "afterEvaded" (a melee attack against the owner missed - Konter),
+      // "afterResisted" (a spell attack against the owner failed against its Magieresistenz - Reflektieren).
+      trigger: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "afterAttack", "afterMiss", "afterCrit", "whenHit", "afterEvaded", "afterResisted"] }),
       // For which kinds of attack; none checked = every kind.
       kinds: new fields.SchemaField({
         martialArts: new fields.BooleanField({ initial: false }),
@@ -104,8 +105,9 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       }),
       // "followUp": more attacks of the same kind (Schlaghagel); "forceHit": the
       // missed attack hits after all and cannot be averted (Zielsicher);
-      // "mitigate": the damage of the hit is reduced.
-      effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry"] }),
+      // "mitigate": the damage of the hit is reduced; "counterAttack": the owner attacks the attacker back with its melee weapon
+      // (Konter); "reflect": the resisted damage of the spell is thrown back at the caster (Reflektieren).
+      effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry", "counterAttack", "reflect"] }),
       // followUp: how many attacks, whether they cost no AP, and whether they cannot hit critically.
       followUpCount: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
       // A formula for the count instead of the fixed number ("1 + floor(@lvl / 6)"); blank = the number.

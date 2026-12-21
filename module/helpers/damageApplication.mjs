@@ -21,6 +21,7 @@ import { triggerResources } from './resourceTriggers.mjs';
 import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
 import { rollRetaliation } from './retaliation.mjs';
+import { tryLifeSave } from './lifeSave.mjs';
 
 /** Whether a kill-skill key is a weapon skill (not Kampfkunst) - the hit comes from a weapon attack. */
 const isWeaponAttackSkill = key => !!key && key !== 'martialArts' && Object.hasOwn(CONFIG.SKSK.skills.weapons ?? {}, key);
@@ -618,6 +619,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   }
 
   const netDelta = healTotal - lifeDamage;
+  // Unsterbliche Wut: damage of an attack that would take the Life to 0 lets the defender roll a life save first.
+  if (netDelta < 0 && !options.noSpecials && !options.noMitigation) lines.push(...await tryLifeSave(defender, netDelta));
   const wasAlreadyDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
   const { lifeDelta, negativeLifeDelta } = await applyLifeChange(defender, netDelta);
   lines.push(negativeLifeOverflowHTML(defender, negativeLifeDelta));

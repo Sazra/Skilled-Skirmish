@@ -29,7 +29,8 @@ import { renderAttributeRerollButton } from './attributeReroll.mjs';
 import { hasRollTwiceWeapon, hasRollTwiceSpell, rollPossiblyDoubledDamage, autoRerollDamage } from './damageReroll.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { consumeDodgeCharge } from './dodge.mjs';
-import { sortActorsByDistance } from './tokenDistance.mjs';
+import { sortActorsByDistance, getActorToken } from './tokenDistance.mjs';
+import { resistedDamageEntries } from './resistedDamage.mjs';
 import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abilityTriggers.mjs';
 import { buildAttackContext, isDualWielding } from './conditions.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
@@ -1115,11 +1116,19 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
   const critFollowUpHTML = hit && manualCrit === 'success' && button.dataset.comparisonType === 'armorClass' && attacker
     ? renderCritFollowUpButtons(attacker, evalDefender, { comparisonType: 'armorClass', killSkillKey, damageDice })
     : '';
+  // Konter / Reflektieren: a failed attack against the defender - the damage of a spell is read from the attack's own card.
+  const manualEntries = !hit && button.dataset.comparisonType === 'magicResistance'
+    ? [...(button.closest('.sksk-chat-card')?.querySelectorAll('button.sksk-apply-damage') ?? [])]
+      .flatMap(apply => { try { return JSON.parse(decodeURIComponent(apply.dataset.damageEntries || '[]')); } catch (error) { return []; } })
+    : [];
+  const defenderReactionHTML = !hit
+    ? renderDefenderReactionButtons(evalDefender, attacker, { comparisonType: button.dataset.comparisonType, killSkillKey, damageDice }, manualEntries)
+    : '';
   const triggerLines = evalDefender
     ? (await fireTriggerActions(evalDefender, classifyAttack({ comparisonType: button.dataset.comparisonType, killSkillKey, damageDice }) === 'spell' ? 'targetedByAnyAttack' : 'targetedByWeaponAttack')).join('')
     : '';
   const content = `<div class="sksk-chat-card sksk-action-card">`
-    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + markerHTML + triggerLines + forceHitHTML + critFollowUpHTML
+    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + markerHTML + triggerLines + forceHitHTML + critFollowUpHTML + defenderReactionHTML
     + `</div>`;
 
   const messageData = {
@@ -1295,7 +1304,7 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
       mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit,
     };
     const result = await resolveAndApplyOneAttack(defender, attacker, resolveArgs);
-    blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs) + renderCritFollowUp(attacker, result, resolveArgs));
+    blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs) + renderCritFollowUp(attacker, result, resolveArgs) + renderDefenderReactions(attacker, result, resolveArgs));
   }
 
   if (!blocks.length && !relayedCount) return '';
@@ -1444,6 +1453,18 @@ function renderMissForceHit(attacker, result, args) {
 }
 
 /**
+ * The buttons of the defender's own abilities (Konter, Reflektieren) for an attack resolved by resolveAndApplyOneAttack that missed.
+ * @param {Actor|null} attacker
+ * @param {{hit?: boolean, hitDefender?: Actor}} result
+ * @param {object} args   The resolveAndApplyOneAttack arguments of that attack.
+ * @return {string}
+ */
+function renderDefenderReactions(attacker, result, args) {
+  if (result.hit !== false || !result.hitDefender) return '';
+  return renderDefenderReactionButtons(result.hitDefender, attacker, args, args.damageEntries);
+}
+
+/**
  * The "afterCrit" buttons (Sternenklinge: extra attacks) for a critical weapon hit resolved by resolveAndApplyOneAttack ('' for anything
  * else, or an attacker without such an ability).
  * @param {Actor|null} attacker
@@ -1475,6 +1496,29 @@ function renderCritFollowUpButtons(attacker, defender, args) {
     attacker, kind, weapon, defender, hit: true, crit: 'success', damageTypes: args.damageDice.map(die => die.damageType),
   });
   return renderTriggerButtons(attacker, 'afterCrit', kind, { attack: 'weapon', itemUuid: weaponUuid }, context);
+}
+
+/**
+ * The buttons of the defender's abilities for an attack that failed against it: "afterEvaded" (Konter) for a missed melee or Martial
+ * Arts attack, "afterResisted" (Reflektieren) for a spell attack that failed against its Magieresistenz.
+ * @param {Actor|null} defender
+ * @param {Actor|null} attacker
+ * @param {{comparisonType?: string, killSkillKey?: string|null, damageDice: object[], autoHit?: boolean}} args
+ * @param {Array<{damageType: string, amount: number}>} entries   The damage the attack would have dealt (spells).
+ * @return {string}
+ */
+export function renderDefenderReactionButtons(defender, attacker, args, entries) {
+  if (!defender || !attacker || args.autoHit) return '';
+  const kind = classifyAttack(args);
+  if (args.comparisonType === 'armorClass' && (kind === 'meleeWeapon' || kind === 'martialArts')) {
+    return renderTriggerButtons(defender, 'afterEvaded', kind, { attackerUuid: attacker.uuid }, null);
+  }
+  if (args.comparisonType === 'magicResistance' && kind === 'spell') {
+    const resisted = resistedDamageEntries(entries, !!defender.system.improvedMagicResistance);
+    if (!resisted.length) return '';
+    return renderTriggerButtons(defender, 'afterResisted', kind, { casterUuid: attacker.uuid, entries: resisted }, null);
+  }
+  return '';
 }
 
 /**
@@ -1556,6 +1600,28 @@ export async function handleAbilityTriggerFromChat(button) {
         if (weapon) await rollWeaponItem(weapon, options);
       }
     }
+  } else if (payload.effect === 'counterAttack') {
+    // Konter: the owner attacks the attacker back with a melee weapon (no AP, no further follow-up).
+    await postCard(ability.name, costHTML + usedLine, attacker);
+    const target = context.attackerUuid ? await fromUuid(context.attackerUuid) : null;
+    const weapon = attacker.items.find(candidate => candidate.type === 'weapon' && candidate.system.equipped
+      && !RANGED_WEAPON_TYPES.includes(candidate.system.weaponType)
+      && !(candidate.system.effectiveProperties ?? []).some(entry => entry.property === 'ranged'));
+    if (!weapon) {
+      ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.Trigger.NoMeleeWeapon'));
+    } else {
+      // The counterattack goes at the attacker: it is targeted for the owner's click.
+      getActorToken(target)?.setTarget(true, { releaseOthers: true });
+      const { rollWeaponItem } = await import('./actions.mjs');
+      await rollWeaponItem(weapon, { followUp: ability.name, free: true });
+    }
+  } else if (payload.effect === 'reflect') {
+    // Reflektieren: the resisted damage goes back to the caster.
+    const caster = context.casterUuid ? await fromUuid(context.casterUuid) : null;
+    const entries = context.entries ?? [];
+    const total = entries.reduce((sum, entry) => sum + entry.amount, 0);
+    const note = `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.Trigger.Reflected', { caster: foundry.utils.escapeHTML(caster?.name ?? '?'), amount: total })}</div>`;
+    await postCard(ability.name, costHTML + usedLine + note + renderApplyDamageButton(attacker, entries, null), attacker);
   } else if (payload.effect === 'forceHit') {
     const defender = context.defenderUuid ? await fromUuid(context.defenderUuid) : null;
     if (context.mode === 'auto' && defender) {
@@ -1684,7 +1750,7 @@ async function handleAutoResolveHitRelay(data) {
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor: defender }),
     flavor: title,
-    content: `<div class="sksk-chat-card sksk-action-card sksk-auto-resolved">${formatRollCardHeading(title)}${line}${fpHTML}${damageHTML}${renderMissForceHit(attacker, result, data)}${renderCritFollowUp(attacker, result, data)}</div>`,
+    content: `<div class="sksk-chat-card sksk-action-card sksk-auto-resolved">${formatRollCardHeading(title)}${line}${fpHTML}${damageHTML}${renderMissForceHit(attacker, result, data)}${renderCritFollowUp(attacker, result, data)}${renderDefenderReactions(attacker, result, data)}</div>`,
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
   return ChatMessage.create(messageData);
