@@ -1040,6 +1040,21 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.unarmedDieSteps = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.unarmedDamagePercentVsRestrained = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.techniqueCooldownReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Talent package 8: weaponSkillLevelMin (every weapon skill counts at least at that level - Waffenmeister: unknown weapons count as
+    // level 1; like skillLevelMin it only helps while the natural level from FP and skill bonuses is lower), lifeDieStep (every class
+    // life die is that many steps higher, d4 -> d6 -> d8 -> d10 -> d12, never above d12), regenerationHealBonus (flat Life more per
+    // Regeneration die), twoHandedExtraDie (that many more dice of the first dice term with a weapon held in both hands),
+    // twoHandedCritExtraDice (that many more extra dice per size on a critical hit with such a weapon), secondWeaponAttackBonus (attack
+    // bonus while a weapon is held in each hand), bloodlineExtraCharges (more uses for every Blutlinie ability with charges),
+    // aboveLevelSpellManaPercent (percent less Mana for spells above the own school level).
+    schema.weaponSkillLevelMin = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.lifeDieStep = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.regenerationHealBonus = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.twoHandedExtraDie = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.twoHandedCritExtraDice = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.secondWeaponAttackBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.bloodlineExtraCharges = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.aboveLevelSpellManaPercent = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 100 });
     schema.extraPatronGunstMin = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.extraPatronClassEffects = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.healingMaximized = new fields.NumberField({ ...requiredInteger, initial: 0 });
@@ -1814,7 +1829,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
             : (skillData.points ?? 0);
           const effectBonus = this.skillLevelBonus?.[key] ?? 0;
           const clamped = Math.max(0, Math.min(def.maxLevel, getSkillLevel(points, def.maxLevel, bonus) + effectBonus));
-          data.skills[key] = Math.max(clamped, Math.min(def.maxLevel, this.skillLevelMin?.[key] ?? 0));
+          data.skills[key] = Math.max(clamped, Math.min(def.maxLevel, Math.max(this.skillLevelMin?.[key] ?? 0, key in (CONFIG.SKSK.skills.weapons ?? {}) ? (this.weaponSkillLevelMin ?? 0) : 0)));
         }
       }
     }

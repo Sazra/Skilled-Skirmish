@@ -1,5 +1,6 @@
 import { findSkillDefinition, getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import { listChargeAbilities } from './abilityCharges.mjs';
+import { getChoiceGroups } from './abilityChoice.mjs';
 
 /**
  * Skill choices of a Talent (system.skillChoices, e.g. Anfänger der Kriegskunst: "any weapon skill"). The talent entry says
@@ -254,4 +255,42 @@ export async function chooseTalentCharges(item) {
   });
   if (result === null || result === undefined) return;
   await item.update({ 'system.chargeDoubling.chosen': result });
+}
+
+/**
+ * Let the user pick the ability of their Class/Species whose choice gets one more slot (Verbesserte Schule): an ability with options
+ * of an item of the actor. Every Class/Species can get at most one such extra slot. A free choice can be made by the owner; a made
+ * one only by the GM.
+ * @param {Item} item   A Talent owned by an actor.
+ * @return {Promise<void>}
+ */
+export async function chooseTalentChoiceSlot(item) {
+  const actor = item.parent;
+  const choice = item.system.extraChoiceSlot;
+  if (!choice?.enabled || !(actor instanceof Actor)) return;
+  const current = choice.chosen ?? '';
+  if (current && !game.user.isGM) return ui.notifications.warn(game.i18n.localize('SKSK.TalentChoice.ChoiceSlotLocked'));
+  const takenItems = new Set(actor.items
+    .filter(other => other.id !== item.id && other.type === 'talent' && other.system.extraChoiceSlot?.enabled && other.system.extraChoiceSlot.chosen)
+    .map(other => other.system.extraChoiceSlot.chosen.split(':')[0]));
+  const options = [];
+  for (const owned of actor.items) {
+    if (owned.type !== 'class' && owned.type !== 'species') continue;
+    if (takenItems.has(owned.id)) continue;
+    for (const group of getChoiceGroups(actor, owned)) {
+      if (group.own.length) options.push({ value: `${owned.id}:${group.parentIndex}`, label: `${owned.name}: ${group.name || owned.name}` });
+    }
+  }
+  if (!options.length) return ui.notifications.warn(game.i18n.localize('SKSK.TalentChoice.ChoiceSlotNone'));
+  const esc = foundry.utils.escapeHTML;
+  const content = `<form><div class="form-group"><label>${game.i18n.localize('SKSK.TalentChoice.ChoiceSlotAbility')}</label><select name="ability"><option value="">-</option>${
+    options.map(option => `<option value="${esc(option.value)}" ${option.value === current ? 'selected' : ''}>${esc(option.label)}</option>`).join('')}</select></div></form>`;
+  const result = await foundry.applications.api.DialogV2.prompt({
+    window: { title: `${item.name}: ${game.i18n.localize('SKSK.TalentChoice.ChoiceSlotTitle')}` },
+    content,
+    ok: { label: game.i18n.localize('SKSK.TalentChoice.Confirm'), callback: (event, button) => button.form.elements.ability.value },
+    rejectClose: false,
+  });
+  if (result === null || result === undefined) return;
+  await item.update({ 'system.extraChoiceSlot.chosen': result });
 }

@@ -9,10 +9,11 @@
  * The ability's own cost, charges and cooldown are paid as usual (abilityRolls.mjs#payPlainAbility).
  */
 
-import { postActionChatCard } from './actions.mjs';
+import { postActionChatCard, rollRegeneration } from './actions.mjs';
 import { payAbilityCost, onceAbilityCostLines, payPlainAbility, renderAbilityNote, evaluateAbilityFormula } from './abilityRolls.mjs';
 import { findResource, changeResource, parseCures } from './resourceUse.mjs';
 import { applyLifeChange, isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
+import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -226,4 +227,81 @@ export async function useBonusDieAbility(actor, item, ability) {
   const roll = await new Roll(formula, actor.getRollData()).evaluate();
   const resultHTML = `${await roll.render()}<div class="sksk-roll-line">${L('SKSK.MagicAbility.BonusDieLine', { total: roll.total })}</div>`;
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
+}
+
+/**
+ * "regenerate" (Talent Trollhaut): rolls as many of the user's own Regeneration dice as the formula of resourceUse.rate says (at least 1);
+ * each costs one Regeneration charge, like the Regeneration action - the ability's own price replaces the action's AP cost.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useRegenerateAbility(actor, item, ability) {
+  const count = Math.max(1, Math.floor(evaluateAbilityFormula(ability.resourceUse.rate || '1', actor)));
+  const charges = actor.system.regenerationCharges?.value ?? 0;
+  if (charges < 1) return ui.notifications.warn(L('SKSK.Action.NotEnoughRegenerationCharges'));
+  const rolled = Math.min(count, charges);
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  await rollRegeneration(actor, { count: rolled, apCost: 0 });
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name: ability.name }), null, 0, costLines.join('')
+    + `<div class="sksk-roll-line">${L('SKSK.MagicAbility.RegenerateLine', { count: rolled })}</div>` + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
+}
+
+/** What a created Blutlinie item looks like (Starke Gene). */
+function buildCreatedBloodline(creatorName, bonuses) {
+  return {
+    name: L('SKSK.MagicAbility.BloodlineName', { name: creatorName }),
+    type: 'bloodline',
+    system: {
+      origin: creatorName,
+      inheritance: L('SKSK.MagicAbility.BloodlineInheritance'),
+      attributeBonuses: bonuses,
+      gmNotes: L('SKSK.MagicAbility.BloodlineNote', { name: creatorName }),
+    },
+  };
+}
+
+/** The GM side of "createBloodline": create the item and tell everybody. */
+async function createBloodlineAsGm({ creatorName, bonuses }) {
+  const created = await Item.create(buildCreatedBloodline(creatorName, bonuses));
+  if (!created) return null;
+  await ChatMessage.create({
+    speaker: { alias: creatorName },
+    content: `<div class="sksk-chat-card sksk-action-card"><div class="sksk-roll-line">${L('SKSK.MagicAbility.BloodlineCreated', { name: esc(created.name), bonuses: bonuses.map(entry => `${L(CONFIG.SKSK.attributes[entry.attribute] ?? entry.attribute)} ${entry.bonus >= 0 ? '+' : ''}${entry.bonus}`).join(', ') })}</div></div>`,
+  });
+  return created;
+}
+registerGmRelayAction('createBloodline', createBloodlineAsGm);
+
+/**
+ * "createBloodline" (Talent Starke Gene): the user picks two attributes; a Blutlinie item with their modifiers as 100% bonuses is created.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useCreateBloodlineAbility(actor, item, ability) {
+  const existing = item.getFlag('sksk', 'createdBloodline');
+  if (existing && !game.user.isGM) return ui.notifications.warn(L('SKSK.MagicAbility.BloodlineExists', { name: existing }));
+  const keys = Object.keys(CONFIG.SKSK.attributes).filter(key => key !== 'app');
+  const options = keys.map(key => `<option value="${key}">${esc(L(CONFIG.SKSK.attributes[key]))} (${actor.system.attributes?.[key]?.mod ?? 0})</option>`).join('');
+  const picked = await foundry.applications.api.DialogV2.prompt({
+    window: { title: esc(ability.name) },
+    content: `<p>${L('SKSK.MagicAbility.BloodlinePrompt')}</p><div class="form-group"><select name="first">${options}</select><select name="second">${options}</select></div>`,
+    ok: { label: L('SKSK.TalentChoice.Confirm'), callback: (event, button) => [button.form.elements.first.value, button.form.elements.second.value] },
+    rejectClose: false,
+  });
+  if (!picked) return;
+  if (picked[0] === picked[1]) return ui.notifications.warn(L('SKSK.MagicAbility.BloodlineTwoDifferent'));
+  const bonuses = picked.map(key => ({ attribute: key, bonus: actor.system.attributes?.[key]?.mod ?? 0 }));
+  if (!game.user.isGM && !game.users.activeGM) return ui.notifications.warn(L('SKSK.MagicAbility.BloodlineNoGM'));
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  const name = L('SKSK.MagicAbility.BloodlineName', { name: actor.name });
+  if (game.user.isGM) await createBloodlineAsGm({ creatorName: actor.name, bonuses });
+  else requestGmAction('createBloodline', { creatorName: actor.name, bonuses });
+  await item.setFlag('sksk', 'createdBloodline', name);
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name: ability.name }), null, 0, costLines.join('') + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
 }

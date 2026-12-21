@@ -60,6 +60,11 @@
  * - "legendaryResistance" (Talent Legendär): the user asks for the level of the creature that caused the saving throw; the failed
  *   save counts as passed and costs 1 point of the resource `resource` ("LR"), or nothing if that level is at least 12 below the
  *   user's own. Paid by the ability's own cost and charges.
+ * - "regenerate" (Talent Trollhaut): the user rolls as many of their own Regeneration dice as the formula `rate` says
+ *   ("@attributes.con.mod") - one Regeneration charge each, the heal like a Regeneration action; paid by the ability's own cost and charges.
+ * - "createBloodline" (Talent Starke Gene): the user picks two attributes (not Aussehen) and a new Blutlinie item is created in the world
+ *   (by the GM's client if a player uses it) whose attribute bonuses at 100% are the user's modifiers of those attributes. Works once per
+ *   copy of the talent (the GM may repeat it).
  * - count: for "damageRoll": how many separate rolls (a formula, "@leere"); blank = 1.
  * - note: an optional line for the chat card; every {formula} in it is replaced by the evaluated formula ("Reichweite:
  *   {10 + 4 * @leere} m"). Kinds "gain", "damageRoll", "dodge".
@@ -76,7 +81,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline"]);
 
 /**
  * @param {object} fields   foundry.data.fields

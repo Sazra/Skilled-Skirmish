@@ -2,6 +2,7 @@ import SKSKItemBase from "./item-base.mjs";
 import { buildTalentOnceAbilityFields } from "./abilityOnce.mjs";
 import { buildCombatRatingsField } from "./combatRatings.mjs";
 import { buildLanguageFields } from "./languages.mjs";
+import { buildTriggerActionsField } from "./triggerActions.mjs";
 
 export default class SKSKTalent extends SKSKItemBase {
 
@@ -82,6 +83,13 @@ export default class SKSKTalent extends SKSKItemBase {
       chosen: new fields.StringField({ required: true, blank: true, initial: "" }),
     });
 
+    // Verbesserte Schule: one more choice slot for the options of an ability with choices of the owner's Class/Species
+    // (helpers/abilityChoice.mjs#getChoiceGroups, helpers/talentChoices.mjs#chooseTalentChoiceSlot). chosen = "<item id>:<parent index>".
+    schema.extraChoiceSlot = new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      chosen: new fields.StringField({ required: true, blank: true, initial: "" }),
+    });
+
     // Klassenspezialist: the owner adopts an ability of a class as a talent of their own (helpers/classAbilityCopy.mjs).
     // chosen = what was adopted ("Klasse: Fähigkeit").
     schema.classSpecialist = new fields.SchemaField({
@@ -128,6 +136,8 @@ export default class SKSKTalent extends SKSKItemBase {
     // charges and their recovery, see data/abilityOnce.mjs (same names as a
     // Class/Species ability entry's, prefixed with "ability").
     Object.assign(schema, buildTalentOnceAbilityFields(fields, requiredInteger));
+    // Auslöser-Aktionen: things the ability does by itself when something happens (data/triggerActions.mjs, helpers/triggerActions.mjs).
+    schema.abilityTriggerActions = buildTriggerActionsField(fields);
 
     // Zero or more overrides granting the ability to cast spells from a
     // specific combined magic school (CONFIG.SKSK.combinedMagicSchools) up

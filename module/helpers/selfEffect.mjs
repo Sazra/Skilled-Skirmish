@@ -120,6 +120,82 @@ export async function promptSelfEffectPayment(name, options) {
 }
 
 /**
+ * Ask which variant of a self effect to use (a button per variant).
+ * @param {string} name   The ability's name.
+ * @param {Array<{label: string}>} variants
+ * @return {Promise<number|null>}   The index, null if closed.
+ */
+export async function promptSelfEffectVariant(name, variants) {
+  const index = await foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.localize('SKSK.SelfEffect.PromptVariant')}</p>`,
+    buttons: variants.map((variant, position) => ({
+      action: String(position), label: foundry.utils.escapeHTML(variant.label || String(position + 1)), default: position === 0,
+      callback: () => position,
+    })),
+    rejectClose: false,
+  });
+  return typeof index === 'number' ? index : null;
+}
+
+/**
+ * Ask for the number X of a variant (1 to max).
+ * @param {string} name   The ability's name.
+ * @param {string} label   The variant's label.
+ * @param {number} max
+ * @return {Promise<number|null>}
+ */
+export async function promptSelfEffectAmount(name, label, max) {
+  const limit = Math.max(1, Math.floor(max) || 1);
+  const value = await foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${foundry.utils.escapeHTML(label)}: ${game.i18n.format('SKSK.SelfEffect.PromptAmount', { max: limit })}</p>
+      <div class="form-group"><input type="number" name="amount" value="1" min="1" max="${limit}" step="1" autofocus /></div>`,
+    buttons: [{
+      action: 'ok', label: game.i18n.localize('SKSK.SelfEffect.Confirm'), default: true,
+      callback: (event, button) => Math.max(1, Math.min(limit, Math.floor(Number(button.form.elements.amount.value)) || 1)),
+    }],
+    rejectClose: false,
+  });
+  return typeof value === 'number' ? value : null;
+}
+
+/**
+ * Ask for an attribute (a button each).
+ * @param {string} name   The ability's name.
+ * @return {Promise<string|null>}   The attribute key.
+ */
+export async function promptSelfEffectAttribute(name) {
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.localize('SKSK.SelfEffect.PromptAttribute')}</p>`,
+    buttons: Object.entries(CONFIG.SKSK.attributes).map(([key, label], index) => ({
+      action: key, label: game.i18n.localize(label), default: index === 0, callback: () => key,
+    })),
+    rejectClose: false,
+  });
+}
+
+/**
+ * The effect of a chosen variant as a self effect to place: the variant's own duration, damage, changes, target and
+ * reminder, "{x}" and "{attr}" filled in.
+ * @param {object} effect   The ability's self effect.
+ * @param {object} variant
+ * @param {number} amount
+ * @param {string} attribute
+ * @return {object}
+ */
+export function expandSelfEffectVariant(effect, variant, amount, attribute) {
+  const fill = text => String(text ?? '').replaceAll('{x}', String(amount)).replaceAll('{attr}', attribute);
+  return {
+    ...effect,
+    untilTurn: !!variant.untilTurn, untilUsed: !!variant.untilUsed, minutes: variant.minutes || 1, minutesFormula: '',
+    target: variant.target || effect.target, damage: fill(variant.damage), changes: fill(variant.changes), reminder: fill(variant.reminder),
+    nameSuffix: [fill(variant.label), variant.askAmount?.trim() ? String(amount) : ''].filter(Boolean).join(' '),
+  };
+}
+
+/**
  * Put the effect on the actor (replacing a leftover one of the same ability).
  * @param {Actor} actor
  * @param {Item} item
@@ -153,7 +229,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     }
   }
   await actor.createEmbeddedDocuments('ActiveEffect', [{
-    name: label ? `${name}: +${label}` : name,
+    name: label ? `${name}: +${label}` : (selfEffect.nameSuffix ? `${name}: ${selfEffect.nameSuffix}` : name),
     description: String(selfEffect.reminder ?? '').trim(),
     img: item.img || 'icons/svg/aura.svg',
     origin: item.uuid,

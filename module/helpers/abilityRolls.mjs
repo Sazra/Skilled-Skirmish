@@ -1,7 +1,7 @@
 import { isAbilityChosen, isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
 import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
-import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes } from './selfEffect.mjs';
+import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, promptSelfEffectVariant, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant } from './selfEffect.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import {
@@ -28,7 +28,7 @@ import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryResistanceAbility } from './talentAbilities.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
-import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility } from './magicAbilities.mjs';
+import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility } from './magicAbilities.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -732,6 +732,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'commandUndead') return useCommandUndeadAbility(actor, item, ability);
   if (use.kind === 'attributeRoll') return useAttributeRollAbility(actor, item, ability);
   if (use.kind === 'bonusDie') return useBonusDieAbility(actor, item, ability);
+  if (use.kind === 'regenerate') return useRegenerateAbility(actor, item, ability);
+  if (use.kind === 'createBloodline') return useCreateBloodlineAbility(actor, item, ability);
   if (use.kind === 'heroism') return useHeroismAbility(actor, item, ability);
   if (use.kind === 'rally') return useRallyAbility(actor, item, ability);
   if (use.kind === 'nextSpell') return useNextSpellAbility(actor, item, ability);
@@ -1150,17 +1152,36 @@ async function useSelfEffectAbility(actor, item, ability) {
   const name = ability.name;
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   const running = findSelfEffect(actor, item, name);
-  if (running) {
+  const hasVariants = (effect.variants ?? []).length > 0;
+  // With variants a second use picks again (the new effect replaces the running one).
+  if (running && !hasVariants) {
     await running.delete();
     return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, line(game.i18n.format('SKSK.SelfEffect.Ended', { name })));
   }
 
   // A self effect that depends on an element (Elementarmagier: Affinität): the user picks one of the chosen schools.
   let placedEffect = effect;
-  if (/\{(element|school)\}/.test(effect.changes ?? '')) {
+  // Wilder Angreifer: the user picks one of several effects (and a number or an attribute they ask for).
+  if (hasVariants) {
+    const picked = await promptSelfEffectVariant(name, effect.variants);
+    if (picked === null) return;
+    const variant = effect.variants[picked];
+    let amount = 0;
+    if (String(variant.askAmount ?? '').trim()) {
+      amount = await promptSelfEffectAmount(name, variant.label, evaluateChargeFormula(variant.askAmount, actor));
+      if (amount === null) return;
+    }
+    let attribute = '';
+    if (variant.askAttribute) {
+      attribute = await promptSelfEffectAttribute(name);
+      if (!attribute) return;
+    }
+    placedEffect = expandSelfEffectVariant(effect, variant, amount, attribute);
+  }
+  if (/\{(element|school)\}/.test(placedEffect.changes ?? '')) {
     const element = await pickAbilityElement(name, ability.index === null ? [] : getEntryElements(item, ability.index));
     if (element === false) return;
-    placedEffect = { ...effect, changes: expandElementText(effect.changes, element) };
+    placedEffect = { ...placedEffect, changes: expandElementText(placedEffect.changes, element) };
   }
 
   const lifeCost = String(effect.lifeCost ?? '').trim() ? Math.max(0, Math.floor(evaluateChargeFormula(effect.lifeCost, actor))) : 0;
@@ -1206,7 +1227,7 @@ async function useSelfEffectAbility(actor, item, ability) {
     resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
   }
   const damage = await placeSelfEffect(actor, item, name, placedEffect, lifeReduction);
-  resultLines.push(line(game.i18n.format(effect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : effect.untilUsed ? 'SKSK.SelfEffect.AppliedUsed' : 'SKSK.SelfEffect.Applied', { name, minutes: selfEffectMinutes(actor, effect), damage: damage || '-' })));
+  resultLines.push(line(game.i18n.format(placedEffect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn' : placedEffect.untilUsed ? 'SKSK.SelfEffect.AppliedUsed' : 'SKSK.SelfEffect.Applied', { name: placedEffect.nameSuffix ? `${name} (${placedEffect.nameSuffix})` : name, minutes: selfEffectMinutes(actor, placedEffect), damage: damage || '-' })));
   // Opportunist: skill points for using the ability.
   const fpMatch = String(effect.grantFp ?? '').trim().match(/^(\w+)\s*=\s*(\d+)$/);
   if (fpMatch) {

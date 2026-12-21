@@ -246,7 +246,9 @@ export function listChargeAbilities(actor) {
  */
 export function getChargeState(actor, ability) {
   if (!ability.chargesFormula?.trim()) return { has: false, max: 0, used: 0, current: 0 };
-  const max = evaluateChargeFormula(ability.chargesFormula, actor, ability.name) * (isChargeDoubled(actor, ability.name) ? 2 : 1);
+  // Starkes Blut: more uses for the abilities of a Blutlinie (system.bloodlineExtraCharges).
+  const extra = ability.item?.type === 'bloodline' ? (actor.system.bloodlineExtraCharges ?? 0) : 0;
+  const max = (evaluateChargeFormula(ability.chargesFormula, actor, ability.name) + extra) * (isChargeDoubled(actor, ability.name) ? 2 : 1);
   const used = Math.max(0, Math.min(ability.chargesUsed ?? 0, max));
   return { has: true, max, used, current: max - used };
 }

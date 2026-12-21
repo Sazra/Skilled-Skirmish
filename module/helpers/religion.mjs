@@ -143,8 +143,25 @@ export function getClassPactPartner(actor, classItem) {
  * @returns {number}
  */
 export function getEffectiveClassLife(actor, classItem) {
-  if (!classItem?.system?.pactPartnerClass) return classItem?.system?.life ?? 0;
-  return Math.max(0, Math.floor(Number(getClassPactPartner(actor, classItem)?.pactLifeDie) || 0));
+  const die = !classItem?.system?.pactPartnerClass
+    ? (classItem?.system?.life ?? 0)
+    : Math.max(0, Math.floor(Number(getClassPactPartner(actor, classItem)?.pactLifeDie) || 0));
+  return stepLifeDie(die, actor?.system?.lifeDieStep);
+}
+
+const LIFE_DIE_STEPS = [4, 6, 8, 10, 12];
+
+/**
+ * A life die raised by steps (Voller Leben: lifeDieStep): d4 -> d6 -> d8 -> d10 -> d12; d12 and dice that are no standard die stay.
+ * @param {number} die
+ * @param {number} [steps]
+ * @return {number}
+ */
+export function stepLifeDie(die, steps = 0) {
+  const count = Math.floor(Number(steps) || 0);
+  const index = LIFE_DIE_STEPS.indexOf(Number(die));
+  if (count <= 0 || index < 0) return die;
+  return LIFE_DIE_STEPS[Math.min(LIFE_DIE_STEPS.length - 1, index + count)];
 }
 
 /**

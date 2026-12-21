@@ -19,6 +19,7 @@ import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
 import { buildAttackContext } from './conditions.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
+import { getActorSkillLevel } from './skills.mjs';
 
 /** Entries that are no damage (a Barrier grant, restored Mana) are never reduced. */
 const isDamageEntry = entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill';
@@ -94,7 +95,9 @@ export function mitigateEntries(entries, mitigation, amount) {
 }
 
 /**
- * Roll the amount formula of a mitigation ("L" is the level; "@item.*" the bound item).
+ * Roll the amount formula of a mitigation ("L" is the level; "@item.*" the bound item: materialBonus, name and for a weapon
+ * also skill (the actor's level in its skill) and attributeBonus (its attack attribute bonus - both attributes of a masterful
+ * weapon together) - Waffenmeister: "@item.materialBonus + @item.skill + @item.attributeBonus").
  * @param {string} formula
  * @param {Actor} actor
  * @param {Item|null} item
@@ -105,7 +108,14 @@ async function rollMitigationAmount(formula, actor, item, extra = {}) {
   const text = String(formula ?? '').trim();
   if (!text) return { value: 0, rollHTML: '' };
   const materialBonus = item ? (item.system.materialAttackBonus ?? item.system.materialArmorBonus ?? 0) : 0;
-  const data = { ...actor.getRollData(), item: { materialBonus, name: item?.name ?? '' }, materialBonus, ...extra };
+  let skill = 0;
+  let attributeBonus = 0;
+  if (item?.type === 'weapon') {
+    const { computeWeaponAttributeBonus } = await import('./attackRolls.mjs');
+    skill = getActorSkillLevel(actor, item.system.weaponType);
+    attributeBonus = computeWeaponAttributeBonus(actor, item.system);
+  }
+  const data = { ...actor.getRollData(), item: { materialBonus, name: item?.name ?? '', skill, attributeBonus }, materialBonus, ...extra };
   try {
     const roll = await new Roll(text.replace(/\bL\b/g, '@lvl').replace(/\^/g, '**'), data).evaluate();
     return { value: Number.isFinite(roll.total) ? Math.max(0, Math.floor(roll.total)) : 0, rollHTML: await roll.render() };

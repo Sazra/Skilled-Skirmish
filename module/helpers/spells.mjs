@@ -993,6 +993,9 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
         cost *= 1 + diff;
         increased = true;
       }
+      // Wilder Magier: spells above the own school level cost that percent less Mana.
+      const abovePercent = Number(actor?.system?.aboveLevelSpellManaPercent) || 0;
+      if (abovePercent > 0) cost *= 1 - abovePercent / 100;
     }
   }
   if (!increased && isSpellDiscountEligible(spellSystem, actor)) {

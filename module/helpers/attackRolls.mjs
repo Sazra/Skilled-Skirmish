@@ -30,7 +30,8 @@ import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { consumeDodgeCharge } from './dodge.mjs';
 import { sortActorsByDistance } from './tokenDistance.mjs';
 import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abilityTriggers.mjs';
-import { buildAttackContext } from './conditions.mjs';
+import { buildAttackContext, isDualWielding } from './conditions.mjs';
+import { fireTriggerActions } from './triggerActions.mjs';
 import { readAbility } from './abilityCharges.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
@@ -360,7 +361,9 @@ export function computeWeaponAttackBonus(actor, weaponItem, { distant = false } 
   // Ranged attacks: a Bow/Feuerwaffe, or any weapon used over more than melee distance.
   const rangedBonus = distant || RANGED_WEAPON_TYPES.includes(system.weaponType) ? (actor.system.weaponAttackBonusRanged ?? 0) : 0;
   const patronBonus = unmet ? 0 : computePatronRollBonus(actor, system.weaponType);
-  return (unmet ? 0 : skillLevel) + itemBonus + attributeBonus + lehrenBonus + weaponTypeBonus + patronBonus + allWeaponsBonus + rangedBonus;
+  // Zweiwaffenkämpfer: a weapon in each hand gives an attack bonus (system.secondWeaponAttackBonus).
+  const dualWieldBonus = isDualWielding(actor) ? (actor.system.secondWeaponAttackBonus ?? 0) : 0;
+  return (unmet ? 0 : skillLevel) + itemBonus + attributeBonus + lehrenBonus + weaponTypeBonus + patronBonus + allWeaponsBonus + rangedBonus + dualWieldBonus;
 }
 
 /**
@@ -472,7 +475,9 @@ export function getDamageDieSizes(formula) {
  */
 export async function rollCriticalBonusDamage(actor, damageDice, kind) {
   // Kritische Waffen: critExtraDiceWeapon more dice of every size.
-  const diceCount = 1 + (actor ? getActorSkillLevel(actor, 'brutality') : 0) + (kind === 'weapon' ? (actor?.system.critExtraDiceWeapon ?? 0) : 0);
+  // Zweihandkämpfer: a critical hit with a weapon held in both hands adds more of those dice.
+  const twoHandedCrit = kind === 'weapon' && damageDice.some(die => die.twoHanded) ? (actor?.system.twoHandedCritExtraDice ?? 0) : 0;
+  const diceCount = 1 + (actor ? getActorSkillLevel(actor, 'brutality') : 0) + (kind === 'weapon' ? (actor?.system.critExtraDiceWeapon ?? 0) : 0) + twoHandedCrit;
   const shouldDouble = kind === 'spell' ? hasRollTwiceSpell(actor) : hasRollTwiceWeapon(actor);
   const results = [];
   for (const { damageType, dieSizes } of damageDice) {
@@ -1098,8 +1103,11 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     }))
     : '';
 
+  const triggerLines = evalDefender
+    ? (await fireTriggerActions(evalDefender, classifyAttack({ comparisonType: button.dataset.comparisonType, killSkillKey, damageDice }) === 'spell' ? 'targetedByAnyAttack' : 'targetedByWeaponAttack')).join('')
+    : '';
   const content = `<div class="sksk-chat-card sksk-action-card">`
-    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + markerHTML + forceHitHTML
+    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + markerHTML + triggerLines + forceHitHTML
     + `</div>`;
 
   const messageData = {
@@ -1363,6 +1371,8 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   const parried = parry.bonus > 0 && !hit;
   const restrainedPercent = Number(attacker?.system?.unarmedDamagePercentVsRestrained) || 0;
   let line = reactionHTML + evaluationLine + await consumeMarkerEffects(defender, usedEffectIds, true);
+  // Auslöser-Aktionen of the defender: an attack was made against it.
+  line += (await fireTriggerActions(defender, classifyAttack({ comparisonType, killSkillKey, damageDice }) === 'spell' ? 'targetedByAnyAttack' : 'targetedByWeaponAttack')).join('');
   // Scharf schießen: a critical hit with a ranged weapon deals more damage (after every bonus and malus).
   let appliedEntries = damageEntries;
   const critFactor = Number(attacker?.system?.weaponCritDamageMultiplier) || 1;

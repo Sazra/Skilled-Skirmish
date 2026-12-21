@@ -120,6 +120,33 @@
 <textarea name="system.abilitySelfEffect.reminder" rows="2" title="{{localize 'SKSK.SelfEffect.ReminderHint'}}">{{system.abilitySelfEffect.reminder}}</textarea>
 <label class="resource-label" title="{{localize 'SKSK.SelfEffect.GainResourceHint'}}">{{localize 'SKSK.SelfEffect.GainResource'}}</label>
 <input type="text" name="system.abilitySelfEffect.gainResource" value="{{system.abilitySelfEffect.gainResource}}" title="{{localize 'SKSK.SelfEffect.GainResourceHint'}}" />
+<label class="resource-label" title="{{localize 'SKSK.SelfEffect.VariantsHint'}}">
+  {{localize 'SKSK.SelfEffect.Variants'}}
+  <a class="item-control item-create" data-action="addSelfEffectVariant" title="{{localize 'SKSK.SelfEffect.AddVariant'}}"><i class="fas fa-plus"></i></a>
+</label>
+{{#each system.abilitySelfEffect.variants as |variant vi|}}
+<fieldset>
+  <div class="flexrow">
+    <input type="text" name="system.abilitySelfEffect.variants.{{vi}}.label" value="{{variant.label}}" placeholder="{{localize 'SKSK.SelfEffect.VariantLabel'}}" />
+    <a class="item-control item-delete" data-action="removeSelfEffectVariant" data-index="{{vi}}"><i class="fas fa-trash"></i></a>
+  </div>
+  <div class="flexrow">
+    <input type="text" name="system.abilitySelfEffect.variants.{{vi}}.askAmount" value="{{variant.askAmount}}" placeholder="{{localize 'SKSK.SelfEffect.VariantAskAmount'}}" title="{{localize 'SKSK.SelfEffect.VariantAskAmountHint'}}" />
+    <label class="checkbox"><input type="checkbox" name="system.abilitySelfEffect.variants.{{vi}}.askAttribute" {{checked variant.askAttribute}} /> {{localize 'SKSK.SelfEffect.VariantAskAttribute'}}</label>
+  </div>
+  <div class="flexrow">
+    <label class="checkbox"><input type="checkbox" name="system.abilitySelfEffect.variants.{{vi}}.untilTurn" {{checked variant.untilTurn}} /> {{localize 'SKSK.SelfEffect.UntilTurn'}}</label>
+    <label class="checkbox"><input type="checkbox" name="system.abilitySelfEffect.variants.{{vi}}.untilUsed" {{checked variant.untilUsed}} /> {{localize 'SKSK.SelfEffect.UntilUsed'}}</label>
+    <input type="text" name="system.abilitySelfEffect.variants.{{vi}}.minutes" value="{{variant.minutes}}" data-dtype="Number" title="{{localize 'SKSK.SelfEffect.Minutes'}}" />
+  </div>
+  <select name="system.abilitySelfEffect.variants.{{vi}}.target">
+    {{selectOptions ../manaBoostTargetChoices selected=variant.target localize=true}}
+  </select>
+  <input type="text" name="system.abilitySelfEffect.variants.{{vi}}.damage" value="{{variant.damage}}" placeholder="{{localize 'SKSK.SelfEffect.Damage'}}" title="{{localize 'SKSK.SelfEffect.DamageHint'}}" />
+  <textarea name="system.abilitySelfEffect.variants.{{vi}}.changes" rows="2" placeholder="{{localize 'SKSK.SelfEffect.Changes'}}" title="{{localize 'SKSK.SelfEffect.ChangesHint'}}">{{variant.changes}}</textarea>
+  <textarea name="system.abilitySelfEffect.variants.{{vi}}.reminder" rows="1" placeholder="{{localize 'SKSK.SelfEffect.Reminder'}}">{{variant.reminder}}</textarea>
+</fieldset>
+{{/each}}
 {{/if}}
 
 <label class="resource-label" title="{{localize 'SKSK.WeaponAttack.Hint'}}">{{localize 'SKSK.WeaponAttack.Title'}}</label>

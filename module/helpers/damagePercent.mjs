@@ -58,3 +58,24 @@ export function applyExtraDamageDice(formula, actor, damageType) {
   if (!dieTerm) return formula;
   return String(formula).replace(new RegExp(`${dieTerm.number}d${dieTerm.faces}`, 'i'), `${dieTerm.number + extra}d${dieTerm.faces}`);
 }
+
+/**
+ * Zweihandkämpfer (system.twoHandedExtraDie): the first dice term of the formula gets that many more dice of the same size.
+ * @param {string} formula
+ * @param {Actor|null} actor
+ * @param {boolean} twoHanded   The weapon is held with both hands.
+ * @return {string}
+ */
+export function applyTwoHandedExtraDie(formula, actor, twoHanded) {
+  const extra = Math.floor(Number(actor?.system?.twoHandedExtraDie) || 0);
+  if (!twoHanded || extra <= 0 || !formula) return formula;
+  let roll;
+  try {
+    roll = new Roll(String(formula));
+  } catch {
+    return formula;
+  }
+  const dieTerm = roll.terms.find(term => term instanceof foundry.dice.terms.Die);
+  if (!dieTerm) return formula;
+  return String(formula).replace(new RegExp(`${dieTerm.number}d${dieTerm.faces}`, 'i'), `${dieTerm.number + extra}d${dieTerm.faces}`);
+}

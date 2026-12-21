@@ -8,6 +8,7 @@ globalThis.CONFIG = {
     attributes: { str: 'Str' },
     skills: {
       fighter: { reflexes: { label: 'R', maxLevel: 5 } },
+      weapons: { sword: { label: 'S', maxLevel: 5 }, axe: { label: 'A', maxLevel: 5 } },
       misc: { inspiration: { label: 'I', maxLevel: 1 } },
       special: { luck: { label: 'L', maxLevel: 5 } },
     },
@@ -17,9 +18,9 @@ globalThis.game = { i18n: { localize: key => key }, settings: { get: (namespace,
 
 const { getActorSkillLevel, isActorSkillUnlocked } = await import('../module/helpers/skills.mjs');
 
-const actor = (points, min = {}, bonus = {}) => ({
+const actor = (points, min = {}, bonus = {}, weaponMin = 0) => ({
   type: 'character', items: [],
-  system: { skills: { reflexes: { points }, luck: { points }, inspiration: { toggle: false } }, skillLevelBonus: bonus, skillLevelMin: min },
+  system: { skills: { reflexes: { points }, luck: { points }, inspiration: { toggle: false }, sword: { points }, axe: { points } }, skillLevelBonus: bonus, skillLevelMin: min, weaponSkillLevelMin: weaponMin },
   getRollData: () => ({}),
 });
 
@@ -37,4 +38,11 @@ test('skillLevelMin never lowers a higher level and is capped at the maximum', (
 test('skillLevelMin unlocks a binary skill', () => {
   assert.equal(isActorSkillUnlocked(actor(0), 'inspiration'), false);
   assert.equal(isActorSkillUnlocked(actor(0, { inspiration: 1 }), 'inspiration'), true);
+});
+
+test('weaponSkillLevelMin raises every weapon skill but no other skill, and never lowers one', () => {
+  assert.equal(getActorSkillLevel(actor(0, {}, {}, 1), 'sword'), 1);
+  assert.equal(getActorSkillLevel(actor(0, {}, {}, 1), 'axe'), 1);
+  assert.equal(getActorSkillLevel(actor(0, {}, {}, 1), 'reflexes'), 0);
+  assert.equal(getActorSkillLevel(actor(0, {}, { sword: 3 }, 1), 'sword'), 3);
 });

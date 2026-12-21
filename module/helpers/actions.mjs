@@ -1,6 +1,8 @@
 import { getActorSkillLevel } from "./skills.mjs";
 import { RANGED_WEAPON_TYPES } from "../data/weapon.mjs";
 import { stepDamageDice } from "./unarmedDice.mjs";
+import { applyTwoHandedExtraDie } from "./damagePercent.mjs";
+import { fireTriggerActions } from "./triggerActions.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { chooseAttackResources, wantsAttackResources } from './attackResources.mjs';
@@ -261,6 +263,8 @@ export async function rollWeaponItem(item, options = {}) {
 
     const fpGrant = await grantSkillUsageFp(actor, item.system.weaponType, 'weaponAttack');
     parts.push(formatSkillFpGrantLine(fpGrant));
+    // Auslöser-Aktionen "attackMade".
+    parts.push(...await fireTriggerActions(actor, 'attackMade'));
     if (flank.flanking) parts.push(formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'tactic', 'flankAttack')));
   }
 
@@ -286,7 +290,7 @@ export async function rollWeaponItem(item, options = {}) {
     const fireChargeBonus = actor ? getElementalFireDamageBonus(actor) : 0;
     const totalDamageBonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
     const damageFormulaBase = totalDamageBonus ? `${item.system.formula} + ${totalDamageBonus}` : item.system.formula;
-    const damageFormula = applyExtraDamageDice(applyTechniqueDiceIncrease(damageFormulaBase, technique), actor, damageType);
+    const damageFormula = applyTwoHandedExtraDie(applyExtraDamageDice(applyTechniqueDiceIncrease(damageFormulaBase, technique), actor, damageType), actor, !!weaponFlags.dice.twoHanded);
     const rollTwice = actor ? hasRollTwiceWeapon(actor) : false;
     const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(damageFormula, item.getRollData(), rollTwice);
     const { total: techniqueTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData());
@@ -615,6 +619,8 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     fpHTML += formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'ambidextrous', 'offHandAttack'));
   }
   fpHTML += formatSkillFpGrantLine(await checkReflexActionTrigger(actor));
+  // Auslöser-Aktionen "attackMade".
+  fpHTML += (await fireTriggerActions(actor, 'attackMade')).join('');
 
   const apCostHTML = apCost
     ? `<div class="${offTurn ? 'sksk-roll-rp-cost' : 'sksk-roll-ap-cost'}"><strong>${game.i18n.localize(offTurn ? 'SKSK.Spell.RPCost' : 'SKSK.Spell.APCost')}:</strong> ${apCost}</div>`
@@ -694,7 +700,9 @@ export async function rollRegeneration(actor, { count = 1, noCharges = false, ap
   const healthLevel = getActorSkillLevel(actor, 'health');
   // Gut ausgeruht: every die also heals extra dice (system.regenerationExtraDice, "1d6").
   const extraDice = String(actor.system.regenerationExtraDice ?? '').trim();
-  const formula = [...dice, ...(extraDice ? [`(${extraDice})`] : []), conMod, healthLevel].join(' + ');
+  // Zäh: every die heals a flat amount more (system.regenerationHealBonus).
+  const flatBonus = actor.system.regenerationHealBonus ?? 0;
+  const formula = [...dice, ...(extraDice ? [`(${extraDice})`] : []), conMod, healthLevel, ...(flatBonus ? [flatBonus] : [])].join(' + ');
   const rolls = [];
   for (let i = 0; i < count; i++) rolls.push(await new Roll(formula, actor.getRollData()).evaluate());
   const total = rolls.reduce((sum, r) => sum + r.total, 0);

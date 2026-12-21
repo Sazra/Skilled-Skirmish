@@ -27,6 +27,11 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  * - grantFp: skill points the user gets when the ability is used, one "skill=amount" ("assassination=1").
  * - reminder: a text the effect carries as its description; the turn-start card of the user lists it every round
  *   (helpers/statusEffects.mjs#handleActiveEffectReminder), e.g. what a running aura still asks the user to do.
+ * - variants: instead of one fixed effect the user picks one of several (Wilder Angreifer). Each variant has its own label, duration
+ *   (untilTurn / untilUsed / minutes), damage, changes, target and reminder; askAmount (a formula, the highest value) makes the user
+ *   enter a number X and askAttribute an attribute - "{x}" and "{attr}" in damage, changes and reminder stand for them
+ *   ("system.weaponAttackBonusAll={x}", "system.damageBonusAll=-ceil({x} / 2)"). With variants a second use does not end the effect,
+ *   it replaces it.
  * - gainResource: the abbreviation of a resource the user gets as many points of as the extra damage
  *   the effect rolls (Blutschein); blank = none. Skipped if the user has no such resource.
  */
@@ -50,8 +55,20 @@ export function buildSelfEffectField(fields) {
     gainResource: new fields.StringField({ required: true, blank: true, initial: "" }),
     changes: new fields.StringField({ required: true, blank: true, initial: "" }),
     reminder: new fields.StringField({ required: true, blank: true, initial: "" }),
+    variants: new fields.ArrayField(new fields.SchemaField({
+      label: new fields.StringField({ required: true, blank: true, initial: "" }),
+      askAmount: new fields.StringField({ required: true, blank: true, initial: "" }),
+      askAttribute: new fields.BooleanField({ initial: false }),
+      untilTurn: new fields.BooleanField({ initial: false }),
+      untilUsed: new fields.BooleanField({ initial: false }),
+      minutes: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 1 }),
+      target: new fields.StringField({ required: true, blank: false, initial: "martialArtsAndWeapons", choices: Object.keys(MANA_BOOST_TARGETS) }),
+      damage: new fields.StringField({ required: true, blank: true, initial: "" }),
+      changes: new fields.StringField({ required: true, blank: true, initial: "" }),
+      reminder: new fields.StringField({ required: true, blank: true, initial: "" }),
+    })),
   });
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "" });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", variants: [] });

@@ -1,0 +1,37 @@
+{{!--
+  The trigger actions of a Talent's ability (data/triggerActions.mjs): what the ability does by itself when something happens.
+--}}
+<label class="resource-label" title="{{localize 'SKSK.TriggerAction.Hint'}}">
+  {{localize 'SKSK.TriggerAction.Title'}}
+  <a class="item-control item-create" data-action="addTriggerAction" title="{{localize 'SKSK.TriggerAction.Add'}}"><i class="fas fa-plus"></i></a>
+</label>
+{{#each system.abilityTriggerActions as |entry ei|}}
+<fieldset>
+  <div class="flexrow">
+    <input type="text" name="system.abilityTriggerActions.{{ei}}.label" value="{{entry.label}}" placeholder="{{localize 'SKSK.TriggerAction.Label'}}" />
+    <a class="item-control item-delete" data-action="removeArrayEntry" data-field="abilityTriggerActions" data-index="{{ei}}"><i class="fas fa-trash"></i></a>
+  </div>
+  <select name="system.abilityTriggerActions.{{ei}}.trigger">
+    {{selectOptions ../triggerEventChoices selected=entry.trigger localize=true}}
+  </select>
+  <select name="system.abilityTriggerActions.{{ei}}.action">
+    {{selectOptions ../triggerActionChoices selected=entry.action localize=true}}
+  </select>
+  {{#if (eq entry.action "counterRoll")}}
+  <div class="flexrow">
+    <input type="text" name="system.abilityTriggerActions.{{ei}}.counterDie" value="{{entry.counterDie}}" placeholder="{{localize 'SKSK.TriggerAction.CounterDie'}}" title="{{localize 'SKSK.TriggerAction.CounterDie'}}" />
+    <input type="text" name="system.abilityTriggerActions.{{ei}}.counterStart" value="{{entry.counterStart}}" data-dtype="Number" title="{{localize 'SKSK.TriggerAction.CounterStartHint'}}" />
+  </div>
+  <input type="text" name="system.abilityTriggerActions.{{ei}}.counterTable" value="{{entry.counterTable}}" placeholder="{{localize 'SKSK.TriggerAction.CounterTable'}}" title="{{localize 'SKSK.TriggerAction.CounterTable'}}" />
+  {{else if (eq entry.action "applyEffect")}}
+  <input type="text" name="system.abilityTriggerActions.{{ei}}.effectName" value="{{entry.effectName}}" placeholder="{{localize 'SKSK.TriggerAction.EffectName'}}" />
+  <textarea name="system.abilityTriggerActions.{{ei}}.effectChanges" rows="2" placeholder="{{localize 'SKSK.TriggerAction.EffectChanges'}}" title="{{localize 'SKSK.TriggerAction.EffectChanges'}}">{{entry.effectChanges}}</textarea>
+  <div class="flexrow">
+    <input type="text" name="system.abilityTriggerActions.{{ei}}.effectMinutes" value="{{entry.effectMinutes}}" data-dtype="Number" title="{{localize 'SKSK.TriggerAction.EffectMinutes'}}" />
+    <input type="text" name="system.abilityTriggerActions.{{ei}}.effectMaxStacks" value="{{entry.effectMaxStacks}}" data-dtype="Number" title="{{localize 'SKSK.TriggerAction.EffectMaxStacks'}}" />
+  </div>
+  {{else}}
+  <textarea name="system.abilityTriggerActions.{{ei}}.note" rows="2" placeholder="{{localize 'SKSK.TriggerAction.Note'}}">{{entry.note}}</textarea>
+  {{/if}}
+</fieldset>
+{{/each}}

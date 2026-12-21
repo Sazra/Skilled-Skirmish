@@ -360,7 +360,7 @@ export async function applyRest(actor, options) {
         const conMod = actor.system.attributes?.con?.baseMod ?? 0;
         const healthLevel = getActorSkillLevel(actor, 'health');
         const dieSizes = getRegenerationDieSizes(actor);
-        const singlePart = [...dieSizes.map(size => `1d${size}`), conMod, healthLevel].join(' + ');
+        const singlePart = [...dieSizes.map(size => `1d${size}`), conMod, healthLevel, ...(actor.system.regenerationHealBonus ? [actor.system.regenerationHealBonus] : [])].join(' + ');
         const formula = Array(spend).fill(`(${singlePart})`).join(' + ');
         healingRoll = await new Roll(formula, actor.getRollData()).evaluate();
 

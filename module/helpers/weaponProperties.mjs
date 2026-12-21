@@ -98,6 +98,8 @@ export function buildWeaponFlags(weapon) {
     weaponUuid: weapon.uuid,
     ...(has('concealed') ? { keepsConcealment: true } : {}),
     ...(has('stunning') ? { stunStacks: computeStunStacks(weapon) } : {}),
+    // Held with both hands (Zweihandkämpfer: extra dice on a critical hit).
+    ...(weapon.actor && isHeldTwoHanded(weapon.actor, weapon.system) ? { twoHanded: true } : {}),
   };
   return { entry, dice };
 }

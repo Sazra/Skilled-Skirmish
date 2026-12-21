@@ -1,3 +1,4 @@
+import { fireTriggerActions } from './triggerActions.mjs';
 import {
   computeDamageBonus, computeSavingThrowValue, computeSavingThrowBonusSum, computeSpellManaCost, computeSpellApCost,
   computeRitualHours, computeMaxOverchargeCount, getCastOverchargeSettings, computeOverchargedRanges, computeExtraManaCostSum,
@@ -1282,6 +1283,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (actor && !paid.deferred) {
     parts.push(...await triggerResources(actor, 'spellCast', Math.max(1, castItem.system.spellLevel ?? 1), { schools: getSpellSchoolKeys(castItem.system), kinds: ['spell'] }));
   }
+  // Auslöser-Aktionen "spellCast" (Wilder Magier: the Wildmagie counter) - not for the effect spell of an ability.
+  if (actor && !paid.deferred && !abilityOptions) parts.push(...await fireTriggerActions(actor, 'spellCast'));
   // Leerenmaid: 1 Leere for a free Überladung - the total is limited to the maximum Überladung + 1.
   let freeLevels = 0;
   if (useFreeOvercharge && actor && !abilityOptions && !freeCast) {

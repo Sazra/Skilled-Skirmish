@@ -55,6 +55,17 @@ function requiredAmbidextrousLevel(system) {
 }
 
 /**
+ * Whether the actor holds a weapon in each hand: exactly two equipped weapons, none of them a bow or held with both hands
+ * (Zweiwaffenkämpfer).
+ * @param {Actor} actor
+ * @return {boolean}
+ */
+export function isDualWielding(actor) {
+  const list = equippedWeapons(actor);
+  return list.length === 2 && list.every(weapon => weapon.system.weaponType !== 'bow' && !isHeldTwoHanded(actor, weapon.system));
+}
+
+/**
  * Whether a weapon is a second weapon of the actor: not the first of its
  * equipped weapons (the first one, in item order, is the main weapon).
  * @param {Actor} actor

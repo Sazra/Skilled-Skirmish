@@ -63,7 +63,10 @@ const parseIndexes = (text) => String(text ?? '').split(/[,;\s]+/).map(part => p
 export function getChoiceGroups(actor, item, abilities = item.system.abilities ?? []) {
   const groups = [];
   const optionsOf = (parent) => abilities.map((entry, index) => ({ entry, index })).filter(({ entry }) => entry.optionOf === parent).map(({ index }) => index);
-  const countOf = (parent) => evaluateChargeFormula(abilities[parent]?.choiceCount, actor, abilities[parent]?.name);
+  // Verbesserte Schule: talents that add one slot to this ability's choice.
+  const extraSlots = (parent) => actor.items.filter(other => other.type === 'talent' && other.system.extraChoiceSlot?.enabled
+    && other.system.extraChoiceSlot.chosen === `${item.id}:${parent}`).length;
+  const countOf = (parent) => evaluateChargeFormula(abilities[parent]?.choiceCount, actor, abilities[parent]?.name) + extraSlots(parent);
   const chosenOf = (parent) => optionsOf(parent).filter(index => abilities[index].chosen).length;
 
   // Parents whose overflow another group takes over (see choiceExtraFrom).

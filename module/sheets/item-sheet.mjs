@@ -1,5 +1,6 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { DocumentSheetV2 } = foundry.applications.api;
+import { TRIGGER_EVENTS, TRIGGER_ACTIONS } from "../data/triggerActions.mjs";
 import {
   onManageActiveEffect,
   prepareActiveEffectCategories,
@@ -89,6 +90,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       addAbilityResourceTrigger: SKSKItemSheet.#addAbilityResourceTrigger,
       addTalentAttributePoint: SKSKItemSheet.#addTalentAttributePoint,
       addTalentChargeRecovery: SKSKItemSheet.#addTalentChargeRecovery,
+      addTriggerAction: SKSKItemSheet.#addTriggerAction,
+      addSelfEffectVariant: SKSKItemSheet.#addSelfEffectVariant,
+      removeSelfEffectVariant: SKSKItemSheet.#removeSelfEffectVariant,
       addVariant: SKSKItemSheet.#addVariant,
       addVariantCondition: SKSKItemSheet.#addVariantCondition,
       addVariantChange: SKSKItemSheet.#addVariantChange,
@@ -613,6 +617,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         healHitDice: 'SKSK.ResourceUse.Kind.healHitDice',
         attributeRoll: 'SKSK.ResourceUse.Kind.attributeRoll',
         bonusDie: 'SKSK.ResourceUse.Kind.bonusDie',
+        regenerate: 'SKSK.ResourceUse.Kind.regenerate',
+        createBloodline: 'SKSK.ResourceUse.Kind.createBloodline',
         heroism: 'SKSK.ResourceUse.Kind.heroism',
         rally: 'SKSK.ResourceUse.Kind.rally',
         nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',
@@ -681,6 +687,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         hours: 'SKSK.Ability.Charges.UnitChoice.hours',
         days: 'SKSK.Ability.Charges.UnitChoice.days',
       };
+      context.triggerEventChoices = Object.fromEntries(TRIGGER_EVENTS.map(key => [key, `SKSK.TriggerAction.Event.${key}`]));
+      context.triggerActionChoices = Object.fromEntries(TRIGGER_ACTIONS.map(key => [key, `SKSK.TriggerAction.Action.${key}`]));
       // The name of the linked effect spell of each ability (blank if the
       // UUID does not resolve to a spell).
       const spellName = (uuid) => {
@@ -1447,6 +1455,30 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
     await this.#addNestedArrayEntry('abilities', Number(target.dataset.parentIndex), 'chargeRecovery', {
       mode: 'turnStart', interval: 1, unit: 'hours', amountFormula: '1', clock: 0, carry: 0,
     });
+  }
+
+  /** Talent: a new trigger action (data/triggerActions.mjs). */
+  static async #addTriggerAction(event, target) {
+    await this.#addArrayEntry('abilityTriggerActions', {
+      label: '', trigger: 'spellCast', action: 'chatNote', counterDie: '1d10', counterStart: 10, counterTable: '',
+      effectName: '', effectChanges: '', effectMinutes: 10, effectMaxStacks: 0, note: '',
+    });
+  }
+
+  /** Talent: a new variant of the ability's self effect (data/selfEffect.mjs). */
+  static async #addSelfEffectVariant(event, target) {
+    const effect = foundry.utils.deepClone(this.item.system.abilitySelfEffect);
+    effect.variants = [...(effect.variants ?? []), {
+      label: '', askAmount: '', askAttribute: false, untilTurn: false, untilUsed: false, minutes: 1,
+      target: 'martialArtsAndWeapons', damage: '', changes: '', reminder: '',
+    }];
+    await this.item.update({ 'system.abilitySelfEffect': effect });
+  }
+
+  static async #removeSelfEffectVariant(event, target) {
+    const effect = foundry.utils.deepClone(this.item.system.abilitySelfEffect);
+    effect.variants.splice(Number(target.dataset.index), 1);
+    await this.item.update({ 'system.abilitySelfEffect': effect });
   }
 
   static async #addTalentChargeRecovery(event, target) {
