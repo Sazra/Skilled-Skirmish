@@ -3,6 +3,7 @@ import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { isAbilityChosen, getAbilityUnlockLevel } from './abilityChoice.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { getEffectiveClassLife } from './religion.mjs';
+import { getReplacedTalentIds } from './talentReplacement.mjs';
 
 /**
  * The shared building blocks behind computeMaxLife, computeMaxNegativeLife
@@ -45,9 +46,12 @@ function computeLifeComponents(actor) {
     if (value) rows.push({ label: game.i18n.format('SKSK.Breakdown.Ability', { name }), perLevel: null, value });
   };
 
+  const replaced = getReplacedTalentIds(actor);
+  // Physisch: more Life dice per level (system.extraLifeDicePerLevel).
+  const diceFactor = 1 + (Number(actor.system.extraLifeDicePerLevel) || 0);
   for (const item of actor.items) {
     if (item.type === 'class') {
-      const classLife = getEffectiveClassLife(actor, item);
+      const classLife = getEffectiveClassLife(actor, item) * diceFactor;
       if (item.system.classType === 'first' && classLife) {
         rows.push({
           label: game.i18n.format('SKSK.Breakdown.ClassLife', { name: item.name }),
@@ -72,10 +76,12 @@ function computeLifeComponents(actor) {
         if (!isAbilityChosen(ability)) continue;
         pushAbility(ability.name || item.name, ability.lifeBonusFormula);
       }
-    } else if (item.type === 'talent') {
+    } else if (item.type === 'talent' && !replaced.has(item.id)) {
       pushAbility(item.name, item.system.lifeBonusFormula);
     }
   }
+  const perLevelBonus = Number(actor.system.lifePerLevelBonus) || 0;
+  if (perLevelBonus) rows.push({ label: game.i18n.localize('SKSK.Breakdown.EffectBonus'), perLevel: perLevelBonus, value: perLevelBonus * level });
 
   // baseMod, not mod - Life is a resource, so it only ever grows from
   // Base-tier bonuses (Species/Talent/Status Effects), never Spezial-/

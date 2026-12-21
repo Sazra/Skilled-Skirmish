@@ -6,8 +6,9 @@
  * - label: a name for the chat line.
  * - trigger: "spellCast" (the owner cast a spell, not an ability's effect spell), "attackMade" (the owner made a weapon or
  *   Kampfkunst attack), "targetedByWeaponAttack" (a weapon or Kampfkunst attack was made against the owner, hit or miss),
- *   "targetedByAnyAttack" (any attack, spells too).
- * - action: "counterRoll", "applyEffect" or "chatNote".
+ *   "targetedByAnyAttack" (any attack, spells too), "manaSpent" (the owner paid Mana for a spell, technique or ability).
+ * - action: "counterRoll", "applyEffect", "chatNote" or "offerMeditation" (Arkane Quelle: the owner may use a Meditation die as a
+ *   free action - asked with a dialog, only if a die is left).
  *   - counterRoll (Wilder Magier): every trigger rolls `counterDie` with the success threshold (counterStart - counter), the counter
  *     being the number of failed rolls since the last success (at least 1 as threshold). On a success the RollTable `counterTable`
  *     (name or UUID) is rolled and the counter starts again; a failure raises it by one.
@@ -36,5 +37,5 @@ export function buildTriggerActionsField(fields) {
   }));
 }
 
-export const TRIGGER_EVENTS = ["spellCast", "attackMade", "targetedByWeaponAttack", "targetedByAnyAttack"];
-export const TRIGGER_ACTIONS = ["counterRoll", "applyEffect", "chatNote"];
+export const TRIGGER_EVENTS = ["spellCast", "attackMade", "targetedByWeaponAttack", "targetedByAnyAttack", "manaSpent"];
+export const TRIGGER_ACTIONS = ["counterRoll", "applyEffect", "chatNote", "offerMeditation"];

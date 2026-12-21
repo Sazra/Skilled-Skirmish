@@ -619,6 +619,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         bonusDie: 'SKSK.ResourceUse.Kind.bonusDie',
         regenerate: 'SKSK.ResourceUse.Kind.regenerate',
         createBloodline: 'SKSK.ResourceUse.Kind.createBloodline',
+        sacrificeMana: 'SKSK.ResourceUse.Kind.sacrificeMana',
         heroism: 'SKSK.ResourceUse.Kind.heroism',
         rally: 'SKSK.ResourceUse.Kind.rally',
         nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',

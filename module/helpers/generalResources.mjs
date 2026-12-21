@@ -1,4 +1,5 @@
 import { getActorSkillLevel } from './skills.mjs';
+import { getReplacedTalentIds } from './talentReplacement.mjs';
 
 /**
  * Item types whose chargeBonuses entries can increase a general resource's
@@ -19,8 +20,9 @@ const CHARGE_BONUS_ITEM_TYPES = ['species', 'class', 'talent'];
 function collectChargeBonuses(actor, resource) {
   let flat = 0;
   let percent = 0;
+  const replaced = getReplacedTalentIds(actor);
   for (const item of actor.items) {
-    if (!CHARGE_BONUS_ITEM_TYPES.includes(item.type)) continue;
+    if (!CHARGE_BONUS_ITEM_TYPES.includes(item.type) || replaced.has(item.id)) continue;
     for (const entry of item.system.chargeBonuses ?? []) {
       if (entry.resource !== resource) continue;
       if (entry.bonusType === 'multiplicative') percent += entry.bonus ?? 0;

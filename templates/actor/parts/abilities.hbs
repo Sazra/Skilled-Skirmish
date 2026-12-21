@@ -56,7 +56,7 @@
             <img src="{{talent.img}}" title="{{talent.name}}" width="24" height="24" />
           </a>
         </div>
-        <h4>{{talent.name}}</h4>
+        <h4>{{talent.name}}{{#if talent.replaced}} <em title="{{localize 'SKSK.ThirdClass.ReplacedHint'}}">({{localize 'SKSK.ThirdClass.Replaced'}})</em>{{/if}}</h4>
       </div>
       <div class="item-description" title="{{talent.system.ability}}">{{talent.system.ability}}</div>
       <div class="item-controls">
@@ -71,6 +71,11 @@
         {{#if talent.system.extraChoiceSlot.enabled}}
         <a class="item-control" data-action="chooseTalentChoiceSlot" title="{{localize 'SKSK.TalentChoice.ChoiceSlotTitle'}}">
           <i class="fas fa-list-check"></i>
+        </a>
+        {{/if}}
+        {{#if talent.system.thirdClass.enabled}}
+        <a class="item-control" data-action="chooseThirdClass" title="{{localize 'SKSK.ThirdClass.Title'}}{{#if talent.system.thirdClass.chosen}}: {{talent.system.thirdClass.chosen}}{{/if}}">
+          <i class="fas fa-user-plus"></i>
         </a>
         {{/if}}
         {{#if talent.system.classSpecialist.enabled}}

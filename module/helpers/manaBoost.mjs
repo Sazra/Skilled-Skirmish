@@ -5,6 +5,7 @@ import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { getActorPatrons } from './religion.mjs';
 import { findResource } from './resourceUse.mjs';
+import { getReplacedTalentIds } from './talentReplacement.mjs';
 
 /**
  * Mana-Verstärkung (data/manaBoost.mjs): an ability of the type "once" whose use spends a chosen
@@ -32,7 +33,7 @@ function collectBoosts(actor) {
         if (!isAbilityAvailable(actor, item, index) || !evaluateConditions(actor, entry.conditions)) return;
         result.push({ name: entry.name || item.name, boost: entry.manaBoost });
       });
-    } else if (item.type === 'talent') {
+    } else if (item.type === 'talent' && !getReplacedTalentIds(actor).has(item.id)) {
       const boost = item.system.abilityManaBoost;
       if (boost?.enabled && item.system.abilityType === 'once' && evaluateConditions(actor, item.system.abilityConditions)) {
         result.push({ name: item.name, boost });

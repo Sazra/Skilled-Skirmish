@@ -6,6 +6,7 @@ import { WEAPON_ATTACK_DEFAULTS } from '../data/weaponAttack.mjs';
 import { SELF_EFFECT_DEFAULTS } from '../data/selfEffect.mjs';
 import { getEffectiveClassPatron } from './religion.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
+import { getReplacedTalentIds } from './talentReplacement.mjs';
 
 /**
  * Charges of a Class/Species/Talent ability of the type "once" ("Aktiv,
@@ -204,8 +205,10 @@ function isAbilityUnlocked(actor, item, index) {
  */
 export function listOnceAbilities(actor) {
   const result = [];
+  const replaced = getReplacedTalentIds(actor);
   for (const item of actor.items) {
     if (item.type === 'talent') {
+      if (replaced.has(item.id)) continue;
       const ability = readAbility(item);
       if (ability.type === 'once') result.push(ability);
     } else if (holdsAbilityList(item)) {

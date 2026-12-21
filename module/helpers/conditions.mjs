@@ -21,6 +21,7 @@
  * "SKSK.Condition.Check.<key>").
  */
 
+import { isTalentReplaced, isReplacementActive } from './talentReplacement.mjs';
 import { RANGED_WEAPON_TYPES } from '../data/weapon.mjs';
 import { getEffectiveProperty, hasEffectiveProperty, isHeldOneHanded, isHeldTwoHanded, getActorCreatureCategories } from './weaponProperties.mjs';
 import { getActorSkillLevel, getSkillBonusChoices } from './skills.mjs';
@@ -385,6 +386,14 @@ let evaluatingSuppression = false;
  */
 export function isEffectOfUnmetConditions(effect) {
   if (evaluatingSuppression) return false;
+  // Mythic talents: the effects of a replaced talent rest; effects flagged sksk.requiresReplacement only count while the talent replaces.
+  const owner = effect.parent;
+  if (owner?.documentName === 'Item' && owner.type === 'talent') {
+    try {
+      if (isTalentReplaced(owner)) return true;
+      if (effect.getFlag?.('sksk', 'requiresReplacement') && !isReplacementActive(owner)) return true;
+    } catch (error) { /* items not ready yet */ }
+  }
   // The managed effects of a talent's skill/element choices are the player's choice, not part of the gated ability.
   if (effect.getFlag?.('sksk', 'skillChoiceEffect') || effect.getFlag?.('sksk', 'elementChoiceEffect')) return false;
   const item = effect.parent;

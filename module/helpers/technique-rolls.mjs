@@ -1,4 +1,5 @@
 import { getCombatStyleName } from './combatStyles.mjs';
+import { fireTriggerActions } from './triggerActions.mjs';
 import { effectiveCooldownRounds } from './techniqueCooldown.mjs';
 import { resolveClickDefender, applyTechniqueEffectBundle } from './damageApplication.mjs';
 import { applyD20Malus, isActorsOwnTurn, isCombatActive } from './statusEffects.mjs';
@@ -169,6 +170,7 @@ async function payTechniqueCost(actor, item) {
     ? { 'system.reactionPoints.value': actor.system.reactionPoints.value - rpCost }
     : { 'system.actionPoints.value': actor.system.actionPoints.value - apCost });
   await actor.update({ ...costUpdate, 'system.mana.value': mana - manaCost });
+  if (manaCost > 0) await fireTriggerActions(actor, 'manaSpent');
   return true;
 }
 

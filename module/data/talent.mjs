@@ -83,6 +83,18 @@ export default class SKSKTalent extends SKSKItemBase {
       chosen: new fields.StringField({ required: true, blank: true, initial: "" }),
     });
 
+    // Mythic talents replace other talents (helpers/talentReplacement.mjs): "replaces" = comma separated talent names; replacesOnlyAll =
+    // only if the actor owns all of them (Geistig, Physisch: the enhanced effects - Active Effects with the flag sksk.requiresReplacement
+    // - and the replacing only work then). thirdClass: Drittklasse - the owner picks one of the classes their Klassenspezialist talents
+    // adopted abilities of; that class is added as the third class (abilities only) and those Klassenspezialist talents and their adopted
+    // abilities are replaced (chosen = the class name).
+    schema.replaces = new fields.StringField({ required: true, blank: true, initial: "" });
+    schema.replacesOnlyAll = new fields.BooleanField({ initial: false });
+    schema.thirdClass = new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      chosen: new fields.StringField({ required: true, blank: true, initial: "" }),
+    });
+
     // Verbesserte Schule: one more choice slot for the options of an ability with choices of the owner's Class/Species
     // (helpers/abilityChoice.mjs#getChoiceGroups, helpers/talentChoices.mjs#chooseTalentChoiceSlot). chosen = "<item id>:<parent index>".
     schema.extraChoiceSlot = new fields.SchemaField({

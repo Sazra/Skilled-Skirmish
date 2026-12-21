@@ -1,5 +1,6 @@
 import { getClassPactSkillBonuses } from './religion.mjs';
 import { computeBloodlineSkillTotals } from './bloodlines.mjs';
+import { getReplacedTalentIds } from './talentReplacement.mjs';
 
 /**
  * Skill points required to REACH a given level of a skill - cumulative,
@@ -179,7 +180,9 @@ export function getSkillBonusChoices() {
  */
 function computeItemSkillBonusTotals(actor) {
   const totals = {};
+  const replaced = getReplacedTalentIds(actor);
   for (const item of actor.items) {
+    if (replaced.has(item.id)) continue;
     const grants = item.type === 'species' || item.type === 'talent'
       || (item.type === 'class' && item.system.classType === 'first');
     if (!grants) continue;

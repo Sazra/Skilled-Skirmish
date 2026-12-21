@@ -305,3 +305,23 @@ export async function useCreateBloodlineAbility(actor, item, ability) {
   await item.setFlag('sksk', 'createdBloodline', name);
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name: ability.name }), null, 0, costLines.join('') + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
 }
+
+/**
+ * "sacrificeMana" (Arkane Quelle): give up all current Mana for Meditation dice (1 per "rate" Mana, up to the maximum).
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useSacrificeManaAbility(actor, item, ability) {
+  const perDie = Math.max(1, Math.floor(evaluateAbilityFormula(ability.resourceUse.rate || '10', actor)));
+  const mana = Math.max(0, Math.floor(actor.system.mana?.value ?? 0));
+  if (mana < perDie) return ui.notifications.warn(L('SKSK.MagicAbility.SacrificeNoMana', { amount: perDie }));
+  const charges = actor.system.meditationCharges;
+  const dice = Math.min(Math.floor(mana / perDie), Math.max(0, charges.max - charges.value));
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  await actor.update({ 'system.mana.value': 0, 'system.meditationCharges.value': charges.value + dice });
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name: ability.name }), null, 0, costLines.join('')
+    + `<div class="sksk-roll-line">${L('SKSK.MagicAbility.SacrificeLine', { mana, dice })}</div>` + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
+}

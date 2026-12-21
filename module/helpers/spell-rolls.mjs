@@ -1285,6 +1285,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   }
   // Auslöser-Aktionen "spellCast" (Wilder Magier: the Wildmagie counter) - not for the effect spell of an ability.
   if (actor && !paid.deferred && !abilityOptions) parts.push(...await fireTriggerActions(actor, 'spellCast'));
+  // "manaSpent" (Arkane Quelle) - the Mana of an ability's effect spell is paid with the ability.
+  if (actor && !abilityOptions && (paid.manaCost ?? 0) > 0) parts.push(...await fireTriggerActions(actor, 'manaSpent'));
   // Leerenmaid: 1 Leere for a free Überladung - the total is limited to the maximum Überladung + 1.
   let freeLevels = 0;
   if (useFreeOvercharge && actor && !abilityOptions && !freeCast) {

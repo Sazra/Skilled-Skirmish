@@ -23,6 +23,8 @@
  * computeAttributeDistributionCap) - above the CURRENT maximum it is kept but does not count yet.
  */
 
+import { getReplacedTalentIds } from './talentReplacement.mjs';
+
 /** Talent types that take a slot (and so cost a point), in slot order. */
 export const TALENT_SLOT_TYPES = ['level6', 'level12', 'level18', 'level24', 'mythic'];
 
@@ -64,17 +66,23 @@ export function getTalentSlotSummary(actor) {
   return computeTalentSlotRows(actor).map(row => ({ ...row, label: game.i18n.localize(CONFIG.SKSK.talentTypes[row.type]) }));
 }
 
-/** getTalentSlotSummary without the labels (usable during data preparation). */
+/**
+ * getTalentSlotSummary without the labels (usable during data preparation). Replaced talents (helpers/talentReplacement.mjs) take no
+ * slot; a Mythisch slot may also hold a normal talent: the talents beyond the slots of their own type fill free Mythisch slots.
+ */
 function computeTalentSlotRows(actor) {
   const level = actor.system.resources?.level?.value ?? 1;
   const slots = getTalentSlotCounts(level);
   const owned = Object.fromEntries(TALENT_SLOT_TYPES.map(type => [type, 0]));
+  const replaced = getReplacedTalentIds(actor);
   for (const item of actor.items) {
-    if (item.type === 'talent' && item.system.talentType in owned) owned[item.system.talentType]++;
+    if (item.type === 'talent' && item.system.talentType in owned && !replaced.has(item.id)) owned[item.system.talentType]++;
   }
-  return TALENT_SLOT_TYPES.map(type => ({
-    type, slots: slots[type], owned: owned[type], filled: Math.min(owned[type], slots[type]),
-  }));
+  const spill = TALENT_SLOT_TYPES.filter(type => type !== 'mythic').reduce((sum, type) => sum + Math.max(0, owned[type] - slots[type]), 0);
+  return TALENT_SLOT_TYPES.map(type => {
+    const count = type === 'mythic' ? owned[type] + spill : owned[type];
+    return { type, slots: slots[type], owned: count, filled: Math.min(count, slots[type]) };
+  });
 }
 
 const computeTalentCost = (actor) => computeTalentSlotRows(actor).reduce((sum, row) => sum + row.filled, 0);

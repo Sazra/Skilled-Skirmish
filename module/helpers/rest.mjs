@@ -78,8 +78,24 @@ function computeExhaustionChargeMax(actor, tier) {
  * @param {Actor} actor
  * @return {number}
  */
-function computeLevelCap(actor) {
+export function computeLevelCap(actor) {
   return isActorSkillUnlocked(actor, 'unlimited') ? 30 : 25;
+}
+
+/**
+ * A Character cannot be written above its level cap (25 without the Unlimitiert skill, 30 at the very most), by whatever way the
+ * level is changed. A level above the cap that is already there stays until it is written again.
+ */
+export function registerLevelCapHook() {
+  Hooks.on('preUpdateActor', (actor, changes) => {
+    if (actor.type !== 'character') return;
+    const level = foundry.utils.getProperty(changes, 'system.resources.level.value');
+    if (level === undefined || level === null) return;
+    const cap = computeLevelCap(actor);
+    if (Number(level) <= cap) return;
+    foundry.utils.setProperty(changes, 'system.resources.level.value', Math.max(actor.system.resources?.level?.value ?? 1, 0) > cap ? Number(actor.system.resources.level.value) : cap);
+    if (game.user.isGM || actor.isOwner) ui.notifications.warn(game.i18n.format('SKSK.Rest.LevelCap', { cap, name: actor.name }));
+  });
 }
 
 /**
@@ -362,7 +378,7 @@ export async function applyRest(actor, options) {
         const dieSizes = getRegenerationDieSizes(actor);
         const singlePart = [...dieSizes.map(size => `1d${size}`), conMod, healthLevel, ...(actor.system.regenerationHealBonus ? [actor.system.regenerationHealBonus] : [])].join(' + ');
         const formula = Array(spend).fill(`(${singlePart})`).join(' + ');
-        healingRoll = await new Roll(formula, actor.getRollData()).evaluate();
+        healingRoll = await new Roll(formula, actor.getRollData()).evaluate({ maximize: (Number(actor.system.regenerationMaximized) || 0) > 0 });
 
         regenerationCharges -= spend;
         const life = actor.system.life;

@@ -3,6 +3,7 @@ import { isAbilityChosen, getAbilityUnlockLevel } from './abilityChoice.mjs';
 import { getAbilityStatusLabel, getAbilityActionLabel } from './abilityRolls.mjs';
 import { readAbility, getChargeState } from './abilityCharges.mjs';
 import { hasEffect } from './bloodlines.mjs';
+import { getReplacedTalentIds } from './talentReplacement.mjs';
 
 /**
  * The status text of an ability row: for a "once" ability its charges and
@@ -46,6 +47,7 @@ export function getActivatableAbilities(actor) {
   const isActivatable = type => type === 'active' || type === 'once';
 
   const add = (group, requiredLevel, entry) => result.push({ ...entry, group, requiredLevel });
+  const replaced = getReplacedTalentIds(actor);
 
   for (const item of actor.items) {
     if (item.type === 'species') {
@@ -80,7 +82,7 @@ export function getActivatableAbilities(actor) {
           statusLabel: getAbilityStatus(actor, item, index, ability), actionLabel: getAbilityActionLabel(ability),
         });
       });
-    } else if (item.type === 'talent' && isActivatable(item.system.abilityType)) {
+    } else if (item.type === 'talent' && isActivatable(item.system.abilityType) && !replaced.has(item.id)) {
       const entry = {
         type: item.system.abilityType, active: item.system.abilityActive, roundsRemaining: item.system.abilityRoundsRemaining,
       };

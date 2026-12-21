@@ -294,3 +294,47 @@ export async function chooseTalentChoiceSlot(item) {
   if (result === null || result === undefined) return;
   await item.update({ 'system.extraChoiceSlot.chosen': result });
 }
+
+/** The flag of the class copy a Drittklasse talent made. */
+export const THIRD_CLASS_FLAG = 'thirdClassOf';
+
+/**
+ * Drittklasse: pick the class of the third class. Offered are the classes of which the owner's Klassenspezialist talents adopted
+ * abilities (two or more talents); the class is added as a third class (abilities only - no Life die, no skills; see
+ * helpers/talentReplacement.mjs for the talents that are replaced). A made choice can only be changed by the GM.
+ * @param {Item} item   The Drittklasse talent, owned by an actor.
+ * @return {Promise<void>}
+ */
+export async function chooseThirdClass(item) {
+  const actor = item.parent;
+  const third = item.system.thirdClass;
+  if (!third?.enabled || !(actor instanceof Actor)) return;
+  if (third.chosen && !game.user.isGM) return ui.notifications.warn(game.i18n.format('SKSK.ThirdClass.Locked', { name: third.chosen }));
+  const counts = new Map();
+  for (const talent of actor.items) {
+    if (talent.type !== 'talent' || !talent.system.classSpecialist?.enabled) continue;
+    const className = String(talent.system.classSpecialist.chosen ?? '').split(':')[0].trim();
+    if (className) counts.set(className, (counts.get(className) ?? 0) + 1);
+  }
+  const options = [...counts.entries()].filter(([name, count]) => count >= 2 && game.items.some(other => other.type === 'class' && other.name === name)).map(([name]) => name);
+  if (!options.length) return ui.notifications.warn(game.i18n.localize('SKSK.ThirdClass.None'));
+  const esc = foundry.utils.escapeHTML;
+  const choice = await foundry.applications.api.DialogV2.prompt({
+    window: { title: `${item.name}: ${game.i18n.localize('SKSK.ThirdClass.Title')}` },
+    content: `<form><div class="form-group"><label>${game.i18n.localize('SKSK.ThirdClass.Class')}</label><select name="class">${
+      options.map(name => `<option value="${esc(name)}" ${name === third.chosen ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></div></form>`,
+    ok: { label: game.i18n.localize('SKSK.TalentChoice.Confirm'), callback: (event, button) => button.form.elements.class.value },
+    rejectClose: false,
+  });
+  if (!choice) return;
+  const source = game.items.find(other => other.type === 'class' && other.name === choice);
+  if (!source) return;
+  const old = actor.items.filter(other => other.getFlag('sksk', THIRD_CLASS_FLAG) === item.id).map(other => other.id);
+  if (old.length) await actor.deleteEmbeddedDocuments('Item', old);
+  const data = source.toObject();
+  delete data._id;
+  data.system.classType = 'third';
+  data.flags = foundry.utils.mergeObject(data.flags ?? {}, { sksk: { [THIRD_CLASS_FLAG]: item.id } });
+  await actor.createEmbeddedDocuments('Item', [data]);
+  await item.update({ 'system.thirdClass.chosen': choice });
+}

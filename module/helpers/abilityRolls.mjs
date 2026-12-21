@@ -9,6 +9,7 @@ import {
 } from './abilityCharges.mjs';
 import { ensureAbilitySpell, isAbilitySpellCopy } from './abilitySpell.mjs';
 import { abilityLockedOrWarn } from './abilityLock.mjs';
+import { fireTriggerActions } from './triggerActions.mjs';
 import { recoverResources, evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { conditionsMetOrWarn, evaluateConditions } from './conditions.mjs';
 import { findResource, changeResource, parseCures, evaluateRate, rateHasDice, rollRate, simplifyRate, promptResourceSpend, promptManaToResource, promptFreeSpell } from './resourceUse.mjs';
@@ -28,7 +29,7 @@ import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryResistanceAbility } from './talentAbilities.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
-import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility } from './magicAbilities.mjs';
+import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility, useSacrificeManaAbility } from './magicAbilities.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -124,6 +125,8 @@ export async function payAbilityCost(actor, apCost, rpCost, manaCost, resourceCo
       })}</div>`);
     }
   }
+  // Auslöser-Aktionen "manaSpent" (Arkane Quelle).
+  if (manaCost > 0) lines.push(...await fireTriggerActions(actor, 'manaSpent'));
   return lines;
 }
 
@@ -734,6 +737,7 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'bonusDie') return useBonusDieAbility(actor, item, ability);
   if (use.kind === 'regenerate') return useRegenerateAbility(actor, item, ability);
   if (use.kind === 'createBloodline') return useCreateBloodlineAbility(actor, item, ability);
+  if (use.kind === 'sacrificeMana') return useSacrificeManaAbility(actor, item, ability);
   if (use.kind === 'heroism') return useHeroismAbility(actor, item, ability);
   if (use.kind === 'rally') return useRallyAbility(actor, item, ability);
   if (use.kind === 'nextSpell') return useNextSpellAbility(actor, item, ability);

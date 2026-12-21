@@ -3,6 +3,7 @@ import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { isAbilityChosen, getAbilityUnlockLevel } from './abilityChoice.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { getSpellUpkeep } from './spells.mjs';
+import { getReplacedTalentIds } from './talentReplacement.mjs';
 
 /**
  * The shared building blocks behind computeMaxMana and getManaBreakdown
@@ -40,6 +41,7 @@ function computeManaComponents(actor) {
     if (value) rows.push({ label: game.i18n.format('SKSK.Breakdown.Ability', { name }), perLevel: null, value });
   };
 
+  const replaced = getReplacedTalentIds(actor);
   for (const item of actor.items) {
     if (item.type === 'class') {
       const unlockLevels = getClassAbilityLevels(item.system.classType, hasAdvancedClass);
@@ -52,10 +54,12 @@ function computeManaComponents(actor) {
         if (!isAbilityChosen(ability)) continue;
         pushAbility(ability.name || item.name, ability.manaBonusFormula);
       }
-    } else if (item.type === 'talent') {
+    } else if (item.type === 'talent' && !replaced.has(item.id)) {
       pushAbility(item.name, item.system.manaBonusFormula);
     }
   }
+  const flatBonus = Number(actor.system.manaBonusFlat) || 0;
+  if (flatBonus) rows.push({ label: game.i18n.localize('SKSK.Breakdown.EffectBonus'), perLevel: null, value: flatBonus });
 
   // baseValue, not value - Mana is a resource, so it only ever grows from
   // Base-tier bonuses (Species/Talent/Status Effects), never Spezial-/

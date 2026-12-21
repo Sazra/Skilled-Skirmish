@@ -505,6 +505,17 @@
   </div>
 
   <div class="resource">
+    <label title="{{localize 'SKSK.ThirdClass.ReplacesHint'}}">{{localize 'SKSK.ThirdClass.ReplacesLabel'}}</label>
+    <input type="text" name="system.replaces" value="{{system.replaces}}" placeholder="Talent A, Talent B" />
+  </div>
+  <div class="resource">
+    <label class="checkbox" title="{{localize 'SKSK.ThirdClass.OnlyAllHint'}}"><input type="checkbox" name="system.replacesOnlyAll" {{checked system.replacesOnlyAll}} /> {{localize 'SKSK.ThirdClass.OnlyAllLabel'}}</label>
+  </div>
+  <div class="resource">
+    <label class="checkbox" title="{{localize 'SKSK.ThirdClass.Hint'}}"><input type="checkbox" name="system.thirdClass.enabled" {{checked system.thirdClass.enabled}} /> {{localize 'SKSK.ThirdClass.Label'}}</label>
+  </div>
+
+  <div class="resource">
     <label class="checkbox" title="{{localize 'SKSK.ClassSpecialist.Hint'}}"><input type="checkbox" name="system.classSpecialist.enabled" {{checked system.classSpecialist.enabled}} /> {{localize 'SKSK.ClassSpecialist.Label'}}</label>
   </div>
 

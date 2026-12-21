@@ -744,6 +744,7 @@
       "Subtotal": "Subtotal",
       "EffectsBonus": "Bonus (Effects)",
       "LehrenBonus": "Bonus (Lehren)",
+      "EffectBonus": "Effect bonus",
       "ElementalChargeBonus": "Bonus (Elemental Charges)",
       "SpellUpkeep": "Upkeep (sustained spells)",
       "Total": "Total",
@@ -926,6 +927,7 @@
       "Meditation": "Meditation",
       "RegenerateManaDescription": "{name} regenerates Mana",
       "MeditationManaBonus": "+{amount} Mana from additional Meditation effects (on top of the roll)",
+      "MeditationManaFactor": "Mana times {factor}, plus {extra}: {total} Mana in total.",
       "NotEnoughMeditationCharges": "No Meditation charges left.",
       "Adrenalin": "Adrenalin",
       "AdrenalinHint": "Costs no AP, but reduces Adrenalin charges by 1 and restores 1 AP. Each use rolls (lifetime uses - 1)d4 as new Max Life Damage - the first use costs no max Life yet.",
@@ -1171,6 +1173,7 @@
       "ExhaustionHealed": "Exhaustion -{amount}",
       "MeditationRestored": "Meditation Charges +{amount}",
       "RegenerationRestored": "Regeneration Charges +{amount}",
+      "LevelCap": "{name} cannot rise above level {cap} (above level 25 needs the skill Unlimitiert, level 30 is the maximum).",
       "AdrenalinChargesRestored": "Adrenalin Charges +{amount}",
       "InspirationChargesRestored": "Inspiration Charges +{amount}",
       "LuckChargesRestored": "Luck Charges +{amount}",
@@ -1482,6 +1485,8 @@
       "BloodlinePrompt": "Which two attributes does the bloodline pass on? (Current modifier in brackets.)",
       "BloodlineTwoDifferent": "Please pick two different attributes.",
       "BloodlineNoGM": "No GM is connected who could create the bloodline.",
+      "SacrificeNoMana": "You need at least {amount} Mana to sacrifice it.",
+      "SacrificeLine": "{mana} Mana sacrificed: {dice} Meditation dice back.",
       "CommandNote": "Willpower roll: {total}. Contest against the Willpower of the undead (Aura 15 or higher: Advantage for the undead). The outcome is settled by hand."
     },
     "SummoningDialog": {
@@ -1596,6 +1601,20 @@
       "ProtectionFree": "free",
       "ProtectionUsed": "{defender} wards off the hit with Legendary Protection.",
       "ProtectionPaid": "Paid: {ls} LS, {rp} RP."
+    },
+    "ThirdClass": {
+      "Label": "Drittklasse (class of the Klassenspezialisten as third class)",
+      "Hint": "The owner picks a class of which their Klassenspezialist talents adopted abilities (two or more). It is added as the third class (abilities only, no Life die, no skills); those Klassenspezialist talents and the adopted abilities are replaced.",
+      "Title": "Choose the third class",
+      "Class": "Class",
+      "Locked": "The third class is chosen already ({name}); only the GM can change it.",
+      "None": "No class with at least two Klassenspezialist talents found.",
+      "Replaced": "replaced",
+      "ReplacedHint": "A mythic talent replaces this talent: only its attribute points count, it takes no talent slot.",
+      "ReplacesLabel": "Replaces the talents (names, comma separated)",
+      "ReplacesHint": "Mythic talents: the named talents of the character rest (only their attribute points count) and take no talent slot.",
+      "OnlyAllLabel": "Only if all are owned",
+      "OnlyAllHint": "Replacing and the effects with the flag sksk.requiresReplacement only count if the character owns all named talents (Geistig, Physisch)."
     },
     "TalentChoice": {
       "Title": "Choose skills",
@@ -2397,14 +2416,17 @@
         "spellCast": "A spell was cast",
         "attackMade": "A weapon or Kampfkunst attack was made",
         "targetedByWeaponAttack": "The owner is the target of a weapon or Kampfkunst attack",
-        "targetedByAnyAttack": "The owner is the target of an attack (spells too)"
+        "targetedByAnyAttack": "The owner is the target of an attack (spells too)",
+        "manaSpent": "The bearer spends Mana (spell, technique or ability)"
       },
       "Action": {
         "counterRoll": "Counter roll with a roll table",
         "applyEffect": "Effect with stacks and duration",
-        "chatNote": "Only a chat note"
+        "chatNote": "Only a chat note",
+        "offerMeditation": "Offer a Meditation die as a free action"
       },
       "CounterDie": "Die (e.g. 1d10)",
+      "OfferMeditation": "Mana was spent: use a Meditation die as a free action? ({value} dice left)",
       "CounterStart": "Start value X",
       "CounterStartHint": "Needed roll = X minus the failures since the last success (at least 1). On a success the roll table is rolled and the count starts again.",
       "CounterTable": "Roll table (name or UUID)",
@@ -2499,7 +2521,8 @@
             "nextSpell": "Change the next spell or regain Mana (option list)",
             "legendaryResistance": "Legendary Resistance (pass a saving throw, asks the level)",
             "regenerate": "Use own Regeneration dice (count as a formula)",
-            "createBloodline": "Create a Blutlinie (pick two attributes)"
+            "createBloodline": "Create a Blutlinie (pick two attributes)",
+            "sacrificeMana": "Sacrifice all Mana (get Meditation dice back)"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {

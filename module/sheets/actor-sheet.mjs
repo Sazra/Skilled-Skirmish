@@ -1,5 +1,6 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { DocumentSheetV2 } = foundry.applications.api;
+import { getReplacedTalentIds } from '../helpers/talentReplacement.mjs';
 import {
   onManageActiveEffect,
   prepareActiveEffectCategories,
@@ -60,7 +61,7 @@ import { SKSKReligionDialog } from '../apps/religion-dialog.mjs';
 import { SKSKSummoningDialog } from '../apps/summoning-dialog.mjs';
 import { SKSKTotemDialog } from '../apps/totem-dialog.mjs';
 import { SKSKCompanionDialog } from '../apps/companion-dialog.mjs';
-import { chooseTalentSkills, chooseTalentElement, chooseTalentCharges, chooseTalentChoiceSlot } from '../helpers/talentChoices.mjs';
+import { chooseTalentSkills, chooseTalentElement, chooseTalentCharges, chooseTalentChoiceSlot, chooseThirdClass } from '../helpers/talentChoices.mjs';
 import { collectActorLanguages, listLanguageChoiceItems, chooseLanguages } from '../helpers/languages.mjs';
 import { adoptClassAbility } from '../helpers/classAbilityCopy.mjs';
 import { SKSKSourceDialog } from '../apps/source-dialog.mjs';
@@ -204,6 +205,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       chooseTalentElement: SKSKActorSheet.#chooseTalentElement,
       chooseTalentCharges: SKSKActorSheet.#chooseTalentCharges,
       chooseTalentChoiceSlot: SKSKActorSheet.#chooseTalentChoiceSlot,
+      chooseThirdClass: SKSKActorSheet.#chooseThirdClass,
       adoptClassAbility: SKSKActorSheet.#adoptClassAbility,
       openSourceDialog: SKSKActorSheet.#openSourceDialog,
       openProductionFpDialog: SKSKActorSheet.#openProductionFpDialog,
@@ -1056,6 +1058,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       });
     };
 
+    // Mythic talents replace others (helpers/talentReplacement.mjs).
+    const replacedTalentIds = getReplacedTalentIds(this.actor);
     // Iterate through items, allocating to containers
     for (let i of context.items) {
       i.img = i.img || Item.DEFAULT_ICON;
@@ -1094,6 +1098,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         // sheet's own Type dropdown) to save space in the Abilities tab's
         // item-source column, which is shared with class/species abilities.
         i.typeLabel = game.i18n.localize(CONFIG.SKSK.talentTypes[i.system.talentType]).replace('Level ', 'Lvl ');
+        i.replaced = replacedTalentIds.has(i._id);
         // Activation state (only meaningful for abilityType "active" - see
         // helpers/abilityRolls.mjs#toggleTalentAbility).
         i.abilityStatusLabel = getAbilityStatus(this.actor, this.actor.items.get(i._id), null, {
@@ -2349,6 +2354,12 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
   static async #chooseTalentChoiceSlot(event, target) {
     const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
     if (item?.type === 'talent') await chooseTalentChoiceSlot(item);
+  }
+
+  /** Drittklasse: pick the third class (helpers/talentChoices.mjs). */
+  static async #chooseThirdClass(event, target) {
+    const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
+    if (item?.type === 'talent') await chooseThirdClass(item);
   }
 
   /** Klassenspezialist: adopt a class ability as a talent (helpers/classAbilityCopy.mjs). */

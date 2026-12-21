@@ -847,9 +847,12 @@ async function evaluateHitAgainstDefender({
     if (bonusResults.length) {
       let bonusTotal = 0;
       const bonusEntries = [];
-      for (const { damageType, total, html } of bonusResults) {
+      // Perfekt Kritisch: the bonus dice of a critical hit count several times too (system.critDamageMultiplier).
+      const bonusFactor = Math.max(1, Number(attacker?.system?.critDamageMultiplier) || 1);
+      for (const { damageType, total: rolledTotal, html } of bonusResults) {
+        const total = Math.floor(rolledTotal * bonusFactor);
         const typeLabel = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
-        extraHTML += `<div class="sksk-roll-line"><strong>${typeLabel} ${game.i18n.localize('SKSK.AttackRoll.CriticalBonusDamage')}</strong></div>${html}`;
+        extraHTML += `<div class="sksk-roll-line"><strong>${typeLabel} ${game.i18n.localize('SKSK.AttackRoll.CriticalBonusDamage')}${bonusFactor > 1 ? ` ×${bonusFactor}` : ''}</strong></div>${html}`;
         bonusEntries.push({
           damageType, amount: total,
           ...(damageDice.some(d => d.damageType === damageType && d.ignoresBarrier) ? { ignoresBarrier: true } : {}),
@@ -1375,8 +1378,12 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   line += (await fireTriggerActions(defender, classifyAttack({ comparisonType, killSkillKey, damageDice }) === 'spell' ? 'targetedByAnyAttack' : 'targetedByWeaponAttack')).join('');
   // Scharf schießen: a critical hit with a ranged weapon deals more damage (after every bonus and malus).
   let appliedEntries = damageEntries;
-  const critFactor = Number(attacker?.system?.weaponCritDamageMultiplier) || 1;
-  if (hit && hitCrit === 'success' && critFactor > 1 && comparisonType === 'armorClass' && classifyAttack({ comparisonType, killSkillKey, damageDice }) === 'rangedWeapon') {
+  // Perfekt Kritisch: every critical hit (weapon or spell) deals system.critDamageMultiplier times its damage, a Scharf schießen factor
+  // counts for ranged weapons - the higher one applies.
+  const allCritFactor = Number(attacker?.system?.critDamageMultiplier) || 1;
+  const rangedFactor = Number(attacker?.system?.weaponCritDamageMultiplier) || 1;
+  const critFactor = Math.max(allCritFactor, comparisonType === 'armorClass' && classifyAttack({ comparisonType, killSkillKey, damageDice }) === 'rangedWeapon' ? rangedFactor : 1);
+  if (hit && hitCrit === 'success' && critFactor > 1) {
     appliedEntries = damageEntries.map(entry => (['kill', 'barrier', 'manaRestore'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * critFactor) }));
     line += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.CritDamageMultiplied', { factor: critFactor })}</div>`;
   }

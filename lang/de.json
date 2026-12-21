@@ -744,6 +744,7 @@
             "Subtotal": "Zwischensumme",
             "EffectsBonus": "Bonus (Effekte)",
             "LehrenBonus": "Bonus (Lehren)",
+            "EffectBonus": "Effekt-Bonus",
             "ElementalChargeBonus": "Bonus (Elementarladungen)",
             "SpellUpkeep": "Unterhalt (aufrechterhaltene Zauber)",
             "Total": "Gesamt",
@@ -926,6 +927,7 @@
             "Meditation": "Meditation",
             "RegenerateManaDescription": "{name} regeneriert Mana",
             "MeditationManaBonus": "+{amount} Mana durch zusätzliche Meditationseffekte (zusätzlich zum Wurf)",
+            "MeditationManaFactor": "Mana mal {factor}, dazu {extra}: insgesamt {total} Mana.",
             "NotEnoughMeditationCharges": "Keine Meditationsladungen mehr übrig.",
             "Adrenalin": "Adrenalin",
             "AdrenalinHint": "Kostet keine AP, reduziert aber die Adrenalin-Ladungen um 1 und stellt 1 AP wieder her. Jede Nutzung würfelt (Nutzungen insgesamt - 1)d4 als neuen Schaden am maximalen Leben - die erste Nutzung kostet noch kein maximales Leben.",
@@ -1171,6 +1173,7 @@
             "ExhaustionHealed": "Erschöpfung -{amount}",
             "MeditationRestored": "Meditationsladungen +{amount}",
             "RegenerationRestored": "Regenerationsladungen +{amount}",
+            "LevelCap": "{name} kann nicht über Level {cap} steigen (über Level 25 braucht es die Fertigkeit Unlimitiert, Level 30 ist das Maximum).",
             "AdrenalinChargesRestored": "Adrenalinladungen +{amount}",
             "InspirationChargesRestored": "Inspirationsladungen +{amount}",
             "LuckChargesRestored": "Glücksladungen +{amount}",
@@ -1482,6 +1485,8 @@
             "BloodlinePrompt": "Welche zwei Attribute vererbt die Blutlinie? (In Klammern der aktuelle Modifikator.)",
             "BloodlineTwoDifferent": "Bitte zwei verschiedene Attribute wählen.",
             "BloodlineNoGM": "Es ist kein Spielleiter verbunden, der die Blutlinie anlegen kann.",
+            "SacrificeNoMana": "Du brauchst mindestens {amount} Mana, um es zu opfern.",
+            "SacrificeLine": "{mana} Mana geopfert: {dice} Meditationswürfel zurück.",
             "CommandNote": "Willenskraft-Wurf: {total}. Wettstreit gegen die Willenskraft der Untoten (Aura 15 oder höher: Vorteil für die Untoten). Der Ausgang wird von Hand geklärt."
         },
         "SummoningDialog": {
@@ -1596,6 +1601,20 @@
             "ProtectionFree": "kostenlos",
             "ProtectionUsed": "{defender} wehrt den Treffer mit Legendärem Schutz ab.",
             "ProtectionPaid": "Bezahlt: {ls} LS, {rp} RP."
+        },
+        "ThirdClass": {
+            "Label": "Drittklasse (Klasse der Klassenspezialisten als dritte Klasse)",
+            "Hint": "Der Besitzer wählt eine Klasse, aus der seine Klassenspezialist-Talente Fähigkeiten übernommen haben (mindestens zwei). Sie wird als dritte Klasse hinzugefügt (nur die Fähigkeiten, kein Lebenswürfel, keine Fertigkeiten); diese Klassenspezialist-Talente und die übernommenen Fähigkeiten werden ersetzt.",
+            "Title": "Dritte Klasse wählen",
+            "Class": "Klasse",
+            "Locked": "Die dritte Klasse ist schon gewählt ({name}); nur der Spielleiter kann sie ändern.",
+            "None": "Keine Klasse mit mindestens zwei Klassenspezialist-Talenten gefunden.",
+            "Replaced": "ersetzt",
+            "ReplacedHint": "Dieses Talent wird von einem mythischen Talent ersetzt: nur seine Attributspunkte zählen noch, es belegt keinen Talentplatz.",
+            "ReplacesLabel": "Ersetzt die Talente (Namen, mit Komma)",
+            "ReplacesHint": "Mythische Talente: die genannten Talente des Charakters ruhen (nur ihre Attributspunkte zählen) und belegen keinen Talentplatz.",
+            "OnlyAllLabel": "Nur wenn alle vorhanden sind",
+            "OnlyAllHint": "Die Ersetzung und die Effekte mit dem Flag sksk.requiresReplacement gelten nur, wenn der Charakter alle genannten Talente besitzt (Geistig, Physisch)."
         },
         "TalentChoice": {
             "Title": "Fertigkeiten wählen",
@@ -2397,14 +2416,17 @@
                 "spellCast": "Ein Zauber wurde gewirkt",
                 "attackMade": "Ein Waffen- oder Kampfkunstangriff wurde gemacht",
                 "targetedByWeaponAttack": "Der Träger ist Ziel eines Waffen- oder Kampfkunstangriffs",
-                "targetedByAnyAttack": "Der Träger ist Ziel eines Angriffs (auch Zauber)"
+                "targetedByAnyAttack": "Der Träger ist Ziel eines Angriffs (auch Zauber)",
+                "manaSpent": "Der Träger gibt Mana aus (Zauber, Technik oder Fähigkeit)"
             },
             "Action": {
                 "counterRoll": "Zähler-Wurf mit Wurftabelle",
                 "applyEffect": "Effekt mit Stapeln und Dauer",
-                "chatNote": "Nur ein Chat-Hinweis"
+                "chatNote": "Nur ein Chat-Hinweis",
+                "offerMeditation": "Meditationswürfel als freie Aktion anbieten"
             },
             "CounterDie": "Würfel (z. B. 1d10)",
+            "OfferMeditation": "Mana wurde ausgegeben: Einen Meditationswürfel als freie Aktion nutzen? (Noch {value} Würfel)",
             "CounterStart": "Startwert X",
             "CounterStartHint": "Nötiger Wurf = X minus Anzahl der Fehlschläge seit dem letzten Erfolg (mindestens 1). Erfolg: Wurftabelle würfeln und von vorn beginnen.",
             "CounterTable": "Wurftabelle (Name oder UUID)",
@@ -2499,7 +2521,8 @@
                 "nextSpell": "Nächster Zauber verändern oder Mana regenerieren (Optionsliste)",
                 "legendaryResistance": "Legendäre Resistenz (Rettungswurf bestehen, Level-Abfrage)",
                 "regenerate": "Eigene Regenerationswürfel einsetzen (Anzahl als Formel)",
-                "createBloodline": "Blutlinie erschaffen (zwei Attribute wählen)"
+                "createBloodline": "Blutlinie erschaffen (zwei Attribute wählen)",
+                "sacrificeMana": "Gesamtes Mana opfern (Meditationswürfel zurückholen)"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {

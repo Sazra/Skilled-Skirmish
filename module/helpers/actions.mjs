@@ -704,7 +704,9 @@ export async function rollRegeneration(actor, { count = 1, noCharges = false, ap
   const flatBonus = actor.system.regenerationHealBonus ?? 0;
   const formula = [...dice, ...(extraDice ? [`(${extraDice})`] : []), conMod, healthLevel, ...(flatBonus ? [flatBonus] : [])].join(' + ');
   const rolls = [];
-  for (let i = 0; i < count; i++) rolls.push(await new Roll(formula, actor.getRollData()).evaluate());
+  // Phönixhaut: every die heals its maximum (system.regenerationMaximized).
+  const maximize = (Number(actor.system.regenerationMaximized) || 0) > 0;
+  for (let i = 0; i < count; i++) rolls.push(await new Roll(formula, actor.getRollData()).evaluate({ maximize }));
   const total = rolls.reduce((sum, r) => sum + r.total, 0);
 
   const life = actor.system.life;
@@ -749,7 +751,10 @@ export async function rollMeditation(actor, { count = 1, noCharges = false, apCo
   const formula = aura > 0 ? `1d${aura} + ${skillBonus}` : String(skillBonus);
   const rolls = [];
   for (let i = 0; i < count; i++) rolls.push(await new Roll(formula, actor.getRollData()).evaluate());
-  const total = rolls.reduce((sum, r) => sum + r.total, 0) + count * (Number(actor.system.meditationManaBonus) || 0);
+  // Arkane Quelle: the Mana of a Meditation times meditationManaMultiplier, then meditationManaExtra more per die.
+  const manaFactor = Math.max(1, Number(actor.system.meditationManaMultiplier) || 1);
+  const manaExtra = count * (Number(actor.system.meditationManaExtra) || 0);
+  const total = (rolls.reduce((sum, r) => sum + r.total, 0) + count * (Number(actor.system.meditationManaBonus) || 0)) * manaFactor + manaExtra;
 
   const mana = actor.system.mana;
   const newValue = Math.min(mana.max, mana.value + total);
@@ -774,7 +779,8 @@ export async function rollMeditation(actor, { count = 1, noCharges = false, apCo
     : null;
   const descriptionHTML = `<div class="sksk-roll-description">${game.i18n.format('SKSK.Action.RegenerateManaDescription', { name: actor.name })}</div>`;
   const bonusMana = count * (Number(actor.system.meditationManaBonus) || 0);
-  const bonusHTML = bonusMana ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.MeditationManaBonus', { amount: bonusMana })}</div>` : '';
+  let bonusHTML = bonusMana ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.MeditationManaBonus', { amount: bonusMana })}</div>` : '';
+  if (manaFactor > 1 || manaExtra) bonusHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.MeditationManaFactor', { factor: manaFactor, extra: manaExtra, total })}</div>`;
   const extraHTML = descriptionHTML + bonusHTML + formatSkillFpGrantLine(fpGrant) + formatSkillFpGrantLine(soulforceGrant)
     + formatSkillFpGrantLine(await checkReflexActionTrigger(actor));
   return postMultiRollCard(actor, game.i18n.localize('SKSK.Action.Meditation'), rolls, totalAp, extraHTML, 'SKSK.Action.MultiRoll.TotalMana');

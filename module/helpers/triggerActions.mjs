@@ -36,7 +36,7 @@ export function findTriggerActions(actor, event) {
 /**
  * Run every trigger action of an event for the actor.
  * @param {Actor|null} actor
- * @param {"spellCast"|"attackMade"|"targetedByWeaponAttack"|"targetedByAnyAttack"} event
+ * @param {"spellCast"|"attackMade"|"targetedByWeaponAttack"|"targetedByAnyAttack"|"manaSpent"} event
  * @return {Promise<string[]>}   Chat lines (HTML) to add to the card of whatever fired the event.
  */
 export async function fireTriggerActions(actor, event) {
@@ -45,6 +45,7 @@ export async function fireTriggerActions(actor, event) {
     try {
       if (found.entry.action === 'counterRoll') lines.push(...await runCounterRoll(actor, found));
       else if (found.entry.action === 'applyEffect') lines.push(...await runApplyEffect(actor, found));
+      else if (found.entry.action === 'offerMeditation') lines.push(...await runOfferMeditation(actor, found));
       else if (found.entry.note) lines.push(line(`<strong>${foundry.utils.escapeHTML(found.name)}:</strong> ${foundry.utils.escapeHTML(found.entry.note)}`));
     } catch (error) {
       console.error('sksk | trigger action failed', found.name, error);
@@ -127,4 +128,23 @@ async function runApplyEffect(actor, { key, name, entry, item }) {
   }]);
   const stacks = actor.effects.filter(effect => effect.getFlag('sksk', TRIGGER_EFFECT_FLAG)?.key === key).length;
   return [line(L('SKSK.TriggerAction.EffectApplied', { name: foundry.utils.escapeHTML(entry.effectName || name), stacks, minutes: entry.effectMinutes }))];
+}
+
+/**
+ * Arkane Quelle: offer a Meditation die as a free action (no AP). Nothing happens without a die left.
+ * @param {Actor} actor
+ * @param {{name: string}} found
+ * @return {Promise<string[]>}
+ */
+async function runOfferMeditation(actor, { name }) {
+  if ((actor.system.meditationCharges?.value ?? 0) < 1) return [];
+  const yes = await foundry.applications.api.DialogV2.confirm({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${L('SKSK.TriggerAction.OfferMeditation', { value: actor.system.meditationCharges.value })}</p>`,
+    rejectClose: false,
+  });
+  if (!yes) return [];
+  const { rollMeditation } = await import('./actions.mjs');
+  await rollMeditation(actor, { apCost: 0 });
+  return [];
 }

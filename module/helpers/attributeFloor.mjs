@@ -16,7 +16,9 @@ export function getAttributeRollFloor(actor, attributeKeys, { attack = false } =
   for (const key of attributeKeys ?? []) {
     if ((Number(actor?.system?.attributeRollFloor?.[key]) || 0) <= 0) continue;
     const value = Number(actor.system.attributes?.[key]?.value) || 0;
-    floor = Math.max(floor, attack ? Math.floor(value / 2) : value);
+    // Meister des Seins: attack rolls get the whole value too (system.attributeRollFloorFullAttacks).
+    const half = attack && !(Number(actor?.system?.attributeRollFloorFullAttacks) > 0);
+    floor = Math.max(floor, half ? Math.floor(value / 2) : value);
   }
   return floor;
 }

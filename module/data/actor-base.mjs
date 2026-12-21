@@ -1047,6 +1047,20 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // twoHandedCritExtraDice (that many more extra dice per size on a critical hit with such a weapon), secondWeaponAttackBonus (attack
     // bonus while a weapon is held in each hand), bloodlineExtraCharges (more uses for every Blutlinie ability with charges),
     // aboveLevelSpellManaPercent (percent less Mana for spells above the own school level).
+    // Mythic talents: regenerationMaximized (every Regeneration die heals its maximum), critDamageMultiplier (factor on the damage of a critical
+    // hit of every attack incl. its Brutal/critical bonus dice), meditationManaMultiplier / meditationManaExtra (a Meditation gives that
+    // factor of Mana, then this much more per die), attributeRollFloorFullAttacks (attack rolls get the whole attribute value as floor of
+    // attributeRollFloor, not the half),
+    // extraLifeDicePerLevel (that many more Life dice per level of every class), lifePerLevelBonus (Life per character level, like a talent's
+    // "L * n"), manaBonusFlat (Mana, like a talent's manaBonusFormula).
+    schema.regenerationMaximized = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.critDamageMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
+    schema.meditationManaMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
+    schema.meditationManaExtra = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.attributeRollFloorFullAttacks = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.extraLifeDicePerLevel = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.lifePerLevelBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.manaBonusFlat = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // regenerationChargesPerLevel / regenerationChargesPerHealth: that many more Regeneration dice per character level / per level of the
     // skill Gesundheit (Trollhaut, Voller Leben) - counted in the maximum before the flat and percent bonuses.
     schema.regenerationChargesPerLevel = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
