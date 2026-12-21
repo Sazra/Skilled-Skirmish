@@ -1053,6 +1053,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // attributeRollFloor, not the half),
     // extraLifeDicePerLevel (that many more Life dice per level of every class), lifePerLevelBonus (Life per character level, like a talent's
     // "L * n"), manaBonusFlat (Mana, like a talent's manaBonusFormula).
+    // meditationChargesFromAura / regenerationChargesFromCon (Arkane Quelle, Phönixhaut): the base of the maximum is level x the Aura /
+    // Constitution modifier instead of the level (flat and percent bonuses still count on top).
+    schema.meditationChargesFromAura = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.regenerationChargesFromCon = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.regenerationMaximized = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.critDamageMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
     schema.meditationManaMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });

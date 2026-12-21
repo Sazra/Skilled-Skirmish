@@ -59,7 +59,9 @@ function computeMaxCharges(actor, resource, base) {
  */
 export function computeMaxMeditationCharges(actor) {
   const level = actor.system.resources.level.value;
-  return computeMaxCharges(actor, 'meditation', level);
+  // Arkane Quelle: level x Aura modifier.
+  const base = (actor.system.meditationChargesFromAura ?? 0) > 0 ? level * Math.max(0, actor.system.attributes?.aur?.baseMod ?? 0) : level;
+  return computeMaxCharges(actor, 'meditation', base);
 }
 
 /**
@@ -71,7 +73,9 @@ export function computeMaxRegenerationCharges(actor) {
   const level = actor.system.resources.level.value;
   const extra = level * (actor.system.regenerationChargesPerLevel ?? 0)
     + getActorSkillLevel(actor, 'health') * (actor.system.regenerationChargesPerHealth ?? 0);
-  return computeMaxCharges(actor, 'regeneration', level + extra);
+  // Phönixhaut: level x Constitution modifier.
+  const base = (actor.system.regenerationChargesFromCon ?? 0) > 0 ? level * Math.max(0, actor.system.attributes?.con?.baseMod ?? 0) : level;
+  return computeMaxCharges(actor, 'regeneration', base + extra);
 }
 
 /**

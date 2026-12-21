@@ -301,6 +301,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Regenerationswürfel: heilt so viel Leben mehr pro Würfel', key: 'system.regenerationHealBonus' },
           { label: 'Regenerationswürfel: so viele mehr pro Charakterlevel', key: 'system.regenerationChargesPerLevel' },
           { label: 'Regenerationswürfel: so viele mehr pro Stufe der Fertigkeit Gesundheit', key: 'system.regenerationChargesPerHealth' },
+          { label: 'Meditationswürfel: Basis ist Level x Auramodifikator statt Level (Zahl über 0 = an)', key: 'system.meditationChargesFromAura' },
+          { label: 'Regenerationswürfel: Basis ist Level x Konstitutionsmodifikator statt Level (Zahl über 0 = an)', key: 'system.regenerationChargesFromCon' },
           { label: 'Regenerationswürfel heilen immer ihr Maximum (Zahl über 0 = an)', key: 'system.regenerationMaximized' },
           { label: 'Kritischer Treffer: Faktor auf den Schaden aller Angriffe, auch Brutal- und Krit-Zusatzwürfel (Überschreiben, z.B. 2)', key: 'system.critDamageMultiplier' },
           { label: 'Meditation: Faktor auf das hergestellte Mana (Überschreiben, z.B. 2)', key: 'system.meditationManaMultiplier' },

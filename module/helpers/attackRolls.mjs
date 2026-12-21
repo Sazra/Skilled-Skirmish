@@ -18,6 +18,7 @@ import {
 import { grantSkillUsageFp, grantSkillUsageFp as grantSkillUsageFpReal, formatSkillFpGrantLine } from './skillFp.mjs';
 import {
   resolveClickDefender, renderApplyDamageButton, applyResolvedDamageEntries, halveDamageEntries, recordHitEvaluation,
+  getCritDamageFactor, multiplyCritDamage,
 } from './damageApplication.mjs';
 import { checkFlanking } from './flanking.mjs';
 import { recommendAttackMode } from './rollRecommendation.mjs';
@@ -968,7 +969,7 @@ async function evaluateHitAgainstDefender({
     ? (damageDice.find(d => d.stunStacks)?.stunStacks ?? 0)
     : 0;
 
-  return { hit, criticalType, line, fpHTML, title, stunStacks, usedEffectIds: marked.effectIds, statusApplications, assassinated };
+  return { hit, criticalType, critBlocked: critEffectsBlocked, line, fpHTML, title, stunStacks, usedEffectIds: marked.effectIds, statusApplications, assassinated };
 }
 
 /**
@@ -1073,7 +1074,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     }
   }
 
-  const { hit, line, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
+  const { hit, criticalType: manualCrit, critBlocked: manualCritBlocked, line, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
     defender: evalDefender, attacker, mode,
     rollA, rollB, critA, critB,
     comparisonType: button.dataset.comparisonType, damageDice, killSkillKey,
@@ -1086,7 +1087,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
   // damageApplication.mjs#applyDamageFromChat.
   if (evalDefender) {
     const messageId = button.closest('[data-message-id]')?.dataset.messageId;
-    await recordHitEvaluation(messageId ? game.messages.get(messageId) : null, evalDefender.uuid, button.dataset.comparisonType, hit);
+    await recordHitEvaluation(messageId ? game.messages.get(messageId) : null, evalDefender.uuid, button.dataset.comparisonType, hit, hit && manualCrit === 'success' && !manualCritBlocked);
   }
 
   const stunHTML = (stunStacks && evalDefender ? await applyCritStun(evalDefender, stunStacks) : '')
@@ -1368,7 +1369,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     : { bonus: 0, html: '' };
   reactionHTML += parry.html;
 
-  const { hit, criticalType: hitCrit, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
+  const { hit, criticalType: hitCrit, critBlocked, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
     defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit, defenseBonus: parry.bonus, lineProjectile,
   });
   const parried = parry.bonus > 0 && !hit;
@@ -1380,11 +1381,9 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   let appliedEntries = damageEntries;
   // Perfekt Kritisch: every critical hit (weapon or spell) deals system.critDamageMultiplier times its damage, a Scharf schießen factor
   // counts for ranged weapons - the higher one applies.
-  const allCritFactor = Number(attacker?.system?.critDamageMultiplier) || 1;
-  const rangedFactor = Number(attacker?.system?.weaponCritDamageMultiplier) || 1;
-  const critFactor = Math.max(allCritFactor, comparisonType === 'armorClass' && classifyAttack({ comparisonType, killSkillKey, damageDice }) === 'rangedWeapon' ? rangedFactor : 1);
-  if (hit && hitCrit === 'success' && critFactor > 1) {
-    appliedEntries = damageEntries.map(entry => (['kill', 'barrier', 'manaRestore'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * critFactor) }));
+  const critFactor = getCritDamageFactor(attacker, comparisonType, classifyAttack({ comparisonType, killSkillKey, damageDice }));
+  if (hit && hitCrit === 'success' && !critBlocked && critFactor > 1) {
+    appliedEntries = multiplyCritDamage(damageEntries, critFactor);
     line += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.CritDamageMultiplied', { factor: critFactor })}</div>`;
   }
   // Tavernenschläger: unarmed attacks deal more damage against a restrained target.

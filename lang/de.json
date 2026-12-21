@@ -1793,7 +1793,7 @@
             "FlankingDefenseBonus": "{defender} flankiert den Angreifer: +{bonus} Rüstungsklasse",
             "MarkedHitBonus": "{defender} ist markiert: +{bonus} Trefferbonus gegen dieses Ziel",
             "ShieldMagicResistance": "Schildmeister: Die Schild-AC zählt zur Magieresistenz (+{amount}).",
-            "CritDamageMultiplied": "Kritischer Treffer mit Fernkampfwaffe: Schaden x{factor}.",
+            "CritDamageMultiplied": "Kritischer Treffer: Schaden ×{factor}.",
             "RestrainedDamageBonus": "Tavernenschläger: +{percent}% unbewaffneter Schaden gegen das festgehaltene Ziel.",
             "NoDefender": "Du hast weder ein Ziel ausgewählt noch einen zugewiesenen Charakter - kann nicht ausgewertet werden.",
             "NoPermissionToApply": "Du besitzt dieses Ziel nicht, und es ist aktuell kein GM online, der das übernehmen könnte - nur der GM (oder ein Besitzer) kann den Schaden hier anwenden.",

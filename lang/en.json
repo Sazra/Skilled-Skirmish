@@ -1793,7 +1793,7 @@
       "FlankingDefenseBonus": "{defender} is flanking the attacker: +{bonus} AC",
       "MarkedHitBonus": "{defender} is marked: +{bonus} hit bonus against this target",
       "ShieldMagicResistance": "Shield master: the shield AC counts for the Magic Resistance (+{amount}).",
-      "CritDamageMultiplied": "Critical hit with a ranged weapon: damage x{factor}.",
+      "CritDamageMultiplied": "Critical hit: damage ×{factor}.",
       "RestrainedDamageBonus": "Tavern brawler: +{percent}% unarmed damage against the restrained target.",
       "NoDefender": "You have no target selected and no assigned character - cannot evaluate.",
       "NoPermissionToApply": "You don't own this target, and no GM is currently connected to relay it to - only the GM (or an owner) can apply damage here.",

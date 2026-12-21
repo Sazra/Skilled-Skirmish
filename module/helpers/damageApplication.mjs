@@ -913,6 +913,19 @@ export async function applyDamageFromChat(button) {
     }
   }
 
+  // A critical hit that was manually evaluated against THIS defender: the damage of the attack counts the critical damage factor
+  // (Perfekt Kritisch, Scharf schießen) - like the automatic resolution (helpers/attackRolls.mjs#resolveAndApplyOneAttack).
+  if (button.dataset.attackComparison) {
+    const evaluation = getRecordedHitEvaluation(button.closest('[data-message-id]')?.dataset.messageId, defender.uuid);
+    if (evaluation?.hit && evaluation.critical) {
+      const factor = getCritDamageFactor(attacker, button.dataset.attackComparison, classifyDamageKind(entries, killSkillKey));
+      if (factor > 1) {
+        entries = multiplyCritDamage(entries, factor);
+        noteHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.CritDamageMultiplied', { factor })}</div>`;
+      }
+    }
+  }
+
   // The application writes to the ATTACKER too (Healer FP for an Absorption-
   // turned-healing entry, Kill/Assassination FP, the Elementarist's Todes-
   // magie heal) - so a defender this user owns (e.g. their own character,
@@ -1004,26 +1017,47 @@ const hitEvaluationKey = (defenderUuid) => defenderUuid.replaceAll('.', '_');
  * @param {string} defenderUuid
  * @param {"armorClass"|"magicResistance"} comparisonType
  * @param {boolean} hit
+ * @param {boolean} [critical=false]   The hit was a critical one whose critical effects count (the damage factor of
+ *   critDamageMultiplier / weaponCritDamageMultiplier then applies to the damage buttons, see getCritDamageFactor).
  * @return {Promise<void>}
  */
-export async function recordHitEvaluation(message, defenderUuid, comparisonType, hit) {
+export async function recordHitEvaluation(message, defenderUuid, comparisonType, hit, critical = false) {
   if (!message || !defenderUuid) return;
   if (!message.isOwner) {
-    requestGmAction('recordHitEvaluation', { messageId: message.id, defenderUuid, comparisonType, hit });
+    requestGmAction('recordHitEvaluation', { messageId: message.id, defenderUuid, comparisonType, hit, critical });
     return;
   }
   const evaluations = { ...(message.getFlag('sksk', 'hitEvaluations') ?? {}) };
-  evaluations[hitEvaluationKey(defenderUuid)] = { comparisonType, hit };
+  evaluations[hitEvaluationKey(defenderUuid)] = { comparisonType, hit, critical: !!critical };
   await message.setFlag('sksk', 'hitEvaluations', evaluations);
 }
 registerGmRelayAction('recordHitEvaluation', async (data) => {
-  await recordHitEvaluation(game.messages.get(data.messageId), data.defenderUuid, data.comparisonType, data.hit);
+  await recordHitEvaluation(game.messages.get(data.messageId), data.defenderUuid, data.comparisonType, data.hit, data.critical);
 });
+
+/**
+ * The factor a critical hit multiplies the damage of an attack by: system.critDamageMultiplier (Perfekt Kritisch, every attack) or
+ * system.weaponCritDamageMultiplier (Scharf schießen, ranged weapons only) - the higher one.
+ * @param {Actor|null} attacker
+ * @param {"armorClass"|"magicResistance"} comparisonType
+ * @param {"martialArts"|"meleeWeapon"|"rangedWeapon"|"spell"} kind
+ * @return {number}   1 or more.
+ */
+export function getCritDamageFactor(attacker, comparisonType, kind) {
+  const all = Number(attacker?.system?.critDamageMultiplier) || 1;
+  const ranged = comparisonType === 'armorClass' && kind === 'rangedWeapon' ? (Number(attacker?.system?.weaponCritDamageMultiplier) || 1) : 1;
+  return Math.max(1, all, ranged);
+}
+
+/** Multiply the damage entries of a critical hit (Barrier grants, Mana and kills stay as they are). */
+export function multiplyCritDamage(entries, factor) {
+  return entries.map(entry => (['kill', 'barrier', 'manaRestore'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * factor) }));
+}
 
 /**
  * @param {string|null|undefined} messageId
  * @param {string} defenderUuid
- * @return {{comparisonType: string, hit: boolean}|null}
+ * @return {{comparisonType: string, hit: boolean, critical?: boolean}|null}
  */
 function getRecordedHitEvaluation(messageId, defenderUuid) {
   const message = messageId ? game.messages.get(messageId) : null;
