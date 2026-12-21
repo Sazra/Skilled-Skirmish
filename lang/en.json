@@ -1794,6 +1794,7 @@
       "MarkedHitBonus": "{defender} is marked: +{bonus} hit bonus against this target",
       "ShieldMagicResistance": "Shield master: the shield AC counts for the Magic Resistance (+{amount}).",
       "CritDamageMultiplied": "Critical hit: damage ×{factor}.",
+      "CritDamageMultipliedPhysical": "Critical hit: physical damage ×{factor}.",
       "RestrainedDamageBonus": "Tavern brawler: +{percent}% unarmed damage against the restrained target.",
       "NoDefender": "You have no target selected and no assigned character - cannot evaluate.",
       "NoPermissionToApply": "You don't own this target, and no GM is currently connected to relay it to - only the GM (or an owner) can apply damage here.",
@@ -2291,7 +2292,11 @@
             "weaponsAll": "All weapon attacks (Martial Arts halved)",
             "martialArtsAndWeapons": "All attacks with a weapon or unarmed",
             "rangedWeapons": "Ranged weapon attacks",
-            "allDamage": "Every damage roll (weapon, unarmed, spell)"
+            "allDamage": "Every damage roll (weapon, unarmed, spell)",
+            "weaponAxe": "Weapon attacks with an axe",
+            "weaponBluntWeapon": "Weapon attacks with a blunt weapon",
+            "weaponPolearms": "Weapon attacks with a polearm",
+            "weaponSword": "Weapon attacks with a sword"
         },
         "Prompt": "How much {unit} do you spend? At most {max}, every {unit} adds {perMana} extra damage to the next attack.",
         "PromptDice": "How much {unit} do you spend? At most {max}, every {step} {unit} add {dice}d{faces} extra damage to the next attack.",
@@ -2664,6 +2669,12 @@
         "IfHasStacksHint": "If the target already has the status, the hit gives this many more stacks without a roll. 0 = none.",
         "IfHasAutoHit": "Always hits if already present",
         "IfHasAutoHitHint": "A target that already has the status is always hit by these attacks.",
+        "WeaponType": "Only weapon skill",
+        "WeaponTypeHint": "The key of the weapon skill (axe, bluntWeapon, polearms, sword, dagger, bow, firearms); only attacks with such weapons give the stacks. Blank = any.",
+        "CritOnly": "Only on a critical hit",
+        "CritOnlyHint": "Only a critical hit gives the stacks.",
+        "OnTechniques": "Or Technique (names, comma separated)",
+        "OnTechniquesHint": "A hit that used up one of these Techniques gives the stacks even without a critical hit.",
         "Applied": "{name}: {defender} gets {stacks} × {status}.",
         "AlreadyHas": "{name}: {defender} already has {status}: {stacks} more stack(s).",
         "RollSuccess": "{name}: d20 = {roll} (at most {limit}): {defender} gets {stacks} × {status}.",
@@ -2838,6 +2849,7 @@
               "none": "None (manual only)",
               "afterAttack": "After my own attack",
               "afterMiss": "After my own miss",
+              "afterCrit": "After my own critical hit (weapon)",
               "whenHit": "When I am hit"
           },
           "EffectLabel": "Effect",
@@ -2856,6 +2868,8 @@
               "spell": "Spell"
           },
           "FollowUpCount": "Number of follow-up attacks",
+          "FollowUpCountFormula": "Number (formula)",
+          "FollowUpCountFormulaHint": "A formula instead of the fixed number, e.g. 2 + floor(@lvl / 6). Blank = the number.",
           "FollowUpFree": "Free (no AP)",
           "FollowUpNoCrit": "No critical hits"
       },
@@ -3472,6 +3486,7 @@
       "RedirectResisted": "{target} resists - the attack still hits the original target.",
       "RedirectSucceeded": "The attack is redirected to {target}.",
       "RedirectNewRoll": "New attack roll against the new target:",
+      "ReachHalved": "{name}: The target is {distance} m away, beyond the original reach of {base} m: damage halved.",
       "ShapeshiftingUsed": "{actor} uses Shapeshifting: {item} changes its form - the GM switches the item.",
       "UseShapeshifting": "Use Shapeshifting",
       "UseShapeshiftingHint": "Costs 3 AP. The GM switches the item afterwards.",

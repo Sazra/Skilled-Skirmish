@@ -36,8 +36,9 @@
  * - attackStatus: a hit gives the target stacks of a status (Schwere Hand: Benommenheit). kind: "any" (weapons
  *   and Martial Arts), "martialArts" or "weapon"; status: the status id ("dazed", "restrained"); chance: a
  *   formula, a d20 roll at most that gives the stacks (blank = always); stacks; ifHasStacks: stacks given
- *   without a roll if the target already has the status; ifHasAutoHit: such an attack always hits.
- *   helpers/attackStatus.mjs.
+ *   without a roll if the target already has the status; ifHasAutoHit: such an attack always hits; weaponType: only attacks
+ *   with that weapon skill; critOnly: only a critical hit; onTechniques: names of Techniques (comma separated) whose use
+ *   also gives the stacks (Schlag auf den Kopf). helpers/attackStatus.mjs.
  * - inspirationUse: the ability spends Inspiration charges (the "Inspirationswürfel" of the Bard), helpers/
  *   abilityRolls.mjs#useInspirationAbility. enabled; kind: "pay" (only pays the charges, the ability does what
  *   its spell/text says), "roll" (rolls the die and shows it), "rp" (gains RP: amount), "mana" (asks how many
@@ -102,6 +103,12 @@ export function buildAbilityResourceFields(fields) {
       stacks: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 1 }),
       ifHasStacks: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
       ifHasAutoHit: new fields.BooleanField({ initial: false }),
+      // Only attacks with this weapon skill ("bluntWeapon"); blank = every one.
+      weaponType: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Only a critical hit gives the stacks (Schlag auf den Kopf).
+      critOnly: new fields.BooleanField({ initial: false }),
+      // Technique names (comma separated): a hit that used one of these Techniques gives the stacks too, critical or not.
+      onTechniques: new fields.StringField({ required: true, blank: true, initial: "" }),
     }),
     statusGain: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
@@ -143,7 +150,7 @@ export function buildAbilityResourceFields(fields) {
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false });

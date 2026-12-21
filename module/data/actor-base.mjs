@@ -1082,6 +1082,23 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.healingMaximized = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.rangedWeaponRangePercent = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.weaponCritDamageMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
+    // Weapon masters (Axtmeister, Keulenmeister, Lanzenmeister): per weapon skill a factor on the damage of a critical hit with that
+    // weapon (critDamageMultiplierWeapon.<skill>, 1 = none; the highest factor applies together with critDamageMultiplier), optionally
+    // only for physical damage (critDamagePhysicalOnlyWeapon.<skill> above 0: Spaltaxt multiplies only the blunt/sharp/piercing damage).
+    // weaponReachMultiplier.<skill> / weaponReachFixed.<skill>: the melee reach of that weapon skill is the weapon's own reach times the
+    // factor or at least the fixed value in m (Schwertstrahl, Lanzenstrahl); damage beyond the original reach is halved.
+    schema.critDamageMultiplierWeapon = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.skills.weapons).map(key => [key, new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 })])
+    ));
+    schema.critDamagePhysicalOnlyWeapon = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.skills.weapons).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
+    ));
+    schema.weaponReachMultiplier = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.skills.weapons).map(key => [key, new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 })])
+    ));
+    schema.weaponReachFixed = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.skills.weapons).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
+    ));
     // Legendärer Schutz (Talent Legendär): above 0 the creature may ward off a hit with points of its resource "LS"
     // (helpers/damageMitigation.mjs).
     schema.legendaryProtection = new fields.NumberField({ ...requiredInteger, initial: 0 });

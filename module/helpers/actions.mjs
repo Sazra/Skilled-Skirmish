@@ -17,7 +17,7 @@ import {
 } from "./attackRolls.mjs";
 import {
   buildWeaponFlags, hasEffectiveProperty, isDistantAttack, isRangedAttackBlocked, getDistantAttackAttributes,
-  getUnmetRequirements, renderUnmetRequirementsLine,
+  getUnmetRequirements, renderUnmetRequirementsLine, getReachDamageHalving,
 } from "./weaponProperties.mjs";
 import { wrapCriticalBlock } from "./criticalRolls.mjs";
 import { formatRollCardHeading } from "./rollCard.mjs";
@@ -225,6 +225,8 @@ export async function rollWeaponItem(item, options = {}) {
   // any) applies to the damage roll further down.
   const technique = actor && !followUp ? await consumePrimedTechnique(actor, 'weapon', item) : null;
   const techniqueEffect = getTechniqueEffectPayload(technique);
+  // The hit evaluation needs to know which Technique this attack used up (Schlag auf den Kopf).
+  if (technique) damageDice[0].technique = technique.item.name;
 
   let rolls = null;
   let flank = { flanking: false };
@@ -296,8 +298,11 @@ export async function rollWeaponItem(item, options = {}) {
     const { total: techniqueTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData());
     // Percent modifiers (Elementarstärkung) on the main damage.
     const percentResult = applyDamageFactor(actor, damageType, techniqueTotal, 'weapon');
-    const total = percentResult.amount;
-    const line = techniqueLine + percentResult.line;
+    // Schwert-/Axt-/Lanzenstrahl: a target beyond the weapon's original reach takes half the damage.
+    const reachHalving = getReachDamageHalving(actor, item.system);
+    const total = reachHalving ? Math.floor(percentResult.amount / 2) : percentResult.amount;
+    const line = techniqueLine + percentResult.line
+      + (reachHalving ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponProperty.ReachHalved', { name: foundry.utils.escapeHTML(item.name), distance: reachHalving.distance, base: reachHalving.base })}</div>` : '');
     const damageBlockId = foundry.utils.randomID();
     const rerollContext = actor ? buildAttackContext({
       attacker: actor, kind: classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice }), weapon: item,
@@ -316,11 +321,13 @@ export async function rollWeaponItem(item, options = {}) {
     // roll and entries, so defenses treat it separately.
     const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion'), ranged: distant || RANGED_WEAPON_TYPES.includes(item.system.weaponType) }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects, attackContext: conditionalContext });
     parts.push(extraDamage.html);
+    if (reachHalving) for (const entry of extraDamage.entries) entry.amount = Math.floor(entry.amount / 2);
     damageEntries.push(...extraDamage.entries);
     // Klingentänzer: the elemental infusion of this weapon.
     const infusion = actor ? await rollBladeInfusion(actor, item, { ...barrierFlag, ...weaponFlags.entry }) : null;
     if (infusion) {
       parts.push(infusion.html);
+      if (reachHalving) for (const entry of infusion.entries) entry.amount = Math.floor(entry.amount / 2);
       damageEntries.push(...infusion.entries);
     }
     applyButtonIndex = parts.length;
@@ -534,6 +541,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const unarmedFormula = stepDamageDice(attack.formula, actor.system.unarmedDieSteps);
   const damageDice = [{ damageType: attack.damageType, dieSizes: getDamageDieSizes(unarmedFormula), melee: true }];
   const technique = followUp ? null : await consumePrimedTechnique(actor, 'martialArts');
+  if (technique) damageDice[0].technique = technique.item.name;
   const flank = resolveAttackFlanking(actor);
   const flankBonus = flank.flanking ? getActorSkillLevel(actor, 'tactic') : 0;
   const conditionalContext = buildAttackContext({

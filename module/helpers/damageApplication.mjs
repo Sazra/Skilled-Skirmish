@@ -918,10 +918,10 @@ export async function applyDamageFromChat(button) {
   if (button.dataset.attackComparison) {
     const evaluation = getRecordedHitEvaluation(button.closest('[data-message-id]')?.dataset.messageId, defender.uuid);
     if (evaluation?.hit && evaluation.critical) {
-      const factor = getCritDamageFactor(attacker, button.dataset.attackComparison, classifyDamageKind(entries, killSkillKey));
-      if (factor > 1) {
-        entries = multiplyCritDamage(entries, factor);
-        noteHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.CritDamageMultiplied', { factor })}</div>`;
+      const rule = getCritDamageRule(attacker, button.dataset.attackComparison, classifyDamageKind(entries, killSkillKey), killSkillKey);
+      if (Math.max(rule.physical, rule.other) > 1) {
+        entries = multiplyCritDamage(entries, rule);
+        noteHTML += critDamageNote(rule);
       }
     }
   }
@@ -1035,23 +1035,65 @@ registerGmRelayAction('recordHitEvaluation', async (data) => {
   await recordHitEvaluation(game.messages.get(data.messageId), data.defenderUuid, data.comparisonType, data.hit, data.critical);
 });
 
+const PHYSICAL_CRIT_TYPES = ['blunt', 'sharp', 'piercing'];
+
 /**
- * The factor a critical hit multiplies the damage of an attack by: system.critDamageMultiplier (Perfekt Kritisch, every attack) or
- * system.weaponCritDamageMultiplier (Scharf schießen, ranged weapons only) - the higher one.
+ * What a critical hit multiplies the damage of an attack by: system.critDamageMultiplier (Perfekt Kritisch, every attack),
+ * system.weaponCritDamageMultiplier (Scharf schießen, ranged weapons only) and system.critDamageMultiplierWeapon.<weaponType> (Axt-,
+ * Keulen-, Lanzenmeister) - the highest one. A weapon-skill factor with system.critDamagePhysicalOnlyWeapon.<weaponType> above 0 (Spaltaxt)
+ * only counts for physical damage (blunt, sharp, piercing).
  * @param {Actor|null} attacker
  * @param {"armorClass"|"magicResistance"} comparisonType
  * @param {"martialArts"|"meleeWeapon"|"rangedWeapon"|"spell"} kind
- * @return {number}   1 or more.
+ * @param {string|null} [weaponType]   The weapon skill of a weapon attack.
+ * @return {{physical: number, other: number}}   Each 1 or more.
  */
-export function getCritDamageFactor(attacker, comparisonType, kind) {
+export function getCritDamageRule(attacker, comparisonType, kind, weaponType = null) {
   const all = Number(attacker?.system?.critDamageMultiplier) || 1;
   const ranged = comparisonType === 'armorClass' && kind === 'rangedWeapon' ? (Number(attacker?.system?.weaponCritDamageMultiplier) || 1) : 1;
-  return Math.max(1, all, ranged);
+  const base = Math.max(1, all, ranged);
+  const skill = comparisonType === 'armorClass' && weaponType ? (Number(attacker?.system?.critDamageMultiplierWeapon?.[weaponType]) || 1) : 1;
+  const physicalOnly = comparisonType === 'armorClass' && weaponType && (Number(attacker?.system?.critDamagePhysicalOnlyWeapon?.[weaponType]) || 0) > 0;
+  return { physical: Math.max(base, skill), other: physicalOnly ? base : Math.max(base, skill) };
 }
 
-/** Multiply the damage entries of a critical hit (Barrier grants, Mana and kills stay as they are). */
+/**
+ * The highest factor of getCritDamageRule.
+ * @param {Actor|null} attacker
+ * @param {"armorClass"|"magicResistance"} comparisonType
+ * @param {"martialArts"|"meleeWeapon"|"rangedWeapon"|"spell"} kind
+ * @param {string|null} [weaponType]
+ * @return {number}   1 or more.
+ */
+export function getCritDamageFactor(attacker, comparisonType, kind, weaponType = null) {
+  const rule = getCritDamageRule(attacker, comparisonType, kind, weaponType);
+  return Math.max(rule.physical, rule.other);
+}
+
+/**
+ * Multiply the damage entries of a critical hit (Barrier grants, Mana and kills stay as they are).
+ * @param {Array<{damageType: string, amount: number}>} entries
+ * @param {number|{physical: number, other: number}} factor   One factor, or the rule of getCritDamageRule (physical damage and the rest).
+ * @return {Array<{damageType: string, amount: number}>}
+ */
 export function multiplyCritDamage(entries, factor) {
-  return entries.map(entry => (['kill', 'barrier', 'manaRestore'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * factor) }));
+  return entries.map(entry => {
+    if (['kill', 'barrier', 'manaRestore'].includes(entry.damageType)) return entry;
+    const own = typeof factor === 'number' ? factor : (PHYSICAL_CRIT_TYPES.includes(entry.damageType) ? factor.physical : factor.other);
+    return { ...entry, amount: Math.floor(entry.amount * own) };
+  });
+}
+
+/**
+ * The chat lines saying how a critical hit multiplied the damage.
+ * @param {number|{physical: number, other: number}} factor
+ * @return {string}
+ */
+export function critDamageNote(factor) {
+  const line = (key, value) => `<div class="sksk-roll-line">${game.i18n.format(key, { factor: value })}</div>`;
+  if (typeof factor === 'number') return line('SKSK.AttackRoll.CritDamageMultiplied', factor);
+  if (factor.physical === factor.other) return line('SKSK.AttackRoll.CritDamageMultiplied', factor.physical);
+  return line('SKSK.AttackRoll.CritDamageMultipliedPhysical', factor.physical) + (factor.other > 1 ? line('SKSK.AttackRoll.CritDamageMultiplied', factor.other) : '');
 }
 
 /**

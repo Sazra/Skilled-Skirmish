@@ -51,6 +51,17 @@
   <div class="grid-span-1">
     <label class="checkbox" title="{{localize 'SKSK.AttackStatus.IfHasAutoHitHint'}}"><input type="checkbox" name="system.abilities.{{index}}.attackStatus.ifHasAutoHit" {{checked entry.attackStatus.ifHasAutoHit}} /> {{localize 'SKSK.AttackStatus.IfHasAutoHit'}}</label>
   </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.AttackStatus.WeaponTypeHint'}}">{{localize 'SKSK.AttackStatus.WeaponType'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackStatus.weaponType" value="{{entry.attackStatus.weaponType}}" title="{{localize 'SKSK.AttackStatus.WeaponTypeHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="checkbox" title="{{localize 'SKSK.AttackStatus.CritOnlyHint'}}"><input type="checkbox" name="system.abilities.{{index}}.attackStatus.critOnly" {{checked entry.attackStatus.critOnly}} /> {{localize 'SKSK.AttackStatus.CritOnly'}}</label>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.AttackStatus.OnTechniquesHint'}}">{{localize 'SKSK.AttackStatus.OnTechniques'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackStatus.onTechniques" value="{{entry.attackStatus.onTechniques}}" title="{{localize 'SKSK.AttackStatus.OnTechniquesHint'}}" />
+  </div>
 </div>
 {{/if}}
 <label class="resource-label" title="{{localize 'SKSK.BarrierGrant.Hint'}}">{{localize 'SKSK.BarrierGrant.Title'}}</label>

@@ -35,6 +35,11 @@ export const MANA_BOOST_TARGETS = Object.freeze({
   martialArtsAndWeapons: ['system.extraDamage.martialArts', 'system.extraDamage.weapons'],
   weaponsAll: ['system.extraDamage.weaponsAll'],
   allDamage: ['system.extraDamage.weapons', 'system.extraDamage.martialArts', 'system.extraDamage.spells'],
+  // Only attacks with one weapon skill (the Meister-Fähigkeit of the Axt-/Keulen-/Lanzen-/Schwertmeister).
+  weaponAxe: ['system.extraDamage.weaponSkills.axe'],
+  weaponBluntWeapon: ['system.extraDamage.weaponSkills.bluntWeapon'],
+  weaponPolearms: ['system.extraDamage.weaponSkills.polearms'],
+  weaponSword: ['system.extraDamage.weaponSkills.sword'],
 });
 
 /**

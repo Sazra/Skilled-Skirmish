@@ -10,25 +10,13 @@
  *   failure the damage is dealt a second time.
  */
 
+import { attackKindMatches, attackStatusApplies } from './attackStatusRules.mjs';
 import { isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange } from './statusEffects.mjs';
 
-/**
- * Whether an attack of this kind (classifyAttack) is one a rule of that kind applies to.
- * @param {string} ruleKind   "any" (weapons and Martial Arts), "martialArts" or "weapon" (melee/ranged weapons only).
- * @param {string} attackKind   "martialArts", "meleeWeapon", "rangedWeapon" or "spell".
- * @return {boolean}
- */
-export function attackKindMatches(ruleKind, attackKind) {
-  // "spell" (only the conditional attack bonus knows it): the spell attacks, nothing else.
-  if (ruleKind === 'spell') return attackKind === 'spell';
-  if (attackKind === 'spell') return false;
-  if (ruleKind === 'martialArts') return attackKind === 'martialArts';
-  if (ruleKind === 'weapon') return attackKind === 'meleeWeapon' || attackKind === 'rangedWeapon';
-  return true;
-}
+export { attackKindMatches, attackStatusApplies };
 
 /**
  * The ability entries of the actor (Class/Species) that count now and have the field enabled.
@@ -80,15 +68,17 @@ export function statusLabel(id) {
  * @param {Actor|null} attacker
  * @param {Actor|null} defender
  * @param {string} attackKind
+ * @param {{weaponType?: string|null, critical?: boolean, technique?: string|null}} [context]   The weapon skill of the attack, whether it
+ *   hit critically (with effects) and the name of the Technique it used up.
  * @return {Promise<{applications: Array<{status: string, stacks: number}>, lines: string[]}>}
  */
-export async function rollAttackStatuses(attacker, defender, attackKind) {
+export async function rollAttackStatuses(attacker, defender, attackKind, context = {}) {
   const applications = [];
   const lines = [];
   if (!attacker || !defender) return { applications, lines };
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   for (const { name, data } of activeEntries(attacker, 'attackStatus')) {
-    if (!attackKindMatches(data.kind, attackKind)) continue;
+    if (!attackStatusApplies(data, attackKind, context)) continue;
     const status = statusLabel(data.status);
     const values = { name: foundry.utils.escapeHTML(name), defender: foundry.utils.escapeHTML(defender.name), status };
     if (getStatusStacks(defender, data.status) > 0) {

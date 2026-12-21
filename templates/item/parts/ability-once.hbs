@@ -293,6 +293,10 @@
     <input type="text" name="system.abilities.{{index}}.reaction.followUpCount" value="{{entry.reaction.followUpCount}}" data-dtype="Number" />
   </div>
   <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.Ability.Reaction.FollowUpCountFormulaHint'}}">{{localize 'SKSK.Ability.Reaction.FollowUpCountFormula'}}</label>
+    <input type="text" name="system.abilities.{{index}}.reaction.followUpCountFormula" value="{{entry.reaction.followUpCountFormula}}" title="{{localize 'SKSK.Ability.Reaction.FollowUpCountFormulaHint'}}" />
+  </div>
+  <div class="grid-span-1">
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.reaction.followUpFree" {{checked entry.reaction.followUpFree}} /> {{localize 'SKSK.Ability.Reaction.FollowUpFree'}}</label>
   </div>
   <div class="grid-span-1">

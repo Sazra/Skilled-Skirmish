@@ -92,8 +92,9 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
     // effect at a fixed moment of combat, on top of its manual use.
     reaction: new fields.SchemaField({
       // When the button/question appears: "afterAttack" (own attack), "afterMiss"
-      // (own attack missed), "whenHit" (an attack hit the owner).
-      trigger: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "afterAttack", "afterMiss", "whenHit"] }),
+      // (own attack missed), "afterCrit" (own weapon attack hit critically - Sternenklinge: extra attacks),
+      // "whenHit" (an attack hit the owner).
+      trigger: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "afterAttack", "afterMiss", "afterCrit", "whenHit"] }),
       // For which kinds of attack; none checked = every kind.
       kinds: new fields.SchemaField({
         martialArts: new fields.BooleanField({ initial: false }),
@@ -107,6 +108,8 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry"] }),
       // followUp: how many attacks, whether they cost no AP, and whether they cannot hit critically.
       followUpCount: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
+      // A formula for the count instead of the fixed number ("1 + floor(@lvl / 6)"); blank = the number.
+      followUpCountFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
       followUpFree: new fields.BooleanField({ initial: true }),
       followUpNoCrit: new fields.BooleanField({ initial: false }),
       // mitigate: what is reduced and how (data/mitigation.mjs).
@@ -119,7 +122,7 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
 export const REACTION_DEFAULTS = Object.freeze({
   trigger: "none",
   kinds: Object.freeze({ martialArts: false, meleeWeapon: false, rangedWeapon: false, spell: false }),
-  effect: "none", followUpCount: 1, followUpFree: true, followUpNoCrit: false,
+  effect: "none", followUpCount: 1, followUpCountFormula: "", followUpFree: true, followUpNoCrit: false,
   mitigation: MITIGATION_DEFAULTS,
 });
 

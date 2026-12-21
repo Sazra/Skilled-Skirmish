@@ -1,4 +1,5 @@
 import { getNearestTargetDistance } from './tokenDistance.mjs';
+import { getWeaponReach } from './weaponReach.mjs';
 import { getActorSizeCategory } from './movement.mjs';
 
 /**
@@ -22,6 +23,8 @@ import { getActorSizeCategory } from './movement.mjs';
 
 /** The distance (m) up to which an attack counts as a melee attack. */
 export const ATTACK_MELEE_RANGE = 2;
+
+export { getWeaponReach };
 
 export const ENTRY_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable', 'infusion'];
 
@@ -117,6 +120,20 @@ export function getDistantAttackAttributes(weaponSystem) {
     for (const attribute of getEffectiveProperty(weaponSystem, property)?.attributes ?? []) keys.add(attribute);
   }
   return [...keys];
+}
+
+/**
+ * Schwert-/Axt-/Lanzenstrahl: the attack is aimed at a target beyond the original reach of the weapon (but the extended reach lets
+ * it hit) - its damage is halved. null if that does not apply or the distance cannot be measured.
+ * @param {Actor|null} actor
+ * @param {object} weaponSystem
+ * @return {{base: number, distance: number}|null}
+ */
+export function getReachDamageHalving(actor, weaponSystem) {
+  const reach = actor ? getWeaponReach(actor, weaponSystem) : null;
+  if (!reach || reach.extended <= reach.base) return null;
+  const distance = getNearestTargetDistance(actor);
+  return distance !== null && distance > reach.base ? { base: reach.base, distance: Math.round(distance * 10) / 10 } : null;
 }
 
 /**

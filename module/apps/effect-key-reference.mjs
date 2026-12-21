@@ -322,6 +322,16 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Fernkampfwaffen: Prozent mehr Reichweite', key: 'system.rangedWeaponRangePercent' },
           { label: 'Fernkampfwaffen: Faktor auf den Schaden eines kritischen Treffers (Überschreiben, z.B. 2)', key: 'system.weaponCritDamageMultiplier' },
           { label: 'Zusatzschaden: jeder Fernkampfwaffenangriff (Formel)', key: 'system.extraDamage.rangedWeapons' },
+          ...Object.keys(CONFIG.SKSK.skills.weapons).flatMap(key => {
+            const skill = game.i18n.localize(getSkillLabel(key));
+            return [
+              { label: `Zusatzschaden: Waffenangriffe mit ${skill} (Formel)`, key: `system.extraDamage.weaponSkills.${key}` },
+              { label: `${skill}: Faktor auf den Schaden eines kritischen Treffers (Überschreiben, z.B. 3)`, key: `system.critDamageMultiplierWeapon.${key}` },
+              { label: `${skill}: kritischer Faktor gilt nur für physischen Schaden (Zahl über 0 = an)`, key: `system.critDamagePhysicalOnlyWeapon.${key}` },
+              { label: `${skill}: Nahkampfreichweite mal Faktor (Überschreiben, z.B. 5; Schaden über die ursprüngliche Reichweite hinaus halbiert)`, key: `system.weaponReachMultiplier.${key}` },
+              { label: `${skill}: feste Nahkampfreichweite in m (Überschreiben; Schaden über die ursprüngliche Reichweite hinaus halbiert)`, key: `system.weaponReachFixed.${key}` },
+            ];
+          }),
           { label: 'Konzentration: Wer von dieser Kreatur Schaden nimmt, hat Nachteil auf den Konzentrationswurf (Zahl über 0 = an)', key: 'system.concentrationDisadvantageOnHit' },
           { label: 'Rettungswürfe gegen Zauber: Erinnerung auf Vorteil, wenn der Zaubernde in Waffenreichweite ist (Zahl über 0 = an)', key: 'system.spellSaveAdvantageNearCaster' },
           { label: 'Zauber: Faktor auf die erste Reichweite von Schadens-/Heilzaubern (nicht Selbst/Berührung; Überschreiben, z.B. 2)', key: 'system.spellRangeMultiplier' },

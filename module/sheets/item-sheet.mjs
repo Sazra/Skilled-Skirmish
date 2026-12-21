@@ -600,6 +600,10 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         weaponsAll: 'SKSK.ManaBoost.Target.weaponsAll',
         martialArtsAndWeapons: 'SKSK.ManaBoost.Target.martialArtsAndWeapons',
         allDamage: 'SKSK.ManaBoost.Target.allDamage',
+        weaponAxe: 'SKSK.ManaBoost.Target.weaponAxe',
+        weaponBluntWeapon: 'SKSK.ManaBoost.Target.weaponBluntWeapon',
+        weaponPolearms: 'SKSK.ManaBoost.Target.weaponPolearms',
+        weaponSword: 'SKSK.ManaBoost.Target.weaponSword',
       };
       // The weapon attack rules (data/weaponAttack.mjs).
       context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', melee: 'SKSK.WeaponAttack.Kind.melee', any: 'SKSK.WeaponAttack.Kind.any', martialArts: 'SKSK.WeaponAttack.Kind.martialArts' };
@@ -657,6 +661,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           none: 'SKSK.Ability.Reaction.Trigger.none',
           afterAttack: 'SKSK.Ability.Reaction.Trigger.afterAttack',
           afterMiss: 'SKSK.Ability.Reaction.Trigger.afterMiss',
+          afterCrit: 'SKSK.Ability.Reaction.Trigger.afterCrit',
           whenHit: 'SKSK.Ability.Reaction.Trigger.whenHit',
         },
         effect: {

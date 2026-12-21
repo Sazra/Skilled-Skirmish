@@ -25,7 +25,7 @@ export { classifyAttack };
 export const ATTACK_KINDS = ['martialArts', 'meleeWeapon', 'rangedWeapon', 'spell'];
 
 /** The effect each trigger offers as a button. */
-const BUTTON_EFFECT = { afterAttack: 'followUp', afterMiss: 'forceHit' };
+const BUTTON_EFFECT = { afterAttack: 'followUp', afterMiss: 'forceHit', afterCrit: 'followUp' };
 
 /**
  * Whether an ability's trigger applies to this kind of attack (none of the
@@ -43,7 +43,7 @@ export function reactionMatchesKind(reaction, kind) {
  * The abilities of the actor with the given trigger that fit the attack kind
  * and are ready (off cooldown, a charge left if they have charges).
  * @param {Actor|null} actor
- * @param {"afterAttack"|"afterMiss"|"whenHit"} trigger
+ * @param {"afterAttack"|"afterMiss"|"afterCrit"|"whenHit"} trigger
  * @param {string} kind   One of ATTACK_KINDS.
  * @param {object|null} [attackContext]   What the attack checks of the abilities'
  *   conditions look at (helpers/conditions.mjs#buildAttackContext).

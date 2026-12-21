@@ -18,6 +18,7 @@
  * - rangedWeapons: every ranged weapon attack (Bow/Feuerwaffe, or a weapon used over more than melee distance).
  * - infusionWeapons: every attack with a weapon that has the Infusion property.
  * - spells: every spell's damage (Systemless spells included).
+ * - weaponSkills.<skill>: every weapon attack with a weapon of that skill (Meister-Fähigkeit of the weapon masters).
  * - schools.<school>: damage of the spells of one Simple/Advanced/Combined
  *   magic school (Systemless spells belong to none).
  * - elements.<damageType>: every damage instance dealing that element,
@@ -57,6 +58,7 @@ export function buildExtraDamageSchema(fields) {
     rangedWeapons: text(),
     infusionWeapons: text(),
     spells: text(),
+    weaponSkills: group(Object.keys(CONFIG.SKSK.skills.weapons)),
     schools: group([
       ...Object.keys(CONFIG.SKSK.simpleMagicSchools),
       ...Object.keys(CONFIG.SKSK.advancedMagicSchools),
@@ -96,6 +98,7 @@ function matchingKeys(ctx) {
     keys.push({ key: `${ROOT}.weapons`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: false });
     if (ctx.infusion) keys.push({ key: `${ROOT}.infusionWeapons`, halve: false });
     if (ctx.ranged) keys.push({ key: `${ROOT}.rangedWeapons`, halve: false });
+    if (ctx.skillKey) keys.push({ key: `${ROOT}.weaponSkills.${ctx.skillKey}`, halve: false });
   } else if (ctx.kind === 'martialArts') {
     keys.push({ key: `${ROOT}.martialArts`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: true });
   } else if (ctx.kind === 'spell') {

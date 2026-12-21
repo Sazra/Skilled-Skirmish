@@ -13,12 +13,12 @@ import { computeShieldArmorClass } from './defense.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { getEquippedArmorSkillKeys, computeSpellArmorClassBonus, computeHitBonusAgainst } from './defense.mjs';
 import {
-  pickFlags, BONUS_FLAG_KEYS, getDistantAttackAttributes, getEquippedArmorWithProperty, getUnmetRequirements, isHeldOneHanded, isHeldTwoHanded,
+  pickFlags, BONUS_FLAG_KEYS, getWeaponReach, getDistantAttackAttributes, getEquippedArmorWithProperty, getUnmetRequirements, isHeldOneHanded, isHeldTwoHanded,
 } from './weaponProperties.mjs';
 import { grantSkillUsageFp, grantSkillUsageFp as grantSkillUsageFpReal, formatSkillFpGrantLine } from './skillFp.mjs';
 import {
   resolveClickDefender, renderApplyDamageButton, applyResolvedDamageEntries, halveDamageEntries, recordHitEvaluation,
-  getCritDamageFactor, multiplyCritDamage,
+  getCritDamageRule, multiplyCritDamage, critDamageNote,
 } from './damageApplication.mjs';
 import { checkFlanking } from './flanking.mjs';
 import { recommendAttackMode } from './rollRecommendation.mjs';
@@ -33,7 +33,7 @@ import { sortActorsByDistance } from './tokenDistance.mjs';
 import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abilityTriggers.mjs';
 import { buildAttackContext, isDualWielding } from './conditions.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
-import { readAbility } from './abilityCharges.mjs';
+import { readAbility, evaluateChargeFormula } from './abilityCharges.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
 import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel, applyStatusGains } from './attackStatus.mjs';
@@ -270,7 +270,10 @@ export function computeWeaponRangeLabel(weaponItem, actor = null) {
 
   const parts = [];
   const reachEntry = find('reach');
-  if (reachEntry) parts.push(`${reachEntry.value ?? 0}m`);
+  // Strahl abilities: the extended reach replaces the weapon's own.
+  const reach = actor ? getWeaponReach(actor, weaponItem.system) : null;
+  if (reach && reach.extended > reach.base) parts.push(`${reach.extended}m`);
+  else if (reachEntry) parts.push(`${reachEntry.value ?? 0}m`);
   if (find('veryLong')) parts.push(game.i18n.localize('SKSK.ModelProperty.VeryLong.Name'));
   else if (find('long')) parts.push(game.i18n.localize('SKSK.ModelProperty.Long.Name'));
   return parts.length ? `(${parts.join(', ')})` : '';
@@ -913,7 +916,9 @@ async function evaluateHitAgainstDefender({
   // Schwere Hand and the like: stacks of a status for the target.
   let statusApplications = [];
   if (hit && defender && comparisonType === 'armorClass') {
-    const statusResult = await rollAttackStatuses(attacker, defender, attackKind);
+    const statusResult = await rollAttackStatuses(attacker, defender, attackKind, {
+      weaponType: killSkillKey, critical: criticalType === 'success' && !critEffectsBlocked, technique: damageDice.find(die => die.technique)?.technique ?? null,
+    });
     statusApplications = statusResult.applications;
     extraHTML += statusResult.lines.join('');
   }
@@ -1107,11 +1112,14 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     }))
     : '';
 
+  const critFollowUpHTML = hit && manualCrit === 'success' && button.dataset.comparisonType === 'armorClass' && attacker
+    ? renderCritFollowUpButtons(attacker, evalDefender, { comparisonType: 'armorClass', killSkillKey, damageDice })
+    : '';
   const triggerLines = evalDefender
     ? (await fireTriggerActions(evalDefender, classifyAttack({ comparisonType: button.dataset.comparisonType, killSkillKey, damageDice }) === 'spell' ? 'targetedByAnyAttack' : 'targetedByWeaponAttack')).join('')
     : '';
   const content = `<div class="sksk-chat-card sksk-action-card">`
-    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + markerHTML + triggerLines + forceHitHTML
+    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + markerHTML + triggerLines + forceHitHTML + critFollowUpHTML
     + `</div>`;
 
   const messageData = {
@@ -1287,7 +1295,7 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
       mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit,
     };
     const result = await resolveAndApplyOneAttack(defender, attacker, resolveArgs);
-    blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs));
+    blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs) + renderCritFollowUp(attacker, result, resolveArgs));
   }
 
   if (!blocks.length && !relayedCount) return '';
@@ -1381,10 +1389,10 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   let appliedEntries = damageEntries;
   // Perfekt Kritisch: every critical hit (weapon or spell) deals system.critDamageMultiplier times its damage, a Scharf schießen factor
   // counts for ranged weapons - the higher one applies.
-  const critFactor = getCritDamageFactor(attacker, comparisonType, classifyAttack({ comparisonType, killSkillKey, damageDice }));
-  if (hit && hitCrit === 'success' && !critBlocked && critFactor > 1) {
-    appliedEntries = multiplyCritDamage(damageEntries, critFactor);
-    line += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.CritDamageMultiplied', { factor: critFactor })}</div>`;
+  const critRule = getCritDamageRule(attacker, comparisonType, classifyAttack({ comparisonType, killSkillKey, damageDice }), killSkillKey);
+  if (hit && hitCrit === 'success' && !critBlocked && Math.max(critRule.physical, critRule.other) > 1) {
+    appliedEntries = multiplyCritDamage(damageEntries, critRule);
+    line += critDamageNote(critRule);
   }
   // Tavernenschläger: unarmed attacks deal more damage against a restrained target.
   if (hit && restrainedPercent > 0 && killSkillKey === 'martialArts' && getStatusStacks(defender, 'restrained') > 0) {
@@ -1417,7 +1425,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     damageHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.SpellMissResisted')}</div>`;
   }
 
-  return { title, line, fpHTML, damageHTML, hit, hitDefender: defender };
+  return { title, line, fpHTML, damageHTML, hit, hitDefender: defender, critical: hit && hitCrit === 'success' };
 }
 
 /**
@@ -1433,6 +1441,40 @@ function renderMissForceHit(attacker, result, args) {
   if (!attacker || result.hit !== false || args.autoHit || args.comparisonType !== 'armorClass' || !result.hitDefender) return '';
   return renderTriggerButtons(attacker, 'afterMiss', classifyAttack(args), { mode: 'auto', defenderUuid: result.hitDefender.uuid, args },
     missAttackContext(attacker, result.hitDefender, args));
+}
+
+/**
+ * The "afterCrit" buttons (Sternenklinge: extra attacks) for a critical weapon hit resolved by resolveAndApplyOneAttack ('' for anything
+ * else, or an attacker without such an ability).
+ * @param {Actor|null} attacker
+ * @param {{critical?: boolean, hitDefender?: Actor}} result
+ * @param {object} args   The resolveAndApplyOneAttack arguments of that attack.
+ * @return {string}
+ */
+function renderCritFollowUp(attacker, result, args) {
+  if (!attacker || !result.critical || args.comparisonType !== 'armorClass' || !result.hitDefender) return '';
+  return renderCritFollowUpButtons(attacker, result.hitDefender, args);
+}
+
+/**
+ * The buttons of the abilities with the trigger "afterCrit" for a critical weapon hit (the weapon is the one the attack's damage dice
+ * name; Martial Arts attacks have none and offer nothing).
+ * @param {Actor} attacker
+ * @param {Actor|null} defender
+ * @param {{comparisonType?: string, killSkillKey?: string|null, damageDice: object[]}} args
+ * @return {string}
+ */
+function renderCritFollowUpButtons(attacker, defender, args) {
+  const weaponUuid = args.damageDice?.find(die => die.weaponUuid)?.weaponUuid;
+  if (!weaponUuid) return '';
+  let weapon = null;
+  try { weapon = fromUuidSync(weaponUuid); } catch (error) { weapon = null; }
+  if (!weapon) return '';
+  const kind = classifyAttack(args);
+  const context = buildAttackContext({
+    attacker, kind, weapon, defender, hit: true, crit: 'success', damageTypes: args.damageDice.map(die => die.damageType),
+  });
+  return renderTriggerButtons(attacker, 'afterCrit', kind, { attack: 'weapon', itemUuid: weaponUuid }, context);
 }
 
 /**
@@ -1504,7 +1546,9 @@ export async function handleAbilityTriggerFromChat(button) {
     await postCard(ability.name, costHTML + usedLine, attacker);
     const { rollMartialArtsAttack, rollWeaponItem } = await import('./actions.mjs');
     const options = { followUp: ability.name, free: !!ability.reaction.followUpFree, noCrit: !!ability.reaction.followUpNoCrit };
-    for (let i = 0; i < Math.max(1, ability.reaction.followUpCount ?? 1); i++) {
+    const formula = String(ability.reaction.followUpCountFormula ?? '').trim();
+    const count = formula ? Math.floor(evaluateChargeFormula(formula, attacker)) : (ability.reaction.followUpCount ?? 1);
+    for (let i = 0; i < Math.max(1, count); i++) {
       if (context.attack === 'martialArts') {
         await rollMartialArtsAttack(attacker, context.index, options);
       } else {
@@ -1640,7 +1684,7 @@ async function handleAutoResolveHitRelay(data) {
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor: defender }),
     flavor: title,
-    content: `<div class="sksk-chat-card sksk-action-card sksk-auto-resolved">${formatRollCardHeading(title)}${line}${fpHTML}${damageHTML}${renderMissForceHit(attacker, result, data)}</div>`,
+    content: `<div class="sksk-chat-card sksk-action-card sksk-auto-resolved">${formatRollCardHeading(title)}${line}${fpHTML}${damageHTML}${renderMissForceHit(attacker, result, data)}${renderCritFollowUp(attacker, result, data)}</div>`,
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
   return ChatMessage.create(messageData);

@@ -1794,6 +1794,7 @@
             "MarkedHitBonus": "{defender} ist markiert: +{bonus} Trefferbonus gegen dieses Ziel",
             "ShieldMagicResistance": "Schildmeister: Die Schild-AC zählt zur Magieresistenz (+{amount}).",
             "CritDamageMultiplied": "Kritischer Treffer: Schaden ×{factor}.",
+            "CritDamageMultipliedPhysical": "Kritischer Treffer: physischer Schaden ×{factor}.",
             "RestrainedDamageBonus": "Tavernenschläger: +{percent}% unbewaffneter Schaden gegen das festgehaltene Ziel.",
             "NoDefender": "Du hast weder ein Ziel ausgewählt noch einen zugewiesenen Charakter - kann nicht ausgewertet werden.",
             "NoPermissionToApply": "Du besitzt dieses Ziel nicht, und es ist aktuell kein GM online, der das übernehmen könnte - nur der GM (oder ein Besitzer) kann den Schaden hier anwenden.",
@@ -2291,7 +2292,11 @@
                 "weaponsAll": "Alle Waffenangriffe (Kampfkunst halbiert)",
                 "martialArtsAndWeapons": "Alle Angriffe mit Waffe oder unbewaffnet",
                 "rangedWeapons": "Fernkampfwaffenangriffe",
-                "allDamage": "Alle Schadenswürfe (Waffe, unbewaffnet, Zauber)"
+                "allDamage": "Alle Schadenswürfe (Waffe, unbewaffnet, Zauber)",
+                "weaponAxe": "Waffenangriffe mit einer Axt",
+                "weaponBluntWeapon": "Waffenangriffe mit einer Schlagwaffe",
+                "weaponPolearms": "Waffenangriffe mit einer Stangenwaffe",
+                "weaponSword": "Waffenangriffe mit einem Schwert"
             },
             "Prompt": "Wie viel {unit} setzt du ein? Maximal {max}, jedes {unit} verursacht {perMana} Zusatzschaden beim nächsten Angriff.",
             "PromptDice": "Wie viel {unit} setzt du ein? Maximal {max}, je {step} {unit} kommen {dice}d{faces} Zusatzschaden beim nächsten Angriff dazu.",
@@ -2664,6 +2669,12 @@
             "IfHasStacksHint": "Hat das Ziel den Status schon, gibt der Treffer ohne Wurf so viele weitere Stapel. 0 = keine.",
             "IfHasAutoHit": "Trifft immer, wenn schon vorhanden",
             "IfHasAutoHitHint": "Ein Ziel, das den Status schon hat, wird von diesen Angriffen immer getroffen.",
+            "WeaponType": "Nur Waffenfertigkeit",
+            "WeaponTypeHint": "Der Schlüssel der Waffenfertigkeit (axe, bluntWeapon, polearms, sword, dagger, bow, firearms), nur Angriffe mit solchen Waffen geben die Stapel. Leer = jede.",
+            "CritOnly": "Nur bei kritischem Treffer",
+            "CritOnlyHint": "Nur ein kritischer Treffer gibt die Stapel.",
+            "OnTechniques": "Oder Technik (Namen, mit Komma)",
+            "OnTechniquesHint": "Ein Treffer, der eine dieser Techniken verbraucht hat, gibt die Stapel auch ohne kritischen Treffer.",
             "Applied": "{name}: {defender} erhält {stacks} × {status}.",
             "AlreadyHas": "{name}: {defender} hat schon {status}: {stacks} weiterer Stapel.",
             "RollSuccess": "{name}: W20 = {roll} (höchstens {limit}): {defender} erhält {stacks} × {status}.",
@@ -2838,6 +2849,7 @@
                     "none": "Keiner (nur manuell)",
                     "afterAttack": "Nach eigenem Angriff",
                     "afterMiss": "Nach eigenem Fehlschlag",
+                    "afterCrit": "Nach eigenem kritischem Treffer (Waffe)",
                     "whenHit": "Wenn ich getroffen werde"
                 },
                 "EffectLabel": "Wirkung",
@@ -2856,6 +2868,8 @@
                     "spell": "Zauber"
                 },
                 "FollowUpCount": "Anzahl Folgeangriffe",
+                "FollowUpCountFormula": "Anzahl (Formel)",
+                "FollowUpCountFormulaHint": "Statt der festen Zahl eine Formel, z. B. 2 + floor(@lvl / 6). Leer = die Zahl.",
                 "FollowUpFree": "Kostenlos (keine AP)",
                 "FollowUpNoCrit": "Keine kritischen Treffer"
             },
@@ -3472,6 +3486,7 @@
             "RedirectResisted": "{target} widersteht - der Angriff trifft weiter das ursprüngliche Ziel.",
             "RedirectSucceeded": "Der Angriff wird auf {target} umgeleitet.",
             "RedirectNewRoll": "Neuer Angriffswurf gegen das neue Ziel:",
+            "ReachHalved": "{name}: Das Ziel ist {distance} m entfernt, jenseits der ursprünglichen Reichweite von {base} m: Schaden halbiert.",
             "ShapeshiftingUsed": "{actor} nutzt Formwandelnd: {item} wandelt seine Form - der GM schaltet den Gegenstand um.",
             "UseShapeshifting": "Nutze Formwandelnd",
             "UseShapeshiftingHint": "Kostet 3 AP. Der GM schaltet den Gegenstand danach um.",
