@@ -264,6 +264,15 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Waffe ziehen/wegstecken im Kampf kostet keine AP/RP (Zahl über 0 = an; Inventarmeister)', key: 'system.weaponSwapFree' },
           { label: 'Zwei Waffen im selben Zug für einen Schritt ziehen oder wegstecken (Zahl über 0 = an; Zweiwaffenkämpfer)', key: 'system.weaponSwapPair' },
           { label: 'Gegenstände (Tränke) benutzen kostet keine AP/RP (Zahl über 0 = an; Inventarmeister)', key: 'system.itemUseFree' },
+          { label: 'Nahkampfwaffe in beiden Händen: Faktor auf den Attributsbonus des Schadens (Zahl ab 2; Zweihandstil)', key: 'system.weaponDamageAttributeFactor' },
+          { label: 'Zweite Waffe (zwei Einhandwaffen): Angriff kostet höchstens so viele AP (Zweiwaffenstil)', key: 'system.secondWeaponApCostMax' },
+          { label: 'Fernkampfwaffen reichen so weit wie die Sichtweite (Zahl über 0 = an; Anzeige, Meister der Schießkunst)', key: 'system.rangedWeaponRangeSight' },
+          { label: 'Steht in der Kampfreihenfolge immer ganz oben (Zahl über 0 = an; Unfaire Mittel)', key: 'system.initiativeFirst' },
+          { label: 'Angegriffene Kreaturen lösen keine Reaktionen aus: kein Parieren, Konter, Schaden blocken, Entwaffnend, Umleitung (Zahl über 0 = an)', key: 'system.noReactionsTriggered' },
+          { label: 'Kein Schaden durch zurückgeworfenen Schaden (Vergeltung, Stachlig, Reflektierend; Zahl über 0 = an)', key: 'system.retaliationImmune' },
+          ...Object.entries(CONFIG.SKSK.creatureCategories).map(([key, labelKey]) => ({
+            label: `Verfolgte Art: ${game.i18n.localize(labelKey)} (Zahl über 0 = an; Erlegen)`, key: `system.trackedCategories.${key}`,
+          })),
           ...CONFIG.SKSK.predefinedStatusEffects.map(status => ({
             label: `Immun gegen den Status ${game.i18n.localize(status.nameKey)} (1 = immun)`, key: `system.statusImmunity.${status.id}`,
           })),

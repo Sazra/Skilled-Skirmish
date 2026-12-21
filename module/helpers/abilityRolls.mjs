@@ -1235,7 +1235,7 @@ async function useSelfEffectAbility(actor, item, ability) {
     : placedEffect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn'
     : placedEffect.untilUsed ? 'SKSK.SelfEffect.AppliedUsed'
     : placedEffect.rounds > 0 ? 'SKSK.SelfEffect.AppliedRounds' : 'SKSK.SelfEffect.Applied';
-  resultLines.push(line(game.i18n.format(appliedKey, { name: placedEffect.nameSuffix ? `${name} (${placedEffect.nameSuffix})` : name, minutes: selfEffectMinutes(actor, placedEffect), rounds: placedEffect.rounds, damage: damage || '-' })));
+  resultLines.push(line(game.i18n.format(appliedKey, { name: placedEffect.nameSuffix ? `${name} (${placedEffect.nameSuffix})` : name, minutes: selfEffectMinutes(actor, placedEffect), rounds: placedEffect.rounds, damage: damage || '-', damageText: damage ? game.i18n.format('SKSK.SelfEffect.DamagePart', { damage }) : '' })));
   // Opportunist: skill points for using the ability.
   const fpMatch = String(effect.grantFp ?? '').trim().match(/^(\w+)\s*=\s*(\d+)$/);
   if (fpMatch) {

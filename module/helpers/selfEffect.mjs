@@ -214,7 +214,7 @@ export function expandSelfEffectVariant(effect, variant, amount, attribute) {
   const fill = text => String(text ?? '').replaceAll('{x}', String(amount)).replaceAll('{attr}', attribute);
   return {
     ...effect,
-    untilTurn: !!variant.untilTurn, untilUsed: !!variant.untilUsed, minutes: variant.minutes || 1, minutesFormula: '',
+    untilTurn: !!variant.untilTurn, untilUsed: !!variant.untilUsed, minutes: variant.minutes || 1, minutesFormula: variant.minutesFormula || '',
     target: variant.target || effect.target, damage: fill(variant.damage), changes: fill(variant.changes), reminder: fill(variant.reminder),
     nameSuffix: [fill(variant.label), variant.askAmount?.trim() ? String(amount) : ''].filter(Boolean).join(' '),
   };

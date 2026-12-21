@@ -22,6 +22,7 @@ import { listOnceAbilities, getChargeState, changeCharges, startChargeClocks, up
 import { payAbilityCost } from './abilityRolls.mjs';
 import { isCombatActive } from './statusEffects.mjs';
 import { evaluateConditions, classifyAttack } from './conditions.mjs';
+import { manaFromArmorClass } from './weaponStyleRules.mjs';
 
 export { classifyAttack };
 
@@ -67,16 +68,28 @@ export function findTriggerAbilities(actor, trigger, kind, attackContext = null)
 }
 
 /**
+ * The Mana a triggered ability costs for this target when its price is the armor class of the target (Adlerauge, reaction.manaFromTargetAc).
+ * @param {{reaction?: {manaFromTargetAc?: boolean}}} ability
+ * @param {Actor|null} defender
+ * @return {number|null}   null = the ability's own price counts.
+ */
+export function triggerManaCost(ability, defender) {
+  return ability?.reaction?.manaFromTargetAc ? manaFromArmorClass(defender?.system?.armorClass) : null;
+}
+
+/**
  * The cost and charges of an ability as a short text ("5 Mana, 2/4").
  * @param {Actor} actor
  * @param {import('./abilityCharges.mjs').AbilityDescriptor} ability
+ * @param {{mana?: number|null}} [options]   mana: the Mana price instead of the ability's own (triggerManaCost).
  * @return {string}
  */
-export function describeCost(actor, ability) {
+export function describeCost(actor, ability, { mana = null } = {}) {
   const parts = [];
+  const manaCost = mana ?? ability.manaCost;
   if (ability.apCost > 0) parts.push(game.i18n.format('SKSK.AttackRoll.Trigger.CostAp', { n: ability.apCost }));
   if (ability.rpCost > 0) parts.push(game.i18n.format('SKSK.AttackRoll.Trigger.CostRp', { n: ability.rpCost }));
-  if (ability.manaCost > 0) parts.push(game.i18n.format('SKSK.AttackRoll.Trigger.CostMana', { n: ability.manaCost }));
+  if (manaCost > 0) parts.push(game.i18n.format('SKSK.AttackRoll.Trigger.CostMana', { n: manaCost }));
   const charges = getChargeState(actor, ability);
   if (charges.has) parts.push(game.i18n.format('SKSK.AttackRoll.Trigger.Charges', { current: charges.current, max: charges.max }));
   return parts.join(', ');
@@ -101,7 +114,9 @@ export function renderTriggerButtons(actor, trigger, kind, context, attackContex
   return findTriggerAbilities(actor, trigger, kind, attackContext)
     .filter(ability => ability.reaction.effect === effect)
     .map((ability) => {
-      const cost = describeCost(actor, ability);
+      let priceTarget = null;
+      try { priceTarget = context?.defenderUuid ? fromUuidSync(context.defenderUuid) : null; } catch (error) { priceTarget = null; }
+      const cost = describeCost(actor, ability, { mana: triggerManaCost(ability, priceTarget) });
       const label = game.i18n.format('SKSK.AttackRoll.Trigger.Button', { name: ability.name, cost: cost ? ` (${cost})` : '' });
       const payload = { attackerUuid: actor.uuid, effect, context };
       return `<div class="sksk-roll-line"><button type="button" class="sksk-roll-hit-eval sksk-ability-trigger" data-action="abilityTrigger"
@@ -117,9 +132,10 @@ export function renderTriggerButtons(actor, trigger, kind, context, attackContex
  * check fails (a warning was shown).
  * @param {Actor} actor
  * @param {import('./abilityCharges.mjs').AbilityDescriptor} ability
+ * @param {{mana?: number|null}} [options]   mana: the Mana price instead of the ability's own (triggerManaCost).
  * @return {Promise<string[]|null>}   Extra chat lines of the payment, null if nothing was spent.
  */
-export async function spendTriggerAbility(actor, ability) {
+export async function spendTriggerAbility(actor, ability, { mana = null } = {}) {
   if (ability.roundsRemaining > 0) {
     ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name: ability.name, rounds: ability.roundsRemaining }));
     return null;
@@ -129,7 +145,7 @@ export async function spendTriggerAbility(actor, ability) {
     ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name: ability.name }));
     return null;
   }
-  const lines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
+  const lines = await payAbilityCost(actor, ability.apCost, ability.rpCost, mana ?? ability.manaCost, ability.resourceCost);
   if (lines === null) return null;
   if (charges.has) {
     await changeCharges(actor, ability, -1);

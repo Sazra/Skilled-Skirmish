@@ -31,7 +31,7 @@ import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { consumeDodgeCharge } from './dodge.mjs';
 import { sortActorsByDistance, getActorToken } from './tokenDistance.mjs';
 import { resistedDamageEntries } from './resistedDamage.mjs';
-import { renderTriggerButtons, spendTriggerAbility, classifyAttack } from './abilityTriggers.mjs';
+import { renderTriggerButtons, spendTriggerAbility, classifyAttack, triggerManaCost } from './abilityTriggers.mjs';
 import { buildAttackContext, isDualWielding } from './conditions.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
 import { readAbility, evaluateChargeFormula } from './abilityCharges.mjs';
@@ -264,6 +264,8 @@ export function computeWeaponRangeLabel(weaponItem, actor = null) {
 
   const rangedEntry = find('ranged');
   if (rangedEntry) {
+    // Meister der Schießkunst: the range is the sight of the shooter.
+    if (Number(actor?.system?.rangedWeaponRangeSight) > 0) return `(${game.i18n.localize('SKSK.WeaponProperty.RangeSight')})`;
     const percent = Number(actor?.system?.rangedWeaponRangePercent) || 0;
     const range = Math.floor(((rangedEntry.value ?? 0) + (actor ? getElementalAirRangeBonus(actor) : 0)) * (1 + percent / 100));
     return `(${range}m/${range * 2}m)`;
@@ -1347,10 +1349,12 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     noFp = false, wounds = 0, attackBonus = 0, isArea = false, noReactions = false, autoHit = false, lineProjectile = false,
   } = args;
 
+  // Pff, Reaktionen: the creatures this attacker attacks cannot react.
+  const reactionsBlocked = noReactions || Number(attacker?.system?.noReactionsTriggered) > 0;
   // Entwaffnend/Umleitung: the defender may react before the hit is evaluated.
   let reactionHTML = '';
   // An auto-hit (Hasserfüllte Macht) "can't be averted": no defender reaction.
-  if (!noReactions && !autoHit) {
+  if (!reactionsBlocked && !autoHit) {
     const reaction = await offerDefenderReactions({ defender, attacker, comparisonType, damageDice, isArea });
     reactionHTML = reaction.html;
     if (reaction.kind === 'failed') {
@@ -1381,7 +1385,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   }
 
   // Parieren: the defender may add its weapon and skill to the AC/MR before the hit is evaluated.
-  const parry = !noReactions && !autoHit
+  const parry = !reactionsBlocked && !autoHit
     ? await offerParry({ defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, lineProjectile })
     : { bonus: 0, html: '' };
   reactionHTML += parry.html;
@@ -1508,7 +1512,7 @@ function renderCritFollowUpButtons(attacker, defender, args) {
  * @return {string}
  */
 export function renderDefenderReactionButtons(defender, attacker, args, entries) {
-  if (!defender || !attacker || args.autoHit) return '';
+  if (!defender || !attacker || args.autoHit || Number(attacker.system?.noReactionsTriggered) > 0) return '';
   const kind = classifyAttack(args);
   if (args.comparisonType === 'armorClass' && (kind === 'meleeWeapon' || kind === 'martialArts')) {
     return renderTriggerButtons(defender, 'afterEvaded', kind, { attackerUuid: attacker.uuid }, null);
@@ -1567,14 +1571,15 @@ export async function handleAbilityTriggerFromChat(button) {
   const ability = item ? readAbility(item, indexText === '' ? null : Number(indexText)) : null;
   if (!ability) return;
   button.disabled = true;
-  const paidLines = await spendTriggerAbility(attacker, ability);
+  const context = payload.context ?? {};
+  // Adlerauge: the Mana price is the armor class of the target. The Duellstil counterattack was paid together with the parry.
+  const priceTarget = context.defenderUuid ? await fromUuid(context.defenderUuid) : null;
+  const paidLines = context.prepaid ? [] : await spendTriggerAbility(attacker, ability, { mana: triggerManaCost(ability, priceTarget) });
   if (paidLines === null) {
     button.disabled = false;
     return;
   }
-
-  const context = payload.context ?? {};
-  const costHTML = onceAbilityCostLines(ability, isCombatActive() && !isActorsOwnTurn(attacker)).join('') + paidLines.join('');
+  const costHTML = context.prepaid ? '' : onceAbilityCostLines(ability, isCombatActive() && !isActorsOwnTurn(attacker)).join('') + paidLines.join('');
   const usedLine = `<div class="sksk-roll-line"><strong>${foundry.utils.escapeHTML(game.i18n.format('SKSK.AttackRoll.Trigger.Used', { name: ability.name, attacker: attacker.name }))}</strong></div>`;
   const postCard = (title, content, actor) => {
     const messageData = {
@@ -1613,7 +1618,7 @@ export async function handleAbilityTriggerFromChat(button) {
       // The counterattack goes at the attacker: it is targeted for the owner's click.
       getActorToken(target)?.setTarget(true, { releaseOthers: true });
       const { rollWeaponItem } = await import('./actions.mjs');
-      await rollWeaponItem(weapon, { followUp: ability.name, free: true });
+      await rollWeaponItem(weapon, { followUp: ability.name, free: true, autoHit: !!context.autoHit });
     }
   } else if (payload.effect === 'reflect') {
     // Reflektieren: the resisted damage goes back to the caster.

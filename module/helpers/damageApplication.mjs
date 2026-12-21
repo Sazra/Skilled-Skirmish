@@ -434,7 +434,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // entries before durability, Resistance and Barrier. Damage averted
   // completely also averts the wounds and the technique effect of that hit.
   const mitigationLines = [];
-  if (!options.noMitigation) {
+  // Pff, Reaktionen: no reactions (also no Schaden blocken) against this attacker.
+  if (!options.noMitigation && !(Number(attacker?.system?.noReactionsTriggered) > 0)) {
     const mitigated = await offerDamageMitigation({
       defender, attacker, entries, kind: options.attackKind ?? classifyDamageKind(entries, killSkillKey),
     });
@@ -705,6 +706,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
 async function applyHitBackDamage(defender, attacker, entries, reflectEntries) {
   const chatLines = [];
   const hitBack = [];
+  // Pff, Reaktionen: the attacker takes no damage from hit-back effects.
+  if (Number(attacker?.system?.retaliationImmune) > 0) return chatLines;
 
   if (entries.some(entry => entry.melee)) {
     for (const item of getEquippedArmorWithProperty(defender, 'spiky')) {

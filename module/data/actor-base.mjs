@@ -1361,6 +1361,21 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.weaponSwapFree = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.weaponSwapPair = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.itemUseFree = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Package 3 (advanced classes): weaponDamageAttributeFactor (above 1: the attribute bonus of the damage of a melee weapon held with two hands
+    // counts that many times - Zweihandstil), secondWeaponApCostMax (above 0: an attack with the second of two one-handed weapons costs at most
+    // that many AP - Zweiwaffenstil), rangedWeaponRangeSight (above 0: ranged weapons reach as far as the user can see - Meister der Schießkunst),
+    // initiativeFirst (above 0: acts first in every round - Unfaire Mittel), noReactionsTriggered (above 0: the creatures this one attacks cannot
+    // react - Pff, Reaktionen), retaliationImmune (above 0: takes no damage from hit-back effects), trackedCategories (the creature categories the
+    // user currently senses and hunts - Erlegen, set by the variants of Scharfe Sinne).
+    schema.weaponDamageAttributeFactor = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.secondWeaponApCostMax = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.rangedWeaponRangeSight = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.initiativeFirst = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.noReactionsTriggered = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.retaliationImmune = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.trackedCategories = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.creatureCategories).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
+    ));
     // Untoter: immune to instant death ("kill" damage entries) unless it comes from Life magic - helpers/damageApplication.mjs.
     schema.instantDeathImmunity = new fields.BooleanField({ initial: false });
     // The Nachteil recommendation for every d20 roll at 0 Life (helpers/rollRecommendation.mjs) does not apply (Untote Konstitution).
@@ -1856,6 +1871,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     data.initiativeBonus = this.initiativeBonus ?? 0;
     // Schnelle Bewegung: the initiative is rolled with Vorteil (the dice term of CONFIG.Combat.initiative).
     data.initiativeD20 = (this.initiativeAdvantage ?? 0) > 0 ? '2d20kh1' : '1d20';
+    // Unfaire Mittel: far above every other initiative.
+    data.initiativeFirst = (this.initiativeFirst ?? 0) > 0 ? 1000 : 0;
 
     // Every skill's current level, so world-configurable formulas (e.g.
     // the carry-weight setting) can reference "@skills.<key>" - 0 for

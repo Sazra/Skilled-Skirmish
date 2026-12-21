@@ -304,6 +304,23 @@
   </div>
 </div>
 {{/if}}
+{{#if (eq system.abilityReaction.effect "parry")}}
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="checkbox" title="{{localize 'SKSK.Ability.Reaction.ParryAnyWeaponHint'}}"><input type="checkbox" name="system.abilityReaction.parryAnyWeapon" {{checked system.abilityReaction.parryAnyWeapon}} /> {{localize 'SKSK.Ability.Reaction.ParryAnyWeapon'}}</label>
+  </div>
+  <div class="grid-span-1">
+    <label class="checkbox" title="{{localize 'SKSK.Ability.Reaction.ParryCounterHint'}}"><input type="checkbox" name="system.abilityReaction.parryCounter" {{checked system.abilityReaction.parryCounter}} /> {{localize 'SKSK.Ability.Reaction.ParryCounter'}}</label>
+  </div>
+</div>
+{{/if}}
+{{#if (eq system.abilityReaction.effect "forceHit")}}
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="checkbox" title="{{localize 'SKSK.Ability.Reaction.ManaFromTargetAcHint'}}"><input type="checkbox" name="system.abilityReaction.manaFromTargetAc" {{checked system.abilityReaction.manaFromTargetAc}} /> {{localize 'SKSK.Ability.Reaction.ManaFromTargetAc'}}</label>
+  </div>
+</div>
+{{/if}}
 {{#if (eq system.abilityReaction.effect "mitigate")}}
 {{> "systems/sksk/templates/item/parts/mitigation.hbs" prefix="system.abilityReaction.mitigation" mitigation=system.abilityReaction.mitigation choices=reactionChoices.mitigation}}
 {{/if}}

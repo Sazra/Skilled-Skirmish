@@ -12,7 +12,7 @@
  * a tie (score 0) recommends nothing.
  */
 
-import { attackContextOf, getAbilityAttackAdvantage } from './conditions.mjs';
+import { attackContextOf, getAbilityAttackAdvantage, abilitiesBlockDisadvantage } from './conditions.mjs';
 import { hasCompanionNear, packLeaderScore } from './companions.mjs';
 
 /**
@@ -138,6 +138,14 @@ export function recommendAttackMode(attacker, { comparisonType = 'armorClass', k
       score += sum(system.spellAttackAdvantageAll);
     } else {
       score += sum(system.weaponAttackAdvantageAll, killSkillKey ? system.weaponAttackAdvantage?.[killSkillKey] : 0);
+    }
+  }
+  // Erlegen: an ability rules out Nachteil for this attack.
+  if (score < 0 && attacker) {
+    try {
+      if (abilitiesBlockDisadvantage(attacker, attackContextOf(attacker, { comparisonType, killSkillKey, damageDice }, defender))) score = 0;
+    } catch (error) {
+      console.warn('sksk | ability no-disadvantage failed', error);
     }
   }
   // Unglaubliche Gewandheit: no Vorteil against the defender - what would give one counts for nothing.

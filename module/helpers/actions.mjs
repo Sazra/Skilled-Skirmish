@@ -6,7 +6,8 @@ import { fireTriggerActions } from "./triggerActions.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { chooseAttackResources, wantsAttackResources } from './attackResources.mjs';
-import { buildAttackContext } from './conditions.mjs';
+import { buildAttackContext, isDualWielding, isSecondWeapon } from './conditions.mjs';
+import { damageAttributeBonus, secondWeaponCost } from './weaponStyleRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from "./abilities.mjs";
 import { computeMovementSpeeds } from "./movement.mjs";
 import { canUseWeaponAttack, canMove, applyAdrenalinDamage, isActorsOwnTurn, isCombatActive } from "./statusEffects.mjs";
@@ -275,7 +276,12 @@ export async function rollWeaponItem(item, options = {}) {
   let rerollSpec = null;
   const usedEffects = new Set();
   if (item.system.formula) {
-    const attributeBonus = actor ? computeWeaponAttributeBonus(actor, item.system, { distant }) : 0;
+    // Zweihandstil: the attribute bonus of the damage of a melee weapon held with two hands counts several times.
+    const attributeBonus = actor
+      ? damageAttributeBonus(computeWeaponAttributeBonus(actor, item.system, { distant }), actor.system.weaponDamageAttributeFactor, {
+        twoHanded: !!weaponFlags.dice.twoHanded, melee: !RANGED_WEAPON_TYPES.includes(item.system.weaponType) && !hasEffectiveProperty(item.system, 'ranged'),
+      })
+      : 0;
     // Unmet Schwer/Fordernd/Zehrend: no skill-based bonuses either (see the attack roll).
     const requirementsUnmet = actor ? getUnmetRequirements(actor, item.system).length > 0 : false;
     const lehrenDamageBonus = actor && !requirementsUnmet
@@ -1005,7 +1011,10 @@ export async function useItem(actor, item) {
     return ui.notifications.warn(game.i18n.localize('SKSK.Action.RangedReactionBlocked'));
   }
 
-  const cost = item.system.useApCost ?? 0;
+  // Zweiwaffenstil: an attack with the second weapon of a pair costs at most system.secondWeaponApCostMax AP.
+  const cost = item.type === 'weapon'
+    ? secondWeaponCost(item.system.useApCost ?? 0, actor.system.secondWeaponApCostMax, isDualWielding(actor) && isSecondWeapon(actor, item))
+    : (item.system.useApCost ?? 0);
   if (offTurn ? !hasEnoughReactionPoints(actor, cost) : !hasEnoughActionPoints(actor, cost)) return;
 
   await item.roll();

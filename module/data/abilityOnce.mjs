@@ -84,7 +84,7 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
     selfEffect: buildSelfEffectField(fields),
     // While the conditions hold for an attack: recommend Vorteil (1) or Nachteil (-1) for it
     // (helpers/conditions.mjs#getAbilityAttackAdvantage, helpers/rollRecommendation.mjs).
-    attackAdvantage: new fields.NumberField({ ...requiredInteger, initial: 0, min: -1, max: 1 }),
+    attackAdvantage: new fields.NumberField({ ...requiredInteger, initial: 0, min: -1, max: 2 }),
     // The ability is used by itself at the start of a combat (its card with the linked spell effect goes to the
     // chat, the GM takes the status over to the affected creatures) - Ritter Erregt Aufmerksamkeit.
     onCombatStart: new fields.BooleanField({ initial: false }),
@@ -108,6 +108,11 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       // "mitigate": the damage of the hit is reduced; "counterAttack": the owner attacks the attacker back with its melee weapon
       // (Konter); "reflect": the resisted damage of the spell is thrown back at the caster (Reflektieren).
       effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry", "counterAttack", "reflect"] }),
+      // parry: any equipped weapon will do (no refined/masterful weapon needed - Duellstil) and a guaranteed-hit counterattack follows the
+      // parry if the owner has the Talent Parieren. forceHit: the Mana price is the armor class of the target (Adlerauge).
+      parryAnyWeapon: new fields.BooleanField({ initial: false }),
+      parryCounter: new fields.BooleanField({ initial: false }),
+      manaFromTargetAc: new fields.BooleanField({ initial: false }),
       // followUp: how many attacks, whether they cost no AP, and whether they cannot hit critically.
       followUpCount: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
       // A formula for the count instead of the fixed number ("1 + floor(@lvl / 6)"); blank = the number.
@@ -124,7 +129,7 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
 export const REACTION_DEFAULTS = Object.freeze({
   trigger: "none",
   kinds: Object.freeze({ martialArts: false, meleeWeapon: false, rangedWeapon: false, spell: false }),
-  effect: "none", followUpCount: 1, followUpCountFormula: "", followUpFree: true, followUpNoCrit: false,
+  effect: "none", parryAnyWeapon: false, parryCounter: false, manaFromTargetAc: false, followUpCount: 1, followUpCountFormula: "", followUpFree: true, followUpNoCrit: false,
   mitigation: MITIGATION_DEFAULTS,
 });
 

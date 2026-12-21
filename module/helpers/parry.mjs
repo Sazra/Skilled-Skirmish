@@ -39,7 +39,36 @@ export function listParryWeapons(defender) {
 }
 
 /**
- * Offer the defender to parry an attack that would hit.
+ * Every equipped weapon the defender can parry with, whatever its properties (Duellstil), the best first.
+ * @param {Actor} defender
+ * @return {Array<{weapon: Item, bonus: number}>}
+ */
+export function listAnyParryWeapons(defender) {
+  return defender.items
+    .filter(item => item.type === 'weapon' && item.system.equipped)
+    .map(weapon => ({ weapon, bonus: computeParryBonus(defender, weapon) }))
+    .sort((a, b) => b.bonus - a.bonus);
+}
+
+/**
+ * The button of the guaranteed counterattack after a parry (Duellstil with the Talent Parieren): its payment was made with the parry.
+ * @param {Actor} defender
+ * @param {Actor|null} attacker
+ * @param {import('./abilityCharges.mjs').AbilityDescriptor} ability
+ * @return {string}
+ */
+function renderParryCounterButton(defender, attacker, ability) {
+  if (!ability.reaction.parryCounter || !defender.items.some(item => item.type === 'talent' && item.name === 'Parieren')) return '';
+  const payload = { attackerUuid: defender.uuid, effect: 'counterAttack', context: { attackerUuid: attacker?.uuid ?? null, prepaid: true, autoHit: true } };
+  const label = game.i18n.localize('SKSK.Parry.CounterButton');
+  return `<div class="sksk-roll-line"><button type="button" class="sksk-roll-hit-eval sksk-ability-trigger" data-action="abilityTrigger"
+    data-ability-item="${ability.item.uuid}" data-ability-index="${ability.index ?? ''}"
+    data-payload="${encodeURIComponent(JSON.stringify(payload))}">${foundry.utils.escapeHTML(label)}</button></div>`;
+}
+
+/**
+ * Offer the defender to parry an attack that would hit. Every ready parry ability (Parieren, Duellstil) that turns the hit into a miss
+ * is one choice.
  * @param {object} context
  * @param {Actor} context.defender
  * @param {Actor|null} context.attacker
@@ -57,12 +86,16 @@ export function listParryWeapons(defender) {
 export async function offerParry({ defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice = [], killSkillKey = null, lineProjectile = false }) {
   const none = { bonus: 0, html: '' };
   if (!defender?.isOwner) return none;
+  // Pff, Reaktionen: the attacker's targets cannot react.
+  if (Number(attacker?.system?.noReactionsTriggered) > 0) return none;
   if (comparisonType === 'magicResistance' && !lineProjectile) return none;
   const kind = classifyAttack({ comparisonType, killSkillKey, damageDice });
-  const ability = findTriggerAbilities(defender, 'whenHit', kind, null).find(entry => entry.reaction.effect === 'parry');
-  if (!ability) return none;
-  const best = listParryWeapons(defender)[0];
-  if (!best || best.bonus <= 0) return none;
+  const options = [];
+  for (const ability of findTriggerAbilities(defender, 'whenHit', kind, null).filter(entry => entry.reaction.effect === 'parry')) {
+    const best = (ability.reaction.parryAnyWeapon ? listAnyParryWeapons(defender) : listParryWeapons(defender))[0];
+    if (best && best.bonus > 0) options.push({ ability, best });
+  }
+  if (!options.length) return none;
 
   // The d20 that counts, and whether the parry would turn the hit into a miss.
   let total = rollA;
@@ -72,27 +105,34 @@ export async function offerParry({ defender, attacker, mode, rollA, rollB, critA
     crit = critB;
   }
   const stat = comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass;
-  if (!resolveCheckSuccess(total, stat + 1, crit) || resolveCheckSuccess(total, stat + best.bonus + 1, crit)) return none;
+  if (!resolveCheckSuccess(total, stat + 1, crit)) return none;
+  const working = options.filter(option => !resolveCheckSuccess(total, stat + option.best.bonus + 1, crit));
+  if (!working.length) return none;
 
-  const cost = describeCost(defender, ability);
+  const first = working[0];
   const choice = await foundry.applications.api.DialogV2.wait({
     window: { title: game.i18n.format('SKSK.Parry.Title', { defender: defender.name }) },
     content: `<p>${game.i18n.format('SKSK.Parry.Prompt', {
       defender: foundry.utils.escapeHTML(defender.name), attacker: foundry.utils.escapeHTML(attacker?.name ?? '?'), total,
-      stat: game.i18n.localize(comparisonType === 'magicResistance' ? 'SKSK.Resource.MR' : 'SKSK.Resource.AC'), value: stat, bonus: best.bonus,
-      weapon: foundry.utils.escapeHTML(best.weapon.name),
+      stat: game.i18n.localize(comparisonType === 'magicResistance' ? 'SKSK.Resource.MR' : 'SKSK.Resource.AC'), value: stat, bonus: first.best.bonus,
+      weapon: foundry.utils.escapeHTML(first.best.weapon.name),
     })}</p>`,
     buttons: [
-      { action: 'parry', label: game.i18n.format('SKSK.Parry.Button', { name: ability.name, cost: cost ? ` (${cost})` : '' }), callback: () => true },
-      { action: 'none', label: game.i18n.localize('SKSK.Parry.None'), default: true, callback: () => false },
+      ...working.map((option, position) => {
+        const cost = describeCost(defender, option.ability);
+        const detail = working.length > 1 ? ` - ${option.best.weapon.name} +${option.best.bonus}` : '';
+        return { action: String(position), label: game.i18n.format('SKSK.Parry.Button', { name: option.ability.name, cost: cost ? ` (${cost})` : '' }) + detail, callback: () => position };
+      }),
+      { action: 'none', label: game.i18n.localize('SKSK.Parry.None'), default: true, callback: () => null },
     ],
     rejectClose: false,
   });
-  if (choice !== true) return none;
-  const paid = await spendTriggerAbility(defender, ability);
+  const picked = typeof choice === 'number' ? working[choice] : null;
+  if (!picked) return none;
+  const paid = await spendTriggerAbility(defender, picked.ability);
   if (paid === null) return none;
   return {
-    bonus: best.bonus,
-    html: `<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Parry.Used', { defender: foundry.utils.escapeHTML(defender.name), weapon: foundry.utils.escapeHTML(best.weapon.name), bonus: best.bonus })}</strong></div>${paid.join('')}`,
+    bonus: picked.best.bonus,
+    html: `<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Parry.Used', { defender: foundry.utils.escapeHTML(defender.name), weapon: foundry.utils.escapeHTML(picked.best.weapon.name), bonus: picked.best.bonus })}</strong></div>${paid.join('')}${renderParryCounterButton(defender, attacker, picked.ability)}`,
   };
 }

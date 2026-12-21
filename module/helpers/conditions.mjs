@@ -213,6 +213,13 @@ export const CHECKS = {
     group: 'attack', scope: 'attack', param: null, bool: true,
     value: (actor, param, ctx) => (ctx.defender ? Number((ctx.defender.system.hitBonusAgainstAll ?? 0) > 0) : null),
   },
+  // The target belongs to a creature category the actor tracks (system.trackedCategories, Erlegen).
+  targetTracked: {
+    group: 'attack', scope: 'attack', param: null, bool: true,
+    value: (actor, param, ctx) => (ctx.defender
+      ? Number([...getActorCreatureCategories(ctx.defender)].some(category => (actor.system.trackedCategories?.[category] ?? 0) > 0))
+      : null),
+  },
   targetFlanked: { group: 'attack', scope: 'attack', param: null, bool: true, value: (actor, param, ctx) => (ctx.defender ? Number(!!ctx.flanked) : null) },
   // The magic school of a spell attack (a spell of the school Kampfkunst, ...); weapon attacks have none.
   attackSchool: {
@@ -348,12 +355,33 @@ export function getAbilityAttackAdvantage(actor, attackContext) {
       if (value && evaluateConditions(actor, item.system.abilityConditions, { attack: attackContext })) score += value;
     } else if (holdsAbilityList(item)) {
       (item.system.abilities ?? []).forEach((entry, index) => {
-        if (!entry.attackAdvantage || !isAbilityAvailable(actor, item, index)) return;
+        // 2 = "kein Nachteil" (abilitiesBlockDisadvantage), not a score.
+        if (!entry.attackAdvantage || entry.attackAdvantage === 2 || !isAbilityAvailable(actor, item, index)) return;
         if (evaluateConditions(actor, entry.conditions, { attack: attackContext })) score += entry.attackAdvantage;
       });
     }
   }
   return score;
+}
+
+/**
+ * Whether an ability of the actor rules out Nachteil for this attack (the attackAdvantage "Kein Nachteil", Erlegen).
+ * @param {Actor|null} actor
+ * @param {object} attackContext   See buildAttackContext.
+ * @return {boolean}
+ */
+export function abilitiesBlockDisadvantage(actor, attackContext) {
+  if (!actor) return false;
+  for (const item of actor.items) {
+    if (!holdsAbilityList(item)) continue;
+    const abilities = item.system.abilities ?? [];
+    for (let index = 0; index < abilities.length; index++) {
+      const entry = abilities[index];
+      if (entry.attackAdvantage !== 2 || !isAbilityAvailable(actor, item, index)) continue;
+      if (evaluateConditions(actor, entry.conditions, { attack: attackContext })) return true;
+    }
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
