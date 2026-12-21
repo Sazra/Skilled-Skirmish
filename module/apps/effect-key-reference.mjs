@@ -299,6 +299,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Alle Waffenfertigkeiten zählen mindestens auf dieser Stufe (nur solange die natürliche Stufe niedriger ist)', key: 'system.weaponSkillLevelMin' },
           { label: 'Lebenswürfel aller Klassen: so viele Stufen höher (d4 -> d6 ..., höchstens d12)', key: 'system.lifeDieStep' },
           { label: 'Regenerationswürfel: heilt so viel Leben mehr pro Würfel', key: 'system.regenerationHealBonus' },
+          { label: 'Regenerationswürfel: so viele mehr pro Charakterlevel', key: 'system.regenerationChargesPerLevel' },
+          { label: 'Regenerationswürfel: so viele mehr pro Stufe der Fertigkeit Gesundheit', key: 'system.regenerationChargesPerHealth' },
           { label: 'Zweihandwaffe: so viele Schadenswürfel mehr (erster Würfelterm)', key: 'system.twoHandedExtraDie' },
           { label: 'Zweihandwaffe, kritischer Treffer: so viele Zusatzwürfel mehr je Würfelgröße', key: 'system.twoHandedCritExtraDice' },
           { label: 'Angriffsbonus mit einer Waffe in jeder Hand (Formel möglich, Phase Final bei @skills)', key: 'system.secondWeaponAttackBonus' },

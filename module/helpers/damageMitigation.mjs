@@ -96,7 +96,7 @@ export function mitigateEntries(entries, mitigation, amount) {
 
 /**
  * Roll the amount formula of a mitigation ("L" is the level; "@item.*" the bound item: materialBonus, name and for a weapon
- * also skill (the actor's level in its skill) and attributeBonus (its attack attribute bonus - both attributes of a masterful
+ * also skill (the actor's level in its skill) and attributeBonus (its attack attribute bonus - all attributes of a masterful
  * weapon together) - Waffenmeister: "@item.materialBonus + @item.skill + @item.attributeBonus").
  * @param {string} formula
  * @param {Actor} actor
@@ -111,9 +111,13 @@ async function rollMitigationAmount(formula, actor, item, extra = {}) {
   let skill = 0;
   let attributeBonus = 0;
   if (item?.type === 'weapon') {
-    const { computeWeaponAttributeBonus } = await import('./attackRolls.mjs');
+    const { computeWeaponAttributeBonus, getWeaponAttackAttributeKeys } = await import('./attackRolls.mjs');
     skill = getActorSkillLevel(actor, item.system.weaponType);
     attributeBonus = computeWeaponAttributeBonus(actor, item.system);
+    // A masterful weapon counts all its attributes together (Waffenmeister).
+    if ((item.system.effectiveProperties ?? []).some(p => p.property === 'masterful')) {
+      attributeBonus = getWeaponAttackAttributeKeys(item.system, false).reduce((sum, key) => sum + (actor.system.attributes?.[key]?.mod ?? 0), 0);
+    }
   }
   const data = { ...actor.getRollData(), item: { materialBonus, name: item?.name ?? '', skill, attributeBonus }, materialBonus, ...extra };
   try {

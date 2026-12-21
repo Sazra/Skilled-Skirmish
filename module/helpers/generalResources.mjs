@@ -67,7 +67,9 @@ export function computeMaxMeditationCharges(actor) {
  */
 export function computeMaxRegenerationCharges(actor) {
   const level = actor.system.resources.level.value;
-  return computeMaxCharges(actor, 'regeneration', level);
+  const extra = level * (actor.system.regenerationChargesPerLevel ?? 0)
+    + getActorSkillLevel(actor, 'health') * (actor.system.regenerationChargesPerHealth ?? 0);
+  return computeMaxCharges(actor, 'regeneration', level + extra);
 }
 
 /**

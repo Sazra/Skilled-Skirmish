@@ -1047,6 +1047,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // twoHandedCritExtraDice (that many more extra dice per size on a critical hit with such a weapon), secondWeaponAttackBonus (attack
     // bonus while a weapon is held in each hand), bloodlineExtraCharges (more uses for every Blutlinie ability with charges),
     // aboveLevelSpellManaPercent (percent less Mana for spells above the own school level).
+    // regenerationChargesPerLevel / regenerationChargesPerHealth: that many more Regeneration dice per character level / per level of the
+    // skill Gesundheit (Trollhaut, Voller Leben) - counted in the maximum before the flat and percent bonuses.
+    schema.regenerationChargesPerLevel = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.regenerationChargesPerHealth = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.weaponSkillLevelMin = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.lifeDieStep = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.regenerationHealBonus = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
