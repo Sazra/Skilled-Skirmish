@@ -216,6 +216,7 @@ export function expandSelfEffectVariant(effect, variant, amount, attribute) {
     ...effect,
     untilTurn: !!variant.untilTurn, untilUsed: !!variant.untilUsed, minutes: variant.minutes || 1, minutesFormula: variant.minutesFormula || '',
     target: variant.target || effect.target, damage: fill(variant.damage), changes: fill(variant.changes), reminder: fill(variant.reminder),
+    variantKey: variant.stackable ? fill(variant.label) : '',
     nameSuffix: [fill(variant.label), variant.askAmount?.trim() ? String(amount) : ''].filter(Boolean).join(' '),
   };
 }
@@ -230,7 +231,12 @@ export function expandSelfEffectVariant(effect, variant, amount, attribute) {
  * @return {Promise<string>}   The damage as it is written in the effect's name ("" = none).
  */
 export async function placeSelfEffect(actor, item, name, selfEffect, lifeReduction) {
-  const old = actor.effects.filter(effect => effect.getFlag('sksk', SELF_EFFECT_FLAG)?.origin === `${item.uuid}#${name}`);
+  // A stackable variant only replaces its own earlier effect (and the effects of no variant); any other use replaces every effect of the ability.
+  const variantKey = selfEffect.variantKey ?? '';
+  const old = actor.effects.filter((effect) => {
+    const flag = effect.getFlag('sksk', SELF_EFFECT_FLAG);
+    return flag?.origin === `${item.uuid}#${name}` && (!variantKey || !(flag.variantKey ?? '') || flag.variantKey === variantKey);
+  });
   if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
 
   const formula = String(selfEffect.damage ?? '').trim();
@@ -262,7 +268,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     transfer: false,
     changes,
     duration: selfEffectDuration(actor, selfEffect),
-    flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction } } },
+    flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey } } },
   }]);
 
   // The lower maximum may be below what is left: Foundry never clamps that on its own.

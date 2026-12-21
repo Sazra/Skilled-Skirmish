@@ -68,6 +68,9 @@ export function buildSelfEffectField(fields) {
       untilUsed: new fields.BooleanField({ initial: false }),
       minutes: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 1 }),
       minutesFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // The effects of different variants run side by side; only the same variant used again replaces its own (Scharfe Sinne: one tracked
+      // creature category per use).
+      stackable: new fields.BooleanField({ initial: false }),
       target: new fields.StringField({ required: true, blank: false, initial: "martialArtsAndWeapons", choices: Object.keys(MANA_BOOST_TARGETS) }),
       damage: new fields.StringField({ required: true, blank: true, initial: "" }),
       changes: new fields.StringField({ required: true, blank: true, initial: "" }),
