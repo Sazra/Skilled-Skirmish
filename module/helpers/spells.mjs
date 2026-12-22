@@ -1,4 +1,4 @@
-import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, resolveBonusSkill } from './skills.mjs';
+import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, isActorSkillUnlocked, resolveBonusSkill } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { evaluateCondition } from './conditions.mjs';
 import { chantlessPossible, chantlessSavedAp, chantlessSurchargePercent, isChantlessFree } from './chantlessRules.mjs';
@@ -464,7 +464,8 @@ export function getChantlessOption(spellSystem, actor, { variableAp = null, offT
   if (!actor) return null;
   const school = getSpellSchool(spellSystem);
   const possible = chantlessPossible(spellSystem, {
-    level: getActorSkillLevel(actor, 'chantless'), school, eligible: isSpellDiscountEligible(spellSystem, actor), ritualCast,
+    // A yes/no skill (maxLevel 1): getActorSkillLevel only knows the levelled ones.
+    level: isActorSkillUnlocked(actor, 'chantless') ? 1 : 0, school, eligible: isSpellDiscountEligible(spellSystem, actor), ritualCast,
   });
   if (!possible) return null;
   const savedAp = chantlessSavedAp(spellSystem, { variableAp, offTurn });
