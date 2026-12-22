@@ -70,9 +70,11 @@ export async function useBreakEffectAbility(actor, item, ability) {
 export async function useControlSpellAbility(actor, item, ability) {
   const name = ability.name;
   const factor = Math.max(0, evaluateAbilityFormula(ability.resourceUse.rate || '1', actor));
+  // A fixed Mana price of the ability (Meister der Zauberkontrolle: 5 Mana) replaces the share of the contested spell.
+  const fixedMana = Math.max(0, Number(ability.manaCost) || 0);
   const choice = await foundry.applications.api.DialogV2.wait({
     window: { title: esc(name) },
-    content: `<p>${L('SKSK.MagicAbility.ControlPrompt', { factor: Math.round(factor * 100) })}</p>
+    content: `<p>${fixedMana ? L('SKSK.MagicAbility.ControlPromptFixed', { mana: fixedMana }) : L('SKSK.MagicAbility.ControlPrompt', { factor: Math.round(factor * 100) })}</p>
       <div class="form-group"><label>${L('SKSK.MagicAbility.ControlMode')}</label>
       <select name="mode"><option value="reaction">${L('SKSK.MagicAbility.ControlReaction')}</option><option value="ap">${L('SKSK.MagicAbility.ControlAp')}</option></select></div>
       <div class="form-group"><label>${L('SKSK.MagicAbility.ControlMana')}</label><input type="number" name="mana" value="10" min="0" step="1" autofocus /></div>
@@ -89,7 +91,7 @@ export async function useControlSpellAbility(actor, item, ability) {
   });
   if (!choice) return;
   const reaction = choice.mode === 'reaction';
-  const mana = Math.ceil(choice.mana * (reaction ? 0.25 : 0.5) * factor - 1e-9);
+  const mana = fixedMana || Math.ceil(choice.mana * (reaction ? 0.25 : 0.5) * factor - 1e-9);
   const ap = reaction ? 3 : choice.ap;
   const combatActive = isCombatActive();
   const paid = await payAbilityCost(actor, ap, reaction ? 3 : 0, mana, ability.resourceCost);
@@ -98,7 +100,7 @@ export async function useControlSpellAbility(actor, item, ability) {
   const divisor = actor.system.spellControlHealDivisor ?? 0;
   let healHTML = '';
   if (divisor > 0 && choice.mana > 0) {
-    const heal = Math.ceil(choice.mana / divisor - 1e-9);
+    const heal = Math.floor(Math.ceil(choice.mana / divisor - 1e-9) * (actor.system.spellControlHealMultiplier ?? 1));
     const { lifeDelta } = await applyLifeChange(actor, heal);
     healHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.Absorbed', { name: esc(actor.name), mana: choice.mana, amount: lifeDelta })}</div>`;
   }

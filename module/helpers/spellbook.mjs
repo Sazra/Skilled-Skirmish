@@ -16,6 +16,19 @@ export function isSpellbookEnabled(actor) {
 }
 
 /**
+ * The Mana for writing a spell into the book: its cast cost, with system.spellbookWriteManaReduction (Runenaura) less -
+ * then always at least 1 Mana.
+ * @param {Item} spell
+ * @param {Actor} actor
+ * @return {number}
+ */
+export function computeSpellbookWriteCost(spell, actor) {
+  const cost = computeSpellManaCost(spell.system, actor).cost;
+  const reduction = Number(actor.system.spellbookWriteManaReduction) || 0;
+  return reduction > 0 ? Math.max(1, cost - reduction) : cost;
+}
+
+/**
  * The display data of the book: its entries (a spell that no longer exists is shown crossed out).
  * @param {Actor} actor
  * @return {{max: number, used: number, entries: Array<{index: number, name: string, level: number, missing: boolean}>}}
@@ -56,7 +69,7 @@ export async function writeSpell(actor) {
     return;
   }
   const options = spells.map(spell => {
-    const cost = computeSpellManaCost(spell.system, actor).cost;
+    const cost = computeSpellbookWriteCost(spell, actor);
     return `<option value="${spell.id}">${foundry.utils.escapeHTML(spell.name)} (${cost} ${game.i18n.localize('SKSK.Spellbook.Mana')})</option>`;
   }).join('');
   const spellId = await foundry.applications.api.DialogV2.wait({
@@ -68,7 +81,7 @@ export async function writeSpell(actor) {
   const spell = spellId ? actor.items.get(spellId) : null;
   if (!spell) return;
 
-  const cost = computeSpellManaCost(spell.system, actor).cost;
+  const cost = computeSpellbookWriteCost(spell, actor);
   await payManaCost(actor, cost);
   const entries = foundry.utils.deepClone(actor._source.system.spellbook?.entries ?? []);
   entries.push({ spellId: spell.id, name: spell.name });

@@ -330,7 +330,8 @@ Hooks.once('ready', async function () {
     rollSavingThrowFromChat(
       button.dataset.itemUuid, Number(button.dataset.saveIndex), Number(button.dataset.overcharge) || 0, event.shiftKey,
       button.dataset.contestTotal !== undefined ? Number(button.dataset.contestTotal) : null,
-      Number(button.dataset.dcBonus) || 0, parseVariantAttribute(button.dataset.variants)
+      Number(button.dataset.dcBonus) || 0, parseVariantAttribute(button.dataset.variants),
+      button.closest('[data-message-id]')?.dataset.messageId
     );
   });
 
@@ -445,7 +446,8 @@ Hooks.once('ready', async function () {
       button.dataset.contestTotal !== undefined ? Number(button.dataset.contestTotal) : null,
       Number(button.dataset.dcBonus) || 0,
       Number(button.dataset.extraTier) || 0, parseExtraCounts(button.dataset.extraCounts),
-      button.dataset.element || null, parseVariantAttribute(button.dataset.variants)
+      button.dataset.element || null, parseVariantAttribute(button.dataset.variants),
+      button.closest('[data-message-id]')?.dataset.messageId
     );
   });
 

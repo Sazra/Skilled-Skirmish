@@ -1044,6 +1044,27 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.ritualCasting = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.ritualismMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
     schema.ritualOverchargeBoost = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Ritualmeister: ritualMaxOvercharge (above 0): a Ritual takes effect with the highest Überladung, without its cost.
+    // primalRitualApCost (above 0, Ursprüngliche Magie): every spell up to 5 levels above the own skill can be cast as a
+    // Ritual, that many AP longer - no extra AP at all together with ritualCasting.
+    schema.ritualMaxOvercharge = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.primalRitualApCost = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Anathema: spellSaveNegates (above 0, Magiebann): a passed saving throw against a spell makes its save-triggered damage
+    // do nothing. spellControlHealMultiplier: factor on the heal of Zauberkontrolle (Absorbieren). weaponReachBonus: metres
+    // of extra reach of the next weapon attack (Verlängerter Angriff, set by its Mana-Verstärkung).
+    schema.spellSaveNegates = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.spellControlHealMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
+    schema.weaponReachBonus = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Erzmagier (above 0): a critical failure of a spell attack is a normal miss, of a save against a spell a normal roll.
+    schema.spellCritFailureIgnored = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Kriegsmagier (Runenaura, above 0 = on): Magieresistenz from Willenskraft instead of Aura, Grund-AC with the
+    // Willenskraft modifier instead of Konstitution (replaces inheritedArmorClassBonus), and Mana less for writing into the
+    // spellbook (always at least 1).
+    schema.magicResistanceFromWillpower = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.armorClassFromWillpower = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.spellbookWriteManaReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Hexer (Geerbte Ausdauer): bonus on the Grund-AC, lost in heavy armor and replaced by armorClassFromWillpower.
+    schema.inheritedArmorClassBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // Talent package 7: initiativeAdvantage (above 0: the initiative is rolled with Vorteil), concealmentKeptOnRangedMiss (a missed ranged
     // attack does not end the Tarnung), unarmedDieSteps (unarmed damage dice rise by that many steps, max d12),
     // unarmedDamagePercentVsRestrained (percent more unarmed damage against a restrained target), techniqueCooldownReduction (rounds

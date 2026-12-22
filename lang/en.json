@@ -752,6 +752,8 @@
       "ActualMaxLife": "Actual Max Life",
       "Doubled": "{name} (×2)",
       "DexterityArmorClass": "Dexterity modifier (dodging)",
+      "GroundArmorClassWillpower": "Grund-AC (Base AC + Willpower)",
+      "InheritedArmorClass": "Inherited Endurance",
       "DodgeArmorClass": "Dodge",
       "GroundArmorClass": "Grund-AC (Base AC + Constitution)",
       "ArmorSkillBonus": "Armor Skill Bonus",
@@ -1460,6 +1462,7 @@
       "BreakPrompt": "Which spell or effect on this creature should be broken?",
       "Broken": "{name} breaks the effect \"{effect}\".",
       "ControlPrompt": "Spell control at {factor} % of the Mana cost. Enter the original Mana cost of the contested spell.",
+      "ControlPromptFixed": "Spell control for a fixed {mana} Mana. Enter the original Mana cost of the contested spell.",
       "ControlMode": "Casting time",
       "ControlReaction": "Reaction (3 RP, 25 % of the Mana cost)",
       "ControlAp": "AP (the AP of the spell, 50 % of the Mana cost)",
@@ -2300,14 +2303,17 @@
             "weaponAxe": "Weapon attacks with an axe",
             "weaponBluntWeapon": "Weapon attacks with a blunt weapon",
             "weaponPolearms": "Weapon attacks with a polearm",
-            "weaponSword": "Weapon attacks with a sword"
+            "weaponSword": "Weapon attacks with a sword",
+            "weaponReach": "Reach of the next weapon attack (metres)"
         },
         "Prompt": "How much {unit} do you spend? At most {max}, every {unit} adds {perMana} extra damage to the next attack.",
         "PromptDice": "How much {unit} do you spend? At most {max}, every {step} {unit} add {dice}d{faces} extra damage to the next attack.",
+        "PromptReach": "How much {unit} do you spend? At most {max}, every {step} {unit} add {perMana} m to the reach of the next weapon attack.",
         "DamageType": "Damage type",
         "TypeOfAttack": "damage type of the attack",
         "DieFaces": "Die faces (0 = flat damage)",
         "ManaPerDie": "Mana per die step",
+        "ManaStep": "Mana per step (without dice)",
         "PatronElement": "Element of the Patron",
         "Stacking": "Multiple copies add up",
         "DiceHint": "With die faces above 0, every \"Mana per die step\" Mana buys \"Damage per Mana\" dice (Zerschmettern: 5 Mana = 1d8). \"Element of the Patron\": the damage type is the Patron's element (a choice if there are several), else the damage type of the attack. \"Multiple copies add up\": owning abilities of the same name more than once multiplies the dice per step and adds up the maximum Mana.",
@@ -2318,6 +2324,7 @@
         "Mana": "Mana",
         "Confirm": "Boost",
         "Applied": "Next attack: +{amount} extra damage ({mana} {unit}, {type}). The effect ends on use, after 1 minute, at the end of the combat or on a rest.",
+        "AppliedReach": "Next weapon attack: +{amount} m reach ({mana} {unit}). The effect ends on use, after 1 minute, at the end of the combat or on a rest.",
         "NoDamage": "{name}: No damage per Mana is set."
     },
     "WeaponAttack": {
@@ -2890,6 +2897,7 @@
               "mitigate": "Reduce damage",
               "counterAttack": "Counterattack (melee weapon)",
               "reflect": "Throw the resisted damage back",
+              "castSpell": "Cast a spell of up to 2 AP without AP (resonant magic)",
               "parry": "Parry (raise AC/MR)"
           },
           "Kinds": "Applies to (none checked = every kind)",
@@ -3043,8 +3051,8 @@
       },
       "Note": {
         "chantless": {
-          "Applied": "Chantless: {saved} AP saved, +{percent}% Mana.",
-          "Free": "Chantless: {saved} AP saved, no extra Mana."
+          "Applied": "{saved} AP saved, +{percent}% Mana.",
+          "Free": "{saved} AP saved, no extra Mana."
         },
         "noSave": {
           "Applied": "{status} without a saving throw."
@@ -3435,8 +3443,18 @@
         "SpellCancelled": "The spell being channeled is cancelled - its Mana cost is lost.",
         "RitualMinutesStarted": "Ritual begun - {minutes} minutes casting time ({rounds} rounds). All AP is spent every round.",
         "RitualCastLabel": "Cast as a Ritual (Ritualmagier)",
-        "RitualCastHint": "The spell counts as a Ritual: it is overcharged at least once (the Überladung's AP are the longer casting time). Above the school level the Mana surcharge is dropped, but it takes 5 AP longer.",
+        "RitualCastHint": "The spell counts as a Ritual. Ritualmagier: overcharged at least once (its AP are the longer casting time), no Mana surcharge above the school level, but 5 AP longer. Primal magic: 3 AP longer, up to 5 levels above your own without a Mana surcharge. With both it takes no longer.",
         "RitualCastLine": "Cast as a Ritual: Überladung {count}.",
+        "RitualCastLinePlain": "Cast as a Ritual.",
+        "RitualMaxOvercharge": "Mighty rituals: takes effect with overcharge {count}, at no extra cost.",
+        "ApFree": "Free action: no AP.",
+        "ResonantTitle": "Resonant magic",
+        "ResonantHint": "Spells with a casting time of at most 2 AP, on the target of the weapon attack or on yourself. Only the Mana is paid.",
+        "ResonantCast": "Choose",
+        "NoResonantSpell": "You have no spell with a casting time of at most 2 AP.",
+        "Negated": "Spell ward: the spell has no effect on {name}.",
+        "CritFailureIgnoredSave": "Magical experience: the critical failure counts as a normal roll.",
+        "CritFailureIgnoredAttack": "Magical experience: the critical failure has no consequences, the Magic Resistance is not penetrated.",
         "RitualRoundPassed": "Ritual round completed - {remaining} rounds remaining.",
         "RitualDowntime": "Casting time: {value} {unit} - cast as a downtime ritual, no AP cost.",
         "RitualBlockedOffTurn": "Ritual spells (Minutes/Hours/Days) can't be cast outside your own turn.",

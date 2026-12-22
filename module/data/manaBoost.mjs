@@ -16,6 +16,8 @@
  * - dieFaces: 0 = flat damage (perMana per Mana). Above 0 the extra damage is dice instead: every
  *   manaPerDie Mana buy "perMana" dice with this many faces (Zerschmettern: 5 Mana = 1d8).
  * - manaPerDie: the Mana that buys one step of dice (only with dieFaces).
+ * - manaStep: flat boosts only - Mana is spent in steps of this many, each step gives perMana (Verlängerter Angriff: 4
+ *   Mana = 6m).
  * - patronElement: the damage type is the element of the user's Patron (a choice if the Patron has
  *   several); without a Patron it is the damage type of the attack.
  * - gainResource: the abbreviation of a custom resource the user gets as many points of as the extra
@@ -40,6 +42,8 @@ export const MANA_BOOST_TARGETS = Object.freeze({
   weaponBluntWeapon: ['system.extraDamage.weaponSkills.bluntWeapon'],
   weaponPolearms: ['system.extraDamage.weaponSkills.polearms'],
   weaponSword: ['system.extraDamage.weaponSkills.sword'],
+  // Not damage: metres of extra reach of the next weapon attack (Verlängerter Angriff).
+  weaponReach: ['system.weaponReachBonus'],
 });
 
 /**
@@ -56,6 +60,7 @@ export function buildManaBoostField(fields) {
     perManaReplacing: new fields.StringField({ required: true, blank: true, initial: "" }),
     dieFaces: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
     manaPerDie: new fields.NumberField({ required: true, integer: true, min: 1, initial: 5 }),
+    manaStep: new fields.NumberField({ required: true, integer: true, min: 1, initial: 1 }),
     patronElement: new fields.BooleanField({ initial: false }),
     stacking: new fields.BooleanField({ initial: false }),
     gainResource: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -64,4 +69,4 @@ export function buildManaBoostField(fields) {
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const MANA_BOOST_DEFAULTS = Object.freeze({ enabled: false, perMana: "1", maxFormula: "", target: "unarmedOrInfusion", replaces: "", perManaReplacing: "", dieFaces: 0, manaPerDie: 5, patronElement: false, stacking: false, gainResource: "", costResource: "" });
+export const MANA_BOOST_DEFAULTS = Object.freeze({ enabled: false, perMana: "1", maxFormula: "", target: "unarmedOrInfusion", replaces: "", perManaReplacing: "", dieFaces: 0, manaPerDie: 5, manaStep: 1, patronElement: false, stacking: false, gainResource: "", costResource: "" });

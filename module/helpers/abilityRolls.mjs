@@ -17,7 +17,7 @@ import { renderApplyDamageButton } from './damageApplication.mjs';
 import { collectAttackWeapons, promptAttackWeapons, promptMartialArtsAttack, hasAbilityNamed } from './weaponAttack.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { getEntryElements, expandElementText, pickAbilityElement } from './abilityElements.mjs';
-import { computeBoostMax, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
+import { computeBoostMax, computeBoostStep, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
 import { getInspirationDieSize } from './inspiration.mjs';
 import { chooseInfusion, setWeaponInfusion } from './bladeInfusion.mjs';
 import { refillBarrierAtTurnStart } from './livingBarrier.mjs';
@@ -1304,7 +1304,8 @@ async function useManaBoostAbility(actor, item, ability) {
   if (perMana <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.NoDamage', { name }));
   const stack = computeStackCount(actor, name, boost);
   const diceMode = boost.dieFaces > 0;
-  const step = Math.max(1, boost.manaPerDie);
+  const step = computeBoostStep(boost);
+  const reachMode = boost.target === 'weaponReach';
   const meditation = await offerMeditationPayment(actor, name, boost, stack);
   if (meditation === false) return;
   const max = computeBoostMax(actor, boost, ability.manaCost, stack);
@@ -1319,7 +1320,7 @@ async function useManaBoostAbility(actor, item, ability) {
     if (elements.length > 1) choice = { ...choice, element: (await promptBoostMana(name, { max: choice.mana, perMana, elements, unit, dice: diceMode ? { faces: boost.dieFaces, dice: perMana * stack, step } : null }))?.element ?? elements[0] };
   } else {
     choice = await promptBoostMana(name, {
-      max, perMana, elements, unit,
+      max, perMana, elements, unit, flatStep: step, reach: reachMode,
       dice: diceMode ? { faces: boost.dieFaces, dice: perMana * stack, step } : null,
     });
   }
@@ -1354,14 +1355,14 @@ async function useManaBoostAbility(actor, item, ability) {
   // Flat: Mana x perMana. Dice: perMana (x copies) dice of dieFaces faces per manaPerDie Mana, rolled with
   // the attack, typed like the Patron's element if there is one.
   const diceCount = diceMode ? Math.floor(mana / step) * perMana * stack : 0;
-  const amount = diceMode ? `${diceCount}d${boost.dieFaces}${choice.element ? `[${choice.element}]` : ''}` : mana * perMana;
+  const amount = diceMode ? `${diceCount}d${boost.dieFaces}${choice.element ? `[${choice.element}]` : ''}` : Math.floor(mana / step) * perMana;
   const amountLabel = diceMode ? `${diceCount}d${boost.dieFaces}` : String(amount);
   // Paid with Meditation dice no resource is generated (Leerenmaid: no Leere).
   await placeBoostEffect(actor, item, name, meditation ? { ...boost, gainResource: '' } : boost, amount, mana, amountLabel);
   const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + (boost.costResource || meditation ? 0 : mana) }, combatActive && offTurn), ...paidLines];
   const typeKey = choice.element ?? null;
   const typeLabel = typeKey ? game.i18n.localize(CONFIG.SKSK.damageTypes[typeKey]) : game.i18n.localize('SKSK.ManaBoost.TypeOfAttack');
-  const boostLine = `<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaBoost.Applied', { amount: amountLabel, mana, type: typeLabel, unit: unit || game.i18n.localize('SKSK.ManaBoost.Mana') })}</div>`;
+  const boostLine = `<div class="sksk-roll-line">${game.i18n.format(reachMode ? 'SKSK.ManaBoost.AppliedReach' : 'SKSK.ManaBoost.Applied', { amount: amountLabel, mana, type: typeLabel, unit: unit || game.i18n.localize('SKSK.ManaBoost.Mana') })}</div>`;
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';

@@ -92,11 +92,20 @@ export function patronElements(actor) {
 }
 
 /**
+ * The Mana of one step of the boost.
+ * @param {{dieFaces?: number, manaPerDie?: number, manaStep?: number}} boost
+ * @return {number}
+ */
+export function computeBoostStep(boost) {
+  return Math.max(1, Number(boost.dieFaces > 0 ? boost.manaPerDie : boost.manaStep) || 1);
+}
+
+/**
  * The most Mana one use may spend: the formula (blank = none, once per owned copy of a stacking
  * boost) capped by the Mana the user has left after the ability's own Mana cost. A boost with dice
- * rounds down to whole steps of manaPerDie.
+ * rounds down to whole steps of manaPerDie, a flat one to whole steps of manaStep.
  * @param {Actor} actor
- * @param {{maxFormula: string, dieFaces?: number, manaPerDie?: number}} boost
+ * @param {{maxFormula: string, dieFaces?: number, manaPerDie?: number, manaStep?: number}} boost
  * @param {number} ownManaCost
  * @param {number} stack   See computeStackCount.
  * @return {number}
@@ -107,7 +116,7 @@ export function computeBoostMax(actor, boost, ownManaCost = 0, stack = 1) {
     : Math.max(0, Math.floor(actor.system.mana?.value ?? 0) - ownManaCost);
   const formulaMax = String(boost.maxFormula ?? '').trim() ? evaluateChargeFormula(boost.maxFormula, actor) * stack : Infinity;
   const max = Math.max(0, Math.min(available, formulaMax));
-  const step = boost.dieFaces > 0 ? Math.max(1, boost.manaPerDie) : 1;
+  const step = computeBoostStep(boost);
   return Math.floor(max / step) * step;
 }
 
@@ -122,12 +131,14 @@ export function computeBoostMax(actor, boost, ownManaCost = 0, stack = 1) {
  * @param {string[]} [options.elements]   The damage types to choose from (more than one: a select).
  * @return {Promise<{mana: number, element: string|null}|null>}   null if the prompt was closed.
  */
-export async function promptBoostMana(name, { max, perMana = 0, dice = null, elements = [], unit = '' }) {
+export async function promptBoostMana(name, { max, perMana = 0, dice = null, elements = [], unit = '', flatStep = 1, reach = false }) {
   const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
-  const step = dice ? dice.step : 1;
+  const step = dice ? dice.step : Math.max(1, flatStep);
   const text = dice
     ? L('SKSK.ManaBoost.PromptDice', { max, step, dice: dice.dice, faces: dice.faces, unit: unit || L('SKSK.ManaBoost.Mana') })
-    : L('SKSK.ManaBoost.Prompt', { max, perMana, unit: unit || L('SKSK.ManaBoost.Mana') });
+    : reach
+      ? L('SKSK.ManaBoost.PromptReach', { max, step, perMana, unit: unit || L('SKSK.ManaBoost.Mana') })
+      : L('SKSK.ManaBoost.Prompt', { max, perMana, unit: unit || L('SKSK.ManaBoost.Mana') });
   const elementSelect = elements.length > 1
     ? `<div class="form-group"><label>${L('SKSK.ManaBoost.DamageType')}</label>
       <select name="boostElement">${elements.map(key => `<option value="${key}">${foundry.utils.escapeHTML(game.i18n.localize(CONFIG.SKSK.damageTypes[key]))}</option>`).join('')}</select></div>`

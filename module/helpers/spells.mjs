@@ -401,6 +401,24 @@ export function checkSimpleOrAdvancedSpellPrerequisite(spellSystem, actor) {
   return { castable: true, diff, missingLabel };
 }
 
+/** Ursprüngliche Magie: spells up to this many levels above the own skill can be cast as a Ritual. */
+export const PRIMAL_RITUAL_LEVELS = 5;
+
+/**
+ * Whether the actor can cast this spell as a Ritual (it is not one itself): with Ritualmagier (system.ritualCasting) every
+ * spell, with Ursprüngliche Magie (system.primalRitualApCost) every spell up to PRIMAL_RITUAL_LEVELS above the own skill.
+ * @param {object} spellSystem
+ * @param {Actor|null} actor
+ * @return {boolean}
+ */
+export function canCastAsRitual(spellSystem, actor) {
+  if (!actor || spellSystem.castingMethods?.ritual) return false;
+  if ((Number(actor.system.ritualCasting) || 0) > 0) return true;
+  if ((Number(actor.system.primalRitualApCost) || 0) <= 0) return false;
+  if (spellSystem.spellType !== 'simple' && spellSystem.spellType !== 'advanced') return true;
+  return checkSimpleOrAdvancedSpellPrerequisite(spellSystem, actor).diff <= PRIMAL_RITUAL_LEVELS;
+}
+
 /**
  * Item types whose manaCostReductions/apCostReductions entries can
  * discount an actor's mana/AP cost for a specific magic school.
@@ -1125,12 +1143,18 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
   }
 
   const floor = (spellSystem.rpCost ?? 0) > 0 ? 0 : 1;
+  // Ritualmagier and Ursprüngliche Magie (Ritualmeister) together: a spell cast as a Ritual takes no longer at all.
+  const talentRitual = (Number(actor.system.ritualCasting) || 0) > 0;
+  const primalAp = Math.max(0, Number(actor.system.primalRitualApCost) || 0);
+  const complemented = ritualCast && talentRitual && primalAp > 0;
   // Größere Überladung: the first overchargeFreeApCount Überladungen cost no extra AP.
-  const paidOvercharges = Math.max(0, overchargeCount - (actor.system.overchargeFreeApCount ?? 0));
+  const paidOvercharges = complemented ? 0 : Math.max(0, overchargeCount - (actor.system.overchargeFreeApCount ?? 0));
   // Ritualmagier: a Ritual cast above the school level takes 5 AP longer (on top of the Überladung's AP).
-  const ritualShortfallAp = ritualCast && (spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced')
+  const ritualShortfallAp = ritualCast && talentRitual && !complemented && (spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced')
     && checkSimpleOrAdvancedSpellPrerequisite(spellSystem, actor).diff > 0 ? 5 : 0;
-  return Math.max(floor, Math.floor(apCost)) + getOverchargeSurcharges(spellSystem, actor).apCost * paidOvercharges + ritualShortfallAp;
+  // Ursprüngliche Magie alone: casting as a Ritual takes that many AP longer.
+  const primalRitualAp = ritualCast && !talentRitual ? primalAp : 0;
+  return Math.max(floor, Math.floor(apCost)) + getOverchargeSurcharges(spellSystem, actor).apCost * paidOvercharges + ritualShortfallAp + primalRitualAp;
 }
 
 /**

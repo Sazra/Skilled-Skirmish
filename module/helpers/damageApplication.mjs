@@ -22,6 +22,7 @@ import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
 import { rollRetaliation } from './retaliation.mjs';
 import { tryLifeSave } from './lifeSave.mjs';
+import { isSpellNegated } from './spellNegation.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
 
 /** Whether a kill-skill key is a weapon skill (not Kampfkunst) - the hit comes from a weapon attack. */
@@ -320,13 +321,14 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
  *   the damage, i.e. only for a hit.
  * @return {string}
  */
-export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = null, techniqueEffect = null, attackComparison = null, wounds = 0) {
+export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = null, techniqueEffect = null, attackComparison = null, wounds = 0, saveIndex = null) {
   const entries = mergeDamageEntries(damageEntries);
   if (!entries.length && !techniqueEffect && !wounds) return '';
   const payload = encodeURIComponent(JSON.stringify(entries));
   const techniqueAttrs = (techniqueEffect ? ` data-technique-item-uuid="${techniqueEffect.itemUuid}"` : '')
     + (attackComparison ? ` data-attack-comparison="${attackComparison}"` : '')
-    + (wounds ? ` data-wounds="${wounds}"` : '');
+    + (wounds ? ` data-wounds="${wounds}"` : '')
+    + (saveIndex !== null ? ` data-save-index="${saveIndex}"` : '');
   const label = entries.length && entries.every(entry => entry.damageType === 'kill')
     ? game.i18n.localize('SKSK.WeaponAttack.KillButton')
     : entries.length && entries.every(entry => entry.damageType === 'barrier')
@@ -907,6 +909,18 @@ export async function applyDamageFromChat(button) {
   let techniqueItemUuid = button.dataset.techniqueItemUuid || null;
   const wounds = Number(button.dataset.wounds) || 0;
   let noteHTML = '';
+
+  // Magiebann: the save-triggered damage of a spell whose save the defender passed does nothing.
+  if (button.dataset.saveIndex !== undefined
+    && isSpellNegated(defender, button.closest('[data-message-id]')?.dataset.messageId, Number(button.dataset.saveIndex))) {
+    const negatedMessage = {
+      speaker: ChatMessage.getSpeaker({ actor: defender }),
+      flavor: game.i18n.format('SKSK.AttackRoll.DamageAppliedTitle', { defender: defender.name }),
+      content: `<div class="sksk-chat-card sksk-action-card"><div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.Negated', { name: foundry.utils.escapeHTML(defender.name) })}</div></div>`,
+    };
+    ChatMessage.applyRollMode(negatedMessage, game.settings.get('core', 'rollMode'));
+    return ChatMessage.create(negatedMessage);
+  }
 
   // A spell's own Angriffswurf damage that was already manually evaluated
   // against THIS defender as a miss: it still deals half damage (rounded

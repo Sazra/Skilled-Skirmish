@@ -604,6 +604,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         weaponBluntWeapon: 'SKSK.ManaBoost.Target.weaponBluntWeapon',
         weaponPolearms: 'SKSK.ManaBoost.Target.weaponPolearms',
         weaponSword: 'SKSK.ManaBoost.Target.weaponSword',
+        weaponReach: 'SKSK.ManaBoost.Target.weaponReach',
       };
       // The weapon attack rules (data/weaponAttack.mjs).
       context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', melee: 'SKSK.WeaponAttack.Kind.melee', any: 'SKSK.WeaponAttack.Kind.any', martialArts: 'SKSK.WeaponAttack.Kind.martialArts' };
@@ -674,6 +675,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           parry: 'SKSK.Ability.Reaction.Effect.parry',
           counterAttack: 'SKSK.Ability.Reaction.Effect.counterAttack',
           reflect: 'SKSK.Ability.Reaction.Effect.reflect',
+          castSpell: 'SKSK.Ability.Reaction.Effect.castSpell',
         },
         // The setting of "mitigate" (data/mitigation.mjs, templates/item/parts/mitigation.hbs).
         mitigation: {

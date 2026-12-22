@@ -375,14 +375,15 @@ export async function rollWeaponItem(item, options = {}) {
     }
   }
 
-  // Triggered abilities (Schlaghagel: more attacks), not after a Technique or a follow-up.
-  if (actor && rolls && !technique && !followUp) {
+  // Triggered abilities (Schlaghagel: more attacks), not after a Technique or a follow-up - Resonante Magie goes with
+  // every weapon attack.
+  if (actor && rolls) {
     const kind = classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice });
     parts.push(renderTriggerButtons(actor, 'afterAttack', kind, {
       attack: 'weapon', itemUuid: item.uuid,
     }, buildAttackContext({
       attacker: actor, kind, weapon: item, defender: resolveAttackDefender(actor), damageTypes: damageDice.map(die => die.damageType),
-    })));
+    }), technique || followUp ? ['castSpell'] : null));
   }
 
   // "Bis Nutzung": an effect this attack used (see helpers/extraDamage.mjs)

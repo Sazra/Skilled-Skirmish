@@ -63,6 +63,10 @@
     <input type="text" name="system.abilities.{{index}}.manaBoost.manaPerDie" value="{{entry.manaBoost.manaPerDie}}" data-dtype="Number" />
   </div>
   <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ManaBoost.ManaStep'}}</label>
+    <input type="text" name="system.abilities.{{index}}.manaBoost.manaStep" value="{{entry.manaBoost.manaStep}}" data-dtype="Number" />
+  </div>
+  <div class="grid-span-1">
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.manaBoost.patronElement" {{checked entry.manaBoost.patronElement}} /> {{localize 'SKSK.ManaBoost.PatronElement'}}</label>
   </div>
   <div class="grid-span-1">

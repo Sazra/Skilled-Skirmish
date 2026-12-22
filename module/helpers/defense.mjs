@@ -196,8 +196,10 @@ function computeArmorClassComponents(actor) {
   const system = actor.system;
   const rows = [];
 
-  const groundArmorClass = (system.baseArmorClass ?? 0) + (system.attributes?.con?.mod ?? 0);
-  rows.push({ label: game.i18n.localize('SKSK.Breakdown.GroundArmorClass'), perLevel: null, value: groundArmorClass });
+  // Runenaura (Kriegsmagier): the Willenskraft modifier instead of Konstitution.
+  const fromWillpower = (Number(system.armorClassFromWillpower) || 0) > 0;
+  const groundArmorClass = (system.baseArmorClass ?? 0) + (system.attributes?.[fromWillpower ? 'wil' : 'con']?.mod ?? 0);
+  rows.push({ label: game.i18n.localize(fromWillpower ? 'SKSK.Breakdown.GroundArmorClassWillpower' : 'SKSK.Breakdown.GroundArmorClass'), perLevel: null, value: groundArmorClass });
   const groundReduction = reductionAboveFloor(groundArmorClass, system.groundArmorClassReduction, GROUND_ARMOR_CLASS_FLOOR);
   if (groundReduction) rows.push({ label: game.i18n.localize('SKSK.Curse.GroundArmorClassReduction'), perLevel: null, value: -groundReduction });
 
@@ -232,6 +234,10 @@ function computeArmorClassComponents(actor) {
     rows.push({ label: game.i18n.localize('SKSK.Breakdown.DodgeArmorClass'), perLevel: null, value: system.dodgeArmorClassBonus });
   }
   rows.push({ label: game.i18n.localize('SKSK.GM.CustomArmorClassBonus'), perLevel: null, value: system.customArmorClassBonus ?? 0 });
+  // Geerbte Ausdauer (Hexer): lost in heavy armor, replaced by the Runenaura.
+  if ((system.inheritedArmorClassBonus ?? 0) !== 0 && !heavyArmor && !fromWillpower) {
+    rows.push({ label: game.i18n.localize('SKSK.Breakdown.InheritedArmorClass'), perLevel: null, value: system.inheritedArmorClassBonus });
+  }
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.LehrenBonus'), perLevel: null, value: computeLehrenTargetBonus(actor, 'armorClass') });
   // The Elementarist ability's own Erde-Ladungen bonus - see
   // helpers/elementalChargeEffects.mjs.
@@ -255,7 +261,9 @@ function computeMagicResistanceComponents(actor) {
   const system = actor.system;
   const rows = [];
 
-  rows.push({ label: game.i18n.localize('SKSK.Attribute.Aur.long'), perLevel: null, value: system.attributes?.aur?.value ?? 0 });
+  // Runenaura (Kriegsmagier): Willenskraft instead of Aura.
+  const attribute = (Number(system.magicResistanceFromWillpower) || 0) > 0 ? 'wil' : 'aur';
+  rows.push({ label: game.i18n.localize(`SKSK.Attribute.${attribute === 'wil' ? 'Wil' : 'Aur'}.long`), perLevel: null, value: system.attributes?.[attribute]?.value ?? 0 });
 
   const antimagicItems = actor.items.filter(i => i.type === 'armor' && i.system.equipped
     && (i.system.effectiveProperties ?? []).some(p => p.property === 'antimagic'));

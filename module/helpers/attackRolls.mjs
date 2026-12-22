@@ -275,7 +275,7 @@ export function computeWeaponRangeLabel(weaponItem, actor = null) {
   const reachEntry = find('reach');
   // Strahl abilities: the extended reach replaces the weapon's own.
   const reach = actor ? getWeaponReach(actor, weaponItem.system) : null;
-  if (reach && reach.extended > reach.base) parts.push(`${reach.extended}m`);
+  if (reach && (reach.extended > reach.base || reach.bonus)) parts.push(`${reach.extended}m`);
   else if (reachEntry) parts.push(`${reachEntry.value ?? 0}m`);
   if (find('veryLong')) parts.push(game.i18n.localize('SKSK.ModelProperty.VeryLong.Name'));
   else if (find('long')) parts.push(game.i18n.localize('SKSK.ModelProperty.Long.Name'));
@@ -771,6 +771,11 @@ async function evaluateHitAgainstDefender({
     const pickB = mode === 'advantage' ? rollB > rollA : rollB < rollA;
     if (pickB) { chosenTotal = rollB; criticalType = critB; labelKey = 'RollB'; }
   }
+  // Magische Erfahrung: a critical failure of a spell attack has no extra consequences - it stays a miss like any
+  // attack that did not get through the Magieresistenz (half damage, nothing against Verbesserte Magieresistenz).
+  const failureIgnored = criticalType === 'failure' && comparisonType === 'magicResistance'
+    && (Number(attacker?.system?.spellCritFailureIgnored) || 0) > 0;
+  if (failureIgnored) criticalType = null;
 
   const statLabel = game.i18n.localize(comparisonType === 'magicResistance' ? 'SKSK.Resource.MR' : 'SKSK.Resource.AC');
 
@@ -809,7 +814,7 @@ async function evaluateHitAgainstDefender({
   // Schwere Hand/Raufbold: a target with that status is always hit.
   const attackKind = classifyAttack({ comparisonType, killSkillKey, damageDice });
   const statusAutoHit = comparisonType === 'armorClass' ? findAttackStatusAutoHit(attacker, defender, attackKind) : null;
-  const hit = statusAutoHit ? true : (defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure');
+  const hit = statusAutoHit ? true : failureIgnored ? false : (defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure');
   let assassinated = false;
   let extraHTML = defenderFlanks
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.FlankingDefenseBonus', { bonus: FLANKING_AC_BONUS, defender: defender.name })}</div>`
@@ -819,6 +824,7 @@ async function evaluateHitAgainstDefender({
   if (!defender) {
     extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.NoDefenderForcedHit')}</div>`;
   }
+  if (failureIgnored) extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.CritFailureIgnoredAttack')}</div>`;
   if (statusAutoHit) {
     extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackStatus.AutoHit', { name: foundry.utils.escapeHTML(statusAutoHit.name), defender: foundry.utils.escapeHTML(defender.name), status: statusLabel(statusAutoHit.status) })}</div>`;
   }
@@ -1572,6 +1578,16 @@ export async function handleAbilityTriggerFromChat(button) {
   if (!ability) return;
   button.disabled = true;
   const context = payload.context ?? {};
+  // Resonante Magie: the spell is chosen first - closing a dialog spends nothing.
+  let resonant = null;
+  if (payload.effect === 'castSpell') {
+    const { chooseResonantSpell } = await import('./resonantSpell.mjs');
+    resonant = await chooseResonantSpell(attacker);
+    if (!resonant) {
+      button.disabled = false;
+      return;
+    }
+  }
   // Adlerauge: the Mana price is the armor class of the target. The Duellstil counterattack was paid together with the parry.
   const priceTarget = context.defenderUuid ? await fromUuid(context.defenderUuid) : null;
   const paidLines = context.prepaid ? [] : await spendTriggerAbility(attacker, ability, { mana: triggerManaCost(ability, priceTarget) });
@@ -1605,6 +1621,10 @@ export async function handleAbilityTriggerFromChat(button) {
         if (weapon) await rollWeaponItem(weapon, options);
       }
     }
+  } else if (payload.effect === 'castSpell') {
+    await postCard(ability.name, costHTML + usedLine, attacker);
+    const { castResonantSpell } = await import('./resonantSpell.mjs');
+    await castResonantSpell(resonant);
   } else if (payload.effect === 'counterAttack') {
     // Konter: the owner attacks the attacker back with a melee weapon (no AP, no further follow-up).
     await postCard(ability.name, costHTML + usedLine, attacker);

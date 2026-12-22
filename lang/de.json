@@ -752,6 +752,8 @@
             "ActualMaxLife": "Tatsächliches maximales Leben",
             "Doubled": "{name} (×2)",
             "DexterityArmorClass": "Geschicklichkeitsmodifikator (Ausweichen)",
+            "GroundArmorClassWillpower": "Grund-AC (Basis-Grund-AC + Willenskraft)",
+            "InheritedArmorClass": "Geerbte Ausdauer",
             "DodgeArmorClass": "Ausweichen",
             "GroundArmorClass": "Grund-AC (Basis-Grund-AC + Konstitution)",
             "ArmorSkillBonus": "Rüstungs-Fertigkeitsbonus",
@@ -1460,6 +1462,7 @@
             "BreakPrompt": "Welcher Zauber oder Effekt auf dieser Kreatur soll gebrochen werden?",
             "Broken": "{name} bricht den Effekt „{effect}“.",
             "ControlPrompt": "Zauberkontrolle zu {factor} % der Manakosten. Trage die ursprünglichen Manakosten des umkämpften Zaubers ein.",
+            "ControlPromptFixed": "Zauberkontrolle für fest {mana} Mana. Trage die ursprünglichen Manakosten des umkämpften Zaubers ein.",
             "ControlMode": "Wirkzeit",
             "ControlReaction": "Reaktion (3 RP, 25 % der Manakosten)",
             "ControlAp": "AP (AP des Zaubers, 50 % der Manakosten)",
@@ -2300,14 +2303,17 @@
                 "weaponAxe": "Waffenangriffe mit einer Axt",
                 "weaponBluntWeapon": "Waffenangriffe mit einer Schlagwaffe",
                 "weaponPolearms": "Waffenangriffe mit einer Stangenwaffe",
-                "weaponSword": "Waffenangriffe mit einem Schwert"
+                "weaponSword": "Waffenangriffe mit einem Schwert",
+                "weaponReach": "Reichweite des nächsten Waffenangriffs (Meter)"
             },
             "Prompt": "Wie viel {unit} setzt du ein? Maximal {max}, jedes {unit} verursacht {perMana} Zusatzschaden beim nächsten Angriff.",
             "PromptDice": "Wie viel {unit} setzt du ein? Maximal {max}, je {step} {unit} kommen {dice}d{faces} Zusatzschaden beim nächsten Angriff dazu.",
+            "PromptReach": "Wie viel {unit} setzt du ein? Maximal {max}, je {step} {unit} reicht der nächste Waffenangriff {perMana} m weiter.",
             "DamageType": "Schadenstyp",
             "TypeOfAttack": "Schadenstyp des Angriffs",
             "DieFaces": "Würfelseiten (0 = fester Schaden)",
             "ManaPerDie": "Mana pro Würfelstufe",
+            "ManaStep": "Mana je Schritt (ohne Würfel)",
             "PatronElement": "Element des Patrons",
             "Stacking": "Mehrfach: addiert",
             "DiceHint": "Mit Würfelseiten über 0 kaufen je \"Mana pro Würfelstufe\" Mana \"Schaden pro Mana\" Würfel (Zerschmettern: 5 Mana = 1d8). \"Element des Patrons\": der Schadenstyp ist das Element des Patrons (bei mehreren eine Auswahl), sonst der Typ des Angriffs. \"Mehrfach: addiert\": besitzt die Kreatur gleichnamige Fähigkeiten mehrfach, multipliziert das die Würfel pro Stufe und addiert das Mana-Maximum.",
@@ -2318,6 +2324,7 @@
             "Mana": "Mana",
             "Confirm": "Verstärken",
             "Applied": "Nächster Angriff: +{amount} Zusatzschaden ({mana} {unit}, {type}). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende oder bei einer Pause.",
+            "AppliedReach": "Nächster Waffenangriff: +{amount} m Reichweite ({mana} {unit}). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende oder bei einer Pause.",
             "NoDamage": "{name}: Es ist kein Schaden pro Mana festgelegt."
         },
         "WeaponAttack": {
@@ -2890,6 +2897,7 @@
                     "mitigate": "Schaden mindern",
                     "counterAttack": "Gegenangriff (Nahkampfwaffe)",
                     "reflect": "Widerstandenen Schaden zurückwerfen",
+                    "castSpell": "Zauber bis 2 AP ohne AP wirken (Resonante Magie)",
                     "parry": "Parieren (AC/MR erhöhen)"
                 },
                 "Kinds": "Gilt für (nichts angehakt = alle Arten)",
@@ -3043,8 +3051,8 @@
             },
             "Note": {
                 "chantless": {
-                    "Applied": "Spruchlos: {saved} AP gespart, +{percent} % Mana.",
-                    "Free": "Spruchlos: {saved} AP gespart, kein Mana-Aufschlag."
+                    "Applied": "{saved} AP gespart, +{percent} % Mana.",
+                    "Free": "{saved} AP gespart, kein Mana-Aufschlag."
                 },
                 "noSave": {
                     "Applied": "{status} ohne Rettungswurf."
@@ -3435,8 +3443,18 @@
                 "SpellCancelled": "Der kanalisierte Zauber wird abgebrochen - seine Manakosten sind verloren.",
                 "RitualMinutesStarted": "Ritual begonnen - {minutes} Minuten Wirkzeit ({rounds} Runden). Jede Runde werden alle AP verbraucht.",
                 "RitualCastLabel": "Als Ritual wirken (Ritualmagier)",
-                "RitualCastHint": "Der Zauber zählt als Ritual: Er wird mindestens einmal überladen (die AP der Überladung sind die längere Wirkzeit). Über der Schulstufe entfällt der Mana-Aufschlag, dafür dauert er 5 AP länger.",
+                "RitualCastHint": "Der Zauber zählt als Ritual. Ritualmagier: mindestens einmal überladen (deren AP sind die längere Wirkzeit), über der Schulstufe ohne Mana-Aufschlag, dafür 5 AP länger. Ursprüngliche Magie: 3 AP länger, bis 5 Stufen über der eigenen ohne Mana-Aufschlag. Mit beidem dauert es nicht länger.",
                 "RitualCastLine": "Als Ritual gewirkt: Überladung {count}.",
+                "RitualCastLinePlain": "Als Ritual gewirkt.",
+                "RitualMaxOvercharge": "Mächtige Rituale: wirkt mit Überladung {count}, ohne Mehrkosten.",
+                "ApFree": "Freie Aktion: keine AP.",
+                "ResonantTitle": "Resonante Magie",
+                "ResonantHint": "Zauber mit höchstens 2 AP Wirkzeit, auf das Ziel des Waffenangriffs oder auf dich selbst. Es werden nur die Manakosten gezahlt.",
+                "ResonantCast": "Wählen",
+                "NoResonantSpell": "Du hast keinen Zauber mit höchstens 2 AP Wirkzeit.",
+                "Negated": "Magiebann: Der Zauber ist wirkungslos gegen {name}.",
+                "CritFailureIgnoredSave": "Magische Erfahrung: Der kritische Fehlschlag zählt als normaler Wurf.",
+                "CritFailureIgnoredAttack": "Magische Erfahrung: Der kritische Fehlschlag hat keine Folgen, die Magieresistenz wird nicht durchdrungen.",
                 "RitualRoundPassed": "Ritual-Runde vollzogen - {remaining} Runden verbleibend.",
                 "RitualDowntime": "Wirkzeit: {value} {unit} - als Downtime-Ritual gewirkt, keine AP-Kosten.",
                 "RitualBlockedOffTurn": "Ritual-Zauber (Minuten/Stunden/Tage) können nicht außerhalb des eigenen Zuges gewirkt werden.",

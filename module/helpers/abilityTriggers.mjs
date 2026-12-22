@@ -29,8 +29,8 @@ export { classifyAttack };
 /** The kinds of attack a trigger can be limited to (data/abilityOnce.mjs#reaction.kinds). */
 export const ATTACK_KINDS = ['martialArts', 'meleeWeapon', 'rangedWeapon', 'spell'];
 
-/** The effect each trigger offers as a button. */
-const BUTTON_EFFECT = { afterAttack: 'followUp', afterMiss: 'forceHit', afterCrit: 'followUp', afterEvaded: 'counterAttack', afterResisted: 'reflect' };
+/** The effects each trigger offers as a button. */
+const BUTTON_EFFECTS = { afterAttack: ['followUp', 'castSpell'], afterMiss: ['forceHit'], afterCrit: ['followUp'], afterEvaded: ['counterAttack'], afterResisted: ['reflect'] };
 
 /**
  * Whether an ability's trigger applies to this kind of attack (none of the
@@ -106,14 +106,16 @@ export function describeCost(actor, ability, { mana = null } = {}) {
  *   "forceHit" {mode: "auto"|"manual", defenderUuid, args?} (see
  *   attackRolls.mjs#renderMissForceHit).
  * @param {object|null} [attackContext]   See findTriggerAbilities.
+ * @param {string[]|null} [only]   Only the buttons of these effects (after a Technique or a follow-up attack).
  * @return {string}
  */
-export function renderTriggerButtons(actor, trigger, kind, context, attackContext = null) {
+export function renderTriggerButtons(actor, trigger, kind, context, attackContext = null, only = null) {
   if (!actor) return '';
-  const effect = BUTTON_EFFECT[trigger];
+  const effects = (BUTTON_EFFECTS[trigger] ?? []).filter(effect => !only || only.includes(effect));
   return findTriggerAbilities(actor, trigger, kind, attackContext)
-    .filter(ability => ability.reaction.effect === effect)
+    .filter(ability => effects.includes(ability.reaction.effect))
     .map((ability) => {
+      const effect = ability.reaction.effect;
       let priceTarget = null;
       try { priceTarget = context?.defenderUuid ? fromUuidSync(context.defenderUuid) : null; } catch (error) { priceTarget = null; }
       const cost = describeCost(actor, ability, { mana: triggerManaCost(ability, priceTarget) });

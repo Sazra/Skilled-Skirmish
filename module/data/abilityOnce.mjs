@@ -106,8 +106,9 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       // "followUp": more attacks of the same kind (Schlaghagel); "forceHit": the
       // missed attack hits after all and cannot be averted (Zielsicher);
       // "mitigate": the damage of the hit is reduced; "counterAttack": the owner attacks the attacker back with its melee weapon
-      // (Konter); "reflect": the resisted damage of the spell is thrown back at the caster (Reflektieren).
-      effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry", "counterAttack", "reflect"] }),
+      // (Konter); "reflect": the resisted damage of the spell is thrown back at the caster (Reflektieren);
+      // "castSpell" (after a weapon attack): cast a spell of at most 2 AP without AP (Resonante Magie).
+      effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry", "counterAttack", "reflect", "castSpell"] }),
       // parry: any equipped weapon will do (no refined/masterful weapon needed - Duellstil) and a guaranteed-hit counterattack follows the
       // parry if the owner has the Talent Parieren. forceHit: the Mana price is the armor class of the target (Adlerauge).
       parryAnyWeapon: new fields.BooleanField({ initial: false }),

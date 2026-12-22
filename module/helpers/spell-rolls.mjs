@@ -6,6 +6,7 @@ import {
   computeMaxExtraCostTier, normalizeExtraCostCounts, computeCombinedSpellFpTargets,
   computeExtraCostEffects, computeExtraUpkeep, isSavingThrowActive, computeEffectiveRanges, formatRangeLabel,
   getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, getChantlessOption, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast, computeCastRegeneration,
+  canCastAsRitual,
 } from './spells.mjs';
 import { renderSpellResourceActionButtons } from './spellResourceActions.mjs';
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
@@ -36,6 +37,7 @@ import { registerRune } from './runes.mjs';
 import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative, effectiveManaAlternative } from './customResources.mjs';
 import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup } from './damageApplication.mjs';
+import { recordSpellSave } from './spellNegation.mjs';
 import {
   consumePrimedTechnique, applyTechniqueBonusDamage, applyTechniqueDiceIncrease,
   getTechniqueEffectPayload, renderTechniqueSavingThrowHTML,
@@ -189,8 +191,10 @@ export async function chooseSpellCastOptions(actor, item) {
   const hasAltResources = altResources.length > 0;
   // Leerenmaid: take 1 Leere to Überladen the spell for free (helpers/freeOvercharge.mjs).
   const freeOption = findFreeOvercharge(actor);
-  // Ritualmagier: cast any spell as a Ritual (it is overcharged at least once; see helpers/spells.mjs).
-  const ritualAllowed = (actor.system.ritualCasting ?? 0) > 0 && !item.system.castingMethods?.ritual;
+  // Ritualmagier / Ursprüngliche Magie: cast a spell as a Ritual (see helpers/spells.mjs#canCastAsRitual). With
+  // Ritualmagier it is overcharged at least once.
+  const ritualAllowed = canCastAsRitual(item.system, actor);
+  const ritualForcesOvercharge = (actor.system.ritualCasting ?? 0) > 0;
   const ritualFieldHTML = ritualAllowed
     ? `<div class="form-group"><label title="${game.i18n.localize('SKSK.Spell.Roll.RitualCastHint')}">${game.i18n.localize('SKSK.Spell.Roll.RitualCastLabel')}</label><input type="checkbox" name="ritualCast" /></div>`
     : '';
@@ -285,7 +289,7 @@ export async function chooseSpellCastOptions(actor, item) {
     });
     const ritualCast = ritualAllowed && !!button.form?.elements?.ritualCast?.checked;
     return {
-    overchargeCount: ritualCast ? Math.max(1, overchargeCount) : overchargeCount,
+    overchargeCount: ritualCast && ritualForcesOvercharge ? Math.max(1, overchargeCount) : overchargeCount,
     ritualCast,
     chantless: !!chantlessOption && !ritualCast && !!button.form?.elements?.chantless?.checked,
     extraCostTier,
@@ -339,7 +343,7 @@ export async function chooseSpellCastOptions(actor, item) {
         if (chantlessBox) chantlessBox.disabled = ritual;
         const chantlessChecked = !ritual && !!chantlessBox?.checked;
         const data = chantlessChecked && chantlessSystem ? chantlessSystem : item.system;
-        const costFor = (n) => computeSpellManaCost(data, actor, ritual ? Math.max(1, n) : n, tier, counts, mana, ritual).cost;
+        const costFor = (n) => computeSpellManaCost(data, actor, ritual && ritualForcesOvercharge ? Math.max(1, n) : n, tier, counts, mana, ritual).cost;
         // Mana preview of the chantless cast (without Überladung; the buttons show the cost of every Überladung).
         const preview = root.querySelector('.sksk-chantless-preview');
         if (preview) {
@@ -362,8 +366,8 @@ export async function chooseSpellCastOptions(actor, item) {
         for (let n = 0; n <= max; n++) {
           const button = root.querySelector(`button[data-action="${n ? `overcharge${n}` : 'noOvercharge'}"]`);
           if (!button) continue;
-          // A Ritual is overcharged at least once.
-          if (!n) button.style.display = ritual ? 'none' : '';
+          // A Ritual of the Ritualmagier is overcharged at least once.
+          if (!n) button.style.display = ritual && ritualForcesOvercharge ? 'none' : '';
           const cost = costFor(n);
           button.textContent = casts > 1
             ? `${buttonLabels[n]} (${casts}× ${cost} = ${cost * casts} Mana)`
@@ -763,6 +767,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const actor = item.actor;
   const system = item.system;
   const parts = [];
+  // Mächtige Rituale: a Ritual takes effect with the highest Überladung (its cost was only the chosen one).
+  if ((ritualCast || system.castingMethods?.ritual) && (Number(actor?.system?.ritualMaxOvercharge) || 0) > 0) {
+    overchargeCount = Math.max(overchargeCount, computeMaxOverchargeCount(actor));
+    paidOvercharge = null;
+    parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.RitualMaxOvercharge', { count: overchargeCount })}</div>`);
+  }
   // The Damage entries with this cast's element filled in for "Gewähltes
   // Element" (see helpers/spells.mjs#resolveSpellDamages).
   // A Barrier entry (SPELL_BARRIER) is never attack- or save-gated: it is
@@ -1006,7 +1016,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       parts.push(html);
       saveDamageEntries.push(entry, ...extras);
     }
-    parts.push(renderApplyDamageButton(actor, saveDamageEntries, null, takeTechniqueEffect()));
+    parts.push(renderApplyDamageButton(actor, saveDamageEntries, null, takeTechniqueEffect(), null, 0, idx));
   }
 
   const unconditionalDamageEntries = [];
@@ -1146,7 +1156,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
  *   points of the custom resource `resource` are spent. Only a single cast.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false, chantless = false) {
+export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false, chantless = false, apFree = false) {
   const actor = item.actor;
   const system = item.system;
 
@@ -1184,8 +1194,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   }
 
   // Ritualmagier: a spell cast as a Ritual is overcharged at least once.
-  ritualCast = !!ritualCast && !!actor && (actor.system.ritualCasting ?? 0) > 0 && !system.castingMethods?.ritual;
-  if (ritualCast && overchargeCount < 1) overchargeCount = 1;
+  ritualCast = !!ritualCast && canCastAsRitual(system, actor);
+  if (ritualCast && (actor.system.ritualCasting ?? 0) > 0 && overchargeCount < 1) overchargeCount = 1;
   if (actor) overchargeCount = Math.min(overchargeCount, computeMaxOverchargeCount(actor));
   extraCostTier = Math.max(0, Math.min(extraCostTier, computeMaxExtraCostTier(system)));
   extraCostCounts = normalizeExtraCostCounts(system, extraCostCounts);
@@ -1251,7 +1261,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   castCount = !abilityOptions && !freeCast && canCastSpellMultiple(item)
     ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(castCount)) || 1))
     : 1;
-  const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast };
+  const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast, apFree };
   // Spruchlose Magie travels with the variants (helpers/metamagic.mjs "chantless"), so a pending cast keeps it. The AP saved
   // count against the casting time of the spell as cast (with its other variants).
   const addChantless = (indexes) => {
@@ -1266,7 +1276,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   const parts = [formatRollCardHeading(abilityOptions?.name ?? item.name)];
   const schoolLabel = abilityOptions ? '' : resolveSpellSchoolLabel(system);
   if (schoolLabel) parts.push(`<div class="sksk-roll-magic-school">${schoolLabel}</div>`);
-  if (ritualCast) parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Spell.Roll.RitualCastLine', { count: overchargeCount })}</strong></div>`);
+  if (ritualCast) parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format(overchargeCount > 0 ? 'SKSK.Spell.Roll.RitualCastLine' : 'SKSK.Spell.Roll.RitualCastLinePlain', { count: overchargeCount })}</strong></div>`);
 
   if (castCount > 1) {
     // Only the values that matter (ranges, duration, per-cast costs) and
@@ -1444,7 +1454,10 @@ async function paySpellCast(item, ctx) {
 
   if (actor) {
     // 3. AP/RP cost (or ritual minutes/downtime line).
-    if (system.apCostUnit === 'minutes' || system.apCostUnit === 'hours' || system.apCostUnit === 'days') {
+    if (ctx.apFree) {
+      // Resonante Magie: a free action - only the Mana is paid.
+      parts.push(`<div class="sksk-roll-ap-cost">${game.i18n.localize('SKSK.Spell.Roll.ApFree')}</div>`);
+    } else if (system.apCostUnit === 'minutes' || system.apCostUnit === 'hours' || system.apCostUnit === 'days') {
       if (offTurn) {
         ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.RitualBlockedOffTurn'));
         return { aborted: true, parts: [], deferred: false, manaCost: 0 };
@@ -1897,7 +1910,11 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
     ? Math.max(0, Number(casterItem.actor?.system?.spellDamageSaveMalus) || 0) : 0;
   const formula = applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus}`, rollingActor, best.attributeKey);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
-  const { roll, criticalType, doubleCritical } = result;
+  const { roll, doubleCritical } = result;
+  // Magische Erfahrung: a critical failure of a save (or contest) against a spell is a normal roll.
+  const failureIgnored = casterItem.type === 'spell' && result.criticalType === 'failure'
+    && (Number(rollingActor.system.spellCritFailureIgnored) || 0) > 0;
+  const criticalType = failureIgnored ? null : result.criticalType;
   // Meisterhafte Fähigkeiten: the save counts at least as much as the value of the attribute it uses.
   const saveFloor = getAttributeRollFloor(rollingActor, best.attributeKey ? [best.attributeKey] : []);
   const saveRaised = raiseRollToFloor(roll, criticalType, saveFloor);
@@ -1917,6 +1934,7 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   if (doubleCritical) {
     luckHTML += formatSkillFpGrantLine(await grantSkillUsageFp(rollingActor, 'luck', 'doubleCriticalRoll'));
   }
+  if (failureIgnored) luckHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.CritFailureIgnoredSave')}</div>`;
 
   return { dc, roll, criticalType, success, saveLabel, outcome, luckHTML, best, result, isContest: contestTotal != null };
 }
@@ -1930,6 +1948,21 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
 function renderSaveReminders(actor, item) {
   if (item?.type !== 'spell' || (actor?.system?.spellSaveAdvantageNearCaster ?? 0) <= 0) return '';
   return `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.SaveNearCasterReminder')}</div>`;
+}
+
+/**
+ * Magiebann: remember a passed save against a spell (helpers/spellNegation.mjs).
+ * @param {Actor} actor   The one who rolled.
+ * @param {Item} item   The spell.
+ * @param {string|undefined} messageId   The spell card.
+ * @param {number} saveIndex
+ * @param {boolean} success
+ * @return {Promise<string>}   The chat line.
+ */
+async function recordNegatedSpell(actor, item, messageId, saveIndex, success) {
+  if (item.type !== 'spell') return '';
+  const negated = await recordSpellSave(actor, messageId, saveIndex, success);
+  return negated ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.Negated', { name: foundry.utils.escapeHTML(actor.name) })}</div>` : '';
 }
 
 /**
@@ -1952,7 +1985,7 @@ function renderSaveReminders(actor, item) {
  *   data-contest-total for a "Wettstreit" (contest) saving throw.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCount = 0, ignoreSpecial = false, contestTotal = null, dcBonus = 0, variants = []) {
+export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCount = 0, ignoreSpecial = false, contestTotal = null, dcBonus = 0, variants = [], messageId = undefined) {
   const realItem = await fromUuid(itemUuid);
   const item = realItem ? createVariantItem(realItem, variants) : null;
   if (!item) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.ItemNotFound'));
@@ -1971,13 +2004,14 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
   if (!mode) return;
 
   const r = await resolveAndRollSavingThrow(actor, item, save, saveIndex, overchargeCount, mode, ignoreSpecial, contestTotal, dcBonus);
+  const negatedHTML = await recordNegatedSpell(actor, item, messageId, saveIndex, r.success);
 
   const vsLabel = r.isContest ? game.i18n.format('SKSK.Spell.Roll.VsContestTotal', { total: r.dc }) : `DC ${r.dc}`;
   const flavor = `${r.saveLabel} (${r.best.label}) ${game.i18n.localize('SKSK.Spell.Roll.Vs')} ${vsLabel}: ${r.outcome}`;
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor,
-    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}${renderSaveReminders(actor, item)}</div>`,
+    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}${renderSaveReminders(actor, item)}${negatedHTML}</div>`,
     rolls: [r.roll],
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
@@ -2041,7 +2075,7 @@ async function renderSpellEffectSaveButtonHTML(item, savingThrowIndex, overcharg
  *   data-contest-total for a "Wettstreit" (contest) saving throw.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overchargeCount = 0, ignoreSpecial = false, contestTotal = null, dcBonus = 0, extraCostTier = 0, extraCostCounts = [], element = null, variants = []) {
+export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overchargeCount = 0, ignoreSpecial = false, contestTotal = null, dcBonus = 0, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], messageId = undefined) {
   const realItem = await fromUuid(itemUuid);
   const item = realItem ? createVariantItem(realItem, variants) : null;
   if (!item) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.ItemNotFound'));
@@ -2061,7 +2095,9 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   if (!mode) return;
 
   const r = await resolveAndRollSavingThrow(actor, item, save, saveIndex, overchargeCount, mode, ignoreSpecial, contestTotal, dcBonus);
-  const appliedHTML = r.success ? '' : await applySpellEffectGroup(itemUuid, 'save', saveIndex, actor, extraCostTier, extraCostCounts, element, variants);
+  const appliedHTML = r.success
+    ? await recordNegatedSpell(actor, item, messageId, saveIndex, true)
+    : await recordNegatedSpell(actor, item, messageId, saveIndex, false) + await applySpellEffectGroup(itemUuid, 'save', saveIndex, actor, extraCostTier, extraCostCounts, element, variants);
 
   const vsLabel = r.isContest ? game.i18n.format('SKSK.Spell.Roll.VsContestTotal', { total: r.dc }) : `DC ${r.dc}`;
   const flavor = `${r.saveLabel} (${r.best.label}) ${game.i18n.localize('SKSK.Spell.Roll.Vs')} ${vsLabel}: ${r.outcome}`;

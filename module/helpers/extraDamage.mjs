@@ -260,6 +260,8 @@ function usageKeys(ctx) {
     const skill = ctx.kind === 'martialArts' ? 'martialArts' : ctx.skillKey;
     keys.add('system.weaponAttackBonusAll');
     if (ctx.ranged) keys.add('system.weaponAttackBonusRanged');
+    // Verlängerter Angriff: the extra reach is used up by the next weapon attack (also one beyond melee range).
+    if (ctx.kind === 'weapon') keys.add('system.weaponReachBonus');
     keys.add('system.damageBonusAll');
     if (skill) {
       keys.add(`system.weaponAttackBonus.${skill}`);
