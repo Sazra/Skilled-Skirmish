@@ -34,7 +34,8 @@
  *   enabled; radius in metres; requires = the name of a self effect ability (Blutrage) that must be
  *   running, blank = none. helpers/woundBurst.mjs.
  * - attackStatus: a hit gives the target stacks of a status (Schwere Hand: Benommenheit). kind: "any" (weapons
- *   and Martial Arts), "martialArts" or "weapon"; status: the status id ("dazed", "restrained"); chance: a
+ *   and Martial Arts), "martialArts", "weapon" or "spellDamage" (damage of a spell, of damageType if set - applied
+ *   with the damage, also half damage on a miss; Erschütterungen); status: the status id ("dazed", "restrained"); chance: a
  *   formula, a d20 roll at most that gives the stacks (blank = always); stacks; ifHasStacks: stacks given
  *   without a roll if the target already has the status; ifHasAutoHit: such an attack always hits; weaponType: only attacks
  *   with that weapon skill; critOnly: only a critical hit; onTechniques: names of Techniques (comma separated) whose use
@@ -100,7 +101,9 @@ export function buildAbilityResourceFields(fields) {
     }),
     attackStatus: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
-      kind: new fields.StringField({ required: true, blank: false, initial: "any", choices: ATTACK_STATUS_KINDS }),
+      kind: new fields.StringField({ required: true, blank: false, initial: "any", choices: [...ATTACK_STATUS_KINDS, "spellDamage"] }),
+      // Kind "spellDamage": only when a spell deals damage of this type (Erschütterungen: "earth"); blank = any.
+      damageType: new fields.StringField({ required: true, blank: true, initial: "" }),
       status: new fields.StringField({ required: true, blank: true, initial: "dazed" }),
       chance: new fields.StringField({ required: true, blank: true, initial: "" }),
       stacks: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 1 }),

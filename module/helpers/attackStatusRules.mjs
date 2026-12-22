@@ -5,11 +5,13 @@
 
 /**
  * Whether an attack of this kind (classifyAttack) is one a rule of that kind applies to.
- * @param {string} ruleKind   "any" (weapons and Martial Arts), "martialArts" or "weapon" (melee/ranged weapons only).
- * @param {string} attackKind   "martialArts", "meleeWeapon", "rangedWeapon" or "spell".
+ * @param {string} ruleKind   "any" (weapons and Martial Arts), "martialArts", "weapon" (melee/ranged weapons only), "spell"
+ *   (spell attack rolls) or "spellDamage" (damage a spell deals, applied with or without an attack roll).
+ * @param {string} attackKind   "martialArts", "meleeWeapon", "rangedWeapon", "spell" or "spellDamage".
  * @return {boolean}
  */
 export function attackKindMatches(ruleKind, attackKind) {
+  if (ruleKind === 'spellDamage' || attackKind === 'spellDamage') return ruleKind === attackKind;
   // "spell" (only the conditional attack bonus knows it): the spell attacks, nothing else.
   if (ruleKind === 'spell') return attackKind === 'spell';
   if (attackKind === 'spell') return false;
@@ -23,11 +25,14 @@ export function attackKindMatches(ruleKind, attackKind) {
  * or a Technique of the rule's list that the attack used up (which replaces the critical-hit requirement).
  * @param {object} data   The rule (attackStatus of an ability).
  * @param {string} attackKind
- * @param {{weaponType?: string|null, critical?: boolean, technique?: string|null}} [context]
+ * @param {{weaponType?: string|null, critical?: boolean, technique?: string|null, damageTypes?: string[]}} [context]
+ *   damageTypes: the damage types a spell dealt (kind "spellDamage").
  * @return {boolean}
  */
 export function attackStatusApplies(data, attackKind, context = {}) {
   if (!attackKindMatches(data.kind, attackKind)) return false;
+  const damageType = String(data.damageType ?? '').trim();
+  if (attackKind === 'spellDamage' && damageType && !(context.damageTypes ?? []).includes(damageType)) return false;
   const wanted = String(data.weaponType ?? '').trim();
   if (wanted && context.weaponType !== wanted) return false;
   if (!data.critOnly) return true;

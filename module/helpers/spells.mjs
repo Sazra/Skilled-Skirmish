@@ -1,6 +1,7 @@
 import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, resolveBonusSkill } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { evaluateCondition } from './conditions.mjs';
+import { chantlessPossible, chantlessSavedAp, chantlessSurchargePercent, isChantlessFree } from './chantlessRules.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
@@ -450,6 +451,25 @@ function isSpellDiscountEligible(spellSystem, actor) {
     return checkCombinedSpellPrerequisite(spellSystem, actor).castable;
   }
   return true;
+}
+
+/**
+ * How this actor would cast the spell with the skill Spruchlose Magie (helpers/chantlessRules.mjs), or null if it cannot.
+ * @param {object} spellSystem
+ * @param {Actor|null} actor
+ * @param {{variableAp?: number|null, offTurn?: boolean, ritualCast?: boolean}} [context]
+ * @return {{savedAp: number, free: boolean, percent: number}|null}
+ */
+export function getChantlessOption(spellSystem, actor, { variableAp = null, offTurn = false, ritualCast = false } = {}) {
+  if (!actor) return null;
+  const school = getSpellSchool(spellSystem);
+  const possible = chantlessPossible(spellSystem, {
+    level: getActorSkillLevel(actor, 'chantless'), school, eligible: isSpellDiscountEligible(spellSystem, actor), ritualCast,
+  });
+  if (!possible) return null;
+  const savedAp = chantlessSavedAp(spellSystem, { variableAp, offTurn });
+  const free = isChantlessFree(actor.system, school);
+  return { savedAp, free, percent: chantlessSurchargePercent(savedAp, free) };
 }
 
 /**
@@ -1074,7 +1094,11 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
 
   // A spell with "AP-Kosten nicht reduzierbar" skips every AP reduction
   // (school/Active-Effect reductions and Chant Shortening alike).
-  if (!spellSystem.apCostFixed && eligible) {
+  // Spruchlose Magie (helpers/chantlessRules.mjs, data.chantless on the stand-in of the cast): 1 AP, no other reduction.
+  const chantless = !!spellSystem.chantless && (spellSystem.apCostUnit ?? 'ap') === 'ap' && !spellSystem.apCostFixed;
+  if (chantless) apCost = 1;
+
+  if (!chantless && !spellSystem.apCostFixed && eligible) {
     const school = getSpellSchool(spellSystem);
     apCost -= getApCostReduction(actor, spellSystem.spellType, school);
 
@@ -1088,7 +1112,7 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
   // last: a factor below 1 is a reduction (same rules as the ones above), a
   // factor above 1 always applies.
   const apFactor = getApCostMultiplier(actor, getSpellSchool(spellSystem));
-  if (apFactor > 1 || (apFactor < 1 && !spellSystem.apCostFixed && eligible)) {
+  if (apFactor > 1 || (apFactor < 1 && !chantless && !spellSystem.apCostFixed && eligible)) {
     apCost = Math.ceil(apCost * apFactor - 1e-9);
   }
 

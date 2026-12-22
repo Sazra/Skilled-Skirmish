@@ -167,6 +167,10 @@ export function computeMovementSpeeds(actor) {
     }
   }
 
+  // A percent reduction of every speed (Active Effect key system.movementReductionPercent, status "Erschüttert").
+  const reduction = Math.min(100, Math.max(0, actor.system.movementReductionPercent ?? 0));
+  if (reduction) for (const key of Object.keys(speeds)) speeds[key] = Math.floor(speeds[key] * (100 - reduction) / 100);
+
   // Dazed reduces every type but Hovering, floored at half of what's
   // already been computed above - see helpers/statusEffects.mjs.
   return applyDazedMovementReduction(actor, speeds);

@@ -5,14 +5,14 @@ import {
   getOverchargeSettings, formatOverchargeDuration, resolveSpellStatusStacks, isSpellFoundryEffectActive,
   computeMaxExtraCostTier, normalizeExtraCostCounts, computeCombinedSpellFpTargets,
   computeExtraCostEffects, computeExtraUpkeep, isSavingThrowActive, computeEffectiveRanges, formatRangeLabel,
-  getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast, computeCastRegeneration,
+  getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, getChantlessOption, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast, computeCastRegeneration,
 } from './spells.mjs';
 import { renderSpellResourceActionButtons } from './spellResourceActions.mjs';
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
 import { changeResource } from './resourceUse.mjs';
 import { findFreeOvercharge } from './freeOvercharge.mjs';
-import { promptMetamagicChoice, placeMetamagicMarker, scaleDurationText } from './metamagic.mjs';
+import { promptMetamagicChoice, placeMetamagicMarker, scaleDurationText, encodeMetamagic } from './metamagic.mjs';
 import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rollRecommendation.mjs';
 import {
   detectSpellVariants, createVariantItem, renderVariantLines, consumeVariantMarkers, variantAttribute,
@@ -197,6 +197,16 @@ export async function chooseSpellCastOptions(actor, item) {
   const freeFieldHTML = freeOption
     ? `<div class="form-group"><label>${foundry.utils.escapeHTML(freeOption.name)}</label><select name="freeOvercharge"><option value="0">${game.i18n.localize('SKSK.FreeOvercharge.None')}</option><option value="1">${game.i18n.format('SKSK.FreeOvercharge.Option', { resource: foundry.utils.escapeHTML(freeOption.resourceName), levels: Math.min(freeOption.levels, max + 1) })}</option></select></div>`
     : '';
+  // The skill Spruchlose Magie (helpers/chantlessRules.mjs).
+  const chantlessOption = getChantlessOption(item.system, actor, { offTurn: !isActorsOwnTurn(actor) });
+  let chantlessFieldHTML = '';
+  if (chantlessOption) {
+    const key = !chantlessOption.savedAp ? 'NoSaving' : (chantlessOption.free ? 'Free' : 'Surcharge');
+    chantlessFieldHTML = `<div class="form-group"><label title="${game.i18n.localize('SKSK.Spell.Roll.ChantlessHint')}">${game.i18n.format(`SKSK.Spell.Roll.Chantless${key}`, { percent: chantlessOption.percent })}</label><input type="checkbox" name="chantless" /></div><p class="sksk-chantless-preview" style="display:none"></p>`;
+  }
+  const chantlessSystem = chantlessOption?.percent
+    ? { ...item.system.toObject(), manaSurchargePercent: chantlessOption.percent }
+    : null;
 
   let extraCostFieldHTML = '';
   if (hasExtraTiers) {
@@ -277,6 +287,7 @@ export async function chooseSpellCastOptions(actor, item) {
     return {
     overchargeCount: ritualCast ? Math.max(1, overchargeCount) : overchargeCount,
     ritualCast,
+    chantless: !!chantlessOption && !ritualCast && !!button.form?.elements?.chantless?.checked,
     extraCostTier,
     variableMana: isVariable ? Math.max(0, Math.floor(Number(button.form?.elements?.variableMana?.value ?? variableDefault)) || 0) : null,
     extraCostCounts: normalizeExtraCostCounts(item.system, extraCostCounts),
@@ -302,7 +313,7 @@ export async function chooseSpellCastOptions(actor, item) {
   }
   return foundry.applications.api.DialogV2.wait({
     window: { title: game.i18n.format('SKSK.Spell.Roll.OverchargeTitle', { name: item.name }) },
-    content: `<p>${game.i18n.localize('SKSK.Spell.Roll.ChooseOverchargePrompt')}</p>${ritualFieldHTML}${variableFieldHTML}${castCountFieldHTML}${extraCostFieldHTML}${altResourceFieldHTML}${freeFieldHTML}`,
+    content: `<p>${game.i18n.localize('SKSK.Spell.Roll.ChooseOverchargePrompt')}</p>${ritualFieldHTML}${chantlessFieldHTML}${variableFieldHTML}${castCountFieldHTML}${extraCostFieldHTML}${altResourceFieldHTML}${freeFieldHTML}`,
     buttons,
     render: (event, dialog) => {
       const root = dialog?.element ?? event?.target?.element;
@@ -323,7 +334,28 @@ export async function chooseSpellCastOptions(actor, item) {
         )));
         const mana = isVariable ? Math.max(0, Math.floor(Number(variableInput?.value)) || 0) : null;
         const ritual = ritualAllowed && !!root.querySelector('input[name="ritualCast"]')?.checked;
-        const costFor = (n) => computeSpellManaCost(item.system, actor, ritual ? Math.max(1, n) : n, tier, counts, mana, ritual).cost;
+        // A Ritual cannot be chantless.
+        const chantlessBox = root.querySelector('input[name="chantless"]');
+        if (chantlessBox) chantlessBox.disabled = ritual;
+        const chantlessChecked = !ritual && !!chantlessBox?.checked;
+        const data = chantlessChecked && chantlessSystem ? chantlessSystem : item.system;
+        const costFor = (n) => computeSpellManaCost(data, actor, ritual ? Math.max(1, n) : n, tier, counts, mana, ritual).cost;
+        // Mana preview of the chantless cast (without Überladung; the buttons show the cost of every Überladung).
+        const preview = root.querySelector('.sksk-chantless-preview');
+        if (preview) {
+          preview.style.display = chantlessChecked ? '' : 'none';
+          if (chantlessChecked) {
+            const cost = costFor(0);
+            const normal = computeSpellManaCost(item.system, actor, 0, tier, counts, mana).cost;
+            const lines = [game.i18n.format('SKSK.Spell.Roll.ChantlessPreview', { cost, normal })];
+            if (item.system.apCostVariable && (item.system.apCostUnit ?? 'ap') === 'ap') {
+              lines.push(game.i18n.format('SKSK.Spell.Roll.ChantlessPreviewVariableAp', { ap: item.system.variableApPaid ?? 0 }));
+            }
+            const available = actor.system.mana?.value ?? 0;
+            if (cost > available) lines.push(`<strong>${game.i18n.format('SKSK.Spell.Roll.ChantlessPreviewShortfall', { mana: available, missing: cost - available })}</strong>`);
+            preview.innerHTML = lines.join('<br>');
+          }
+        }
         const casts = canMulti
           ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(root.querySelector('input[name="castCount"]')?.value)) || 1))
           : 1;
@@ -1114,7 +1146,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
  *   points of the custom resource `resource` are spent. Only a single cast.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false) {
+export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false, chantless = false) {
   const actor = item.actor;
   const system = item.system;
 
@@ -1220,6 +1252,15 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(castCount)) || 1))
     : 1;
   const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast };
+  // Spruchlose Magie travels with the variants (helpers/metamagic.mjs "chantless"), so a pending cast keeps it. The AP saved
+  // count against the casting time of the spell as cast (with its other variants).
+  const addChantless = (indexes) => {
+    if (!chantless || !actor || abilityOptions) return;
+    const offTurn = !isActorsOwnTurn(actor);
+    const spell = createVariantItem(item, indexes).system;
+    if (!getChantlessOption(spell, actor, { variableAp, offTurn, ritualCast })) return;
+    indexes.push(encodeMetamagic('chantless', offTurn && (spell.rpCost ?? 0) > 0 ? 1 : 0));
+  };
 
   // 1. Heading, 2. Magic school (an ability shows its own name instead).
   const parts = [formatRollCardHeading(abilityOptions?.name ?? item.name)];
@@ -1237,6 +1278,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       // a marker with "Bis Nutzung" only changes the first of them.
       const found = detectSpellVariants(item);
       if (chosenVariant !== null) found.indexes.unshift(chosenVariant);
+      addChantless(found.indexes);
       const castItem = createVariantItem(item, found.indexes);
       const cast = await resolveCastElement(castItem, elementPick);
       const castOvercharge = overchargeCount + (castItem.system.metaOvercharge ?? 0);
@@ -1268,6 +1310,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // this cast - everything below runs on the variant-modified stand-in item.
   const found = detectSpellVariants(item);
   if (chosenVariant !== null) found.indexes.unshift(chosenVariant);
+  addChantless(found.indexes);
   const castItem = createVariantItem(item, found.indexes);
   const cast = await resolveCastElement(castItem, elementPick);
   ctx.element = cast.element;
@@ -2108,7 +2151,7 @@ export async function castSpellFromSheet(actor, item, shiftKey = false) {
     }
     const choice = await chooseSpellCastOptions(actor, item);
     if (!choice) return;
-    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge, choice.ritualCast);
+    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge, choice.ritualCast, choice.chantless);
   }
   return item.roll();
 }

@@ -30,8 +30,15 @@
       <option value="any" {{#if (eq entry.attackStatus.kind 'any')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindAny'}}</option>
       <option value="martialArts" {{#if (eq entry.attackStatus.kind 'martialArts')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindMartialArts'}}</option>
       <option value="weapon" {{#if (eq entry.attackStatus.kind 'weapon')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindWeapon'}}</option>
+      <option value="spellDamage" {{#if (eq entry.attackStatus.kind 'spellDamage')}}selected{{/if}}>{{localize 'SKSK.AttackStatus.KindSpellDamage'}}</option>
     </select>
   </div>
+  {{#if (eq entry.attackStatus.kind 'spellDamage')}}
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.AttackStatus.DamageTypeHint'}}">{{localize 'SKSK.AttackStatus.DamageType'}}</label>
+    <input type="text" name="system.abilities.{{index}}.attackStatus.damageType" value="{{entry.attackStatus.damageType}}" title="{{localize 'SKSK.AttackStatus.DamageTypeHint'}}" />
+  </div>
+  {{/if}}
   <div class="grid-span-1">
     <label class="resource-label" title="{{localize 'SKSK.AttackStatus.StatusHint'}}">{{localize 'SKSK.AttackStatus.Status'}}</label>
     <input type="text" name="system.abilities.{{index}}.attackStatus.status" value="{{entry.attackStatus.status}}" title="{{localize 'SKSK.AttackStatus.StatusHint'}}" />

@@ -520,7 +520,13 @@ export async function setStatusStacks(actor, id, stacks) {
 
   // A status with a lifetime: every new stack refreshes the time (the expired effect is removed again by
   // helpers/manaBoost.mjs#removeExpiredBoostEffects, flag statusDuration).
-  const lifetime = durationMinutes > 0 ? { value: durationMinutes, units: 'minutes' } : null;
+  // Less than a minute is meant in rounds of 6 seconds (0.1 = one round, "Erschüttert"): in a Combat counted as rounds.
+  let lifetime = null;
+  if (durationMinutes >= 1) lifetime = { value: durationMinutes, units: 'minutes' };
+  else if (durationMinutes > 0) {
+    const rounds = Math.max(1, Math.round(durationMinutes * 10));
+    lifetime = game.combat?.started ? { value: rounds, units: 'rounds' } : { value: rounds * 6, units: 'seconds' };
+  }
   if (effect) {
     const update = { name, disabled: false, changes, 'flags.sksk.stacks': clamped, 'flags.sksk.fpGainBonuses': fpGainBonuses };
     if (lifetime) Object.assign(update, { duration: lifetime, 'start.time': game.time.worldTime, 'flags.sksk.statusDuration': true });

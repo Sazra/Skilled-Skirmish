@@ -2663,6 +2663,9 @@
         }
     },
     "AttackStatus": {
+        "KindSpellDamage": "Spell damage",
+        "DamageType": "Damage type",
+        "DamageTypeHint": "Id of the damage type, e.g. earth; blank = any.",
         "Title": "Status on hit",
         "Hint": "A hit with this kind of attack gives the target stacks of a status (after a d20 roll against a formula). If the target already has the status the ability can instead give more stacks without a roll and the attack always hits.",
         "Enabled": "Status on hit",
@@ -2989,6 +2992,8 @@
       "Hint": "Does this spell change the caster's NEXT spell? Casting it puts a marker (until used) on the caster that changes the next spell by the chosen rule.",
       "None": "None (ordinary spell)",
       "Type": {
+        "chantless": "Chantless",
+        "noSave": "No saving throw",
         "distance": "Extend Range",
         "raise": "Raise",
         "element": "Elementalize",
@@ -3037,6 +3042,13 @@
         "HinderEasier": "Easier (lower DC)"
       },
       "Note": {
+        "chantless": {
+          "Applied": "Chantless: {saved} AP saved, +{percent}% Mana.",
+          "Free": "Chantless: {saved} AP saved, no extra Mana."
+        },
+        "noSave": {
+          "Applied": "{status} without a saving throw."
+        },
         "distance": {
           "Applied": "Range {from} → {to}.",
           "None": {
@@ -3392,6 +3404,13 @@
         "Numbered": "Extra Cost {number}"
       },
       "Roll": {
+        "ChantlessSurcharge": "Cast chantless (1 AP, +{percent}% Mana)",
+        "ChantlessFree": "Cast chantless (1 AP, no extra Mana)",
+        "ChantlessNoSaving": "Cast chantless (no AP saved)",
+        "ChantlessHint": "Skill Chantless: without voice and in 1 AP, 20% more Mana per AP saved (every minute of casting time counts as 60 AP). Chant Shortening does not apply.",
+        "ChantlessPreview": "Mana cost chantless: {cost} (normal: {normal}).",
+        "ChantlessPreviewVariableAp": "The surcharge is based on the {ap} AP chosen last.",
+        "ChantlessPreviewShortfall": "Warning: only {mana} Mana left - the missing {missing} come from Life.",
         "Attack": "Attack {number}",
         "Damage": "Damage",
         "StatusEffect": "Status Effect",
@@ -3574,7 +3593,7 @@
       "MaxStacks": "Max. stacks",
       "MaxStacksHint": "Highest stack count of this status, 0 = unlimited.",
       "DurationMinutes": "Duration (minutes)",
-      "DurationMinutesHint": "The status ends after this many minutes of world time; every new stack restarts the time. 0 = permanent.",
+      "DurationMinutesHint": "The status ends after this many minutes of world time; every new stack restarts the time. 0 = permanent. Less than 1 minute is counted in rounds (0.1 = one round).",
       "AddKeyChange": "Add key",
       "RemoveKeyChange": "Remove key",
       "TurnStartTicks": "Turn Start Effects (per stack)",

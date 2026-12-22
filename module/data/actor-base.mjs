@@ -211,6 +211,14 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.manaCostReductionPerSpellLevelBySchool = bySchool();
     schema.apCostReductionBySchool = bySchool();
     schema.apCostReductionFlat = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // The skill Spruchlose Magie (helpers/chantlessRules.mjs): no Mana surcharge for chantless spells of a school
+    // (Schnelle Erde etc.) or of every school (Meister der Magie). Above 0 = on.
+    schema.chantlessFreeSchools = bySchool();
+    schema.chantlessFreeAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Heiße Flammen: a spell's status of this id takes hold without its saving throw (above 0 = on).
+    schema.statusNoSave = new fields.SchemaField(Object.fromEntries(
+      CONFIG.SKSK.predefinedStatusEffects.map(status => [status.id, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
     // Multipliers (Active Effect mode "Multiply", base 1): "halved casting
     // time" (0.5, rounded up) / "doubled duration" (2) for the spells of one
     // school, or of every spell (...All). Both stack multiplicatively with
@@ -266,6 +274,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // movement type, plus one for every type at once). Keys hardcoded from
     // CONFIG.SKSK.movementTypes. See helpers/movement.mjs#
     // computeMovementSpeeds.
+    // Percent every movement speed is reduced by, after all bonuses (status "Erschüttert": 50 = halved).
+    schema.movementReductionPercent = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.movementBonus = new fields.SchemaField(Object.fromEntries(
       ['walking', 'flying', 'hovering', 'swimming', 'climbing', 'digging']
         .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
@@ -467,6 +477,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     ));
     schema.extraDamageDice = perDamageType();
     schema.resistancePenetration = perDamageType();
+    // Percent of extra damage against a target's Barrier, per damage type (Grund der Zerstörung etc.: 100 = double);
+    // added to barrierDamageBonus.
+    schema.barrierDamageBonusByType = perDamageType();
     schema.immunityAsResistance = perDamageType();
     schema.damageHealed = perDamageType();
     schema.manaCostReductionPercentByDamageType = perDamageType();

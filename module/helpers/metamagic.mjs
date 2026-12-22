@@ -30,13 +30,17 @@
 
 import { getActorSkillLevel } from './skills.mjs';
 import { getLehrenDefinitions, getInvestedLehreLevel } from './lehren.mjs';
-import { computeMaxOverchargeCount } from './spells.mjs';
+import { computeMaxOverchargeCount, getSpellSchool } from './spells.mjs';
+import { isChantlessFree, chantlessSavedAp, chantlessSurchargePercent } from './chantlessRules.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 
 /** The rules a spell's "Metamagie" option can name (order = code order). */
 export const METAMAGIC_TYPES = [
   'distance', 'raise', 'element', 'hinder', 'silent', 'secure', 'immobile',
   'extend', 'overcharge', 'double', 'strengthen', 'maximize', 'transcend', 'hateful',
+  // Not Metamagie spells: the chantless cast (skill Spruchlose Magie, chosen in the cast dialog; param 1 = pays own RP cost)
+  // and the save-gated statuses the caster's effects make unavoidable (Heiße Flammen). Appended last to keep the codes stable.
+  'chantless', 'noSave',
 ];
 
 const CODE_BASE = 100000;
@@ -210,7 +214,7 @@ export function applyMetamagic(data, codes, actor, env = {}) {
 
   // The order matters: level/element/DC first, then the dice, then the
   // multiplications, then the costs of the parts that were saved.
-  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'immobile', 'secure', 'double', 'overcharge'];
+  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'noSave'];
   const sorted = [...rules].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
 
   for (const { type, param } of sorted) {
@@ -445,6 +449,33 @@ export function applyMetamagic(data, codes, actor, env = {}) {
         note(type, others ? 'Applied' : 'AppliedRunes', { saved });
         break;
       }
+      case 'chantless': {
+        // The skill Spruchlose Magie: without voice and in 1 AP, also for casting times of minutes or longer.
+        // param 1: the off-turn cast pays the spell's own RP cost, so no AP is saved.
+        const saved = chantlessSavedAp(data, { offTurn: param === 1 });
+        if (data.castingMethods) data.castingMethods.vocal = false;
+        data.chantless = true;
+        if (!data.apCostFixed && (data.apCostUnit ?? 'ap') !== 'rp') {
+          data.apCostUnit = 'ap';
+          data.apCost = 1;
+        }
+        const free = isChantlessFree(actor?.system, getSpellSchool(data));
+        const percent = chantlessSurchargePercent(saved, free);
+        if (percent) addPercent(percent);
+        note(type, free && saved > 0 ? 'Free' : 'Applied', { saved, percent });
+        break;
+      }
+      case 'noSave': {
+        const statuses = [];
+        for (const entry of data.statusEffects ?? []) {
+          if (entry.trigger !== 'save' || !((actor?.system?.statusNoSave?.[entry.statusId] ?? 0) > 0)) continue;
+          entry.trigger = data.attackRoll?.enabled ? 'attack' : 'unconditional';
+          entry.savingThrowIndex = null;
+          statuses.push(entry.statusId);
+        }
+        if (statuses.length) note(type, 'Applied', { status: statuses.join(',') });
+        break;
+      }
       case 'secure': {
         addFlat((data.spellLevel ?? 1) * 5);
         note(type, 'Applied', { count: (env.wil !== undefined || actor) ? mk * (mk >= 10 ? Math.max(1, env.wil ?? actor?.system?.attributes?.wil?.mod ?? 1) : 1) : mk, rounds: Math.floor(mk / 2) });
@@ -644,6 +675,12 @@ export function renderMetamagicLines(realItem, codes) {
     const label = game.i18n.localize(`SKSK.Metamagic.Type.${type}`);
     const values2 = { ...values };
     if (values2.element) values2.element = game.i18n.localize(CONFIG.SKSK.damageTypes[values2.element] ?? values2.element);
+    if (values2.status) {
+      values2.status = String(values2.status).split(',').map((id) => {
+        const definition = CONFIG.SKSK.predefinedStatusEffects.find(entry => entry.id === id);
+        return definition ? game.i18n.localize(definition.nameKey) : id;
+      }).join(', ');
+    }
     return `<div class="sksk-roll-line sksk-roll-metamagic"><strong>${label}:</strong> ${game.i18n.format(`SKSK.Metamagic.Note.${key}`, values2)}</div>`;
   }).join('');
 }

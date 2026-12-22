@@ -2663,6 +2663,9 @@
             }
         },
         "AttackStatus": {
+            "KindSpellDamage": "Zauberschaden",
+            "DamageType": "Schadensart",
+            "DamageTypeHint": "Kennung der Schadensart, z. B. earth; leer = jede.",
             "Title": "Status bei Treffer",
             "Hint": "Ein Treffer mit dieser Art von Angriff gibt dem Ziel Stapel eines Statuseffekts (nach einem W20-Wurf gegen eine Formel). Hat das Ziel den Status schon, kann die Fähigkeit stattdessen ohne Wurf weitere Stapel geben und der Angriff trifft immer.",
             "Enabled": "Status bei Treffer",
@@ -2989,6 +2992,8 @@
             "Hint": "Wirkt dieser Zauber auf den nächsten Zauber des Zaubernden? Beim Wirken erscheint ein Marker (Bis Nutzung), der den nächsten Zauber nach der gewählten Regel verändert.",
             "None": "Keine (normaler Zauber)",
             "Type": {
+                "chantless": "Spruchlos",
+                "noSave": "Kein Rettungswurf",
                 "distance": "Distanziere",
                 "raise": "Erhöhe",
                 "element": "Elementarisierung",
@@ -3037,6 +3042,13 @@
                 "HinderEasier": "Erleichtern (SG niedriger)"
             },
             "Note": {
+                "chantless": {
+                    "Applied": "Spruchlos: {saved} AP gespart, +{percent} % Mana.",
+                    "Free": "Spruchlos: {saved} AP gespart, kein Mana-Aufschlag."
+                },
+                "noSave": {
+                    "Applied": "{status} ohne Rettungswurf."
+                },
                 "distance": {
                     "Applied": "Reichweite {from} → {to}.",
                     "None": {
@@ -3392,6 +3404,13 @@
                 "Numbered": "Extra-Kosten {number}"
             },
             "Roll": {
+                "ChantlessSurcharge": "Spruchlos wirken (1 AP, +{percent} % Mana)",
+                "ChantlessFree": "Spruchlos wirken (1 AP, ohne Mana-Aufschlag)",
+                "ChantlessNoSaving": "Spruchlos wirken (ohne AP-Ersparnis)",
+                "ChantlessHint": "Fertigkeit Spruchlose Magie: ohne Stimme und in 1 AP, je gespartem AP 20 % mehr Mana (jede Minute Wirkzeit zählt als 60 AP). Spruchkürzung wirkt nicht.",
+                "ChantlessPreview": "Manakosten spruchlos: {cost} (normal: {normal}).",
+                "ChantlessPreviewVariableAp": "Der Aufschlag rechnet mit den zuletzt gewählten {ap} AP.",
+                "ChantlessPreviewShortfall": "Achtung: nur {mana} Mana vorhanden - die fehlenden {missing} gehen vom Leben ab.",
                 "Attack": "Angriff {number}",
                 "Damage": "Schaden",
                 "StatusEffect": "Statuseffekt",
@@ -3574,7 +3593,7 @@
             "MaxStacks": "Max. Stapel",
             "MaxStacksHint": "Höchste Stapelanzahl dieses Status, 0 = unbegrenzt.",
             "DurationMinutes": "Dauer (Minuten)",
-            "DurationMinutesHint": "Der Status endet nach so vielen Minuten Weltzeit; jeder neue Stapel setzt die Zeit neu. 0 = dauerhaft.",
+            "DurationMinutesHint": "Der Status endet nach so vielen Minuten Weltzeit; jeder neue Stapel setzt die Zeit neu. 0 = dauerhaft. Unter 1 Minute zählt in Runden (0,1 = eine Runde).",
             "AddKeyChange": "Schlüssel hinzufügen",
             "RemoveKeyChange": "Schlüssel entfernen",
             "TurnStartTicks": "Effekte zu Zugbeginn (pro Stapel)",

@@ -22,6 +22,7 @@ import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
 import { rollRetaliation } from './retaliation.mjs';
 import { tryLifeSave } from './lifeSave.mjs';
+import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
 
 /** Whether a kill-skill key is a weapon skill (not Kampfkunst) - the hit comes from a weapon attack. */
 const isWeaponAttackSkill = key => !!key && key !== 'martialArts' && Object.hasOwn(CONFIG.SKSK.skills.weapons ?? {}, key);
@@ -467,7 +468,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // to Life. The ATTACKER's own barrierDamageBonus (percent, Active-Effect
   // target) makes its damage drain Barrier faster: each point of damage
   // costs (1 + bonus/100) Barrier points, rounded up per entry.
-  const barrierFactor = 1 + Math.max(0, attacker?.system.barrierDamageBonus ?? 0) / 100;
+  // barrierDamageBonusByType adds to it for entries of that damage type.
+  const barrierFactorFor = (damageType) => 1 + Math.max(0, (attacker?.system.barrierDamageBonus ?? 0) + (attacker?.system.barrierDamageBonusByType?.[damageType] ?? 0)) / 100;
   const barrierStart = getBarrierTotal(defender);
   let barrierValue = barrierStart;
   let barrierAbsorbed = 0;
@@ -497,6 +499,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       const magic = computeMagicDamageReduction(defender);
       return { weapon: { remaining: weapon, total: weapon }, magic: { remaining: magic, total: magic } };
     })();
+  // The damage types a spell actually dealt, for attackStatus rules of the kind "spellDamage".
+  const spellDamageTypes = new Set();
   for (const entry of entries.filter(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill')) {
     const { damageType, ignoresBarrier } = entry;
     let amount = entry.amount;
@@ -519,12 +523,13 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       propertyNotes.add(game.i18n.localize('SKSK.WeaponProperty.SilveredDouble'));
     }
     // Magiestörend (Antimagic): double damage to Barrier.
-    const entryBarrierFactor = barrierFactor * (entry.antimagic ? 2 : 1);
+    const entryBarrierFactor = barrierFactorFor(damageType) * (entry.antimagic ? 2 : 1);
     // A weapon or Martial Arts hit is non-magical unless the attacker has a magical effect on it (system.magicalAttacks);
     // spells (reflectable entries) and manual damage (no weapon skill) are magical.
     const nonMagical = !!killSkillKey && !entry.reflectable && !entry.magical && !attacker?.system?.magicalAttacks;
     const { amount: adjusted, healing, outcome } = applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: nonMagical ? reductionBudgets.weapon : reductionBudgets.magic });
     if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
+    if (!killSkillKey && (entry.reflectable || entry.school) && !healing && adjusted > 0) spellDamageTypes.add(damageType);
     if (healing) {
       healTotal += adjusted;
     } else if (ignoresBarrier || barrierValue <= 0) {
@@ -608,6 +613,14 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
 
   if (techniqueItemUuid) {
     lines.push(await applyTechniqueEffectBundle(techniqueItemUuid, defender));
+  }
+
+  // Erschütterungen and the like: a spell's damage gives the target stacks of a status.
+  if (spellDamageTypes.size && attacker && attacker !== defender && !options.noSpecials && !options.noMitigation) {
+    const statusResult = await rollAttackStatuses(attacker, defender, 'spellDamage', { damageTypes: [...spellDamageTypes] });
+    lines.push(...statusResult.lines);
+    for (const { status, stacks } of statusResult.applications) await increaseStatusStacks(defender, status, stacks);
+    lines.push(await applyStatusGains(attacker, statusResult.applications.map(application => application.status)));
   }
 
   // A weapon with the "Verwundend" property: the hit inflicts Wounds too.

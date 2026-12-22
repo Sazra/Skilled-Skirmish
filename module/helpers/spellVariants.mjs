@@ -19,7 +19,7 @@
 
 import { consumeUsedEffects } from './extraDamage.mjs';
 import {
-  applyMetamagic, findMetamagicMarkers, isMetamagicCode, renderMetamagicLines, ENHANCEMENT_CODE_BASE, HATEFUL_CODE_BASE,
+  applyMetamagic, findMetamagicMarkers, isMetamagicCode, encodeMetamagic, renderMetamagicLines, ENHANCEMENT_CODE_BASE, HATEFUL_CODE_BASE,
 } from './metamagic.mjs';
 import { getSpellSchool } from './spells.mjs';
 
@@ -168,6 +168,10 @@ export function detectSpellVariants(item) {
     const meta = findMetamagicMarkers(actor, item);
     result.indexes.push(...meta.codes);
     for (const id of meta.markerIds) result.markerIds.add(id);
+  }
+  // Heiße Flammen: a status of the spell that needs a failed save takes hold without one.
+  if ((item.system.statusEffects ?? []).some(entry => entry.trigger === 'save' && (actor.system.statusNoSave?.[entry.statusId] ?? 0) > 0)) {
+    result.indexes.push(encodeMetamagic('noSave'));
   }
   // An infusion spell is never changed by other infusions.
   if (!item.system.metamagic && !(item.system.variants ?? []).some(variant => variant.scope === 'next')) {
