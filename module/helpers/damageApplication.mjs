@@ -27,6 +27,7 @@ import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
 import { getSkillStacks } from './skills.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
+import { restoreConcealmentOnKill } from './rogueAbilities.mjs';
 
 /** Whether a kill-skill key is a weapon skill (not Kampfkunst) - the hit comes from a weapon attack. */
 const isWeaponAttackSkill = key => !!key && key !== 'martialArts' && Object.hasOwn(CONFIG.SKSK.skills.weapons ?? {}, key);
@@ -715,6 +716,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, killSkillKey, 'kill')));
     }
     lines.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.AttackRoll.KillConfirmed', { defender: defender.name })}</strong></div>`);
+    if (attacker && attacker !== defender) lines.push(await restoreConcealmentOnKill(attacker, defender));
     // Resource triggers: the killed creature's level (a level 0 creature gives nothing).
     if (attacker && attacker !== defender) lines.push(...await triggerResources(attacker, 'kill', defender.system.resources?.level?.value ?? 0));
     if (attacker && killSkillKey && getStatusStacks(attacker, 'concealed') > 0) {
@@ -1234,6 +1236,7 @@ export async function handleManualKillFromChat(button) {
 
   let lines = formatSkillFpGrantLine(await grantSkillUsageFp(attacker, killSkillKey, 'kill'));
   lines += `<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.AttackRoll.ManualKillConfirmed')}</strong></div>`;
+  lines += await restoreConcealmentOnKill(attacker, null);
   if (getStatusStacks(attacker, 'concealed') > 0) {
     lines += formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'assassination', 'assassinationKill'));
   }

@@ -105,6 +105,7 @@
     <input type="text" name="system.abilities.{{index}}.selfEffect.minutesFormula" value="{{entry.selfEffect.minutesFormula}}" placeholder="{{localize 'SKSK.SelfEffect.MinutesFormula'}}" title="{{localize 'SKSK.SelfEffect.MinutesFormulaHint'}}" />
     <input type="number" name="system.abilities.{{index}}.selfEffect.rounds" value="{{entry.selfEffect.rounds}}" min="0" placeholder="{{localize 'SKSK.SelfEffect.Rounds'}}" title="{{localize 'SKSK.SelfEffect.RoundsHint'}}" />
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.untilTurn" {{checked entry.selfEffect.untilTurn}} /> {{localize 'SKSK.SelfEffect.UntilTurn'}}</label>
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.endless" {{checked entry.selfEffect.endless}} /> {{localize 'SKSK.SelfEffect.Endless'}}</label>
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.canBeEndless" {{checked entry.selfEffect.canBeEndless}} title="{{localize 'SKSK.SelfEffect.CanBeEndlessHint'}}" /> {{localize 'SKSK.SelfEffect.CanBeEndless'}}</label>
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.untilUsed" {{checked entry.selfEffect.untilUsed}} title="{{localize 'SKSK.SelfEffect.UntilUsedHint'}}" /> {{localize 'SKSK.SelfEffect.UntilUsed'}}</label>
     <input type="text" name="system.abilities.{{index}}.selfEffect.grantFp" value="{{entry.selfEffect.grantFp}}" placeholder="{{localize 'SKSK.SelfEffect.GrantFp'}}" title="{{localize 'SKSK.SelfEffect.GrantFpHint'}}" />
@@ -257,6 +258,23 @@
 {{#if (or (eq entry.resourceUse.kind "heal") (eq entry.resourceUse.kind "cure") (eq entry.resourceUse.kind "consumeAll"))}}
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>
 <textarea name="system.abilities.{{index}}.resourceUse.cures" rows="3" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{entry.resourceUse.cures}}</textarea>
+{{/if}}
+{{#if (eq entry.resourceUse.kind "targetStatus")}}
+<label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.resourceUse.offerConcealment" {{checked entry.resourceUse.offerConcealment}} /> {{localize 'SKSK.ResourceUse.OfferConcealment'}}</label>
+{{/if}}
+{{#if (or (eq entry.resourceUse.kind "sale") (eq entry.resourceUse.kind "targetStatus"))}}
+<div class="grid grid-2col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.BonusSkillOrStatus'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.bonus" value="{{entry.resourceUse.bonus}}" />
+  </div>
+  {{#if (eq entry.resourceUse.kind "sale")}}
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.ExcludedAttributes'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.cures" value="{{entry.resourceUse.cures}}" />
+  </div>
+  {{/if}}
+</div>
 {{/if}}
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.CostHint'}}">{{localize 'SKSK.ResourceUse.Cost'}}</label>
 <div class="grid grid-2col" title="{{localize 'SKSK.ResourceUse.CostHint'}}">

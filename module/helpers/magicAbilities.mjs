@@ -26,7 +26,7 @@ const esc = text => foundry.utils.escapeHTML(String(text ?? ''));
  * @param {object} ability
  * @return {Promise<string>}
  */
-async function descriptionOf(item, ability) {
+export async function descriptionOf(item, ability) {
   return ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';

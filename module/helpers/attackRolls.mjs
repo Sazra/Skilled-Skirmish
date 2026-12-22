@@ -43,6 +43,7 @@ import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
 import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel, applyStatusGains } from './attackStatus.mjs';
 import { renderSneakSaveHTML } from './weaponAttack.mjs';
+import { noteConcealedAttack, isConcealedFrom, hasTargetedConcealment, endTargetedConcealment } from './rogueAbilities.mjs';
 
 /**
  * Tactic level 10's own flat AC bonus (see helpers/flanking.mjs) - a
@@ -900,7 +901,8 @@ async function evaluateHitAgainstDefender({
   // Fingerfertigkeit skill's own "assassinationAttack" FP, alongside the
   // weapon skill's "weaponAttack" already granted unconditionally at roll
   // time - see helpers/actions.mjs.
-  if (hit && damageDice.some(die => !die.meta) && attacker && getStatusStacks(attacker, 'concealed') > 0) {
+  const concealedFromDefender = isConcealedFrom(attacker, defender);
+  if (hit && damageDice.some(die => !die.meta) && attacker && (getStatusStacks(attacker, 'concealed') > 0 || concealedFromDefender)) {
     assassinated = true;
     const assassinationType = damageDice[0].damageType;
     const assassinationRoll = await rollAssassinationBonusDamage(attacker);
@@ -927,9 +929,13 @@ async function evaluateHitAgainstDefender({
   const keepsConcealment = damageDice.some(d => d.keepsConcealment);
   // Schleicher: a missed ranged attack does not end the Tarnung either.
   const keptOnRangedMiss = (attacker?.system?.concealmentKeptOnRangedMiss ?? 0) > 0 && attackKind === 'rangedWeapon';
-  if (attacker && getStatusStacks(attacker, 'concealed') > 0 && !attacker.system.concealmentNeverBreaksOnAttack && !keepsConcealment
+  // Andauernde Tarnung: remember whether this attack on the defender came out of concealment.
+  if (attacker) await noteConcealedAttack(attacker, defender, getStatusStacks(attacker, 'concealed') > 0);
+  const concealed = !!attacker && getStatusStacks(attacker, 'concealed') > 0;
+  if ((concealed || hasTargetedConcealment(attacker)) && !attacker.system.concealmentNeverBreaksOnAttack && !keepsConcealment
     && (hit || !(attacker.system.concealmentBreaksOnlyOnHit || keptOnRangedMiss))) {
-    await setStatusStacks(attacker, 'concealed', 0);
+    if (concealed) await setStatusStacks(attacker, 'concealed', 0);
+    await endTargetedConcealment(attacker);
     extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.ConcealmentBroken')}</div>`;
   } else if (keepsConcealment && hit && attacker && getStatusStacks(attacker, 'concealed') > 0) {
     // Only a recommendation - the GM decides.

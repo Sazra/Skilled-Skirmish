@@ -73,6 +73,8 @@
  *   copy of the talent (the GM may repeat it).
  * - "dispel" (no resource; Inquisitor Bannbrecher): the user picks an effect on itself or on the targeted creature within
  *   `rate` metres and it ends.
+ * - offerConcealment: for "targetStatus": the user may state to be outside the target's perception and then counts as
+ *   concealed towards that target only (Schemen, helpers/rogueAbilities.mjs#isConcealedFrom).
  * - enemyDouble / noEnemyGain: for "damage": the damage counts twice against Patronsfeinde / does not count for the
  *   resource gain from damaging them (Bischof Inquisition).
  * - count: for "damageRoll": how many separate rolls (a formula, "@leere"); blank = 1.
@@ -91,7 +93,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -112,6 +114,7 @@ export function buildResourceUseField(fields) {
     saveAttribute: new fields.StringField({ required: true, blank: true, initial: "" }),
     enemyDouble: new fields.BooleanField({ initial: false }),
     noEnemyGain: new fields.BooleanField({ initial: false }),
+    offerConcealment: new fields.BooleanField({ initial: false }),
   });
 }
 
@@ -127,5 +130,5 @@ export function buildResourceCostField(fields) {
 }
 
 /** The blank values of the fields (a Class's spelled-out default entries need them). */
-export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", count: "", note: "", boostTarget: "", saveDc: "", saveAttribute: "", enemyDouble: false, noEnemyGain: false });
+export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", count: "", note: "", boostTarget: "", saveDc: "", saveAttribute: "", enemyDouble: false, noEnemyGain: false, offerConcealment: false });
 export const RESOURCE_COST_DEFAULTS = Object.freeze({ resource: "", amount: "1" });

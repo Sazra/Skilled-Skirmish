@@ -4,6 +4,26 @@
             "Bless": "Segnung",
             "Ruin": "Ruin"
         },
+        "Rogue": {
+            "OutsidePerception": "Außerhalb der Wahrnehmung von {name} (gilt diesem Ziel gegenüber als getarnt)",
+            "ConcealedTowards": "{name} gilt gegenüber {target} als getarnt.",
+            "ConcealmentKept": "{name} hat aus der Tarnung getötet und bleibt getarnt.",
+            "StartConcealedPrompt": "Der Kampf beginnt: Herrscht schwaches Licht, Dunkelheit oder Nebel, beginnt {name} getarnt.",
+            "StartConcealedButton": "Getarnt beginnen",
+            "StartedConcealed": "{name} beginnt den Kampf getarnt.",
+            "FumbleIgnored": "Der kritische Fehlschlag zählt nur als normaler Fehlschlag.",
+            "TrapPerceptionDc": "Komplizierte Falle wahrnehmen: Wahrnehmungswurf SG {dc}",
+            "TrapDisarmDc": "Komplizierte Falle entschärfen: Geschicklichkeitswurf SG {dc}",
+            "SalePercent": "Prozent über dem Wert",
+            "SaleFirst": "Erstes Attribut",
+            "SaleSecond": "Zweites Attribut",
+            "SaleSame": "Wähle zwei verschiedene Attribute.",
+            "SaleLine": "Verkauf {percent} % über Wert, SG {dc}: {outcome}",
+            "SaleRerollLine": "SG {dc}: {outcome}",
+            "NeedTarget": "{name}: Visiere zuerst eine andere Kreatur an.",
+            "TooFar": "{name}: Das Ziel ist weiter als {range} m entfernt.",
+            "StatusUntilTurnEnd": "{name} erhält „{status}“ bis zum Ende des nächsten eigenen Zuges."
+        },
         "FaithStrike": {
             "Title": "Gottes Hammer",
             "Prompt": "{resource} für diesen Angriff einsetzen (vorhanden: {value}). Je {per} Punkte: +1 Angriff oder +1 Schaden.",
@@ -2546,6 +2566,7 @@
             "EffectApplied": "{name}: Stapel {stacks} für {minutes} Minuten."
         },
         "SelfEffect": {
+            "Endless": "Ohne Dauer (bis zum erneuten Einsatz)",
             "Title": "Selbsteffekt",
             "Hint": "Der Einsatz legt einen zeitlich begrenzten Effekt auf den Nutzer (Zusatzschaden für seine Angriffe, bei Zahlung mit Leben weniger maximales Leben). Ein zweiter Einsatz beendet ihn. Er endet auch nach Ablauf der Zeit und bei einer Pause.",
             "Enabled": "Selbsteffekt",
@@ -2600,12 +2621,17 @@
             "AppliedUsed": "{name} wirkt bis zum nächsten passenden Angriff (höchstens {minutes} Minuten). Ein weiterer Einsatz beendet den Effekt."
         },
         "ResourceUse": {
+            "BonusSkillOrStatus": "Fertigkeit (Verkauf) / Status-Id (Status)",
+            "OfferConcealment": "Beim Einsatz fragen, ob der Nutzer außerhalb der Wahrnehmung des Ziels ist (dann gegenüber dem Ziel getarnt)",
+            "ExcludedAttributes": "Ausgeschlossene Attribute (z. B. dex,con)",
             "EnemyDouble": "Doppelter Schaden gegen Patronsfeinde",
             "NoEnemyGain": "Gibt keinen Glauben durch Schaden",
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
                 "dispel": "Effekt aufheben (selbst oder Ziel in Reichweite)",
+                "sale": "Verkaufen über Wert (Wurf mit Fertigkeit und zwei Attributen)",
+                "targetStatus": "Status auf das anvisierte Ziel (bis Ende seines nächsten Zuges)",
                 "fateBattle": "Schlacht des Schicksals (anvisierter Gegner: kritischer Schaden verdoppelt)",
                 "giveLuck": "Glücksladung verschenken (anvisierte Kreatur)",
                 "none": "Keine",

@@ -1,4 +1,5 @@
-import { evaluateD20WithMode, wrapCriticalBlock } from './criticalRolls.mjs';
+import { evaluateD20WithMode, wrapCriticalBlock, resolveCheckSuccess } from './criticalRolls.mjs';
+import { applyVariantFumbleIgnored, variantNotesHTML } from './skillVariants.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { rollAttackPair, renderAttackPairHTML } from './attackRolls.mjs';
@@ -174,12 +175,21 @@ export async function redoGenericD20Roll(actor, payload, noteKey, { advantage = 
   const { formula, label } = payload;
   const mode = advantage ? 'advantage' : payload.mode;
   const result = await evaluateD20WithMode(formula, actor.getRollData(), mode);
-  const { roll, criticalType, doubleCritical } = result;
+  const { roll, doubleCritical } = result;
+  const fumble = applyVariantFumbleIgnored(actor, payload.variant ?? null, result.criticalType);
+  const criticalType = fumble.criticalType;
   // Unnatürliches Schicksal: a reroll worse than the first may be repeated once for free.
   const repeat = repeatBelow !== null && isWorseRoll([repeatBelow], [roll.total]);
-  const iconPayload = { formula, mode: payload.mode, label, attributeKeys: payload.attributeKeys, ...(repeat ? { free: true } : {}) };
+  const iconPayload = { formula, mode: payload.mode, label, attributeKeys: payload.attributeKeys, ...(repeat ? { free: true } : {}),
+    ...(payload.variant ? { variant: payload.variant } : {}), ...(payload.dc ? { dc: payload.dc } : {}) };
 
-  let extraHTML = `<div class="sksk-roll-line sksk-reroll-note">${game.i18n.localize(noteKey)}</div>`;
+  let extraHTML = `<div class="sksk-roll-line sksk-reroll-note">${game.i18n.localize(noteKey)}</div>`
+    + fumble.note + variantNotesHTML(actor, payload.variant ?? null);
+  // A roll against a fixed DC (Schlangenzunge).
+  if (payload.dc) {
+    extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Rogue.SaleRerollLine', { dc: payload.dc,
+      outcome: game.i18n.localize(resolveCheckSuccess(roll.total, payload.dc, criticalType) ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure') })}</div>`;
+  }
   if (criticalType === 'success') {
     extraHTML += formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'luck', 'criticalRoll'));
   }

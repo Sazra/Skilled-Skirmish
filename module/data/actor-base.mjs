@@ -16,6 +16,7 @@ import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
 import { buildRetaliationSchema } from '../helpers/retaliation.mjs';
 import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
 import { countActiveBloodlines, bloodlineAbilityValues } from '../helpers/bloodlines.mjs';
+import { SKILL_VARIANT_KEYS } from '../helpers/rogueRules.mjs';
 import {
   computeMaxMeditationCharges, computeMaxRegenerationCharges,
   computeMaxInspirationCharges, computeMaxAdrenalinCharges, computeMaxLuckCharges,
@@ -1023,6 +1024,18 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.patronElementImmunity = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.acMrBonusVsPatronEnemy = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.resistanceVsPatronEnemy = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Schurken classes: concealmentKeptOnKill (a kill with an attack from concealment leaves the attacker concealed),
+    // combatStartConcealment (a button at the start of a combat to begin it concealed), trapDcFromSkills (the DCs of
+    // set traps on the roll card), and per skill roll variant (helpers/rogueRules.mjs#SKILL_VARIANT_KEYS) a flat bonus,
+    // an advantage recommendation and "a critical failure does not count".
+    schema.concealmentKeptOnKill = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.combatStartConcealment = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.trapDcFromSkills = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    for (const field of ['skillVariantBonus', 'skillVariantAdvantage', 'skillVariantFumbleIgnored']) {
+      schema[field] = new fields.SchemaField(Object.fromEntries(
+        SKILL_VARIANT_KEYS.map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+      ));
+    }
     schema.patronEnemyDamageMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     schema.patronWeaknessToAether = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.patronEnemyOf = new fields.ObjectField();

@@ -10,11 +10,11 @@ import { handlePathAbilityTurnStart } from './soulPathRolls.mjs';
 import { handleAbilityTurnStart } from './abilityRolls.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import {
-  resolveCheckSuccess, wrapCriticalBlock, chooseGenericRollMode, evaluateD20WithMode,
+  resolveCheckSuccess, wrapCriticalBlock, chooseGenericRollMode, evaluateD20WithMode, GENERIC_ROLL_MODES,
 } from './criticalRolls.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
-import { recommendRollMode } from './rollRecommendation.mjs';
+import { recommendRollMode, recommendationFromScore } from './rollRecommendation.mjs';
 import { applyElementalDefense } from './defense.mjs';
 import {
   getElementalLightStatusRollBonus, getElementalLifeChargeHeal, getElementalNatureManaGen,
@@ -180,7 +180,7 @@ export function registerConfigStatusEffects() {
  * @param {string} id
  * @return {string}
  */
-function getStatusEffectName(id) {
+export function getStatusEffectName(id) {
   return getStatusEffectDefinitions().find(d => d.id === id)?.name || id;
 }
 
@@ -1448,6 +1448,27 @@ async function handleUnstableTurnStart(actor) {
 }
 
 /**
+ * Ask how to roll a Concentration check that something recommends a mode for.
+ * @param {Actor} actor
+ * @param {"advantage"|"disadvantage"} recommended
+ * @return {Promise<string|null>}
+ */
+async function chooseConcentrationMode(actor, recommended) {
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: `${getStatusEffectName('concentration')}: ${foundry.utils.escapeHTML(actor.name)}` },
+    content: `<p>${game.i18n.localize('SKSK.GenericRoll.ChooseModePrompt')}</p>`,
+    buttons: GENERIC_ROLL_MODES.map(mode => ({
+      action: mode.id,
+      label: mode.id === recommended
+        ? game.i18n.format('SKSK.GenericRoll.ModeRecommended', { mode: game.i18n.localize(mode.label) })
+        : game.i18n.localize(mode.label),
+      callback: () => mode.id,
+    })),
+    rejectClose: false,
+  });
+}
+
+/**
  * Concentration's own damage-response check - exported for reuse anywhere
  * else in the system that deals real damage to an actor (not just the
  * turn-start sources below), per the "implement this in the background,
@@ -1478,7 +1499,10 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
   // preset (system.genericCriticalRollMode) rather than a per-check dialog,
   // see helpers/criticalRolls.mjs#evaluateD20WithMode.
   const presetMode = actor.system.genericCriticalRollMode;
-  const checkMode = disadvantage ? (presetMode === 'advantage' ? 'neutral' : 'disadvantage') : presetMode;
+  let checkMode = disadvantage ? (presetMode === 'advantage' ? 'neutral' : 'disadvantage') : presetMode;
+  // A recommendation for this check (system.statusSaveAdvantage.concentration, e.g. Schemen): ask instead of rolling by itself.
+  const recommended = recommendationFromScore(Number(actor.system.statusSaveAdvantage?.concentration) || 0);
+  if (!disadvantage && recommended) checkMode = await chooseConcentrationMode(actor, recommended) ?? presetMode;
   const result = await evaluateD20WithMode(formula, actor.getRollData(), checkMode);
   const { roll, criticalType, doubleCritical } = result;
   const success = resolveCheckSuccess(roll.total, dc, criticalType);
@@ -1605,6 +1629,8 @@ export async function handleConcentrationEnded(actor) {
  * @return {Promise<void>}
  */
 async function handleStealthTurnStart(actor) {
+  // Andauernde Tarnung: the attacks of earlier turns no longer count.
+  if (actor.getFlag('sksk', 'concealedAttacks')?.length) await actor.unsetFlag('sksk', 'concealedAttacks');
   if (getStatusStacks(actor, 'concealed') <= 0) return;
   await grantSkillUsageFp(actor, 'stealth', 'stealthRound');
 }
@@ -2123,6 +2149,12 @@ async function postCombatTurnEndCard(actor, extraSections) {
  * @return {Promise<void>}
  */
 export async function handleCombatTurnEnd(actor) {
+  // Statuses that last until the end of this creature's turn (helpers/rogueAbilities.mjs).
+  for (const effect of actor.effects.filter(entry => entry.getFlag('sksk', 'endsAtTurnEnd') !== undefined)) {
+    const skip = Number(effect.getFlag('sksk', 'endsAtTurnEnd')) || 0;
+    if (skip > 0) await effect.setFlag('sksk', 'endsAtTurnEnd', skip - 1);
+    else await effect.delete();
+  }
   const extraSections = await handleRestrainedTurnEnd(actor);
   // Resources (Ressourcen-Definitionen) with a "turn end" recovery rule (Blutdurst falls to 0).
   const resourceLines = await recoverResources(actor, { mode: 'turnEnd' });

@@ -56,6 +56,7 @@ import { registerCompanionHooks } from './helpers/companions.mjs';
 import { handleSpellResourceAction } from './helpers/spellResourceActions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
 import { handleChargeReturnFromChat } from './helpers/chargeReturn.mjs';
+import { handleStartConcealedFromChat } from './helpers/rogueAbilities.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
 import { getActorCreatureCategories } from './helpers/weaponProperties.mjs';
@@ -373,6 +374,14 @@ Hooks.once('ready', async function () {
     if (!button) return;
     event.preventDefault();
     handleSpellResourceAction(button);
+  });
+
+  // Begin a combat concealed (helpers/rogueAbilities.mjs, Gefühl für die Schatten).
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="startConcealed"]');
+    if (!button) return;
+    event.preventDefault();
+    handleStartConcealedFromChat(button);
   });
 
   // A charge back for a spell (helpers/chargeReturn.mjs).
@@ -736,8 +745,11 @@ Hooks.once('ready', async function () {
   Hooks.on('combatStart', async combat => {
     if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
     const { useCombatStartAbilities } = await import('./helpers/abilityRolls.mjs');
+    const { postConcealmentOffer } = await import('./helpers/rogueAbilities.mjs');
     for (const combatant of combat.combatants) {
-      if (combatant.actor && !combatant.isDefeated) await useCombatStartAbilities(combatant.actor);
+      if (!combatant.actor || combatant.isDefeated) continue;
+      await useCombatStartAbilities(combatant.actor);
+      await postConcealmentOffer(combatant.actor);
     }
   });
 

@@ -33,6 +33,7 @@ import { useGiveLuckAbility } from './fateRolls.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility, useSacrificeManaAbility, useDispelAbility } from './magicAbilities.mjs';
 import { findAlternativePayment } from './patronEnemies.mjs';
+import { useSaleAbility, useTargetStatusAbility } from './rogueAbilities.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -739,6 +740,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'attributeRoll') return useAttributeRollAbility(actor, item, ability);
   if (use.kind === 'bonusDie') return useBonusDieAbility(actor, item, ability);
   if (use.kind === 'dispel') return useDispelAbility(actor, item, ability);
+  if (use.kind === 'sale') return useSaleAbility(actor, item, ability);
+  if (use.kind === 'targetStatus') return useTargetStatusAbility(actor, item, ability);
   if (use.kind === 'regenerate') return useRegenerateAbility(actor, item, ability);
   if (use.kind === 'createBloodline') return useCreateBloodlineAbility(actor, item, ability);
   if (use.kind === 'sacrificeMana') return useSacrificeManaAbility(actor, item, ability);

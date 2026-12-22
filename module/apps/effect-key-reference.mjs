@@ -350,6 +350,17 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Geerbte Ausdauer: Bonus auf die Grund-AC (nicht in schwerer Rüstung)', key: 'system.inheritedArmorClassBonus' },
           { label: 'Initiative mit Vorteil würfeln (Zahl über 0 = an)', key: 'system.initiativeAdvantage' },
           { label: 'Tarnung endet nicht bei einem verfehlten Fernkampfangriff (Zahl über 0 = an)', key: 'system.concealmentKeptOnRangedMiss' },
+          { label: 'Andauernde Tarnung: getarnt bleiben, wenn ein Angriff aus der Tarnung tötet (Zahl über 0 = an)', key: 'system.concealmentKeptOnKill' },
+          { label: 'Gefühl für die Schatten: Knopf "Getarnt beginnen" zu Kampfbeginn (Zahl über 0 = an)', key: 'system.combatStartConcealment' },
+          { label: 'Komplizierte Fallen: SG zum Wahrnehmen und Entschärfen auf der Karte "Falle stellen" (Zahl über 0 = an)', key: 'system.trapDcFromSkills' },
+          ...['lockPicked', 'pickpocket', 'trapSet', 'trapDisarmed'].flatMap(variant => {
+            const name = { lockPicked: 'Schloss knacken', pickpocket: 'Taschendiebstahl', trapSet: 'Falle stellen', trapDisarmed: 'Falle entschärfen' }[variant];
+            return [
+              { label: `${name}: Bonus auf den Wurf`, key: `system.skillVariantBonus.${variant}` },
+              { label: `${name}: Empfehlung (1 = Vorteil, -1 = Nachteil)`, key: `system.skillVariantAdvantage.${variant}` },
+              { label: `${name}: kritischer Fehlschlag zählt nicht (Zahl über 0 = an)`, key: `system.skillVariantFumbleIgnored.${variant}` },
+            ];
+          }),
           { label: 'Unbewaffnete Angriffe: Schadenswürfel um so viele Stufen höher (d4 -> d6 ..., höchstens d12)', key: 'system.unarmedDieSteps' },
           { label: 'Unbewaffneter Schaden gegen Festgehaltene: Prozent mehr (automatische Trefferauswertung)', key: 'system.unarmedDamagePercentVsRestrained' },
           { label: 'Techniken: Abklingzeit um so viele Runden kürzer (mindestens 1, solange sie eine hat)', key: 'system.techniqueCooldownReduction' },

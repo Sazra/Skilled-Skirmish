@@ -630,6 +630,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         fateBattle: 'SKSK.ResourceUse.Kind.fateBattle',
         giveLuck: 'SKSK.ResourceUse.Kind.giveLuck',
         dispel: 'SKSK.ResourceUse.Kind.dispel',
+        sale: 'SKSK.ResourceUse.Kind.sale',
+        targetStatus: 'SKSK.ResourceUse.Kind.targetStatus',
         nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',
         legendaryResistance: 'SKSK.ResourceUse.Kind.legendaryResistance',
         cure: 'SKSK.ResourceUse.Kind.cure',

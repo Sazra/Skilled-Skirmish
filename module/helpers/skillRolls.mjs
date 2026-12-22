@@ -13,6 +13,7 @@ import { renderRerollButton, wrapRerollIcons } from './luck.mjs';
 import { renderAttributeRerollButton } from './attributeReroll.mjs';
 import { getStealthRecommendations } from './weaponProperties.mjs';
 import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attributeFloor.mjs';
+import { skillVariantKey, applyVariantFumbleIgnored, variantNotesHTML } from './skillVariants.mjs';
 
 /**
  * The skill's own config entry (CONFIG.SKSK.skills[category][skillKey]) if
@@ -218,18 +219,21 @@ export async function rollSkillCheck(actor, skillKey, chosenAttributes, variant 
   const { apCost, rpCost } = computeSkillRollCost(actor, skillKey, trigger, chosenAttributes);
   if (offTurn ? !hasEnoughReactionPoints(actor, rpCost) : !hasEnoughActionPoints(actor, apCost)) return;
 
-  const mode = presetMode ?? await chooseGenericRollMode(recommendRollMode(actor, { attributes: chosenAttributes, skillKey }));
+  const variantKey = skillVariantKey(variant?.trigger);
+  const mode = presetMode ?? await chooseGenericRollMode(recommendRollMode(actor, { attributes: chosenAttributes, skillKey, variant: variantKey }));
   if (!mode) return;
 
   const level = getActorSkillLevel(actor, skillKey) + (actor.system.skillRollBonus?.[skillKey] ?? 0)
-    + computePatronRollBonus(actor, skillKey);
+    + (variantKey ? actor.system.skillVariantBonus?.[variantKey] ?? 0 : 0) + computePatronRollBonus(actor, skillKey);
   const modField = ignoreSpecial ? 'modExcludingSpecial' : 'mod';
   const modTerms = chosenAttributes.map(a => `@attributes.${a}.${modField}`).join(' + ');
   const baseFormula = `d20 + ${level} + ${modTerms}`;
   const formula = applyD20Malus(baseFormula, actor, pickMalusAttribute(actor, chosenAttributes));
 
   const result = await evaluateD20WithMode(formula, actor.getRollData(), mode);
-  const { roll, criticalType, doubleCritical } = result;
+  const { roll, doubleCritical } = result;
+  const fumble = applyVariantFumbleIgnored(actor, variantKey, result.criticalType);
+  const criticalType = fumble.criticalType;
   // Meisterhafte Fähigkeiten: the roll counts at least as much as the value of a chosen attribute.
   const rollFloor = getAttributeRollFloor(actor, chosenAttributes);
   const floorRaised = raiseRollToFloor(roll, criticalType, rollFloor);
@@ -245,7 +249,7 @@ export async function rollSkillCheck(actor, skillKey, chosenAttributes, variant 
   const descriptionHTML = descriptionKey
     ? `<div class="sksk-roll-description">${game.i18n.format(descriptionKey, { name: actor.name })}</div>`
     : '';
-  let extraHTML = descriptionHTML + formatSkillFpGrantLine(fpGrant) + (floorRaised ? floorNoteHTML(rollFloor) : '');
+  let extraHTML = descriptionHTML + fumble.note + variantNotesHTML(actor, variantKey) + formatSkillFpGrantLine(fpGrant) + (floorRaised ? floorNoteHTML(rollFloor) : '');
   // Laut (Loud) and heavy armor: only a RECOMMENDATION of disadvantage on a
   // stealth roll - whether it applies is up to the situation (and the GM).
   if (skillKey === 'stealth') {
@@ -262,7 +266,7 @@ export async function rollSkillCheck(actor, skillKey, chosenAttributes, variant 
   if (doubleCritical) {
     extraHTML += formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'luck', 'doubleCriticalRoll'));
   }
-  const rerollPayload = { formula, mode, label, attributeKeys: chosenAttributes };
+  const rerollPayload = { formula, mode, label, attributeKeys: chosenAttributes, ...(variantKey ? { variant: variantKey } : {}) };
   const rerollIcons = renderAttributeRerollButton(actor, chosenAttributes, 'generic', rerollPayload) + renderRerollButton(actor, 'generic', rerollPayload);
   return postActionChatCard(
     actor, `[skill] ${label}`, roll, offTurn ? 0 : apCost, extraHTML, criticalType, offTurn ? rpCost : 0, wrapRerollIcons(rerollIcons)

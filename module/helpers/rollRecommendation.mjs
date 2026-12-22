@@ -55,7 +55,7 @@ export function zeroLifeScore(actor) {
  *   skillKey: the skill the roll is a check of.
  * @return {number}
  */
-export function getRollScore(actor, { attributes = [], skillKey = null } = {}) {
+export function getRollScore(actor, { attributes = [], skillKey = null, variant = null } = {}) {
   const system = actor?.system;
   if (!system) return 0;
   return sum(
@@ -64,6 +64,7 @@ export function getRollScore(actor, { attributes = [], skillKey = null } = {}) {
     system.nonAttackRollsAdvantage,
     ...attributes.map(key => system.attributeRollAdvantage?.[key]),
     skillKey ? system.skillRollAdvantage?.[skillKey] : 0,
+    variant ? system.skillVariantAdvantage?.[variant] : 0,
   );
 }
 

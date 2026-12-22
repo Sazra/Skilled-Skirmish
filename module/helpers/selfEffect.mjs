@@ -29,7 +29,7 @@ export function selfEffectMinutes(actor, selfEffect) {
  * @return {boolean}
  */
 export function isSelfEffectEndless(actor, selfEffect) {
-  return !!selfEffect.canBeEndless && (Number(actor?.system?.selfEffectEndless) || 0) > 0;
+  return !!selfEffect.endless || (!!selfEffect.canBeEndless && (Number(actor?.system?.selfEffectEndless) || 0) > 0);
 }
 
 /**
@@ -247,7 +247,8 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
   // More changes written as "key=value" lines (the same lines as "Resource=Amount": parseCures).
   for (const line of String(selfEffect.changes ?? '').split('\n')) {
     const match = line.trim().match(/^([\w.]+)\s*=\s*(.+)$/);
-    if (match) changes.push({ key: match[1], mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: match[2].trim() });
+    // A formula with attribute modifiers only resolves once those are computed (phase "final").
+    if (match) changes.push({ key: match[1], mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: match[2].trim(), ...(match[2].includes('@attributes') ? { phase: 'final' } : {}) });
   }
   if (lifeReduction > 0) changes.push({ key: 'system.life.bonus', mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: String(-lifeReduction) });
 

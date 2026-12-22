@@ -4,6 +4,26 @@
         "Bless": "Bless",
         "Ruin": "Ruin"
     },
+    "Rogue": {
+            "OutsidePerception": "Outside the perception of {name} (counts as concealed towards this target)",
+            "ConcealedTowards": "{name} counts as concealed towards {target}.",
+            "ConcealmentKept": "{name} killed from concealment and stays concealed.",
+            "StartConcealedPrompt": "Combat begins: in dim light, darkness or fog {name} starts concealed.",
+            "StartConcealedButton": "Start concealed",
+            "StartedConcealed": "{name} starts the combat concealed.",
+            "FumbleIgnored": "The critical failure only counts as a normal failure.",
+            "TrapPerceptionDc": "Notice the complicated trap: Perception check DC {dc}",
+            "TrapDisarmDc": "Disarm the complicated trap: Dexterity check DC {dc}",
+            "SalePercent": "Percent above the value",
+            "SaleFirst": "First attribute",
+            "SaleSecond": "Second attribute",
+            "SaleSame": "Choose two different attributes.",
+            "SaleLine": "Selling {percent} % above value, DC {dc}: {outcome}",
+            "SaleRerollLine": "DC {dc}: {outcome}",
+            "NeedTarget": "{name}: target another creature first.",
+            "TooFar": "{name}: the target is farther away than {range} m.",
+            "StatusUntilTurnEnd": "{name} has \"{status}\" until the end of their next turn."
+    },
     "FaithStrike": {
         "Title": "God's Hammer",
         "Prompt": "Spend {resource} on this attack (you have {value}). Every {per} points: +1 attack or +1 damage.",
@@ -2546,6 +2566,7 @@
       "EffectApplied": "{name}: stack {stacks} for {minutes} minutes."
     },
     "SelfEffect": {
+        "Endless": "No duration (until used again)",
         "Title": "Self effect",
         "Hint": "Using it puts a timed effect on the user (extra damage for the attacks, a lower maximum Life if paid with Life). A second use ends it. It also ends when its time is up and on a rest.",
         "Enabled": "Self effect",
@@ -2600,12 +2621,17 @@
         "AppliedUsed": "{name} lasts until the next fitting attack (at most {minutes} minutes). Using it again ends the effect."
     },
     "ResourceUse": {
+        "BonusSkillOrStatus": "Skill (sale) / status id (status)",
+        "OfferConcealment": "Ask on use whether the user is outside the target's perception (then concealed towards the target)",
+        "ExcludedAttributes": "Excluded attributes (e.g. dex,con)",
         "EnemyDouble": "Double damage against Patron enemies",
         "NoEnemyGain": "Grants no Glaube from its damage",
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
             "dispel": "End an effect (self or target in range)",
+            "sale": "Sell above value (roll with skill and two attributes)",
+            "targetStatus": "Status on the targeted creature (until the end of its next turn)",
             "fateBattle": "Battle of fate (targeted enemy: critical damage doubled)",
             "giveLuck": "Give a luck charge (targeted creature)",
             "none": "None",
