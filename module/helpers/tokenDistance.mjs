@@ -40,6 +40,21 @@ export function measureTokenDistance(a, b) {
 }
 
 /**
+ * The tokens of an actor's allies on the scene: same disposition as its own token, itself excluded, at most `range`
+ * away (edge to edge). Empty without a token.
+ * @param {Actor} actor
+ * @param {number} [range]
+ * @return {Token[]}
+ */
+export function getAllyTokens(actor, range = Infinity) {
+  const own = getActorToken(actor);
+  if (!own) return [];
+  return (canvas.tokens?.placeables ?? []).filter(token => token !== own && token.actor && token.actor !== actor
+    && token.document.disposition === own.document.disposition
+    && (range === Infinity || measureTokenDistance(own, token) <= range));
+}
+
+/**
  * The distances from an attacker's token to every OTHER token the current
  * user has targeted. Empty if the attacker has no token on the scene or
  * nothing else is targeted - in that case no distance rule can be applied.

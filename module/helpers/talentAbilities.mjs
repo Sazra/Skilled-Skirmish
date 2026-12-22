@@ -13,7 +13,7 @@ import { findResource, changeResource } from './resourceUse.mjs';
 import { isCombatActive } from './statusEffects.mjs';
 import { listChargeAbilities, getChargeState, changeCharges } from './abilityCharges.mjs';
 import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
-import { getInspirationDieSize, isUpgrade, setInspirationDie } from './inspiration.mjs';
+import { getInspirationDieSize, getInspirationBarrier, isUpgrade, setInspirationDie } from './inspiration.mjs';
 import { grantBarrier } from './barrier.mjs';
 import { placeDodgeEffect, getDodgeEffect } from './dodge.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
@@ -161,6 +161,7 @@ export async function useHeroismAbility(actor, item, ability) {
   if (paidLines === null) return;
   const change = await changeResource(actor, key, -option.hp);
   lines.push(line(L('SKSK.ResourceUse.CostPaid', { amount: option.hp, resource: esc(found.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
+  if (change?.inspiration) lines.push(line(L('SKSK.Fate.InspirationBack', { amount: change.inspiration })));
   lines.push(...paidLines);
 
   switch (option.key) {
@@ -243,7 +244,8 @@ export async function useRallyAbility(actor, item, ability) {
   const chosen = targets.slice(0, limit);
   const costLines = await payPlainAbility(actor, ability);
   if (costLines === null) return;
-  const barrier = Math.max(0, Math.floor(evaluateAbilityFormula(use.bonus || '0', actor)));
+  // Held (Heldenhafte Aura): the Barrier of every die it gives comes on top of the speech's own.
+  const barrier = Math.max(0, Math.floor(evaluateAbilityFormula(use.bonus || '0', actor))) + getInspirationBarrier(actor);
   const dieSize = getInspirationDieSize(actor);
   const gift = { dieSize, granterUuid: actor.uuid, granterName: actor.name, barrier, name, origin: item.uuid };
   for (const target of chosen) await giveRallyGift(target, gift);

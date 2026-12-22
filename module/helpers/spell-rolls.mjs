@@ -5,7 +5,7 @@ import {
   getOverchargeSettings, formatOverchargeDuration, resolveSpellStatusStacks, isSpellFoundryEffectActive,
   computeMaxExtraCostTier, normalizeExtraCostCounts, computeCombinedSpellFpTargets,
   computeExtraCostEffects, computeExtraUpkeep, isSavingThrowActive, computeEffectiveRanges, formatRangeLabel,
-  getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, getChantlessOption, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast, computeCastRegeneration,
+  getSpellElementOptions, resolveSpellDamages, getSpellSchool, getSpellSchoolKeys, getChantlessOption, getQuickCastOption, SPELL_BARRIER, SPELL_MANA_RESTORE, getSpellDurationMultiplier, computeManaGainOnCast, computeCastRegeneration,
   canCastAsRitual,
 } from './spells.mjs';
 import { renderSpellResourceActionButtons } from './spellResourceActions.mjs';
@@ -211,6 +211,11 @@ export async function chooseSpellCastOptions(actor, item) {
   const chantlessSystem = chantlessOption?.percent
     ? { ...item.system.toObject(), manaSurchargePercent: chantlessOption.percent }
     : null;
+  // Seher: an ability casts some spells quickly (fixed AP, shorter duration).
+  const quickOption = getQuickCastOption(actor, item.name);
+  const quickFieldHTML = quickOption
+    ? `<div class="form-group"><label>${game.i18n.format(quickOption.rounds ? 'SKSK.Spell.Roll.QuickRounds' : 'SKSK.Spell.Roll.Quick', { ap: quickOption.apCost, rounds: quickOption.rounds })}</label><input type="checkbox" name="quickCast" /></div>`
+    : '';
 
   let extraCostFieldHTML = '';
   if (hasExtraTiers) {
@@ -292,6 +297,7 @@ export async function chooseSpellCastOptions(actor, item) {
     overchargeCount: ritualCast && ritualForcesOvercharge ? Math.max(1, overchargeCount) : overchargeCount,
     ritualCast,
     chantless: !!chantlessOption && !ritualCast && !!button.form?.elements?.chantless?.checked,
+    quickCast: !!quickOption && !ritualCast && !!button.form?.elements?.quickCast?.checked,
     extraCostTier,
     variableMana: isVariable ? Math.max(0, Math.floor(Number(button.form?.elements?.variableMana?.value ?? variableDefault)) || 0) : null,
     extraCostCounts: normalizeExtraCostCounts(item.system, extraCostCounts),
@@ -317,7 +323,7 @@ export async function chooseSpellCastOptions(actor, item) {
   }
   return foundry.applications.api.DialogV2.wait({
     window: { title: game.i18n.format('SKSK.Spell.Roll.OverchargeTitle', { name: item.name }) },
-    content: `<p>${game.i18n.localize('SKSK.Spell.Roll.ChooseOverchargePrompt')}</p>${ritualFieldHTML}${chantlessFieldHTML}${variableFieldHTML}${castCountFieldHTML}${extraCostFieldHTML}${altResourceFieldHTML}${freeFieldHTML}`,
+    content: `<p>${game.i18n.localize('SKSK.Spell.Roll.ChooseOverchargePrompt')}</p>${ritualFieldHTML}${quickFieldHTML}${chantlessFieldHTML}${variableFieldHTML}${castCountFieldHTML}${extraCostFieldHTML}${altResourceFieldHTML}${freeFieldHTML}`,
     buttons,
     render: (event, dialog) => {
       const root = dialog?.element ?? event?.target?.element;
@@ -338,6 +344,8 @@ export async function chooseSpellCastOptions(actor, item) {
         )));
         const mana = isVariable ? Math.max(0, Math.floor(Number(variableInput?.value)) || 0) : null;
         const ritual = ritualAllowed && !!root.querySelector('input[name="ritualCast"]')?.checked;
+        const quickBox = root.querySelector('input[name="quickCast"]');
+        if (quickBox) quickBox.disabled = ritual;
         // A Ritual cannot be chantless.
         const chantlessBox = root.querySelector('input[name="chantless"]');
         if (chantlessBox) chantlessBox.disabled = ritual;
@@ -1156,7 +1164,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
  *   points of the custom resource `resource` are spent. Only a single cast.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false, chantless = false, apFree = false) {
+export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false, chantless = false, apFree = false, quickCast = false) {
   const actor = item.actor;
   const system = item.system;
 
@@ -1265,6 +1273,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // Spruchlose Magie travels with the variants (helpers/metamagic.mjs "chantless"), so a pending cast keeps it. The AP saved
   // count against the casting time of the spell as cast (with its other variants).
   const addChantless = (indexes) => {
+    const quick = quickCast && !ritualCast && !abilityOptions ? getQuickCastOption(actor, item.name) : null;
+    if (quick) indexes.push(encodeMetamagic('quick', quick.apCost * 100 + quick.rounds));
     if (!chantless || !actor || abilityOptions) return;
     const offTurn = !isActorsOwnTurn(actor);
     const spell = createVariantItem(item, indexes).system;
@@ -2187,7 +2197,7 @@ export async function castSpellFromSheet(actor, item, shiftKey = false) {
     }
     const choice = await chooseSpellCastOptions(actor, item);
     if (!choice) return;
-    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge, choice.ritualCast, choice.chantless);
+    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge, choice.ritualCast, choice.chantless, choice.quickCast);
   }
   return item.roll();
 }

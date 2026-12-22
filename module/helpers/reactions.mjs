@@ -2,6 +2,7 @@ import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { applyD20Malus, isCombatActive } from './statusEffects.mjs';
 import { resolveCheckSuccess, evaluateD20WithMode, wrapCriticalBlock, wrapCriticalInline } from './criticalRolls.mjs';
+import { grantHeroPointOnCritical } from './heroPoints.mjs';
 
 /**
  * Reactions of a defender to an attack, granted by the Entwaffnend
@@ -65,6 +66,7 @@ export async function rollAttributeCheck(actor, attribute, dc) {
   const formula = applyD20Malus(`1d20 + ${mod}`, actor, attribute);
   const { roll, criticalType } = await evaluateD20WithMode(formula, actor.getRollData(), actor.system.genericCriticalRollMode ?? 'neutral');
   const success = resolveCheckSuccess(roll.total, dc, criticalType);
+  if (criticalType === 'success') await grantHeroPointOnCritical(actor);
   const outcome = wrapCriticalInline(game.i18n.localize(success ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure'), criticalType);
   const html = `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponProperty.ReactionCheckLine', {
     actor: actor.name, attribute: attributeLabel(attribute), dc, total: roll.total, outcome,

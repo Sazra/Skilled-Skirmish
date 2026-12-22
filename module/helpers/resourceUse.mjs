@@ -39,7 +39,16 @@ export async function changeResource(actor, key, delta) {
     entry.value = to;
     await actor.update({ 'system.customResources': resources });
   }
-  return { name: found.name, from, to };
+  const result = { name: found.name, from, to };
+  // Held (Schicksal eines Helden): every heroic point spent gives an Inspiration die back.
+  const perPoint = Number(actor.system.inspirationPerHeroPoint) || 0;
+  if (perPoint > 0 && to < from && String(found.name).toUpperCase() === 'HP') {
+    const charges = actor.system.inspirationCharges;
+    const gained = Math.max(0, Math.min(charges.max - charges.value, (from - to) * perPoint));
+    if (gained > 0) await actor.update({ 'system.inspirationCharges.value': charges.value + gained });
+    result.inspiration = gained;
+  }
+  return result;
 }
 
 /**

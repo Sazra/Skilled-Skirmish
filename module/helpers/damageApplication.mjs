@@ -22,6 +22,7 @@ import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
 import { rollRetaliation } from './retaliation.mjs';
 import { tryLifeSave } from './lifeSave.mjs';
+import { getFateBattleFactor } from './fateBattle.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
 
@@ -472,6 +473,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // costs (1 + bonus/100) Barrier points, rounded up per entry.
   // barrierDamageBonusByType adds to it for entries of that damage type.
   const barrierFactorFor = (damageType) => 1 + Math.max(0, (attacker?.system.barrierDamageBonus ?? 0) + (attacker?.system.barrierDamageBonusByType?.[damageType] ?? 0)) / 100;
+  // Schlacht des Schicksals: a critical hit between the two parties of it counts this many times, after everything else.
+  const fateFactor = options.critical ? getFateBattleFactor(attacker, defender) : 1;
   const barrierStart = getBarrierTotal(defender);
   let barrierValue = barrierStart;
   let barrierAbsorbed = 0;
@@ -529,7 +532,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     // A weapon or Martial Arts hit is non-magical unless the attacker has a magical effect on it (system.magicalAttacks);
     // spells (reflectable entries) and manual damage (no weapon skill) are magical.
     const nonMagical = !!killSkillKey && !entry.reflectable && !entry.magical && !attacker?.system?.magicalAttacks;
-    const { amount: adjusted, healing, outcome } = applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: nonMagical ? reductionBudgets.weapon : reductionBudgets.magic });
+    const defended = applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: nonMagical ? reductionBudgets.weapon : reductionBudgets.magic });
+    const { healing, outcome } = defended;
+    const adjusted = healing ? defended.amount : defended.amount * fateFactor;
     if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
     if (!killSkillKey && (entry.reflectable || entry.school) && !healing && adjusted > 0) spellDamageTypes.add(damageType);
     if (healing) {
@@ -582,6 +587,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
   }
 
+  if (fateFactor > 1) lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Fate.BattleDamage', { factor: fateFactor })}</div>`);
   for (const note of propertyNotes) lines.push(`<div class="sksk-roll-line">${note}</div>`);
 
   if (barrierValue !== barrierStart) {
@@ -948,9 +954,11 @@ export async function applyDamageFromChat(button) {
 
   // A critical hit that was manually evaluated against THIS defender: the damage of the attack counts the critical damage factor
   // (Perfekt Kritisch, Scharf schießen) - like the automatic resolution (helpers/attackRolls.mjs#resolveAndApplyOneAttack).
+  let critical = false;
   if (button.dataset.attackComparison) {
     const evaluation = getRecordedHitEvaluation(button.closest('[data-message-id]')?.dataset.messageId, defender.uuid);
-    if (evaluation?.hit && evaluation.critical) {
+    critical = !!(evaluation?.hit && evaluation.critical);
+    if (critical) {
       const rule = getCritDamageRule(attacker, button.dataset.attackComparison, classifyDamageKind(entries, killSkillKey), killSkillKey);
       if (Math.max(rule.physical, rule.other) > 1) {
         entries = multiplyCritDamage(entries, rule);
@@ -958,6 +966,9 @@ export async function applyDamageFromChat(button) {
       }
     }
   }
+
+  // A card whose damage was applied can no longer have its rolls changed (helpers/fateRolls.mjs).
+  await markDamageApplied(game.messages.get(button.closest('[data-message-id]')?.dataset.messageId));
 
   // The application writes to the ATTACKER too (Healer FP for an Absorption-
   // turned-healing entry, Kill/Assassination FP, the Elementarist's Todes-
@@ -968,16 +979,26 @@ export async function applyDamageFromChat(button) {
   const attackerNotOwned = !!attacker && !attacker.isOwner;
   if (!defender.isOwner || attackerNotOwned) {
     if (requestGmAction('applyDamage', {
-      defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, entries, killSkillKey, techniqueItemUuid, noteHTML, wounds,
+      defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, entries, killSkillKey, techniqueItemUuid, noteHTML, wounds, critical,
     })) return;
     if (!defender.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
     // No GM connected, but the defender itself is writable: still apply the
     // damage here, just without anything credited to/healed on the attacker.
-    return applyDamageAndPost(defender, null, entries, killSkillKey, techniqueItemUuid, noteHTML, wounds);
+    return applyDamageAndPost(defender, null, entries, killSkillKey, techniqueItemUuid, noteHTML, wounds, critical);
   }
 
-  return applyDamageAndPost(defender, attacker, entries, killSkillKey, techniqueItemUuid, noteHTML, wounds);
+  return applyDamageAndPost(defender, attacker, entries, killSkillKey, techniqueItemUuid, noteHTML, wounds, critical);
 }
+
+/** @param {ChatMessage|undefined} message */
+async function markDamageApplied(message) {
+  if (!message || message.flags?.sksk?.damageApplied) return;
+  if (message.canUserModify(game.user, 'update')) await message.setFlag('sksk', 'damageApplied', true);
+  else requestGmAction('markDamageApplied', { messageId: message.id });
+}
+registerGmRelayAction('markDamageApplied', async (data) => {
+  await game.messages.get(data.messageId)?.setFlag('sksk', 'damageApplied', true);
+});
 
 /**
  * The shared "apply already-resolved damage entries and post the
@@ -994,8 +1015,8 @@ export async function applyDamageFromChat(button) {
  * @param {number} [wounds=0]   Wounds the hit also inflicts.
  * @return {Promise<ChatMessage>}
  */
-async function applyDamageAndPost(defender, attacker, entries, killSkillKey, techniqueItemUuid, noteHTML = '', wounds = 0) {
-  const { lines } = await applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid, wounds);
+async function applyDamageAndPost(defender, attacker, entries, killSkillKey, techniqueItemUuid, noteHTML = '', wounds = 0, critical = false) {
+  const { lines } = await applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid, wounds, { critical });
 
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor: defender }),
@@ -1017,7 +1038,7 @@ async function handleApplyDamageRelay(data) {
   const defender = await fromUuid(data.defenderUuid);
   if (!defender) return;
   const attacker = data.attackerUuid ? await fromUuid(data.attackerUuid) : null;
-  return applyDamageAndPost(defender, attacker, data.entries, data.killSkillKey, data.techniqueItemUuid, data.noteHTML ?? '', data.wounds ?? 0);
+  return applyDamageAndPost(defender, attacker, data.entries, data.killSkillKey, data.techniqueItemUuid, data.noteHTML ?? '', data.wounds ?? 0, !!data.critical);
 }
 registerGmRelayAction('applyDamage', handleApplyDamageRelay);
 

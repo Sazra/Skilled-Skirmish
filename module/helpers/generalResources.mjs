@@ -46,7 +46,9 @@ function collectChargeBonuses(actor, resource) {
  */
 function computeMaxCharges(actor, resource, base) {
   const { flat, percent } = collectChargeBonuses(actor, resource);
-  return Math.max(0, Math.round((base + flat) * (1 + percent / 100)));
+  // Held/Seher: "double the charges" counts on top of every other bonus.
+  const factor = actor.system.chargeMultiplier?.[resource] ?? 1;
+  return Math.max(0, Math.round((base + flat) * (1 + percent / 100) * factor));
 }
 
 /**

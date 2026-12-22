@@ -44,8 +44,8 @@ export class SKSKItem extends Item {
   }
 
   /** @override */
-  async roll(overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, freeOvercharge = false, ritualCast = false, chantless = false) {
-    if (this.type === 'spell') return rollSpellItem(this, overchargeCount, extraCostTier, altResourceIndex, extraCostCounts, variableMana, castCount, null, null, freeOvercharge, ritualCast, chantless);
+  async roll(overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, freeOvercharge = false, ritualCast = false, chantless = false, quickCast = false) {
+    if (this.type === 'spell') return rollSpellItem(this, overchargeCount, extraCostTier, altResourceIndex, extraCostCounts, variableMana, castCount, null, null, freeOvercharge, ritualCast, chantless, false, quickCast);
     if (this.type === 'weapon') return rollWeaponItem(this);
     if (this.type === 'technique') return activateTechnique(this.actor, this);
     if (this.type === 'item') return rollItemUsage(this);

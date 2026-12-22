@@ -2190,6 +2190,35 @@ li.chat-message:has(.sksk-chat-card) .flavor-text {
   color: var(--color-text-hyperlink, #00538d);
 }
 
+/* The tools that change a roll after the fact (helpers/fateRolls.mjs): below a generic card, left of the
+   heading of an attack block (the reroll icons sit on the right). */
+.sksk-fate-icons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sksk-roll-attack .sksk-fate-icons {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.6em;
+}
+
+.sksk-fate-icon {
+  cursor: pointer;
+  color: inherit;
+}
+
+.sksk-fate-icon:hover {
+  color: var(--color-text-hyperlink, #00538d);
+}
+
+.sksk-fate-note {
+  font-style: italic;
+}
+
 .sksk-reroll-note {
   font-style: italic;
   opacity: 0.8;

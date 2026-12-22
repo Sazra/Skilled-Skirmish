@@ -7,6 +7,7 @@ import {
   resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline,
   chooseGenericRollMode, evaluateD20WithMode,
 } from './criticalRolls.mjs';
+import { grantHeroPointOnCritical } from './heroPoints.mjs';
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rollRecommendation.mjs';
@@ -765,6 +766,7 @@ export async function rollTechniqueEffectSaveFromChat(itemUuid) {
   const result = await evaluateD20WithMode(formula, defender.getRollData(), mode);
   const { roll, criticalType } = result;
   const success = resolveCheckSuccess(roll.total, dc, criticalType);
+  if (criticalType === 'success') await grantHeroPointOnCritical(defender);
 
   const appliedHTML = success ? '' : await applyTechniqueEffectBundle(itemUuid, defender);
 

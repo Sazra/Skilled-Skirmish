@@ -3,6 +3,7 @@ import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { rollAttackPair, renderAttackPairHTML } from './attackRolls.mjs';
 import { renderAttributeRerollButton } from './attributeReroll.mjs';
+import { isWorseRoll } from './fateRules.mjs';
 
 /**
  * Glück's own Reroll mechanic: a small icon next to a D20 roll's own name
@@ -56,7 +57,10 @@ import { renderAttributeRerollButton } from './attributeReroll.mjs';
  * @return {boolean}
  */
 function qualifiesForReroll(actor) {
-  return !!actor && actor.type === 'character' && actor.system.luckCharges.max >= 1 && actor.system.luckCharges.value >= 1;
+  if (!actor || actor.type !== 'character') return false;
+  // A luck charge another creature gave (Weber der Schicksale) works without the Luck skill.
+  if ((actor.system.luckGift ?? 0) > 0) return true;
+  return actor.system.luckCharges.max >= 1 && actor.system.luckCharges.value >= 1;
 }
 
 /**
@@ -68,7 +72,7 @@ function qualifiesForReroll(actor) {
  * @return {void}
  */
 function syncLuckRerollIcons(root) {
-  for (const icon of root.querySelectorAll('.sksk-reroll-luck[data-actor-uuid]')) {
+  for (const icon of root.querySelectorAll('.sksk-reroll-luck[data-actor-uuid]:not([data-free])')) {
     // An actor that cannot be resolved right now (e.g. an unlinked token's) keeps its icon.
     const actor = fromUuidSync(icon.dataset.actorUuid);
     if (!actor) continue;
@@ -84,7 +88,7 @@ function syncLuckRerollIcons(root) {
 export function registerLuckRerollSync() {
   Hooks.on('renderChatMessageHTML', (message, html) => syncLuckRerollIcons(html));
   Hooks.on('updateActor', (actor, changes) => {
-    if (foundry.utils.getProperty(changes, 'system.luckCharges') === undefined) return;
+    if (foundry.utils.getProperty(changes, 'system.luckCharges') === undefined && foundry.utils.getProperty(changes, 'system.luckGift') === undefined) return;
     syncLuckRerollIcons(document.getElementById('chat') ?? document);
   });
 }
@@ -95,6 +99,11 @@ export function registerLuckRerollSync() {
  * @return {Promise<boolean>}
  */
 async function spendLuckCharge(actor) {
+  // A charge another creature gave is used up first.
+  if ((actor.system.luckGift ?? 0) > 0) {
+    await actor.update({ 'system.luckGift': actor.system.luckGift - 1 });
+    return true;
+  }
   const charges = actor.system.luckCharges.value;
   // No Luck skill (max 0) means no usable charge, even a stale leftover one.
   if (charges < 1 || actor.system.luckCharges.max < 1) {
@@ -120,10 +129,11 @@ async function spendLuckCharge(actor) {
  * @return {string}
  */
 export function renderRerollButton(actor, kind, payload) {
-  if (!qualifiesForReroll(actor)) return '';
+  // A free repeat (Unnatürliches Schicksal) is offered without a charge.
+  if (!payload.free && !qualifiesForReroll(actor)) return '';
   const data = encodeURIComponent(JSON.stringify(payload));
-  return `<a class="sksk-reroll-luck" data-action="rerollLuck" data-actor-uuid="${actor.uuid}"
-    data-kind="${kind}" data-payload="${data}" title="${game.i18n.localize('SKSK.Luck.RerollTooltip')}">
+  return `<a class="sksk-reroll-luck${payload.free ? ' sksk-reroll-free' : ''}" data-action="rerollLuck" data-actor-uuid="${actor.uuid}"
+    data-kind="${kind}" data-payload="${data}"${payload.free ? ' data-free="true"' : ''} title="${game.i18n.localize(payload.free ? 'SKSK.Luck.RepeatTooltip' : 'SKSK.Luck.RerollTooltip')}">
     <i class="fas fa-clover"></i>
   </a>`;
 }
@@ -160,10 +170,14 @@ export function wrapRerollIcons(iconsHTML) {
  *   distinct per mechanism (SKSK.Luck.RerolledNote/SKSK.AttributeReroll.RerolledNote).
  * @return {Promise<ChatMessage>}
  */
-export async function redoGenericD20Roll(actor, payload, noteKey) {
-  const { formula, mode, label } = payload;
+export async function redoGenericD20Roll(actor, payload, noteKey, { advantage = false, repeatBelow = null } = {}) {
+  const { formula, label } = payload;
+  const mode = advantage ? 'advantage' : payload.mode;
   const result = await evaluateD20WithMode(formula, actor.getRollData(), mode);
   const { roll, criticalType, doubleCritical } = result;
+  // Unnatürliches Schicksal: a reroll worse than the first may be repeated once for free.
+  const repeat = repeatBelow !== null && isWorseRoll([repeatBelow], [roll.total]);
+  const iconPayload = { formula, mode: payload.mode, label, attributeKeys: payload.attributeKeys, ...(repeat ? { free: true } : {}) };
 
   let extraHTML = `<div class="sksk-roll-line sksk-reroll-note">${game.i18n.localize(noteKey)}</div>`;
   if (criticalType === 'success') {
@@ -173,7 +187,7 @@ export async function redoGenericD20Roll(actor, payload, noteKey) {
     extraHTML += formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'luck', 'doubleCriticalRoll'));
   }
 
-  const icons = renderAttributeRerollButton(actor, payload.attributeKeys ?? [], 'generic', payload) + renderRerollButton(actor, 'generic', payload);
+  const icons = renderAttributeRerollButton(actor, payload.attributeKeys ?? [], 'generic', iconPayload) + renderRerollButton(actor, 'generic', iconPayload);
   const content = `<div class="sksk-chat-card sksk-action-card">`
     + formatRollCardHeading(label, wrapRerollIcons(icons))
     + wrapCriticalBlock(await roll.render(), criticalType)
@@ -208,7 +222,7 @@ export async function redoGenericD20Roll(actor, payload, noteKey) {
  * @param {string|null} messageId
  * @return {Promise<void>}
  */
-export async function redoAttackPairRoll(actor, payload, messageId) {
+export async function redoAttackPairRoll(actor, payload, messageId, { advantage = false, repeatable = false } = {}) {
   const message = messageId ? game.messages.get(messageId) : null;
   if (!message) {
     console.warn('SKSK | Reroll: chat message not found', { messageId });
@@ -216,12 +230,7 @@ export async function redoAttackPairRoll(actor, payload, messageId) {
     return;
   }
 
-  const { blockId, bonus, comparisonType, damageDice, killSkillKey, flanking, label, attributeKeys, noFp, suggestedMode, noCrit } = payload;
-  const rolls = await rollAttackPair(bonus, actor);
-  const newBlock = await renderAttackPairHTML(rolls, comparisonType, actor, {
-    damageDice, killSkillKey, flanking, bonus, label, attributeKeys, noFp, suggestedMode, noCrit,
-  });
-
+  const { blockId, bonus, comparisonType, damageDice, killSkillKey, flanking, label, attributeKeys, noFp, suggestedMode, noCrit, isArea, lineProjectile } = payload;
   // Find THIS specific block (not just the first one in the message) - a
   // multi-attack spell renders more than one into the same message, see
   // renderAttackPairHTML's own blockId doc comment. The end marker is a
@@ -236,6 +245,18 @@ export async function redoAttackPairRoll(actor, payload, messageId) {
     ui.notifications.warn(game.i18n.localize('SKSK.Luck.RedoBlockMissing'));
     return;
   }
+  let rolls = await rollAttackPair(bonus, actor);
+  if (advantage) {
+    // With advantage: each of the two d20 is rolled twice and the better one counts.
+    const second = await rollAttackPair(bonus, actor);
+    rolls = rolls.map((roll, index) => (second[index].total > roll.total ? second[index] : roll));
+  }
+  const oldBlock = message.content.slice(blockStart, markerIndex);
+  const oldTotals = ['a', 'b'].map(which => Number(oldBlock.match(new RegExp(`data-roll-${which}="(-?\\d+)"`))?.[1] ?? 0));
+  const freeReroll = repeatable && isWorseRoll(oldTotals, rolls.map(roll => roll.total));
+  const newBlock = await renderAttackPairHTML(rolls, comparisonType, actor, {
+    damageDice, killSkillKey, flanking, bonus, label, attributeKeys, noFp, suggestedMode, noCrit, isArea, lineProjectile, freeReroll,
+  });
   const newContent = message.content.slice(0, blockStart)
     + newBlock
     + message.content.slice(markerIndex + endMarker.length);
@@ -256,17 +277,21 @@ export async function handleRerollFromChat(button) {
     return ui.notifications.warn(game.i18n.localize('SKSK.Luck.RedoActorMissing'));
   }
   if (!actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.Luck.NotOwner'));
-  if (!(await spendLuckCharge(actor))) return;
-
   const kind = button.dataset.kind;
   const payload = JSON.parse(decodeURIComponent(button.dataset.payload || '{}'));
   const messageId = button.closest('[data-message-id]')?.dataset.messageId ?? null;
+  if (!payload.free && !(await spendLuckCharge(actor))) return;
+  const advantage = (actor.system.luckRerollAdvantage ?? 0) > 0;
+  const repeatable = !payload.free && (actor.system.luckRerollRepeat ?? 0) > 0;
 
   if (kind === 'attack') {
-    await redoAttackPairRoll(actor, payload, messageId);
+    await redoAttackPairRoll(actor, payload, messageId, { advantage, repeatable });
     return;
   }
 
-  const newMessage = await redoGenericD20Roll(actor, payload, 'SKSK.Luck.RerolledNote');
+  const oldTotal = messageId ? game.messages.get(messageId)?.rolls?.[0]?.total : null;
+  const newMessage = await redoGenericD20Roll(actor, payload, 'SKSK.Luck.RerolledNote', {
+    advantage, repeatBelow: repeatable && Number.isFinite(oldTotal) ? oldTotal : null,
+  });
   if (newMessage && messageId) await game.messages.get(messageId)?.delete();
 }

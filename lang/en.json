@@ -1,5 +1,39 @@
 {
   "SKSK": {
+    "Fate": {
+      "AlreadyHasGift": "{name} already holds a gifted luck charge.",
+      "BattleDamage": "Battle of fate: critical damage ×{factor}.",
+      "BattleEnded": "The battle of fate has ended.",
+      "BattleStarted": "Battle of fate against {name}: critical hits between the two count {factor} times.",
+      "Changed": {
+        "omen": "Omen ({name}): d20 {to} instead of {from}, new result {total}.",
+        "subtract": "Bad luck ({name}): -{value}, d20 {to} instead of {from}, new result {total}.",
+        "fumble": "Lucky ({name}): repeated with disadvantage, d20 {to} instead of {from}, new result {total}."
+      },
+      "FumbleTitle": "Repeat the critical failure with disadvantage",
+      "HeroPointGained": "{resource}: {from} → {to} (critical success).",
+      "InspirationBack": "{amount} Inspiration charge(s) back.",
+      "LuckGift": "Gifted luck charge",
+      "LuckGiven": "{name} receives a luck charge.",
+      "NoFumbleLeft": "No repeats of critical failures left today.",
+      "NoGm": "A GM has to be online for this.",
+      "NoSaver": "You have nobody who can save this target.",
+      "NotFallen": "The target is not at 0 Life.",
+      "NowFailure": "Now a failure (DC {dc}). Adjust what already happened by hand.",
+      "NowSuccess": "Now a success (DC {dc}). Adjust what already happened by hand.",
+      "Omen": "Omen dice",
+      "OmenPrompt": "Which remembered value replaces the d20?",
+      "OmenRolled": "Omens for this day: {values}.",
+      "OmenTitle": "Omen: replace the d20",
+      "SabotagePrompt": "Whose luck charge is spent?",
+      "SabotageRolled": "{value} is taken off the roll.",
+      "SabotageTitle": "Bad luck for you!",
+      "SaveButton": "Lucky!",
+      "SaveOffer": "{name} drops to 0 Life. With a luck charge {name} stays at 1 Life.",
+      "SavePrompt": "Who spends a luck charge?",
+      "Saved": "{saver}: lucky! {name} stays at 1 Life.",
+      "TrueSight": "True sight (own eyes only)"
+    },
     "Bloodline": {
       "Share": "Share",
       "ShareHint": "How much of this actor's 100% bloodline capacity this line fills. The sum of all lines may not exceed 100%; the rest stays free and has no effect.",
@@ -1009,6 +1043,7 @@
       }
     },
     "Luck": {
+      "RepeatTooltip": "Repeat once more for free (the reroll was worse)",
       "RerollTooltip": "Reroll with Luck (1 charge)",
       "NotEnoughCharges": "No Luck charges left.",
       "NotOwner": "Only this actor's own owner can reroll this roll.",
@@ -1724,6 +1759,8 @@
       "NoGain": "No FP generated - no rate configured for that trigger."
     },
     "Inspiration": {
+      "NoAllies": "No allies within {range} m.",
+      "BarrierGiven": "Every inspired creature gets {barrier} Barrier.",
       "Title": "Inspiration",
       "Cost": "-{ap} AP, -1 Inspiration Charge",
       "GrantedTo": "Granted a d{die} Inspiration die to {name}.",
@@ -2514,6 +2551,8 @@
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
+            "fateBattle": "Battle of fate (targeted enemy: critical damage doubled)",
+            "giveLuck": "Give a luck charge (targeted creature)",
             "none": "None",
             "heal": "Heal Life",
             "damage": "Deal damage",
@@ -2818,6 +2857,11 @@
       "NegatedNpc": "The damage is averted completely."
     },
     "Ability": {
+        "GrantItems": "Grants automatically (UUIDs)",
+        "GrantItemsHint": "One UUID per line: whoever has this ability gets these items (e.g. a talent) automatically, unless one of the same name is already there.",
+        "QuickCast": "Quick casting",
+        "QuickCastHint": "Spells (one name per line, optionally =rounds for the duration) that can be cast for a fixed AP amount (shift click).",
+        "QuickCastAp": "AP",
         "NoPatronSpell": "{name}: Your Patron has no weapon spell (or you have no Patron).",
         "OnCombatStart": "Used automatically when a combat starts",
         "OnCombatStartHint": "When a combat starts the card of the ability (with the effect of the linked spell) goes to the chat, the GM applies it to the affected creatures.",
@@ -3000,6 +3044,7 @@
       "Hint": "Does this spell change the caster's NEXT spell? Casting it puts a marker (until used) on the caster that changes the next spell by the chosen rule.",
       "None": "None (ordinary spell)",
       "Type": {
+        "quick": "Quick casting",
         "chantless": "Chantless",
         "noSave": "No saving throw",
         "distance": "Extend Range",
@@ -3050,6 +3095,10 @@
         "HinderEasier": "Easier (lower DC)"
       },
       "Note": {
+        "quick": {
+          "Applied": "{ap} AP.",
+          "AppliedRounds": "{ap} AP, lasts {rounds} round(s)."
+        },
         "chantless": {
           "Applied": "{saved} AP saved, +{percent}% Mana.",
           "Free": "{saved} AP saved, no extra Mana."
@@ -3412,6 +3461,8 @@
         "Numbered": "Extra Cost {number}"
       },
       "Roll": {
+        "Quick": "Quick cast ({ap} AP)",
+        "QuickRounds": "Quick cast ({ap} AP, lasts {rounds} round(s))",
         "ChantlessSurcharge": "Cast chantless (1 AP, +{percent}% Mana)",
         "ChantlessFree": "Cast chantless (1 AP, no extra Mana)",
         "ChantlessNoSaving": "Cast chantless (no AP saved)",

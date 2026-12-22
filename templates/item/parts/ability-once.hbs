@@ -229,7 +229,7 @@
 </div>
 {{/if}}
 {{/unless}}
-{{#if (or (eq entry.resourceUse.kind "gain") (eq entry.resourceUse.kind "damageRoll") (eq entry.resourceUse.kind "dodge") (eq entry.resourceUse.kind "controlSpell") (eq entry.resourceUse.kind "commandUndead"))}}
+{{#if (or (eq entry.resourceUse.kind "gain") (eq entry.resourceUse.kind "damageRoll") (eq entry.resourceUse.kind "dodge") (eq entry.resourceUse.kind "controlSpell") (eq entry.resourceUse.kind "commandUndead") (eq entry.resourceUse.kind "fateBattle") (eq entry.resourceUse.kind "giveLuck"))}}
 <div class="grid grid-3col">
   {{#if (or (eq entry.resourceUse.kind "damageRoll") (eq entry.resourceUse.kind "dodge"))}}
   <div class="grid-span-1" title="{{localize 'SKSK.ResourceUse.CountHint'}}">

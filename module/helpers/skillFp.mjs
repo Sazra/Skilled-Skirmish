@@ -2,6 +2,7 @@ import {
   getSkillLabel, getActorSkillLevel, findSkillDefinition, getSkillPointThreshold, computeSkillBonusTotals,
 } from './skills.mjs';
 import { getExtraFaithList, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
+import { grantHeroPointOnCritical } from './heroPoints.mjs';
 
 /**
  * Resistances' own special cap (the only skill category with one): pending
@@ -247,6 +248,8 @@ export function getSkillFpRate(skillKey, trigger) {
  *   Resistance already at its own level-3 gain cap - see capResistanceGain).
  */
 export async function grantSkillUsageFp(actor, skillKey, trigger, multiplier = 1) {
+  // Every critical success of a d20 roll passes here: Held gets a heroic point back.
+  if (actor && skillKey === 'luck' && trigger === 'criticalRoll') await grantHeroPointOnCritical(actor);
   if (!actor || actor.type !== 'character') return null;
   let amount = Math.floor(getSkillFpRate(skillKey, trigger) * multiplier);
   if (amount <= 0) return null;

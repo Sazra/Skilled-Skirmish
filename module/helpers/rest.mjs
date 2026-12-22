@@ -524,6 +524,19 @@ export async function applyRest(actor, options) {
     }
   }
 
+  // A long rest: new Omen values (Meister der Wahrsagung), the day's repeated critical failures and the gifted luck charge are gone.
+  if (tier === 'anpassung' || tier === 'genesung') {
+    const omenDice = Number(actor.system.omenDice) || 0;
+    if (omenDice > 0) {
+      const omen = await new Roll(`${omenDice}d20`).evaluate();
+      const values = omen.dice[0].results.map(result => result.result);
+      updates['system.omenValues'] = values;
+      lines.push(game.i18n.format('SKSK.Fate.OmenRolled', { values: values.join(', ') }));
+    } else if (actor.system.omenValues?.length) updates['system.omenValues'] = [];
+    if (actor.system.fumbleRerollsUsed) updates['system.fumbleRerollsUsed'] = 0;
+    if (actor.system.luckGift) updates['system.luckGift'] = 0;
+  }
+
   updates['system.regenerationCharges.value'] = regenerationCharges;
   updates['system.meditationCharges.value'] = meditationCharges;
   updates['system.manaRegenerationAccumulator'] = manaRegenerationAccumulator;

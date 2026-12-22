@@ -64,6 +64,10 @@
  *   ("@attributes.con.mod") - one Regeneration charge each, the heal like a Regeneration action; paid by the ability's own cost and charges.
  * - "sacrificeMana" (Arkane Quelle): all of the user's current Mana is given up; they get back 1 Meditation die per "rate" Mana
  *   (a formula, default 10) up to their maximum.
+ * - "fateBattle" (Held Schlacht des Schicksals): a fight against the targeted creature; a critical hit between the two counts "rate" times
+ *   (default 2), after everything else; using it again ends the fight (helpers/fateBattle.mjs).
+ * - "giveLuck" (Seher Weber der Schicksale): one of the user's luck charges goes to the targeted creature, which can hold one
+ *   (helpers/fateRolls.mjs).
  * - "createBloodline" (Talent Starke Gene): the user picks two attributes (not Aussehen) and a new Blutlinie item is created in the world
  *   (by the GM's client if a player uses it) whose attribute bonuses at 100% are the user's modifiers of those attributes. Works once per
  *   copy of the talent (the GM may repeat it).
@@ -83,7 +87,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck"]);
 
 /**
  * @param {object} fields   foundry.data.fields

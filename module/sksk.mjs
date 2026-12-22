@@ -16,6 +16,8 @@ import { resolveHitEvaluationFromChat, handleAbilityTriggerFromChat } from './he
 import { applyDamageFromChat, handleManualKillFromChat } from './helpers/damageApplication.mjs';
 import { claimInspirationDie } from './helpers/inspiration.mjs';
 import { handleRerollFromChat, registerLuckRerollSync } from './helpers/luck.mjs';
+import { registerFateHooks } from './helpers/fateRolls.mjs';
+import { registerGrantedItemHooks } from './helpers/grantedItems.mjs';
 import { handleAttributeRerollFromChat } from './helpers/attributeReroll.mjs';
 import { handleDamageRerollOnesFromChat } from './helpers/damageReroll.mjs';
 import { rollTechniqueEffectSaveFromChat } from './helpers/technique-rolls.mjs';
@@ -228,6 +230,8 @@ Hooks.once('ready', async function () {
   // helpers/macroRolls.mjs.
   Hooks.on('hotbarDrop', createMacroFromDrop);
   registerLuckRerollSync();
+  registerFateHooks();
+  registerGrantedItemHooks();
 
   // Aktiver Manakern (see helpers/statusEffects.mjs#activateActiveManaCore/
   // deactivateActiveManaCore/handleConcentrationEnded) - hooked on the

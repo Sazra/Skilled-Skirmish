@@ -28,6 +28,8 @@ import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryResistanceAbility } from './talentAbilities.mjs';
+import { useFateBattleAbility } from './fateBattle.mjs';
+import { useGiveLuckAbility } from './fateRolls.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility, useSacrificeManaAbility } from './magicAbilities.mjs';
 
@@ -740,6 +742,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'sacrificeMana') return useSacrificeManaAbility(actor, item, ability);
   if (use.kind === 'heroism') return useHeroismAbility(actor, item, ability);
   if (use.kind === 'rally') return useRallyAbility(actor, item, ability);
+  if (use.kind === 'fateBattle') return useFateBattleAbility(actor, item, ability);
+  if (use.kind === 'giveLuck') return useGiveLuckAbility(actor, item, ability);
   if (use.kind === 'nextSpell') return useNextSpellAbility(actor, item, ability);
   if (use.kind === 'legendaryResistance') return useLegendaryResistanceAbility(actor, item, ability);
   // "manaToLife" has no resource of its own.

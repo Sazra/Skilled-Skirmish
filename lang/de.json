@@ -1,5 +1,39 @@
 {
     "SKSK": {
+        "Fate": {
+            "AlreadyHasGift": "{name} hält bereits eine geschenkte Glücksladung.",
+            "BattleDamage": "Schlacht des Schicksals: kritischer Schaden ×{factor}.",
+            "BattleEnded": "Die Schlacht des Schicksals ist beendet.",
+            "BattleStarted": "Schlacht des Schicksals gegen {name}: kritische Treffer zwischen beiden zählen {factor}-fach.",
+            "Changed": {
+                "omen": "Omen ({name}): W20 {to} statt {from}, neues Ergebnis {total}.",
+                "subtract": "Dumm gelaufen ({name}): -{value}, W20 {to} statt {from}, neues Ergebnis {total}.",
+                "fumble": "Glück gehabt ({name}): mit Nachteil wiederholt, W20 {to} statt {from}, neues Ergebnis {total}."
+            },
+            "FumbleTitle": "Kritischen Fehlschlag mit Nachteil wiederholen",
+            "HeroPointGained": "{resource}: {from} → {to} (kritischer Erfolg).",
+            "InspirationBack": "{amount} Inspirationsladung(en) zurück.",
+            "LuckGift": "Geschenkte Glücksladung",
+            "LuckGiven": "{name} erhält eine Glücksladung.",
+            "NoFumbleLeft": "Für heute ist kein Wiederholen kritischer Fehlschläge mehr übrig.",
+            "NoGm": "Dafür muss ein GM online sein.",
+            "NoSaver": "Du hast niemanden, der dieses Ziel retten kann.",
+            "NotFallen": "Das Ziel ist nicht bei 0 Leben.",
+            "NowFailure": "Jetzt gescheitert (DC {dc}). Bereits eingetretene Folgen ggf. von Hand anpassen.",
+            "NowSuccess": "Jetzt geschafft (DC {dc}). Bereits eingetretene Folgen ggf. von Hand anpassen.",
+            "Omen": "Omen-Würfel",
+            "OmenPrompt": "Welcher gemerkte Wert ersetzt den W20?",
+            "OmenRolled": "Omen für diesen Tag: {values}.",
+            "OmenTitle": "Omen: W20 ersetzen",
+            "SabotagePrompt": "Wessen Glücksladung wird eingesetzt?",
+            "SabotageRolled": "{value} wird vom Wurf abgezogen.",
+            "SabotageTitle": "Dumm gelaufen!",
+            "SaveButton": "Glück gehabt!",
+            "SaveOffer": "{name} fällt auf 0 Leben. Mit einer Glücksladung bleibt {name} bei 1 Leben.",
+            "SavePrompt": "Wer setzt eine Glücksladung ein?",
+            "Saved": "{saver}: Glück gehabt! {name} bleibt bei 1 Leben.",
+            "TrueSight": "Wahre Sicht (nur eigene Augen)"
+        },
         "Bloodline": {
             "Share": "Anteil",
             "ShareHint": "Wie viel der 100 % Blutlinienkapazität dieser Actor mit dieser Linie füllt. Die Summe aller Linien darf 100 % nicht übersteigen; der Rest bleibt frei und ohne Wirkung.",
@@ -1009,6 +1043,7 @@
             }
         },
         "Luck": {
+            "RepeatTooltip": "Gratis noch einmal wiederholen (der Neuwurf war schlechter)",
             "RerollTooltip": "Mit Glück neu würfeln (1 Ladung)",
             "NotEnoughCharges": "Keine Glücks-Ladungen mehr übrig.",
             "NotOwner": "Nur der Besitzer dieses Akteurs kann diesen Wurf neu würfeln.",
@@ -1724,6 +1759,8 @@
             "NoGain": "Keine FP generiert - für diesen Auslöser ist keine Rate konfiguriert."
         },
         "Inspiration": {
+            "NoAllies": "Keine Verbündeten in {range} m.",
+            "BarrierGiven": "Jede inspirierte Kreatur erhält {barrier} Barriere.",
             "Title": "Inspiration",
             "Cost": "-{ap} AP, -1 Inspirationsladung",
             "GrantedTo": "Hat {name} einen d{die}-Inspirationswürfel vergeben.",
@@ -2514,6 +2551,8 @@
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
+                "fateBattle": "Schlacht des Schicksals (anvisierter Gegner: kritischer Schaden verdoppelt)",
+                "giveLuck": "Glücksladung verschenken (anvisierte Kreatur)",
                 "none": "Keine",
                 "heal": "Leben heilen",
                 "damage": "Schaden verursachen",
@@ -2818,6 +2857,11 @@
             "NegatedNpc": "Der Schaden wird vollständig abgewehrt."
         },
         "Ability": {
+            "GrantItems": "Gibt automatisch mit (UUIDs)",
+            "GrantItemsHint": "Eine UUID pro Zeile: Wer diese Fähigkeit hat, bekommt diese Items (z.B. ein Talent) automatisch, wenn noch keins mit gleichem Namen vorhanden ist.",
+            "QuickCast": "Schnellwirken",
+            "QuickCastHint": "Zauber (ein Name pro Zeile, optional =Runden für die Dauer), die mit fester AP-Zahl gewirkt werden können (Shift+Klick).",
+            "QuickCastAp": "AP",
             "NoPatronSpell": "{name}: Dein Patron hat keinen Waffenzauber (oder du hast keinen Patron).",
             "OnCombatStart": "Wird zu Kampfbeginn automatisch eingesetzt",
             "OnCombatStartHint": "Beim Start eines Kampfes geht die Karte der Fähigkeit (mit dem Effekt des verknüpften Zaubers) in den Chat, der GM kann ihn auf die betroffenen Kreaturen übernehmen.",
@@ -3000,6 +3044,7 @@
             "Hint": "Wirkt dieser Zauber auf den nächsten Zauber des Zaubernden? Beim Wirken erscheint ein Marker (Bis Nutzung), der den nächsten Zauber nach der gewählten Regel verändert.",
             "None": "Keine (normaler Zauber)",
             "Type": {
+                "quick": "Schnellwirken",
                 "chantless": "Spruchlos",
                 "noSave": "Kein Rettungswurf",
                 "distance": "Distanziere",
@@ -3050,6 +3095,10 @@
                 "HinderEasier": "Erleichtern (SG niedriger)"
             },
             "Note": {
+                "quick": {
+                    "Applied": "{ap} AP.",
+                    "AppliedRounds": "{ap} AP, Dauer {rounds} Runde(n)."
+                },
                 "chantless": {
                     "Applied": "{saved} AP gespart, +{percent} % Mana.",
                     "Free": "{saved} AP gespart, kein Mana-Aufschlag."
@@ -3412,6 +3461,8 @@
                 "Numbered": "Extra-Kosten {number}"
             },
             "Roll": {
+                "Quick": "Schnell wirken ({ap} AP)",
+                "QuickRounds": "Schnell wirken ({ap} AP, Dauer {rounds} Runde(n))",
                 "ChantlessSurcharge": "Spruchlos wirken (1 AP, +{percent} % Mana)",
                 "ChantlessFree": "Spruchlos wirken (1 AP, ohne Mana-Aufschlag)",
                 "ChantlessNoSaving": "Spruchlos wirken (ohne AP-Ersparnis)",

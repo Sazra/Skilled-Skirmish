@@ -4,6 +4,8 @@ import { postActionChatCard } from './actions.mjs';
 import { resolveClickDefender } from './damageApplication.mjs';
 import { isCombatActive } from './statusEffects.mjs';
 import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
+import { grantBarrier } from './barrier.mjs';
+import { getAllyTokens } from './tokenDistance.mjs';
 
 // Everything that writes to ANOTHER creature (the die a granter gives, the FP the granter earns when it is used) goes
 // through the active GM when the clicking user does not own that creature - players cannot update actors they do not own.
@@ -128,6 +130,54 @@ export function isUpgrade(actor, newSize) {
 }
 
 /**
+ * Held (Heldenhafte Aura) with the talent Inspirierender Anführer: the Barrier every creature it inspires gets
+ * (Charisma modifier + level), 0 otherwise.
+ * @param {Actor} granter
+ * @return {number}
+ */
+export function getInspirationBarrier(granter) {
+  if (!((Number(granter?.system?.inspirationBarrier) || 0) > 0)) return 0;
+  if (!granter.items.some(item => item.type === 'talent' && item.system.abilityResourceUse?.kind === 'rally')) return 0;
+  return Math.max(0, (granter.system.attributes?.cha?.baseMod ?? 0) + (granter.system.resources?.level?.value ?? 0));
+}
+
+/** Give the Barrier of an Inspiration die, relayed to the GM for a creature the user does not own. */
+async function giveInspirationBarrier(target, amount, granter) {
+  if (amount <= 0) return;
+  const name = game.i18n.localize('SKSK.Inspiration.Title');
+  if (target.isOwner) await grantBarrier(target, { amount, name, origin: granter.uuid });
+  else if (!requestGmAction('rallyBarrier', { actorUuid: target.uuid, amount, name, origin: granter.uuid })) {
+    ui.notifications.warn(game.i18n.localize('SKSK.Inspiration.NoGm'));
+  }
+}
+
+/**
+ * Held (Heldenhafte Aura): one die for one charge inspires all targeted creatures - or, with nothing targeted, every
+ * allied creature within the range.
+ * @param {Actor} actor
+ * @param {number} dieSize
+ * @param {number} range   Metres.
+ * @return {Promise<ChatMessage|void>}
+ */
+async function grantInspirationToAllies(actor, dieSize, range) {
+  const targeted = Array.from(game.user.targets ?? []).map(token => token.actor).filter(other => other && other !== actor);
+  const recipients = [...new Set(targeted.length ? targeted : getAllyTokens(actor, range).map(token => token.actor))];
+  if (!recipients.length) return ui.notifications.warn(game.i18n.format('SKSK.Inspiration.NoAllies', { range }));
+  const barrier = getInspirationBarrier(actor);
+  if (!(await payInspirationCost(actor))) return;
+
+  for (const target of recipients) {
+    if (isUpgrade(target, dieSize)) await setInspirationDie(target, { size: dieSize, grantedByUuid: actor.uuid, grantedByName: actor.name });
+    await giveInspirationBarrier(target, barrier, actor);
+  }
+  const names = recipients.map(target => foundry.utils.escapeHTML(target.name)).join(', ');
+  let html = costLine(actor.system.inspirationApCost ?? 0)
+    + `<div class="sksk-roll-line">${game.i18n.format('SKSK.Inspiration.GrantedTo', { name: names, die: dieSize })}</div>`;
+  if (barrier > 0) html += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Inspiration.BarrierGiven', { barrier })}</div>`;
+  return postActionChatCard(actor, game.i18n.localize('SKSK.Inspiration.Title'), null, 0, html);
+}
+
+/**
  * Actions tab's Inspiration button, plain click - grants an Inspiration die
  * (sized by the granting actor's own Inspiration skill level) to the
  * clicking user's first Foundry target, if any; with no target, offers it
@@ -141,6 +191,9 @@ export function isUpgrade(actor, newSize) {
 export async function grantInspirationDie(actor) {
   const dieSize = getInspirationDieSize(actor);
   if (!dieSize) return ui.notifications.warn(game.i18n.localize('SKSK.Inspiration.NoLevel'));
+
+  const range = Number(actor.system.inspirationAllyRange) || 0;
+  if (range > 0) return grantInspirationToAllies(actor, dieSize, range);
 
   const targetActor = Array.from(game.user.targets ?? [])[0]?.actor ?? null;
   if (targetActor && !isUpgrade(targetActor, dieSize)) {

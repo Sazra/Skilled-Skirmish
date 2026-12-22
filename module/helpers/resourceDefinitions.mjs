@@ -126,6 +126,8 @@ export function applyResourceDefinitions(system) {
     const def = definitions.find(candidate => candidate.id === entry.definitionId);
     if (!def) continue;
     entry.max = Math.max(0, evaluateResourceFormula(def.maxFormula, actor));
+    // Held (Schicksal eines Helden): twice as many heroic points.
+    if (def.abbreviation === 'HP') entry.max = Math.round(entry.max * (system.heroPointMaxMultiplier ?? 1));
     // A decaying resource (Instabile Essenz) reads 0 once its time is up.
     if (isResourceDecayed(entry, def)) entry.value = 0;
   }

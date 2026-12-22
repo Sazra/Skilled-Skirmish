@@ -225,6 +225,18 @@
   {{selectOptions resourceChoices selected=entry.grantedResources}}
 </select>
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.Ability.GrantItemsHint'}}">{{localize 'SKSK.Ability.GrantItems'}}</label>
+<textarea name="system.abilities.{{index}}.grantItems" rows="2" title="{{localize 'SKSK.Ability.GrantItemsHint'}}">{{entry.grantItems}}</textarea>
+<label class="resource-label" title="{{localize 'SKSK.Ability.QuickCastHint'}}">{{localize 'SKSK.Ability.QuickCast'}}</label>
+<div class="grid grid-2col" title="{{localize 'SKSK.Ability.QuickCastHint'}}">
+  <div class="grid-span-1">
+    <textarea name="system.abilities.{{index}}.quickCast.spells" rows="3">{{entry.quickCast.spells}}</textarea>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Ability.QuickCastAp'}}</label>
+    <input type="text" name="system.abilities.{{index}}.quickCast.apCost" value="{{entry.quickCast.apCost}}" data-dtype="Number" />
+  </div>
+</div>
 <label class="resource-label" title="{{localize 'SKSK.AbilityResources.TriggersHint'}}">
   {{localize 'SKSK.AbilityResources.Triggers'}}
   <a class="item-control item-create" data-action="addAbilityResourceTrigger" data-parent-index="{{index}}" title="{{localize 'SKSK.AbilityResources.AddTrigger'}}"><i class="fas fa-plus"></i></a>

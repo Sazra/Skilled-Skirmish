@@ -68,6 +68,15 @@
           </div>
         </li>
         {{/each}}
+        {{#each fateInfo as |info|}}
+        <li class="item flexrow">
+          <div class="item-name">{{localize info.label}}</div>
+          <div class="item-name flexrow flex-center">
+            <span class="resource-computed">{{info.value}}</span>
+          </div>
+          <div class="item-controls"></div>
+        </li>
+        {{/each}}
         {{#each system.customResources as |entry index|}}
         <li class="item flexrow">
           <div class="item-name custom-resource-name-row">

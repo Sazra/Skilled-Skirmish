@@ -2,6 +2,8 @@ import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkil
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { evaluateCondition } from './conditions.mjs';
 import { chantlessPossible, chantlessSavedAp, chantlessSurchargePercent, isChantlessFree } from './chantlessRules.mjs';
+import { findQuickCast } from './fateRules.mjs';
+import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
@@ -469,6 +471,23 @@ function isSpellDiscountEligible(spellSystem, actor) {
     return checkCombinedSpellPrerequisite(spellSystem, actor).castable;
   }
   return true;
+}
+
+/**
+ * The quick casting one of the actor's abilities offers for a spell (ability.quickCast), or null.
+ * @param {Actor|null} actor
+ * @param {string} spellName
+ * @return {{apCost: number, rounds: number}|null}
+ */
+export function getQuickCastOption(actor, spellName) {
+  if (!actor) return null;
+  const offers = [];
+  for (const item of actor.items.filter(holdsAbilityList)) {
+    (item.system.abilities ?? []).forEach((ability, index) => {
+      if (String(ability.quickCast?.spells ?? '').trim() && isAbilityAvailable(actor, item, index)) offers.push(ability.quickCast);
+    });
+  }
+  return findQuickCast(offers, spellName);
 }
 
 /**

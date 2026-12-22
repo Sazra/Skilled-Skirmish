@@ -1410,6 +1410,35 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.trackedCategories = new fields.SchemaField(Object.fromEntries(
       Object.keys(CONFIG.SKSK.creatureCategories).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
     ));
+    // Package 6 (advanced classes). Held: chargeMultiplier.<resource> (Active Effect mode "Multiply", base 1: doubled
+    // Inspiration dice / luck charges, on top of every other bonus), heroPointMaxMultiplier (the maximum of the resource
+    // Heldenhaftigkeit), heroPointOnCritical (heroic points a critical success gives back), inspirationPerHeroPoint
+    // (Inspiration charges back per heroic point spent), inspirationAllyRange (metres, above 0: one die inspires all
+    // targeted or all allied creatures within), inspirationBarrier (above 0 with the talent Inspirierender Anführer:
+    // every die given brings Barrier of Charisma modifier + level).
+    const chargeMultiplier = () => new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
+    schema.chargeMultiplier = new fields.SchemaField(Object.fromEntries(
+      ['meditation', 'regeneration', 'inspiration', 'adrenalin', 'luck'].map(key => [key, chargeMultiplier()])
+    ));
+    schema.heroPointMaxMultiplier = chargeMultiplier();
+    schema.heroPointOnCritical = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.inspirationPerHeroPoint = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.inspirationAllyRange = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.inspirationBarrier = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Meister der Wahrsagung: omenDice (d20 rolled at a long rest and kept in omenValues; each may replace any d20 roll once).
+    // Schicksalsweber/Seher: luckRerollAdvantage (the luck reroll has advantage), luckRerollRepeat (a reroll worse than the
+    // first may be repeated once for free), fateSave (a luck charge keeps an ally at 1 Life), allyFumbleReroll (times per day
+    // each ally may repeat a critical failure with disadvantage), luckSabotage (a luck charge takes a d20 off another
+    // creature's roll), trueSightFromObservation (True Sight of Perception modifier x Observation level metres).
+    // (helpers/fateRolls.mjs)
+    for (const key of ['omenDice', 'luckRerollAdvantage', 'luckRerollRepeat', 'fateSave', 'allyFumbleReroll', 'luckSabotage', 'trueSightFromObservation']) {
+      schema[key] = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    }
+    // State of those abilities (not set by Active Effects): the unused Omen values, a luck charge another creature
+    // gave (at most 1, used before the own ones) and the critical failures repeated since the last Pause.
+    schema.omenValues = new fields.ArrayField(new fields.NumberField({ ...requiredInteger, min: 1, max: 20 }));
+    schema.luckGift = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.fumbleRerollsUsed = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Untoter: immune to instant death ("kill" damage entries) unless it comes from Life magic - helpers/damageApplication.mjs.
     schema.instantDeathImmunity = new fields.BooleanField({ initial: false });
     // The Nachteil recommendation for every d20 roll at 0 Life (helpers/rollRecommendation.mjs) does not apply (Untote Konstitution).

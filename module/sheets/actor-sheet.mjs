@@ -1381,6 +1381,18 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       .filter(r => !r.requiredSkill || getActorSkillLevel(actor, r.requiredSkill) >= 1)
       .map(r => ({ key: r.key, label: r.label, value: actor.system[r.key].value, max: actor.system[r.key].max }));
 
+    // Package 6 of the advanced classes: what the sheet only has to show.
+    context.fateInfo = [];
+    if ((actor.system.omenDice ?? 0) > 0 || actor.system.omenValues?.length) {
+      context.fateInfo.push({ label: 'SKSK.Fate.Omen', value: actor.system.omenValues?.join(', ') || '–' });
+    }
+    if ((actor.system.luckGift ?? 0) > 0) context.fateInfo.push({ label: 'SKSK.Fate.LuckGift', value: actor.system.luckGift });
+    if ((actor.system.trueSightFromObservation ?? 0) > 0) {
+      const perception = actor.system.attributes?.per?.baseMod ?? actor.system.attributes?.per?.mod ?? 0;
+      const distance = Math.max(0, perception * getActorSkillLevel(actor, 'observation'));
+      context.fateInfo.push({ label: 'SKSK.Fate.TrueSight', value: `${distance} m` });
+    }
+
     // Seelenstärke's own "Seelenmacht" (Soul Power) resource - listed among
     // the Additional Resources (general-overview.hbs) rather than the
     // resources sidebar, since (like Barrier) it's unbounded and has no

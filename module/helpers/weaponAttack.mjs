@@ -2,6 +2,7 @@ import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { renderApplyDamageButton, resolveClickRoller } from './damageApplication.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode, resolveCheckSuccess, wrapCriticalInline } from './criticalRolls.mjs';
+import { grantHeroPointOnCritical } from './heroPoints.mjs';
 import { recommendSaveMode } from './rollRecommendation.mjs';
 import { applyD20Malus } from './statusEffects.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
@@ -165,6 +166,7 @@ export async function rollWeaponSaveFromChat(button) {
   const mod = roller.system.attributes?.[data.attribute]?.mod ?? 0;
   const { roll, criticalType } = await evaluateD20WithMode(applyD20Malus(`1d20 + ${mod}`, roller, data.attribute), roller.getRollData(), mode);
   const success = resolveCheckSuccess(roll.total, data.dc, criticalType);
+  if (criticalType === 'success') await grantHeroPointOnCritical(roller);
   const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
     : criticalType === 'failure' ? 'SKSK.Spell.Roll.CriticalFailure'
     : success ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure';

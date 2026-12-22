@@ -49,5 +49,5 @@ export async function chooseResonantSpell(actor) {
  */
 export function castResonantSpell({ spell, choice }) {
   return rollSpellItem(spell, choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts,
-    choice.variableMana, 1, null, null, choice.freeOvercharge, choice.ritualCast, choice.chantless, true);
+    choice.variableMana, 1, null, null, choice.freeOvercharge, choice.ritualCast, choice.chantless, true, choice.quickCast);
 }

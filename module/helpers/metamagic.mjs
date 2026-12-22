@@ -41,6 +41,8 @@ export const METAMAGIC_TYPES = [
   // Not Metamagie spells: the chantless cast (skill Spruchlose Magie, chosen in the cast dialog; param 1 = pays own RP cost)
   // and the save-gated statuses the caster's effects make unavoidable (Heiße Flammen). Appended last to keep the codes stable.
   'chantless', 'noSave',
+  // The quick casting of an ability (Seher, chosen in the cast dialog): param = AP * 100 + rounds of duration (0 = unchanged).
+  'quick',
 ];
 
 const CODE_BASE = 100000;
@@ -214,7 +216,7 @@ export function applyMetamagic(data, codes, actor, env = {}) {
 
   // The order matters: level/element/DC first, then the dice, then the
   // multiplications, then the costs of the parts that were saved.
-  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'noSave'];
+  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'quick', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'noSave'];
   const sorted = [...rules].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
 
   for (const { type, param } of sorted) {
@@ -447,6 +449,18 @@ export function applyMetamagic(data, codes, actor, env = {}) {
         }
         if (saved > 0) addPercent(10 * saved);
         note(type, others ? 'Applied' : 'AppliedRunes', { saved });
+        break;
+      }
+      case 'quick': {
+        // Seher: the spell takes a fixed number of AP; its duration may shrink to some rounds.
+        const ap = Math.max(1, Math.floor(param / 100));
+        const rounds = param % 100;
+        data.apCostUnit = 'ap';
+        data.apCost = ap;
+        data.apCostFixed = true;
+        data.apCostVariable = false;
+        if (rounds) data.duration = rounds === 1 ? '1 Runde' : `${rounds} Runden`;
+        note(type, rounds ? 'AppliedRounds' : 'Applied', { ap, rounds });
         break;
       }
       case 'chantless': {
