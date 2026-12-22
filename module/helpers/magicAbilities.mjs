@@ -96,7 +96,7 @@ export async function useDispelAbility(actor, item, ability) {
   const effectName = row.effect.name;
   if (row.creature.isOwner) await row.effect.delete();
   else requestGmAction('removeEffects', { defenderUuid: row.creature.uuid, effectIds: [row.effect.id] });
-  const resultHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.Broken', { name: esc(row.creature.name), effect: esc(effectName) })}</div>`;
+  const resultHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.Dispelled', { name: esc(row.creature.name), effect: esc(effectName) })}</div>`;
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + await descriptionOf(item, ability));
 }
 

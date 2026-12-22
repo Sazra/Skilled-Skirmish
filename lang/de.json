@@ -1542,6 +1542,7 @@
             "NoEffects": "{name}: Auf dieser Kreatur liegt kein Effekt, der gebrochen werden könnte.",
             "BreakPrompt": "Welcher Zauber oder Effekt auf dieser Kreatur soll gebrochen werden?",
             "Broken": "{name} bricht den Effekt „{effect}“.",
+            "Dispelled": "Der Effekt „{effect}“ auf {name} wird aufgehoben.",
             "ControlPrompt": "Zauberkontrolle zu {factor} % der Manakosten. Trage die ursprünglichen Manakosten des umkämpften Zaubers ein.",
             "ControlPromptFixed": "Zauberkontrolle für fest {mana} Mana. Trage die ursprünglichen Manakosten des umkämpften Zaubers ein.",
             "ControlMode": "Wirkzeit",

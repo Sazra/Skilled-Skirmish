@@ -1542,6 +1542,7 @@
       "NoEffects": "{name}: There is no effect on this creature that could be broken.",
       "BreakPrompt": "Which spell or effect on this creature should be broken?",
       "Broken": "{name} breaks the effect \"{effect}\".",
+      "Dispelled": "The effect \"{effect}\" on {name} is dispelled.",
       "ControlPrompt": "Spell control at {factor} % of the Mana cost. Enter the original Mana cost of the contested spell.",
       "ControlPromptFixed": "Spell control for a fixed {mana} Mana. Enter the original Mana cost of the contested spell.",
       "ControlMode": "Casting time",
