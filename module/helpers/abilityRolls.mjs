@@ -31,7 +31,8 @@ import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryRe
 import { useFateBattleAbility } from './fateBattle.mjs';
 import { useGiveLuckAbility } from './fateRolls.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
-import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility, useSacrificeManaAbility } from './magicAbilities.mjs';
+import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility, useSacrificeManaAbility, useDispelAbility } from './magicAbilities.mjs';
+import { findAlternativePayment } from './patronEnemies.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -737,6 +738,7 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'commandUndead') return useCommandUndeadAbility(actor, item, ability);
   if (use.kind === 'attributeRoll') return useAttributeRollAbility(actor, item, ability);
   if (use.kind === 'bonusDie') return useBonusDieAbility(actor, item, ability);
+  if (use.kind === 'dispel') return useDispelAbility(actor, item, ability);
   if (use.kind === 'regenerate') return useRegenerateAbility(actor, item, ability);
   if (use.kind === 'createBloodline') return useCreateBloodlineAbility(actor, item, ability);
   if (use.kind === 'sacrificeMana') return useSacrificeManaAbility(actor, item, ability);
@@ -867,7 +869,9 @@ async function useResourceAbility(actor, item, ability) {
       const entryType = use.kind === 'heal' ? 'life' : (use.kind === 'barrier' ? 'barrier' : (use.kind === 'healHitDice' ? 'hitDice' : (use.kind === 'healNegativeLife' ? 'negativeLife' : damageType)));
       const typeLabel = use.kind === 'damage' ? ` (${game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType)})` : '';
       resultHTML = rollHTML + extraHTML + line(game.i18n.format(`SKSK.ResourceUse.Result.${use.kind}`, { ...values, amount, spent, type: typeLabel }))
-        + renderApplyDamageButton(actor, [{ damageType: entryType, amount }]);
+        + renderApplyDamageButton(actor, [{ damageType: entryType, amount,
+          ...(use.kind === 'damage' && use.enemyDouble ? { enemyDouble: true } : {}),
+          ...(use.kind === 'damage' && use.noEnemyGain ? { noEnemyGain: true } : {}) }]);
     }
   }
   const costLines = [...onceAbilityCostLines({ ...ability, manaCost: ability.manaCost + manaGiven }, combatActive && offTurn), ...paidLines];
@@ -1300,13 +1304,27 @@ async function offerMeditationPayment(actor, name, boost, stack) {
  * @return {Promise<ChatMessage|void>}
  */
 async function useManaBoostAbility(actor, item, ability) {
-  const boost = ability.manaBoost;
+  let boost = ability.manaBoost;
   const name = ability.name;
   const replacedBy = findReplacingBoost(actor, name);
   if (replacedBy) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.Replaced', { name, by: replacedBy }));
   const perMana = computePerMana(actor, boost);
   if (perMana <= 0) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.NoDamage', { name }));
   const stack = computeStackCount(actor, name, boost);
+  // Kardinal: the boost may be paid with a resource instead of Mana (system.boostAlternativePayment).
+  let minimum = 0;
+  const alternative = boost.dieFaces > 0 && !boost.costResource ? findAlternativePayment(actor, name) : null;
+  if (alternative) {
+    const resource = findResource(actor, alternative.resource);
+    const use = resource ? await promptBoostPayment(name, resource) : false;
+    if (use === null) return;
+    if (use) {
+      // The same most dice, counted in points of the resource.
+      const steps = String(boost.maxFormula ?? '').trim() ? Math.floor(evaluateAbilityFormula(boost.maxFormula, actor) / computeBoostStep(boost)) : 0;
+      boost = { ...boost, costResource: alternative.resource, manaPerDie: alternative.perStep, maxFormula: steps ? String(steps * alternative.perStep) : '' };
+      minimum = alternative.minimum;
+    }
+  }
   const diceMode = boost.dieFaces > 0;
   const step = computeBoostStep(boost);
   const reachMode = boost.target === 'weaponReach';
@@ -1330,6 +1348,7 @@ async function useManaBoostAbility(actor, item, ability) {
   }
   const mana = choice?.mana ?? 0;
   if (!mana) return;
+  if (mana < minimum) return ui.notifications.warn(game.i18n.format('SKSK.ManaBoost.Minimum', { name, minimum, unit }));
 
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
@@ -1371,6 +1390,24 @@ async function useManaBoostAbility(actor, item, ability) {
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + meditationLine + boostLine + descriptionHTML);
+}
+
+/**
+ * Ask whether a boost is paid with Mana or with the resource.
+ * @param {string} name
+ * @param {{name: string, value: number}} resource
+ * @return {Promise<boolean|null>}   true = the resource; null if closed.
+ */
+async function promptBoostPayment(name, resource) {
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.format('SKSK.ManaBoost.PaymentPrompt', { resource: foundry.utils.escapeHTML(resource.name), value: resource.value })}</p>`,
+    buttons: [
+      { action: 'mana', label: game.i18n.localize('SKSK.ManaBoost.Mana'), default: true, callback: () => false },
+      { action: 'resource', label: foundry.utils.escapeHTML(resource.name), callback: () => true },
+    ],
+    rejectClose: false,
+  });
 }
 
 /**

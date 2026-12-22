@@ -1,5 +1,43 @@
 {
   "SKSK": {
+    "HolyAura": {
+        "Bless": "Bless",
+        "Ruin": "Ruin"
+    },
+    "FaithStrike": {
+        "Title": "God's Hammer",
+        "Prompt": "Spend {resource} on this attack (you have {value}). Every {per} points: +1 attack or +1 damage.",
+        "Amount": "Points spent ({resource})",
+        "AttackPoints": "of which attack bonus (rest: damage)",
+        "Confirm": "Attack",
+        "Used": "{name} spends {amount} {resource}: +{attack} attack, +{damage} damage.",
+        "Critical": "God's Hammer: the hit is critical.",
+        "MissDamage": "God's Hammer: {percent} % of the damage despite the miss.",
+        "SaveInfo": "God's Hammer: the target must succeed on a {attribute} save (DC {dc}) or is dazed.",
+        "Resisted": "Resisted.",
+        "Dazed": "Dazed.",
+        "Tier": {
+            "missAt": "a miss still deals 25 % damage (spell attack 75 %)",
+            "diceAt": "+1d8 damage",
+            "dazeAt": "hit: Constitution save or dazed",
+            "critAt": "a hit is critical"
+        }
+    },
+    "Patron": {
+        "DefenseBonus": "Patron enemy: {defender} has +{amount} AC/MR.",
+        "PrayerFaith": "+{amount} Glaube (now {value}).",
+        "InquisitionDouble": "Inquisition: double damage against the Patron enemy.",
+        "EnemyDamage": "Patron enemy: damage x{factor}.",
+        "WeaknessToAether": "Battle against heresy: the damage becomes aether damage.",
+        "MarkTitle": "Patron enemy",
+        "MarkHint": "This creature counts as an enemy of the checked Patrons."
+    },
+    "ChargeReturn": {
+        "Button": "Spell succeeded: 1 charge of {name} back",
+        "NotOwner": "You do not own this creature.",
+        "Full": "{name}: all charges are full.",
+        "Returned": "{name}: 1 charge back ({current}/{max})."
+    },
     "Fate": {
       "AlreadyHasGift": "{name} already holds a gifted luck charge.",
       "BattleDamage": "Battle of fate: critical damage ×{factor}.",
@@ -377,6 +415,12 @@
       "None": "No combat styles defined yet."
     },
     "Deity": {
+      "FaithMagic": "Faith magic",
+      "FaithMagicHint": "The combined school of this Patron (miracles, demomancy, feymancy): its spells can be paid with Glaube.",
+      "EnemyDeities": "Hostile deities",
+      "EnemyDeitiesHint": "Followers of these deities are enemies of this Patron.",
+      "EnemyCreatureTypes": "Hostile creature types",
+      "EnemyCreatureTypesHint": "Creatures of these types are enemies of this Patron.",
       "Name": "Name",
       "Description": "Description",
       "Add": "Add Deity",
@@ -1493,6 +1537,8 @@
       "Exhaustion": "{name} gains {amount} level(s) of Exhaustion."
     },
     "MagicAbility": {
+      "DispelTooFar": "{name}: the target is more than {range} m away.",
+      "DispelNothing": "{name}: there is no effect to end.",
       "NoEffects": "{name}: There is no effect on this creature that could be broken.",
       "BreakPrompt": "Which spell or effect on this creature should be broken?",
       "Broken": "{name} breaks the effect \"{effect}\".",
@@ -2269,6 +2315,7 @@
         "failure": "Critical failure"
       },
       "Check": {
+        "patronSkillsMaxed": "Patron skills at their highest level",
         "weaponCount": "Equipped weapons (number)",
         "weaponTypeCount": "Equipped weapons of a type (number)",
         "meleeWeaponCount": "Equipped melee weapons (number)",
@@ -2318,6 +2365,8 @@
       }
     },
     "ManaBoost": {
+        "Minimum": "{name}: at least {minimum} {unit} must be used.",
+        "PaymentPrompt": "Pay with what? ({resource}: {value})",
         "Title": "Mana boost",
         "Hint": "On use the player chooses an amount of Mana (X) and pays it. The next fitting attack deals extra damage depending on X (damage type of the attack). The effect ends when used, after 1 minute, at the end of a combat and on a rest.",
         "Enabled": "Mana boost",
@@ -2410,6 +2459,8 @@
         "ManaRefunded": "{name} regains {amount} Mana ({resource}, {ability})."
     },
     "AbilityResources": {
+        "TargetPatronEnemy": "Patron enemies only",
+        "TargetPatronEnemyHint": "Only for damage to enemies of the Patron; of several such rows the highest per resource counts.",
         "Granted": "Granted resources",
         "GrantedHint": "Resources the character only gets while this ability counts (an option once chosen, a Class ability from its level).",
         "Triggers": "Resource triggers",
@@ -2548,9 +2599,12 @@
         "AppliedUsed": "{name} lasts until the next fitting attack (at most {minutes} minutes). Using it again ends the effect."
     },
     "ResourceUse": {
+        "EnemyDouble": "Double damage against Patron enemies",
+        "NoEnemyGain": "Grants no Glaube from its damage",
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
+            "dispel": "End an effect (self or target in range)",
             "fateBattle": "Battle of fate (targeted enemy: critical damage doubled)",
             "giveLuck": "Give a luck charge (targeted creature)",
             "none": "None",
@@ -2857,6 +2911,15 @@
       "NegatedNpc": "The damage is averted completely."
     },
     "Ability": {
+        "ChargeOnSpells": "Charge back from spells",
+        "ChargeOnSpellsHint": "Spell names, one per line: the chat card of these spells gets a button that returns a charge of this ability.",
+        "ClassTitle": "Class title",
+        "ClassTitleHint": "While this ability counts, the sheet shows the class under this name.",
+        "Supersedes": "Replaces ability",
+        "SupersedesHint": "Abilities of this name are hidden. Owners of one get the charges times the factor and the new dice formula.",
+        "SupersedesName": "Ability name",
+        "SupersedesFactor": "Charge factor",
+        "SupersedesRate": "New dice, e.g. 2d8",
         "GrantItems": "Grants automatically (UUIDs)",
         "GrantItemsHint": "One UUID per line: whoever has this ability gets these items (e.g. a talent) automatically, unless one of the same name is already there.",
         "QuickCast": "Quick casting",

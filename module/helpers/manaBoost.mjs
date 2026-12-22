@@ -3,7 +3,7 @@ import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
-import { getActorPatrons } from './religion.mjs';
+import { getPatronElements } from './patronEnemies.mjs';
 import { findResource } from './resourceUse.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
 
@@ -87,8 +87,7 @@ export function computeStackCount(actor, name, boost) {
  * @return {string[]}
  */
 export function patronElements(actor) {
-  const elements = getActorPatrons(actor).flatMap(({ deity }) => deity.elements ?? []);
-  return [...new Set(elements)].filter(key => key in CONFIG.SKSK.damageTypes);
+  return getPatronElements(actor);
 }
 
 /**

@@ -85,6 +85,18 @@
     </div>
   </details>
 
+  <details class="gm-section" data-sync="gm-section-patron-enemy">
+    <summary class="resource-label" title="{{localize 'SKSK.Patron.MarkHint'}}">{{localize 'SKSK.Patron.MarkTitle'}}</summary>
+    <div class="grid grid-3col">
+      {{#each patronEnemyRows as |row|}}
+      <label class="casting-method-option">
+        <input type="checkbox" name="system.patronEnemyOf.{{row.id}}" {{checked row.checked}} />
+        {{row.name}}
+      </label>
+      {{/each}}
+    </div>
+  </details>
+
   <details class="gm-section" data-sync="gm-section-identity" open>
     <summary class="resource-label">{{localize 'SKSK.GM.IdentitySectionTitle'}}</summary>
 
@@ -106,7 +118,7 @@
         {{/each}}
         {{#each classes as |cls|}}
         <li class="item flexrow" data-item-id="{{cls._id}}">
-          <div class="item-name">{{cls.name}} <span class="item-type-label">({{cls.typeLabel}})</span></div>
+          <div class="item-name">{{cls.displayName}} <span class="item-type-label">({{cls.typeLabel}})</span></div>
           <div class="item-controls">
             <a class="item-control" data-action="editItem" title="{{localize 'DOCUMENT.Update' type='Item'}}">
               <i class="fas fa-edit"></i>

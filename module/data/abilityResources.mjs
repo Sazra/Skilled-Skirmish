@@ -27,6 +27,8 @@
  *   - attackKinds: optional, comma separated kinds of attack ("martialArts, infusion", also meleeWeapon, rangedWeapon,
  *     spell) - the row only fires for damage (or the attack roll) of such an attack; "infusion" = a weapon with the Infusion property
  *     (Explosive Hiebe).
+ *   - targetPatronEnemy: the row only fires for damage dealt to an enemy of the owner's Patrons (helpers/patronEnemies.mjs,
+ *     Glaube of Bischof/Heiliger/Inquisitor); of several such rows for one resource only the highest amount counts.
  *   - refundMana: for "gain" on the event "attackRoll" of a spell: the points first pay back the Mana the spell cost
  *     (the Kinetiker's KE pay for his Kampfkunst spell); the resource only gets what is left.
  * - woundBurst: a hit with a weapon or Martial Arts on a wounded creature makes every wounded creature
@@ -93,7 +95,20 @@ export function buildAbilityResourceFields(fields) {
       schools: new fields.StringField({ required: true, blank: true, initial: "" }),
       attackKinds: new fields.StringField({ required: true, blank: true, initial: "" }),
       refundMana: new fields.BooleanField({ initial: false }),
+      targetPatronEnemy: new fields.BooleanField({ initial: false }),
     })),
+    // The spells (names, one per line) whose use lets the owner take back a charge of this ability, with a button in the
+    // chat once the spell had its effect (Inquisitor Bannbrecher: Zauberkontrolle, Hebe Fluch auf).
+    chargeOnSpells: new fields.StringField({ required: true, blank: true, initial: "" }),
+    // The ability replaces the abilities of the name "ability" (Tempelritter: Überlegenheit), which then are not listed. An
+    // owner of one of those gets chargeFactor times the charges and the dice formula "rate" (kind "bonusDie") instead.
+    supersedes: new fields.SchemaField({
+      ability: new fields.StringField({ required: true, blank: true, initial: "" }),
+      chargeFactor: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 1 }),
+      rate: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
+    // While the ability counts, the sheet shows the class under this name (Bischof -> Kardinal).
+    classTitle: new fields.StringField({ required: true, blank: true, initial: "" }),
     woundBurst: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
       radius: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 10 }),
@@ -171,7 +186,7 @@ export function buildAbilityResourceFields(fields) {
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }) });
 
 /** A new row of an ability's resource triggers. */
-export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false });
+export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false, targetPatronEnemy: false });

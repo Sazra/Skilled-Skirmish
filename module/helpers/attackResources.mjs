@@ -10,6 +10,7 @@
  */
 
 import { findResource, changeResource } from './resourceUse.mjs';
+import { chooseFaithStrike, getFaithStrikeResource } from './faithStrike.mjs';
 import { getStatusStacks, setStatusStacks, applyLifeChange } from './statusEffects.mjs';
 
 /**
@@ -24,11 +25,31 @@ export function getAttackResourceConfig(actor) {
 }
 
 /**
- * Ask which of the resources to use for this attack and spend them.
+ * Ask which of the resources to use for this attack and spend them: Gottes Hammer (helpers/faithStrike.mjs) and
+ * the stance resources below.
+ * @param {Actor} actor
+ * @return {Promise<{aborted: boolean, attackBonus: number, damageBonus: number, noCrit: false|"fail", lines: string[],
+ *   extraDice?: string, faithStrike?: object, afterRoll?: function(): Promise<any>}>}
+ */
+export async function chooseAttackResources(actor) {
+  // Asked first, paid last: closing either dialog costs nothing.
+  const strike = await chooseFaithStrike(actor);
+  if (strike?.aborted) return { aborted: true, attackBonus: 0, damageBonus: 0, noCrit: false, lines: [] };
+  const result = await chooseStanceResources(actor);
+  if (result.aborted || !strike) return result;
+  await strike.pay();
+  return {
+    ...result, attackBonus: result.attackBonus + strike.attackBonus, damageBonus: result.damageBonus + strike.damageBonus,
+    extraDice: strike.extraDice, faithStrike: strike.faithStrike, lines: [...result.lines, strike.line],
+  };
+}
+
+/**
+ * Ask which of the stance resources to use for this attack and spend them.
  * @param {Actor} actor
  * @return {Promise<{aborted: boolean, attackBonus: number, damageBonus: number, noCrit: false|"fail", lines: string[], afterRoll?: function(): Promise<any>}>}
  */
-export async function chooseAttackResources(actor) {
+async function chooseStanceResources(actor) {
   const none = { aborted: false, attackBonus: 0, damageBonus: 0, noCrit: false, lines: [] };
   const cfg = getAttackResourceConfig(actor);
   if (!cfg) return none;
@@ -98,5 +119,5 @@ export async function chooseAttackResources(actor) {
  * @return {boolean}
  */
 export function wantsAttackResources(actor) {
-  return !!actor && !!game.keyboard?.isModifierActive?.('Shift') && !!getAttackResourceConfig(actor);
+  return !!actor && !!game.keyboard?.isModifierActive?.('Shift') && !!(getAttackResourceConfig(actor) || getFaithStrikeResource(actor));
 }

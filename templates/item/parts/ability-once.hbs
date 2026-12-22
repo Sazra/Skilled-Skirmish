@@ -227,6 +227,8 @@
     </select>
   </div>
 </div>
+<label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.resourceUse.enemyDouble" {{checked entry.resourceUse.enemyDouble}} /> {{localize 'SKSK.ResourceUse.EnemyDouble'}}</label>
+<label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.resourceUse.noEnemyGain" {{checked entry.resourceUse.noEnemyGain}} /> {{localize 'SKSK.ResourceUse.NoEnemyGain'}}</label>
 {{/if}}
 {{/unless}}
 {{#if (or (eq entry.resourceUse.kind "gain") (eq entry.resourceUse.kind "damageRoll") (eq entry.resourceUse.kind "dodge") (eq entry.resourceUse.kind "controlSpell") (eq entry.resourceUse.kind "commandUndead") (eq entry.resourceUse.kind "fateBattle") (eq entry.resourceUse.kind "giveLuck"))}}

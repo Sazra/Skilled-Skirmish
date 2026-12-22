@@ -30,10 +30,11 @@ import {
 import { computeMovementSpeeds, getActorSizeCategory } from '../helpers/movement.mjs';
 import { computeCarriedWeight, computeMaxCarryWeight } from '../helpers/inventory.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from '../helpers/abilities.mjs';
+import { evaluateConditions } from '../helpers/conditions.mjs';
 import {
-  isAbilityChosen, isOptionEntry, getAbilityUnlockLevel, getChoiceLabel, openAbilityChoice,
+  isAbilityChosen, isOptionEntry, getAbilityUnlockLevel, getChoiceLabel, openAbilityChoice, isAbilityAvailable,
 } from '../helpers/abilityChoice.mjs';
-import { getActorPatrons, getEffectiveClassPatron, getClassPactPartner, isPatronSkill } from '../helpers/religion.mjs';
+import { getActorPatrons, getEffectiveClassPatron, getClassPactPartner, isPatronSkill, getWorldDeities } from '../helpers/religion.mjs';
 import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from '../helpers/attributeFloor.mjs';
 import { getLifeBreakdown, getNegativeLifeBreakdown } from '../helpers/life.mjs';
 import { getManaBreakdown } from '../helpers/mana.mjs';
@@ -89,7 +90,7 @@ import {
   getAbilityActionLabel, useOnceAbility,
 } from '../helpers/abilityRolls.mjs';
 import {
-  readAbility, listChargeAbilities, getChargeState, changeCharges, describeRecovery,
+  readAbility, listChargeAbilities, getChargeState, changeCharges, describeRecovery, isAbilitySuperseded,
 } from '../helpers/abilityCharges.mjs';
 import {
   getStatusEffectDefinitions, getStatusStacks, increaseStatusStacks, decreaseStatusStacks, applyD20Malus,
@@ -692,6 +693,9 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     context.spellbook = prepareSpellbook(actor);
     context.extrasVisible = context.momentumEnabled || context.spellbookEnabled;
     context.extrasOffset = 8 + 56 * barsAbove;
+    // GM tab: the Patrons this creature can be marked an enemy of.
+    context.patronEnemyRows = getWorldDeities().filter(deity => deity.canBePatron !== false)
+      .map(deity => ({ id: deity.id, name: deity.name, checked: !!actorData.patronEnemyOf?.[deity.id] }));
     // GM tab: one AP-cost input per Einfache Magieschule.
     context.elementalChargeSchools = Object.entries(CONFIG.SKSK.simpleMagicSchools)
       .map(([key, label]) => ({ key, label }));
@@ -989,6 +993,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         const requiredLevel = getAbilityUnlockLevel(levels, source.system.abilities, index);
         // Not unlocked yet at the actor's current level.
         if (actorLevel < requiredLevel) return;
+        // Replaced by another ability (Überwältigende Überlegenheit replaces Überlegenheit).
+        if (isAbilitySuperseded(this.actor, ability.name || source.name)) return;
         // Glaubensklasse (faith class) - dynamically append the effective
         // Patron's own numbered ability (see data/class.mjs#
         // isFaithClass/faithPatronId/abilities.patronAbilityIndex and
@@ -1110,6 +1116,10 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       // Append to classes.
       else if (i.type === 'class') {
         i.typeLabel = game.i18n.localize(CONFIG.SKSK.classTypes[i.system.classType]);
+        // Bischof / Kardinal: an ability that counts can name the class differently (abilityResources#classTitle).
+        const item = this.actor.items.get(i._id);
+        i.displayName = item?.system.abilities?.find((ability, index) => ability.classTitle
+          && isAbilityAvailable(this.actor, item, index) && evaluateConditions(this.actor, ability.conditions))?.classTitle ?? i.name;
         classes.push(i);
         collectClassAbilities(i);
       }

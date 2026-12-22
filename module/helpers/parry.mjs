@@ -10,6 +10,7 @@ import { resolveCheckSuccess } from './criticalRolls.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { computeDurabilityRatio } from './materials.mjs';
+import { isPatronEnemy } from './patronEnemies.mjs';
 
 /**
  * The parry bonus of a weapon: its modifier (Material and Model bonus, scaled like its attack bonus) plus the level of its skill.
@@ -104,7 +105,8 @@ export async function offerParry({ defender, attacker, mode, rollA, rollB, critA
     total = rollB;
     crit = critB;
   }
-  const stat = comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass;
+  const stat = (comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass)
+    + (isPatronEnemy(defender, attacker) ? Number(defender.system.acMrBonusVsPatronEnemy) || 0 : 0);
   if (!resolveCheckSuccess(total, stat + 1, crit)) return none;
   const working = options.filter(option => !resolveCheckSuccess(total, stat + option.best.bonus + 1, crit));
   if (!working.length) return none;

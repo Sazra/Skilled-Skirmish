@@ -23,7 +23,9 @@ import { getRegenerationDieSizes } from './actions.mjs';
 import { rollRetaliation } from './retaliation.mjs';
 import { tryLifeSave } from './lifeSave.mjs';
 import { getFateBattleFactor } from './fateBattle.mjs';
+import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
+import { getSkillStacks } from './skills.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
 
 /** Whether a kill-skill key is a weapon skill (not Kampfkunst) - the hit comes from a weapon attack. */
@@ -506,6 +508,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     })();
   // The damage types a spell actually dealt, for attackStatus rules of the kind "spellDamage".
   const spellDamageTypes = new Set();
+  // Patronsfeinde: Kampf der Ketzerei (double damage, Patron element damage on a weakness becomes aether) and Inquisition.
+  const enemyOfAttacker = !!attacker && isPatronEnemy(attacker, defender);
+  const heresyElements = (attacker?.system?.patronWeaknessToAether ?? 0) > 0 ? getPatronElements(attacker) : [];
+  const heresyNotes = new Set();
   for (const entry of entries.filter(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill')) {
     const { damageType, ignoresBarrier } = entry;
     let amount = entry.amount;
@@ -527,12 +533,26 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       amount *= 2;
       propertyNotes.add(game.i18n.localize('SKSK.WeaponProperty.SilveredDouble'));
     }
+    if (enemyOfAttacker && entry.enemyDouble) {
+      amount *= 2;
+      heresyNotes.add(game.i18n.localize('SKSK.Patron.InquisitionDouble'));
+    }
+    const enemyFactor = enemyOfAttacker ? (attacker.system.patronEnemyDamageMultiplier ?? 1) : 1;
+    if (enemyFactor !== 1) {
+      amount = Math.floor(amount * enemyFactor);
+      heresyNotes.add(game.i18n.format('SKSK.Patron.EnemyDamage', { factor: enemyFactor }));
+    }
+    // After every bonus: the Patron element on a creature weak to it turns into aether damage, the weakness included.
+    const weakness = heresyElements.includes(damageType) && !defender.system.ignoreWeaknesses ? getSkillStacks(defender, `${damageType}Weakness`) : 0;
     // Magiestörend (Antimagic): double damage to Barrier.
     const entryBarrierFactor = barrierFactorFor(damageType) * (entry.antimagic ? 2 : 1);
     // A weapon or Martial Arts hit is non-magical unless the attacker has a magical effect on it (system.magicalAttacks);
     // spells (reflectable entries) and manual damage (no weapon skill) are magical.
     const nonMagical = !!killSkillKey && !entry.reflectable && !entry.magical && !attacker?.system?.magicalAttacks;
-    const defended = applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: nonMagical ? reductionBudgets.weapon : reductionBudgets.magic });
+    const defended = weakness > 0
+      ? { amount: Math.floor(amount * (1 + weakness)), healing: false, outcome: 'weakened' }
+      : applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: nonMagical ? reductionBudgets.weapon : reductionBudgets.magic });
+    if (weakness > 0) heresyNotes.add(game.i18n.localize('SKSK.Patron.WeaknessToAether'));
     const { healing, outcome } = defended;
     const adjusted = healing ? defended.amount : defended.amount * fateFactor;
     if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
@@ -553,7 +573,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
         lifeDamage += adjusted - absorbed;
       }
     }
-    const typeLabel = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
+    const typeLabel = game.i18n.localize(CONFIG.SKSK.damageTypes[weakness > 0 ? 'aether' : damageType] ?? damageType);
     // NPCs report only the qualitative outcome (never the real amount), so
     // players can't reverse-engineer an NPC's exact Life/Resistance/
     // Weakness from the chat log - see helpers/defense.mjs#
@@ -589,6 +609,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
 
   if (fateFactor > 1) lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Fate.BattleDamage', { factor: fateFactor })}</div>`);
   for (const note of propertyNotes) lines.push(`<div class="sksk-roll-line">${note}</div>`);
+  // Not for NPC defenders: the lines would reveal their weaknesses.
+  if (defender.type !== 'npc') for (const note of heresyNotes) lines.push(`<div class="sksk-roll-line">${note}</div>`);
 
   if (barrierValue !== barrierStart) {
     await reduceBarrier(defender, barrierStart - barrierValue);
@@ -658,7 +680,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     const kinds = [attackKind, ...(entries.some(entry => entry.infusion) ? ['infusion'] : [])];
     lines.push(...await triggerResources(defender, 'damageTaken', damageDealt, { defender: attacker, schools, kinds }));
     if (attacker && attacker !== defender) {
-      lines.push(...await triggerResources(attacker, attackKind === 'spell' ? 'damageDealt' : 'weaponDamageDealt', damageDealt, { defender, schools, kinds }));
+      const noEnemyGain = entries.some(entry => entry.noEnemyGain);
+      lines.push(...await triggerResources(attacker, attackKind === 'spell' ? 'damageDealt' : 'weaponDamageDealt', damageDealt, { defender, schools, kinds, noEnemyGain }));
       if (woundedBefore && attackKind !== 'spell' && !options.noSpecials) lines.push(...await runWoundBurst(attacker, defender));
     }
   }

@@ -3,6 +3,7 @@ import { fireTriggerActions } from './triggerActions.mjs';
 import { effectiveCooldownRounds } from './techniqueCooldown.mjs';
 import { resolveClickDefender, applyTechniqueEffectBundle } from './damageApplication.mjs';
 import { applyD20Malus, isActorsOwnTurn, isCombatActive } from './statusEffects.mjs';
+import { applyHolyAura } from './holyAura.mjs';
 import {
   resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline,
   chooseGenericRollMode, evaluateD20WithMode,
@@ -762,7 +763,7 @@ export async function rollTechniqueEffectSaveFromChat(itemUuid) {
   best ??= { label: '', value: 0, attributeKey: null };
 
   const dc = system.effectSavingThrowBaseValue ?? 10;
-  const formula = applyD20Malus(`1d20 + ${best.value}`, defender, best.attributeKey);
+  const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value}`, defender, best.attributeKey), defender);
   const result = await evaluateD20WithMode(formula, defender.getRollData(), mode);
   const { roll, criticalType } = result;
   const success = resolveCheckSuccess(roll.total, dc, criticalType);

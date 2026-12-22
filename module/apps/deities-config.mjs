@@ -79,6 +79,14 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
         name: deity.pactAbilities?.[i]?.name ?? '', description: deity.pactAbilities?.[i]?.description ?? '',
       })),
     }));
+    // The other deities as possible enemies.
+    context.deities = context.deities.map(deity => ({
+      ...deity,
+      enemyChoices: context.deities.filter(other => other.id !== deity.id)
+        .map(other => ({ id: other.id, name: other.name, checked: (deity.enemyDeities ?? []).includes(other.id) })),
+    }));
+    context.creatureCategoryChoices = Object.entries(CONFIG.SKSK.creatureCategories).map(([key, label]) => ({ key, label }));
+    context.faithMagicChoices = { '': '—', ...CONFIG.SKSK.combinedMagicSchools };
     context.combatRatingTargetChoices = getCombatRatingTargetChoices();
     context.combatRatingTierChoices = getCombatRatingTierChoices();
     context.deityAbilityCount = game.settings.get('sksk', 'deityAbilityCount') ?? 3;
@@ -123,6 +131,9 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
         elements: toKeyArray(d.elements),
         skills: toKeyArray(d.skills),
         combinedSchoolOverride: d.combinedSchoolOverride ?? '',
+        faithMagic: d.faithMagic ?? '',
+        enemyDeities: toKeyArray(d.enemyDeities),
+        enemyCreatureTypes: toKeyArray(d.enemyCreatureTypes),
         canBePatron: !!d.canBePatron,
         canBePactPartner: !!d.canBePactPartner,
         combatRatings: toRatings(d.combatRatings),
@@ -154,7 +165,7 @@ export class SKSKDeitiesConfig extends HandlebarsApplicationMixin(ApplicationV2)
     const abilityCount = game.settings.get('sksk', 'deityAbilityCount') ?? 3;
     deities.push({
       id: foundry.utils.randomID(), name: '', description: '', elements: [], skills: [],
-      combinedSchoolOverride: '', canBePatron: true, canBePactPartner: false,
+      combinedSchoolOverride: '', faithMagic: '', enemyDeities: [], enemyCreatureTypes: [], canBePatron: true, canBePactPartner: false,
       combatRatings: [], pactCombatRatings: [], domains: [], deeds: [],
       abilities: Array.from({ length: abilityCount }, () => ({ name: '', description: '' })),
       pactLifeDie: 0, pactSkills: [], pactStartText: '', weaponSpellUuid: '',

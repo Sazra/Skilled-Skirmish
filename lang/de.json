@@ -1,5 +1,43 @@
 {
     "SKSK": {
+        "HolyAura": {
+            "Bless": "Segnung",
+            "Ruin": "Ruin"
+        },
+        "FaithStrike": {
+            "Title": "Gottes Hammer",
+            "Prompt": "{resource} für diesen Angriff einsetzen (vorhanden: {value}). Je {per} Punkte: +1 Angriff oder +1 Schaden.",
+            "Amount": "Eingesetzte Punkte ({resource})",
+            "AttackPoints": "davon als Angriffsbonus (Rest: Schaden)",
+            "Confirm": "Angreifen",
+            "Used": "{name} setzt {amount} {resource} ein: +{attack} Angriff, +{damage} Schaden.",
+            "Critical": "Gottes Hammer: Der Treffer ist kritisch.",
+            "MissDamage": "Gottes Hammer: Trotz Fehlschlag {percent} % des Schadens.",
+            "SaveInfo": "Gottes Hammer: Das Ziel muss einen {attribute}-Rettungswurf (SG {dc}) bestehen oder ist benommen.",
+            "Resisted": "Widerstanden.",
+            "Dazed": "Benommen.",
+            "Tier": {
+                "missAt": "ein Fehlschlag macht trotzdem 25 % Schaden (Zauberangriff 75 %)",
+                "diceAt": "+1d8 Schaden",
+                "dazeAt": "Treffer: Konstitutions-Rettungswurf oder benommen",
+                "critAt": "ein Treffer ist kritisch"
+            }
+        },
+        "Patron": {
+            "DefenseBonus": "Patronsfeind: {defender} hat +{amount} AC/MR.",
+            "PrayerFaith": "+{amount} Glaube (jetzt {value}).",
+            "InquisitionDouble": "Inquisition: doppelter Schaden gegen den Patronsfeind.",
+            "EnemyDamage": "Patronsfeind: Schaden x{factor}.",
+            "WeaknessToAether": "Kampf der Ketzerei: Der Schaden wird zu Ätherschaden.",
+            "MarkTitle": "Patronsfeind",
+            "MarkHint": "Diese Kreatur gilt als Feind der angehakten Patrone."
+        },
+        "ChargeReturn": {
+            "Button": "Zauber erfolgreich: 1 Ladung {name} zurück",
+            "NotOwner": "Diese Kreatur gehört nicht dir.",
+            "Full": "{name}: Alle Ladungen sind voll.",
+            "Returned": "{name}: 1 Ladung zurück ({current}/{max})."
+        },
         "Fate": {
             "AlreadyHasGift": "{name} hält bereits eine geschenkte Glücksladung.",
             "BattleDamage": "Schlacht des Schicksals: kritischer Schaden ×{factor}.",
@@ -377,6 +415,12 @@
             "None": "Noch keine Kampfstile angelegt."
         },
         "Deity": {
+            "FaithMagic": "Glaubensmagie",
+            "FaithMagicHint": "Die Kombinierte Magie dieses Patrons (Wunder, Dämonomantie, Feymantie): ihre Zauber können mit Glaube bezahlt werden.",
+            "EnemyDeities": "Feindliche Götter",
+            "EnemyDeitiesHint": "Wer einem dieser Götter folgt, ist ein Feind dieses Patrons.",
+            "EnemyCreatureTypes": "Feindliche Kreaturenarten",
+            "EnemyCreatureTypesHint": "Kreaturen dieser Arten sind Feinde dieses Patrons.",
             "Name": "Name",
             "Description": "Beschreibung",
             "Add": "Patron hinzufügen",
@@ -1493,6 +1537,8 @@
             "Exhaustion": "{name} erhält {amount} Erschöpfungsstufe(n)."
         },
         "MagicAbility": {
+            "DispelTooFar": "{name}: Das Ziel ist weiter als {range} m entfernt.",
+            "DispelNothing": "{name}: Es liegt kein Effekt vor, der aufgehoben werden könnte.",
             "NoEffects": "{name}: Auf dieser Kreatur liegt kein Effekt, der gebrochen werden könnte.",
             "BreakPrompt": "Welcher Zauber oder Effekt auf dieser Kreatur soll gebrochen werden?",
             "Broken": "{name} bricht den Effekt „{effect}“.",
@@ -2269,6 +2315,7 @@
                 "failure": "Kritischer Fehlschlag"
             },
             "Check": {
+                "patronSkillsMaxed": "Patronsfertigkeiten auf maximaler Stufe",
                 "weaponCount": "Anzahl ausgerüsteter Waffen",
                 "weaponTypeCount": "Anzahl ausgerüsteter Waffen einer Art",
                 "meleeWeaponCount": "Anzahl ausgerüsteter Nahkampfwaffen",
@@ -2318,6 +2365,8 @@
             }
         },
         "ManaBoost": {
+            "Minimum": "{name}: Es müssen mindestens {minimum} {unit} eingesetzt werden.",
+            "PaymentPrompt": "Womit soll bezahlt werden? ({resource}: {value})",
             "Title": "Mana-Verstärkung",
             "Hint": "Beim Einsatz wählt der Spieler einen Betrag Mana (X) und zahlt ihn. Der nächste passende Angriff verursacht Zusatzschaden abhängig von X (Schadenstyp des Angriffs). Der Effekt endet bei Nutzung, nach 1 Minute, am Kampfende und bei einer Pause.",
             "Enabled": "Mana-Verstärkung",
@@ -2410,6 +2459,8 @@
             "ManaRefunded": "{name} erhält {amount} Mana zurück ({resource}, {ability})."
         },
         "AbilityResources": {
+            "TargetPatronEnemy": "nur Patronsfeinde",
+            "TargetPatronEnemyHint": "Nur für Schaden an Feinden des Patrons; von mehreren solchen Zeilen zählt je Ressource die höchste.",
             "Granted": "Gewährte Ressourcen",
             "GrantedHint": "Ressourcen, die der Charakter nur erhält, solange diese Fähigkeit zählt (eine Auswahl-Option erst wenn gewählt, eine Klassenfähigkeit ab ihrer Stufe).",
             "Triggers": "Ressourcen-Auslöser",
@@ -2548,9 +2599,12 @@
             "AppliedUsed": "{name} wirkt bis zum nächsten passenden Angriff (höchstens {minutes} Minuten). Ein weiterer Einsatz beendet den Effekt."
         },
         "ResourceUse": {
+            "EnemyDouble": "Doppelter Schaden gegen Patronsfeinde",
+            "NoEnemyGain": "Gibt keinen Glauben durch Schaden",
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
+                "dispel": "Effekt aufheben (selbst oder Ziel in Reichweite)",
                 "fateBattle": "Schlacht des Schicksals (anvisierter Gegner: kritischer Schaden verdoppelt)",
                 "giveLuck": "Glücksladung verschenken (anvisierte Kreatur)",
                 "none": "Keine",
@@ -2857,6 +2911,15 @@
             "NegatedNpc": "Der Schaden wird vollständig abgewehrt."
         },
         "Ability": {
+            "ChargeOnSpells": "Ladung zurück durch Zauber",
+            "ChargeOnSpellsHint": "Zaubernamen, einer je Zeile: die Chatkarte dieser Zauber bekommt einen Knopf, der eine Ladung dieser Fähigkeit zurückgibt.",
+            "ClassTitle": "Klassenbezeichnung",
+            "ClassTitleHint": "Solange diese Fähigkeit gilt, zeigt der Bogen die Klasse unter diesem Namen.",
+            "Supersedes": "Ersetzt Fähigkeit",
+            "SupersedesHint": "Fähigkeiten dieses Namens werden ausgeblendet. Wer eine davon hat, bekommt die Ladungen mal den Faktor und die neue Würfelformel.",
+            "SupersedesName": "Name der Fähigkeit",
+            "SupersedesFactor": "Ladungsfaktor",
+            "SupersedesRate": "Neue Würfel, z.B. 2d8",
             "GrantItems": "Gibt automatisch mit (UUIDs)",
             "GrantItemsHint": "Eine UUID pro Zeile: Wer diese Fähigkeit hat, bekommt diese Items (z.B. ein Talent) automatisch, wenn noch keins mit gleichem Namen vorhanden ist.",
             "QuickCast": "Schnellwirken",

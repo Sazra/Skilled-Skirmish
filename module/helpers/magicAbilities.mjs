@@ -14,6 +14,8 @@ import { payAbilityCost, onceAbilityCostLines, payPlainAbility, renderAbilityNot
 import { findResource, changeResource, parseCures } from './resourceUse.mjs';
 import { applyLifeChange, isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
 import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
+import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
+import { renderChargeReturnButtons } from './chargeReturn.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -55,6 +57,46 @@ export async function useBreakEffectAbility(actor, item, ability) {
   const effectName = effect.name;
   await effect.delete();
   const resultHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.Broken', { name: esc(actor.name), effect: esc(effectName) })}</div>`;
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + await descriptionOf(item, ability));
+}
+
+/**
+ * Bannbrecher: the user picks an effect on itself or on the targeted creature (within resourceUse.rate metres) and it
+ * ends. The effect of another player's creature is removed by the GM's client.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useDispelAbility(actor, item, ability) {
+  const name = ability.name;
+  const targetToken = [...(game.user.targets ?? [])].find(token => token.actor && token.actor !== actor) ?? null;
+  const range = Math.max(0, Math.floor(evaluateAbilityFormula(ability.resourceUse.rate || '10', actor)));
+  if (targetToken) {
+    const own = getActorToken(actor);
+    const distance = own ? measureTokenDistance(own, targetToken) : 0;
+    if (distance > range) return ui.notifications.warn(L('SKSK.MagicAbility.DispelTooFar', { name, range }));
+  }
+  const creatures = [actor, ...(targetToken ? [targetToken.actor] : [])];
+  const candidates = creatures.flatMap(creature => creature.effects
+    .filter(effect => !effect.transfer && !effect.disabled && !effect.flags?.sksk?.autoBuild)
+    .map(effect => ({ creature, effect })));
+  if (!candidates.length) return ui.notifications.warn(L('SKSK.MagicAbility.DispelNothing', { name }));
+  const options = candidates.map((row, index) => `<option value="${index}">${esc(row.creature.name)}: ${esc(row.effect.name)}</option>`).join('');
+  const index = await foundry.applications.api.DialogV2.wait({
+    window: { title: esc(name) },
+    content: `<p>${L('SKSK.MagicAbility.BreakPrompt')}</p><div class="form-group"><select name="row">${options}</select></div>`,
+    buttons: [{ action: 'ok', label: L('SKSK.ResourceUse.Confirm'), default: true, callback: (event, button) => Number(button.form.elements.row.value) }],
+    rejectClose: false,
+  });
+  const row = Number.isInteger(index) ? candidates[index] : null;
+  if (!row) return;
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  const effectName = row.effect.name;
+  if (row.creature.isOwner) await row.effect.delete();
+  else requestGmAction('removeEffects', { defenderUuid: row.creature.uuid, effectIds: [row.effect.id] });
+  const resultHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.Broken', { name: esc(row.creature.name), effect: esc(effectName) })}</div>`;
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + await descriptionOf(item, ability));
 }
 
@@ -104,7 +146,7 @@ export async function useControlSpellAbility(actor, item, ability) {
     const { lifeDelta } = await applyLifeChange(actor, heal);
     healHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.Absorbed', { name: esc(actor.name), mana: choice.mana, amount: lifeDelta })}</div>`;
   }
-  const noteHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.ControlNote')}</div>`;
+  const noteHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.ControlNote')}</div>` + renderChargeReturnButtons(actor, 'Zauberkontrolle');
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + noteHTML + healHTML + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
 }
 

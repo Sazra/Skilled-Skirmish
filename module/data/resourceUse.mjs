@@ -71,6 +71,10 @@
  * - "createBloodline" (Talent Starke Gene): the user picks two attributes (not Aussehen) and a new Blutlinie item is created in the world
  *   (by the GM's client if a player uses it) whose attribute bonuses at 100% are the user's modifiers of those attributes. Works once per
  *   copy of the talent (the GM may repeat it).
+ * - "dispel" (no resource; Inquisitor Bannbrecher): the user picks an effect on itself or on the targeted creature within
+ *   `rate` metres and it ends.
+ * - enemyDouble / noEnemyGain: for "damage": the damage counts twice against Patronsfeinde / does not count for the
+ *   resource gain from damaging them (Bischof Inquisition).
  * - count: for "damageRoll": how many separate rolls (a formula, "@leere"); blank = 1.
  * - note: an optional line for the chat card; every {formula} in it is replaced by the evaluated formula ("Reichweite:
  *   {10 + 4 * @leere} m"). Kinds "gain", "damageRoll", "dodge".
@@ -87,7 +91,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -106,6 +110,8 @@ export function buildResourceUseField(fields) {
     boostTarget: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", ...Object.keys(MANA_BOOST_TARGETS)] }),
     saveDc: new fields.StringField({ required: true, blank: true, initial: "" }),
     saveAttribute: new fields.StringField({ required: true, blank: true, initial: "" }),
+    enemyDouble: new fields.BooleanField({ initial: false }),
+    noEnemyGain: new fields.BooleanField({ initial: false }),
   });
 }
 
@@ -121,5 +127,5 @@ export function buildResourceCostField(fields) {
 }
 
 /** The blank values of the fields (a Class's spelled-out default entries need them). */
-export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", count: "", note: "", boostTarget: "", saveDc: "", saveAttribute: "" });
+export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", count: "", note: "", boostTarget: "", saveDc: "", saveAttribute: "", enemyDouble: false, noEnemyGain: false });
 export const RESOURCE_COST_DEFAULTS = Object.freeze({ resource: "", amount: "1" });

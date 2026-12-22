@@ -6,6 +6,7 @@ import { fireTriggerActions } from "./triggerActions.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { chooseAttackResources, wantsAttackResources } from './attackResources.mjs';
+import { applyFaithStrike } from './faithStrike.mjs';
 import { buildAttackContext, isDualWielding, isSecondWeapon } from './conditions.mjs';
 import { damageAttributeBonus, secondWeaponCost } from './weaponStyleRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from "./abilities.mjs";
@@ -213,6 +214,7 @@ export async function rollWeaponItem(item, options = {}) {
   // application (see helpers/weaponProperties.mjs).
   const weaponFlags = buildWeaponFlags(item);
   const damageDice = [{ damageType, dieSizes: getDamageDieSizes(item.system.formula), ...barrierFlag, ...weaponFlags.dice }];
+  applyFaithStrike(damageDice, resourceUse, noCrit);
   // The "Verwundend" property (from the Model or the Material): a hit also
   // inflicts a Wound - rolled and added to the target's Wound status when the
   // damage is applied (see helpers/wounds.mjs#applyWounds).
@@ -297,7 +299,8 @@ export async function rollWeaponItem(item, options = {}) {
     // computeDamageBonus).
     const fireChargeBonus = actor ? getElementalFireDamageBonus(actor) : 0;
     const totalDamageBonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
-    const damageFormulaBase = totalDamageBonus ? `${item.system.formula} + ${totalDamageBonus}` : item.system.formula;
+    const damageFormulaBase = (totalDamageBonus ? `${item.system.formula} + ${totalDamageBonus}` : item.system.formula)
+      + (resourceUse?.extraDice ? ` + ${resourceUse.extraDice}` : '');
     const damageFormula = applyTwoHandedExtraDie(applyExtraDamageDice(applyTechniqueDiceIncrease(damageFormulaBase, technique), actor, damageType), actor, !!weaponFlags.dice.twoHanded);
     const rollTwice = actor ? hasRollTwiceWeapon(actor) : false;
     const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(damageFormula, item.getRollData(), rollTwice);
@@ -547,6 +550,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // Tavernenschläger: unarmed dice rise by a step.
   const unarmedFormula = stepDamageDice(attack.formula, actor.system.unarmedDieSteps);
   const damageDice = [{ damageType: attack.damageType, dieSizes: getDamageDieSizes(unarmedFormula), melee: true }];
+  applyFaithStrike(damageDice, resourceUse, noCrit);
   const technique = followUp ? null : await consumePrimedTechnique(actor, 'martialArts');
   if (technique) damageDice[0].technique = technique.item.name;
   const flank = resolveAttackFlanking(actor);
@@ -573,7 +577,8 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // comment above rollWeaponItem's own totalDamageBonus.
   const fireChargeBonus = getElementalFireDamageBonus(actor);
   const bonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
-  const formulaBase = bonus ? `${unarmedFormula} + ${bonus}` : unarmedFormula;
+  const formulaBase = (bonus ? `${unarmedFormula} + ${bonus}` : unarmedFormula)
+    + (resourceUse?.extraDice ? ` + ${resourceUse.extraDice}` : '');
   const formula = applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, attack.damageType);
   const rollTwice = hasRollTwiceWeapon(actor);
   const { total: rollTotal, html: renderedRoll, pickedRoll } = await rollPossiblyDoubledDamage(formula, actor.getRollData(), rollTwice);

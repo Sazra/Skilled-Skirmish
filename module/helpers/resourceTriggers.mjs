@@ -10,6 +10,7 @@ import { findResource, changeResource } from './resourceUse.mjs';
 import { applyLifeChange, getStatusStacks } from './statusEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { hasEffect } from './bloodlines.mjs';
+import { isPatronEnemy } from './patronEnemies.mjs';
 
 /**
  * The resource trigger rows of the actor for an event, with their ability.
@@ -72,10 +73,12 @@ function bloodlineSchools(actor) {
  * Whether a trigger row's own filters (targetStatus, schools) hold for the damage that set it off.
  * @param {object} trigger
  * @param {Actor} actor   The owner of the ability.
- * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number}} context
+ * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number, noEnemyGain?: boolean}} context
  * @return {boolean}
  */
 function matchesTriggerContext(trigger, actor, context) {
+  // Glaube of Bischof/Heiliger/Inquisitor: only damage to a Patronsfeind counts (never that of the Inquisition).
+  if (trigger.targetPatronEnemy && (context.noEnemyGain || !isPatronEnemy(actor, context.defender))) return false;
   const status = String(trigger.targetStatus ?? '').trim();
   if (status && !(context.defender && getStatusStacks(context.defender, status) > 0)) return false;
   const kinds = String(trigger.attackKinds ?? '').split(',').map(key => key.trim()).filter(Boolean);
@@ -85,6 +88,28 @@ function matchesTriggerContext(trigger, actor, context) {
   const allowed = new Set(wanted.filter(key => key !== 'bloodline'));
   if (wanted.includes('bloodline')) for (const key of bloodlineSchools(actor)) allowed.add(key);
   return (context.schools ?? []).some(key => allowed.has(key));
+}
+
+/**
+ * The rows of an event that apply, with the Patronsfeind rows of one resource reduced to the one giving the most (a
+ * Heiliger who is also a Bischof does not get the Glaube twice).
+ * @param {Actor} actor
+ * @param {string} eventKey
+ * @param {number} amount
+ * @param {object} context   See runResourceTriggers.
+ * @return {Array<{name: string, trigger: object}>}
+ */
+function matchingTriggers(actor, eventKey, amount, context) {
+  const rows = findResourceTriggers(actor, eventKey).filter(row => matchesTriggerContext(row.trigger, actor, context));
+  const best = new Map();
+  for (const row of rows) {
+    if (!row.trigger.targetPatronEnemy) continue;
+    const key = String(row.trigger.resource ?? '').trim().toLowerCase();
+    const points = evaluateTriggerFormula(row.trigger.amount || '@amount', actor, amount);
+    if (!best.has(key) || points > best.get(key).points) best.set(key, { row, points });
+  }
+  const kept = new Set([...best.values()].map(entry => entry.row));
+  return rows.filter(row => !row.trigger.targetPatronEnemy || kept.has(row));
 }
 
 /**
@@ -102,8 +127,7 @@ export async function runResourceTriggers(actor, event, amount, context = {}) {
   // A weapon hit is damage dealt as well.
   const events = event === 'weaponDamageDealt' ? ['weaponDamageDealt', 'damageDealt'] : [event];
   for (const eventKey of events) {
-    for (const { name, trigger } of findResourceTriggers(actor, eventKey)) {
-      if (!matchesTriggerContext(trigger, actor, context)) continue;
+    for (const { name, trigger } of matchingTriggers(actor, eventKey, amount, context)) {
       // Without a resource the row only heals the owner (Nekromant: Zauber der Todesmagie).
       if (!String(trigger.resource ?? '').trim()) {
         const heal = evaluateTriggerFormula(trigger.heal, actor, amount);
@@ -158,7 +182,7 @@ export async function triggerResources(actor, event, amount, context = {}) {
   if (!actor || !(amount > 0)) return [];
   if (actor.isOwner) return runResourceTriggers(actor, event, amount, context);
   if (findResourceTriggers(actor, event).length) {
-    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [], kinds: context.kinds ?? [], manaPaid: context.manaPaid ?? 0 });
+    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [], kinds: context.kinds ?? [], manaPaid: context.manaPaid ?? 0, noEnemyGain: !!context.noEnemyGain });
   }
   return [];
 }
@@ -167,7 +191,7 @@ registerGmRelayAction('resourceTriggers', async (data) => {
   const actor = await fromUuid(data.actorUuid);
   if (!actor) return;
   const defender = data.defenderUuid ? await fromUuid(data.defenderUuid) : null;
-  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [], kinds: data.kinds ?? [], manaPaid: data.manaPaid ?? 0 });
+  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [], kinds: data.kinds ?? [], manaPaid: data.manaPaid ?? 0, noEnemyGain: !!data.noEnemyGain });
   if (lines.length) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sksk-chat-card sksk-action-card">${lines.join('')}</div>` });
   }

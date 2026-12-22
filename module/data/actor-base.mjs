@@ -1001,6 +1001,31 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.manaAlternativeSpells = new fields.StringField({ required: true, blank: true, initial: "" });
     schema.manaAlternativeTechniques = new fields.StringField({ required: true, blank: true, initial: "" });
     schema.manaAlternativeAbilities = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Glaube and Patronsfeinde (helpers/patronEnemies.mjs):
+    // - manaAlternativePatronSpells: resource abbreviations that pay 1:1 for the Mana of spells of the Patron's magic.
+    // - faithPerLevel: the Glaube maximum per character level of the actor's faith classes (the resource definition reads
+    //   "@faithPerLevel"); prayerFaithPerHour: Glaube per hour of prayer (Bischof).
+    // - boostAlternativePayment: Mana-Verstärkungen that may be paid with a resource instead ("Zerschmettern:Glaube:2:4").
+    // - patronElementImmunity (above 0: immune to the Patron's elements), acMrBonusVsPatronEnemy / resistanceVsPatronEnemy
+    //   (extra AC and MR / Resistance levels against attacks of Patronsfeinde), patronEnemyDamageMultiplier (damage against
+    //   Patronsfeinde) and patronWeaknessToAether (above 0: Patron element damage on a creature weak to it becomes aether).
+    // - patronEnemyOf: the GM marked this creature as an enemy of these deities ({deityId: true}).
+    schema.manaAlternativePatronSpells = new fields.StringField({ required: true, blank: true, initial: "" });
+    schema.faithPerLevel = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.prayerFaithPerHour = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.boostAlternativePayment = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Aura der Heiligkeit (helpers/holyAura.mjs): radius in metres, die of Segnung/Ruin, Allgemeinresistenz.
+    schema.holyAuraRadius = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.holyAuraDie = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.holyAuraResistance = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Gottes Hammer (helpers/faithStrike.mjs): the resource a Shift attack may spend.
+    schema.faithStrikeResource = new fields.StringField({ initial: '', blank: true });
+    schema.patronElementImmunity = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.acMrBonusVsPatronEnemy = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.resistanceVsPatronEnemy = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.patronEnemyDamageMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
+    schema.patronWeaknessToAether = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.patronEnemyOf = new fields.ObjectField();
     // Vampires: resources with a half-life (halfLifeMinutes) do not decay faster during a Pause.
     schema.noPauseDecayAcceleration = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.meditationManaBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
@@ -1928,6 +1953,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     }
 
     data.lvl = this.resources.level.value;
+    data.faithPerLevel = this.faithPerLevel ?? 0;
 
     // For CONFIG.Combat.initiative's formula (see sksk.mjs) - the flat
     // Active-Effect-only bonus defined above.

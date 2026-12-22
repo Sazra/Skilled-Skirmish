@@ -24,6 +24,8 @@ import {
   applyD20Malus, canCastMovementSpell, getStatusStacks, setStatusStacks, payManaCost, applyLifeChange, negativeLifeOverflowHTML,
   isActorsOwnTurn, isCombatActive,
 } from './statusEffects.mjs';
+import { applyHolyAura } from './holyAura.mjs';
+import { applyFaithStrike, queueSpellFaithStrike, clearSpellFaithStrike, takeSpellFaithStrike, rollFaithStrikeDamage } from './faithStrike.mjs';
 import {
   computeSpellAttackBonus, rollAttackPair, renderAttackPairHTML, getDamageDieSizes,
   autoResolveAttackForTargets, greyOutManualEvalButtons, stripRerollButton,
@@ -36,6 +38,7 @@ import { registerElementalCharge } from './elementalCharges.mjs';
 import { registerRune } from './runes.mjs';
 import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative, effectiveManaAlternative } from './customResources.mjs';
+import { renderChargeReturnButtons } from './chargeReturn.mjs';
 import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup } from './damageApplication.mjs';
 import { recordSpellSave } from './spellNegation.mjs';
 import {
@@ -950,11 +953,19 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         }
         continue;
       }
-      const rolls = await rollAttackPair(attackBonus, actor);
+      // Gottes Hammer: for the first attack of the cast, on its own copy of the damage dice.
+      const attackDice = damageDice.map(die => ({ ...die }));
+      const strike = await takeSpellFaithStrike(actor, item);
+      if (strike) {
+        applyFaithStrike(attackDice, strike, false);
+        parts.push(strike.line);
+      }
+      const rollBonus = attackBonus + (strike?.attackBonus ?? 0);
+      const rolls = await rollAttackPair(rollBonus, actor);
       // The attacks an Überladung adds come last and give no FP.
       const isOverchargeAttack = i > baseAttackCount;
       const rendered = await renderAttackPairHTML(rolls, 'magicResistance', actor, {
-        damageDice, bonus: attackBonus, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system),
+        damageDice: attackDice, bonus: rollBonus, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system),
         label: isOverchargeAttack
           ? game.i18n.format('SKSK.Spell.Roll.OverchargeAttack', { number: i - baseAttackCount })
           : game.i18n.format('SKSK.Spell.Roll.Attack', { number: i }),
@@ -975,6 +986,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         parts.push(html);
         damageEntries.push(entry, ...extras);
       }
+      const strikeDamage = strike ? await rollFaithStrikeDamage(strike, damageEntries) : null;
+      if (strikeDamage) {
+        parts.push(strikeDamage.html);
+        damageEntries.push(strikeDamage.entry);
+      }
       const techniqueEffect = takeTechniqueEffect();
       const applyButtonIndex = parts.length;
       parts.push(renderApplyDamageButton(actor, damageEntries, null, techniqueEffect, 'magicResistance'));
@@ -990,7 +1006,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       // this actually did something.
       if (actor) {
         const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'magicResistance', actor, {
-          damageEntries, damageDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), rerolls: attackRerolls,
+          damageEntries, damageDice: attackDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), rerolls: attackRerolls,
         });
         if (autoResolveHTML) {
           parts[attackBlockIndex] = stripRerollButton(greyOutManualEvalButtons(parts[attackBlockIndex]));
@@ -1379,6 +1395,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     }
   }
 
+  // Bannbrecher: a charge back once Zauberkontrolle / Hebe Fluch auf had their effect.
+  if (actor && !abilityOptions) parts.push(renderChargeReturnButtons(actor, item.name));
   return postSpellChatCard(item, parts, abilityOptions?.name ?? item.name);
 }
 
@@ -1918,7 +1936,7 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   const damageMalus = casterItem.type === 'spell' && !casterItem.system.attackRoll?.enabled
     && (casterItem.system.damages ?? []).some(damage => damage.trigger === 'save' && (damage.savingThrowIndex ?? 0) === saveIndex)
     ? Math.max(0, Number(casterItem.actor?.system?.spellDamageSaveMalus) || 0) : 0;
-  const formula = applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus}`, rollingActor, best.attributeKey);
+  const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus}`, rollingActor, best.attributeKey), rollingActor);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
   const { roll, doubleCritical } = result;
   // Magische Erfahrung: a critical failure of a save (or contest) against a spell is a normal roll.
@@ -2190,6 +2208,7 @@ export async function applySpellEffectFromChat(itemUuid, group, extraCostTier = 
  * @return {Promise<*>}
  */
 export async function castSpellFromSheet(actor, item, shiftKey = false) {
+  await clearSpellFaithStrike(actor);
   if (shiftKey) {
     const pendingSpell = actor.system.pendingSpell;
     if ((pendingSpell?.apCost ?? 0) > 0 || (pendingSpell?.roundsRemaining ?? 0) > 0) {
@@ -2197,7 +2216,11 @@ export async function castSpellFromSheet(actor, item, shiftKey = false) {
     }
     const choice = await chooseSpellCastOptions(actor, item);
     if (!choice) return;
-    return item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge, choice.ritualCast, choice.chantless, choice.quickCast);
+    // Gottes Hammer: asked with the other cast options, used at the attack roll.
+    if (!(await queueSpellFaithStrike(actor, item))) return;
+    const result = await item.roll(choice.overchargeCount, choice.extraCostTier, choice.altResourceIndex, choice.extraCostCounts, choice.variableMana, choice.castCount, choice.freeOvercharge, choice.ritualCast, choice.chantless, choice.quickCast);
+    await clearSpellFaithStrike(actor);
+    return result;
   }
   return item.roll();
 }

@@ -55,6 +55,7 @@ import { registerAbilityChargeHooks } from './helpers/abilityCharges.mjs';
 import { registerCompanionHooks } from './helpers/companions.mjs';
 import { handleSpellResourceAction } from './helpers/spellResourceActions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
+import { handleChargeReturnFromChat } from './helpers/chargeReturn.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
 import { getActorCreatureCategories } from './helpers/weaponProperties.mjs';
@@ -372,6 +373,14 @@ Hooks.once('ready', async function () {
     if (!button) return;
     event.preventDefault();
     handleSpellResourceAction(button);
+  });
+
+  // A charge back for a spell (helpers/chargeReturn.mjs).
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="returnAbilityCharge"]');
+    if (!button) return;
+    event.preventDefault();
+    handleChargeReturnFromChat(button);
   });
 
   // Any damage roll's "Apply Damage" button - see

@@ -5,6 +5,8 @@ import { computeLehrenTargetBonus } from './lehren.mjs';
 import { getSpellSchool } from './spells.mjs';
 import { computeNaturalMaterialBonus } from './defense.mjs';
 import { applyD20Malus, getStatusStacks, setStatusStacks, increaseStatusStacks, isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
+import { rollHolyAuraBonus } from './holyAura.mjs';
+import { scaleMissEntries, faithStrikeMissPercent, renderFaithStrikeSaveHTML } from './faithStrike.mjs';
 import { getAttackCriticalType, getNaturalD20, resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline } from './criticalRolls.mjs';
 import { offerDefenderReactions } from './reactions.mjs';
 import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attributeFloor.mjs';
@@ -36,6 +38,7 @@ import { renderTriggerButtons, spendTriggerAbility, classifyAttack, triggerManaC
 import { buildAttackContext, isDualWielding } from './conditions.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
 import { readAbility, evaluateChargeFormula } from './abilityCharges.mjs';
+import { isPatronEnemy } from './patronEnemies.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
 import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel, applyStatusGains } from './attackStatus.mjs';
@@ -433,7 +436,7 @@ export function computeMartialArtsAttackBonus(actor, attack) {
  * @return {Promise<[Roll, Roll]>}
  */
 export async function rollAttackPair(bonus, actor) {
-  const baseFormula = bonus ? `1d20 + ${bonus}` : '1d20';
+  const baseFormula = (bonus ? `1d20 + ${bonus}` : '1d20') + await rollHolyAuraBonus(actor);
   const formula = actor ? applyD20Malus(baseFormula, actor) : baseFormula;
   const rollA = await new Roll(formula, actor?.getRollData()).evaluate();
   const rollB = await new Roll(formula, actor?.getRollData()).evaluate();
@@ -803,9 +806,12 @@ async function evaluateHitAgainstDefender({
   // Schildmeister: the shield's armor class counts for the Magieresistenz against a spell with a line or projectile (not at Life 0).
   const shieldMr = defender && comparisonType === 'magicResistance' && lineProjectile && (Number(defender.system.shieldArmorClassVsLineSpells) || 0) > 0 && defender.system.life.value > 0
     ? computeShieldArmorClass(defender) : 0;
+  // Schild des Glaubens: more AC and MR against a Patronsfeind.
+  const patronAc = defender && (Number(defender.system.acMrBonusVsPatronEnemy) || 0) && isPatronEnemy(defender, attacker)
+    ? Number(defender.system.acMrBonusVsPatronEnemy) : 0;
   const statValue = defender
     ? (comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass)
-      + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr + shieldMr + defenseBonus
+      + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr + shieldMr + defenseBonus + patronAc
     : null;
 
   // With no defender to compare against (forceHit), the attack counts as a
@@ -821,6 +827,12 @@ async function evaluateHitAgainstDefender({
   let extraHTML = defenderFlanks
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.FlankingDefenseBonus', { bonus: FLANKING_AC_BONUS, defender: defender.name })}</div>`
     : '';
+  // Gottes Hammer (100 Glaube): the hit is critical.
+  if (hit && damageDice.some(die => die.faithStrike?.crit) && criticalType !== 'success') {
+    criticalType = 'success';
+    extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.FaithStrike.Critical')}</div>`;
+  }
+  if (patronAc) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Patron.DefenseBonus', { amount: patronAc, defender: defender.name })}</div>`;
   if (shieldMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.ShieldMagicResistance', { amount: shieldMr })}</div>`;
   if (ignoredMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.MagicResistanceIgnored', { amount: ignoredMr })}</div>`;
   if (!defender) {
@@ -1129,10 +1141,17 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     ? renderCritFollowUpButtons(attacker, evalDefender, { comparisonType: 'armorClass', killSkillKey, damageDice })
     : '';
   // Konter / Reflektieren: a failed attack against the defender - the damage of a spell is read from the attack's own card.
-  const manualEntries = !hit && button.dataset.comparisonType === 'magicResistance'
-    ? [...(button.closest('.sksk-chat-card')?.querySelectorAll('button.sksk-apply-damage') ?? [])]
-      .flatMap(apply => { try { return JSON.parse(decodeURIComponent(apply.dataset.damageEntries || '[]')); } catch (error) { return []; } })
-    : [];
+  const missPercent = hit ? 0 : faithStrikeMissPercent(damageDice, button.dataset.comparisonType);
+  const readEntries = apply => { try { return JSON.parse(decodeURIComponent(apply.dataset.damageEntries || '[]')); } catch (error) { return []; } };
+  const applyButtons = [...(button.closest('.sksk-chat-card')?.querySelectorAll('button.sksk-apply-damage') ?? [])];
+  const manualEntries = !hit && button.dataset.comparisonType === 'magicResistance' ? applyButtons.flatMap(readEntries) : [];
+  // Gottes Hammer: the damage of a missed attack (of this one attack: the Apply button after its roll), and the
+  // save against being dazed after a hit.
+  const ownApply = applyButtons.find(apply => button.compareDocumentPosition(apply) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const missEntries = missPercent && ownApply ? scaleMissEntries(readEntries(ownApply), missPercent) : [];
+  const strikeHTML = (missEntries.length
+    ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.FaithStrike.MissDamage', { percent: missPercent })}</div>${renderApplyDamageButton(attacker, missEntries, killSkillKey)}`
+    : '') + (hit ? renderFaithStrikeSaveHTML(attacker, damageDice) : '');
   const defenderReactionHTML = !hit
     ? renderDefenderReactionButtons(evalDefender, attacker, { comparisonType: button.dataset.comparisonType, killSkillKey, damageDice }, manualEntries)
     : '';
@@ -1140,7 +1159,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     ? (await fireTriggerActions(evalDefender, classifyAttack({ comparisonType: button.dataset.comparisonType, killSkillKey, damageDice }) === 'spell' ? 'targetedByAnyAttack' : 'targetedByWeaponAttack')).join('')
     : '';
   const content = `<div class="sksk-chat-card sksk-action-card">`
-    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + markerHTML + triggerLines + forceHitHTML + critFollowUpHTML + defenderReactionHTML
+    + formatRollCardHeading(title) + reactionHTML + line + fpHTML + stunHTML + sneakHTML + strikeHTML + markerHTML + triggerLines + forceHitHTML + critFollowUpHTML + defenderReactionHTML
     + `</div>`;
 
   const messageData = {
@@ -1435,6 +1454,16 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     // Todesstich: a hit from Concealment - the target saves or takes the damage a second time.
     const sneak = assassinated && damageEntries.length ? findSneakSave(attacker) : null;
     if (sneak) damageHTML += renderSneakSaveHTML(attacker, sneak.name, sneak, damageEntries, killSkillKey);
+    damageHTML += renderFaithStrikeSaveHTML(attacker, damageDice);
+  } else if (faithStrikeMissPercent(damageDice, comparisonType)) {
+    // Gottes Hammer (25 Glaube): a miss still deals a share of the damage, also when parried or resisted.
+    const percent = faithStrikeMissPercent(damageDice, comparisonType);
+    const scaled = scaleMissEntries(damageEntries, percent);
+    if (scaled.length) {
+      damageHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.FaithStrike.MissDamage', { percent })}</div>`;
+      const { lines } = await applyResolvedDamageEntries(defender, attacker, scaled, killSkillKey, null);
+      damageHTML += lines.join('');
+    }
   } else if (parried && comparisonType === 'magicResistance') {
     damageHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Parry.SpellParried')}</div>`;
   } else if (comparisonType === 'magicResistance' && !defender.system.improvedMagicResistance) {

@@ -6,6 +6,8 @@ import { getElementalEarthArmorBonus, getElementalWaterResistanceBonus } from ".
 import { getDodgeEffect } from "./dodge.mjs";
 import { percentReductionFactor, sizeReductionFactor } from "./percentReduction.mjs";
 import { getActorSizeCategory } from "./movement.mjs";
+import { isPatronEnemy, getPatronElements } from "./patronEnemies.mjs";
+import { computeHolyAuraResistance } from "./holyAura.mjs";
 
 /**
  * The level-based component of a creature's "natural" material bonus -
@@ -505,8 +507,10 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
   const lifeOverride = damageType === 'life' ? actor.system.lifeAbsorptionOverride : 'default';
   if (lifeOverride === 'force') return { amount, healing: true, outcome: 'absorbed' };
   if (lifeOverride !== 'deny' && isActorSkillUnlocked(actor, `${damageType}Absorption`)) return { amount, healing: true, outcome: 'absorbed' };
-  // Untoter (Körperlos): Immunity against NON-magical attacks only.
-  const immune = isActorSkillUnlocked(actor, `${damageType}Immunity`) || (nonMagical && !!actor.system.nonMagicalImmunity?.[damageType]);
+  // Untoter (Körperlos): Immunity against NON-magical attacks only. Tempelritter (Schild des Glaubens): immune to the
+  // elements of the own Patrons.
+  const immune = isActorSkillUnlocked(actor, `${damageType}Immunity`) || (nonMagical && !!actor.system.nonMagicalImmunity?.[damageType])
+    || ((actor.system.patronElementImmunity ?? 0) > 0 && getPatronElements(actor).includes(damageType));
   if (immune) {
     if (!immunityLevel) return { amount: 0, healing: false, outcome: 'immune' };
     immunityDowngraded = true;
@@ -521,9 +525,13 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
     working -= reducedByBudget;
   }
 
+  // Allgemeinresistenz against Patronsfeinde (Tempelritter), not against aether.
+  const enemyResistance = damageType === 'aether' ? 0
+    : ((actor.system.resistanceVsPatronEnemy ?? 0) > 0 && isPatronEnemy(actor, attacker) ? actor.system.resistanceVsPatronEnemy : 0)
+      + computeHolyAuraResistance(actor, attacker);
   const resistanceLevel = immunityDowngraded
     ? immunityLevel
-    : Math.max(0, getActorSkillLevel(actor, `${damageType}Resistance`) + (nonMagical ? (Number(actor.system.nonMagicalResistance?.[damageType]) || 0) : 0) - penetration);
+    : Math.max(0, getActorSkillLevel(actor, `${damageType}Resistance`) + (nonMagical ? (Number(actor.system.nonMagicalResistance?.[damageType]) || 0) : 0) + enemyResistance - penetration);
   const resistancePercent = Math.min(99, resistanceLevel * 10);
   const weaknessStacks = actor.system.ignoreWeaknesses ? 0 : getSkillStacks(actor, `${damageType}Weakness`);
   const netFraction = 1 + weaknessStacks - resistancePercent / 100;

@@ -1,4 +1,5 @@
 import { grantSkillUsageFp, grantExtraPatronPrayerFp, formatSkillFpGrantText } from '../helpers/skillFp.mjs';
+import { changeResource } from '../helpers/resourceUse.mjs';
 import { postActionChatCard } from '../helpers/actions.mjs';
 import {
   getWorldDeities, getActorDeitySlots, getDeitySlotCounts, getDeityKindField, canDeityServeAs, isPatronKind,
@@ -166,7 +167,13 @@ export class SKSKReligionDialog extends HandlebarsApplicationMixin(ApplicationV2
     const grant = kind === 'extraPatron'
       ? await grantExtraPatronPrayerFp(this.actor, Number(index), this.hours)
       : await grantSkillUsageFp(this.actor, 'faith', 'prayer', this.hours);
-    const grantText = formatSkillFpGrantText(grant) || game.i18n.localize('SKSK.Religion.NoGain');
+    let grantText = formatSkillFpGrantText(grant) || game.i18n.localize('SKSK.Religion.NoGain');
+    // Bischof (Macht des Glaubens): every hour of prayer also gives Glaube.
+    const perHour = this.actor.system.prayerFaithPerHour ?? 0;
+    if (perHour > 0) {
+      const change = await changeResource(this.actor, 'Glaube', Math.floor(this.hours * perHour));
+      if (change) grantText += ` ${game.i18n.format('SKSK.Patron.PrayerFaith', { amount: change.to - change.from, value: change.to })}`;
+    }
     const description = `${game.i18n.format('SKSK.Religion.PrayerDescription', { name: this.actor.name, hours: this.hours })} ${grantText}`;
     const extraHTML = `<div class="sksk-roll-description">${description}</div>`;
     await postActionChatCard(this.actor, game.i18n.localize('SKSK.Religion.PrayerTitle'), null, 0, extraHTML);

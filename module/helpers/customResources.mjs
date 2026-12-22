@@ -1,5 +1,6 @@
 import { getResourceDefinition } from './resourceDefinitions.mjs';
 import { getSpellSchool } from './spells.mjs';
+import { isPatronMagicSpell } from './patronEnemies.mjs';
 
 /**
  * "Zusätzliche Ressourcen als Mana-Alternative" - lets a custom resource
@@ -31,6 +32,11 @@ export function effectiveManaAlternative(entry, usageType, item = null, actor = 
   // Granted by the actor itself (Blutmagier: BP for spells): 1 resource point = 1 Mana.
   const grantedList = actor?.system?.[usageType === 'abilities' ? 'manaAlternativeAbilities' : usageType === 'techniques' ? 'manaAlternativeTechniques' : 'manaAlternativeSpells'];
   const grantedKeys = String(grantedList ?? '').split(',').map(key => key.trim().toLowerCase()).filter(Boolean);
+  // Glaube: only for the spells of the Patron's magic (system.manaAlternativePatronSpells).
+  const patronKeys = usageType === 'spells' && item && actor
+    ? String(actor.system?.manaAlternativePatronSpells ?? '').split(',').map(key => key.trim().toLowerCase()).filter(Boolean)
+    : [];
+  if (patronKeys.length && isPatronMagicSpell(actor, item)) grantedKeys.push(...patronKeys);
   if (grantedKeys.length && [entry.abbreviation, entry.name, def?.abbreviation].some(text => grantedKeys.includes(String(text ?? '').trim().toLowerCase()))) {
     return {
       ...entry, isManaAlternative: true, manaAlternativeMode: 'rate', manaAlternativeRateResource: 1, manaAlternativeRateMana: 1,

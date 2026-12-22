@@ -4,7 +4,8 @@ import { renderApplyDamageButton, resolveClickRoller } from './damageApplication
 import { chooseGenericRollMode, evaluateD20WithMode, resolveCheckSuccess, wrapCriticalInline } from './criticalRolls.mjs';
 import { grantHeroPointOnCritical } from './heroPoints.mjs';
 import { recommendSaveMode } from './rollRecommendation.mjs';
-import { applyD20Malus } from './statusEffects.mjs';
+import { applyD20Malus, increaseStatusStacks } from './statusEffects.mjs';
+import { applyHolyAura } from './holyAura.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 
 /**
@@ -164,7 +165,7 @@ export async function rollWeaponSaveFromChat(button) {
   }));
   if (!mode) return;
   const mod = roller.system.attributes?.[data.attribute]?.mod ?? 0;
-  const { roll, criticalType } = await evaluateD20WithMode(applyD20Malus(`1d20 + ${mod}`, roller, data.attribute), roller.getRollData(), mode);
+  const { roll, criticalType } = await evaluateD20WithMode(applyHolyAura(applyD20Malus(`1d20 + ${mod}`, roller, data.attribute), roller), roller.getRollData(), mode);
   const success = resolveCheckSuccess(roll.total, data.dc, criticalType);
   if (criticalType === 'success') await grantHeroPointOnCritical(roller);
   const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
@@ -173,7 +174,11 @@ export async function rollWeaponSaveFromChat(button) {
   const outcome = wrapCriticalInline(game.i18n.localize(outcomeKey), criticalType);
 
   let resultHTML;
-  if (data.failNote) {
+  if (data.failStatus) {
+    // A save against a status alone (Gottes Hammer).
+    if (!success) await increaseStatusStacks(roller, data.failStatus, 1);
+    resultHTML = `<div class="sksk-roll-line">${game.i18n.localize(success ? 'SKSK.FaithStrike.Resisted' : 'SKSK.FaithStrike.Dazed')}</div>`;
+  } else if (data.failNote) {
     // A side effect without damage (the elemental infusion of a Klingentänzer).
     resultHTML = success
       ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.BladeInfusion.Resisted')}</div>`

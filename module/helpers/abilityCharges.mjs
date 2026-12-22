@@ -51,6 +51,28 @@ export function evaluateChargeFormula(formula, actor, abilityName = null) {
 }
 
 /**
+ * Whether the actor has a Class/Species ability of that name (unlocked, an option only if chosen).
+ * @param {Actor} actor
+ * @param {string} name
+ * @return {boolean}
+ */
+export function hasAbilityNamed(actor, name) {
+  return actor.items.some(item => holdsAbilityList(item)
+    && (item.system.abilities ?? []).some((entry, index) => (entry.name || item.name) === name && isAbilityAvailable(actor, item, index)));
+}
+
+/**
+ * Whether another ability of the actor replaces the abilities of that name (supersedes).
+ * @param {Actor} actor
+ * @param {string} name
+ * @return {boolean}
+ */
+export function isAbilitySuperseded(actor, name) {
+  return actor.items.some(item => holdsAbilityList(item)
+    && (item.system.abilities ?? []).some((entry, index) => entry.supersedes?.ability === name && (entry.name || item.name) !== name && isAbilityAvailable(actor, item, index)));
+}
+
+/**
  * How many times the actor has the ability of that name: every available Class/Species entry of that name (an option only if
  * chosen) and every Talent of that name.
  * @param {Actor} actor
@@ -126,6 +148,7 @@ export function getPatronWeaponSpell(item) {
  * @return {AbilityDescriptor|null}
  */
 export function readAbility(item, index = null) {
+  // An ability that replaces one the owner has (supersedes, data/abilityResources.mjs) counts more charges and dice.
   if (item.type === 'talent') {
     const s = item.system;
     return {
@@ -145,16 +168,20 @@ export function readAbility(item, index = null) {
   }
   const entry = item.system.abilities?.[index];
   if (!entry) return null;
+  const upgrade = entry.supersedes?.ability && item.actor && hasAbilityNamed(item.actor, entry.supersedes.ability) ? entry.supersedes : null;
+  const chargesFormula = upgrade && entry.chargesFormula?.trim() ? `(${entry.chargesFormula}) * ${upgrade.chargeFactor}` : entry.chargesFormula;
+  const resourceUse = foundry.utils.deepClone(entry.resourceUse ?? RESOURCE_USE_DEFAULTS);
+  if (upgrade?.rate) resourceUse.rate = upgrade.rate;
   return {
     item, index, name: entry.name || item.name, type: entry.type, description: entry.description ?? '',
     apCost: item.type === 'bloodline' && entry.apCostFormula?.trim() && item.actor ? evaluateChargeFormula(entry.apCostFormula, item.actor, entry.name || item.name) : entry.apCost, rpCost: entry.rpCost, manaCost: entry.manaCost,
     cooldownRounds: entry.cooldownRounds, roundsRemaining: entry.roundsRemaining,
-    effectSpellUuid: entry.effectSpellFromPatron ? getPatronWeaponSpell(item) : entry.effectSpellUuid, chargesFormula: entry.chargesFormula,
+    effectSpellUuid: entry.effectSpellFromPatron ? getPatronWeaponSpell(item) : entry.effectSpellUuid, chargesFormula,
     chargesUsed: entry.chargesUsed, chargeRecovery: foundry.utils.deepClone(entry.chargeRecovery ?? []),
     reaction: foundry.utils.deepClone(entry.reaction ?? REACTION_DEFAULTS),
     conditions: foundry.utils.deepClone(entry.conditions ?? []),
     manaBoost: foundry.utils.deepClone(entry.manaBoost ?? MANA_BOOST_DEFAULTS),
-    resourceUse: foundry.utils.deepClone(entry.resourceUse ?? RESOURCE_USE_DEFAULTS),
+    resourceUse,
     resourceCost: foundry.utils.deepClone(entry.resourceCost ?? RESOURCE_COST_DEFAULTS),
     weaponAttack: foundry.utils.deepClone(entry.weaponAttack ?? WEAPON_ATTACK_DEFAULTS),
     selfEffect: foundry.utils.deepClone(entry.selfEffect ?? SELF_EFFECT_DEFAULTS),
@@ -215,7 +242,7 @@ export function listOnceAbilities(actor) {
       for (const index of (item.system.abilities ?? []).keys()) {
         const ability = readAbility(item, index);
         if (ability?.type !== 'once') continue;
-        if (!isAbilityUnlocked(actor, item, index)) continue;
+        if (!isAbilityUnlocked(actor, item, index) || isAbilitySuperseded(actor, ability.name)) continue;
         result.push(ability);
       }
     }

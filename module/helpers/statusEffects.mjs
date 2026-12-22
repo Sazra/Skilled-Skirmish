@@ -977,7 +977,7 @@ async function resolveRestrainedEscapeCheck(actor, mode = null, forceIgnoreSpeci
   // The Elementarist ability's own Himmlische-Magie(Licht)-Ladungen bonus -
   // applies to every roll against a status effect (see also
   // handlePoisonTurnStart/checkConcentration below).
-  const formula = applyD20Malus(`1d20 + ${strMod + getElementalLightStatusRollBonus(actor)}`, actor, 'str');
+  const formula = applyHolyAura(applyD20Malus(`1d20 + ${strMod + getElementalLightStatusRollBonus(actor)}`, actor, 'str'), actor);
   const result = await evaluateD20WithMode(formula, actor.getRollData(), resolvedMode);
   const { roll, criticalType, doubleCritical } = result;
   const success = resolveCheckSuccess(roll.total, dc, criticalType);
@@ -1245,7 +1245,7 @@ async function handlePoisonTurnStart(actor, round) {
     const conMod = actor.system.attributes?.con?.[ignoreSpecial ? 'modExcludingSpecial' : 'mod'] ?? 0;
     // The Elementarist ability's own Himmlische-Magie(Licht)-Ladungen bonus
     // - see resolveRestrainedEscapeCheck above.
-    const checkFormula = applyD20Malus(`1d20 + ${conMod + getElementalLightStatusRollBonus(actor)}`, actor, 'con');
+    const checkFormula = applyHolyAura(applyD20Malus(`1d20 + ${conMod + getElementalLightStatusRollBonus(actor)}`, actor, 'con'), actor);
     // Fully automatic (turn-start) check - uses the actor's own GM-tab
     // preset (system.genericCriticalRollMode) rather than a per-check
     // dialog, see helpers/criticalRolls.mjs#evaluateD20WithMode.

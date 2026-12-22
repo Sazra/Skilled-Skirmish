@@ -237,6 +237,22 @@
     <input type="text" name="system.abilities.{{index}}.quickCast.apCost" value="{{entry.quickCast.apCost}}" data-dtype="Number" />
   </div>
 </div>
+<label class="resource-label" title="{{localize 'SKSK.Ability.ChargeOnSpellsHint'}}">{{localize 'SKSK.Ability.ChargeOnSpells'}}</label>
+<textarea name="system.abilities.{{index}}.chargeOnSpells" rows="2" title="{{localize 'SKSK.Ability.ChargeOnSpellsHint'}}">{{entry.chargeOnSpells}}</textarea>
+<label class="resource-label" title="{{localize 'SKSK.Ability.ClassTitleHint'}}">{{localize 'SKSK.Ability.ClassTitle'}}</label>
+<input type="text" name="system.abilities.{{index}}.classTitle" value="{{entry.classTitle}}" title="{{localize 'SKSK.Ability.ClassTitleHint'}}" />
+<label class="resource-label" title="{{localize 'SKSK.Ability.SupersedesHint'}}">{{localize 'SKSK.Ability.Supersedes'}}</label>
+<div class="grid grid-3col" title="{{localize 'SKSK.Ability.SupersedesHint'}}">
+  <div class="grid-span-1">
+    <input type="text" name="system.abilities.{{index}}.supersedes.ability" value="{{entry.supersedes.ability}}" placeholder="{{localize 'SKSK.Ability.SupersedesName'}}" />
+  </div>
+  <div class="grid-span-1">
+    <input type="text" name="system.abilities.{{index}}.supersedes.chargeFactor" value="{{entry.supersedes.chargeFactor}}" data-dtype="Number" title="{{localize 'SKSK.Ability.SupersedesFactor'}}" />
+  </div>
+  <div class="grid-span-1">
+    <input type="text" name="system.abilities.{{index}}.supersedes.rate" value="{{entry.supersedes.rate}}" placeholder="{{localize 'SKSK.Ability.SupersedesRate'}}" />
+  </div>
+</div>
 <label class="resource-label" title="{{localize 'SKSK.AbilityResources.TriggersHint'}}">
   {{localize 'SKSK.AbilityResources.Triggers'}}
   <a class="item-control item-create" data-action="addAbilityResourceTrigger" data-parent-index="{{index}}" title="{{localize 'SKSK.AbilityResources.AddTrigger'}}"><i class="fas fa-plus"></i></a>
@@ -281,6 +297,9 @@
     </div>
     <div class="item-name">
       <label title="{{localize 'SKSK.AbilityResources.RefundManaHint'}}"><input type="checkbox" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.refundMana" {{checked trigger.refundMana}} /> {{localize 'SKSK.AbilityResources.RefundMana'}}</label>
+    </div>
+    <div class="item-name">
+      <label title="{{localize 'SKSK.AbilityResources.TargetPatronEnemyHint'}}"><input type="checkbox" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.targetPatronEnemy" {{checked trigger.targetPatronEnemy}} /> {{localize 'SKSK.AbilityResources.TargetPatronEnemy'}}</label>
     </div>
     <div class="item-controls">
       <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"

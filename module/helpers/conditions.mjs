@@ -24,7 +24,8 @@
 import { isTalentReplaced, isReplacementActive } from './talentReplacement.mjs';
 import { RANGED_WEAPON_TYPES } from '../data/weapon.mjs';
 import { getEffectiveProperty, hasEffectiveProperty, isHeldOneHanded, isHeldTwoHanded, getActorCreatureCategories } from './weaponProperties.mjs';
-import { getActorSkillLevel, getSkillBonusChoices } from './skills.mjs';
+import { getActorSkillLevel, getSkillBonusChoices, findSkillDefinition } from './skills.mjs';
+import { getFaithDeities } from './patronEnemies.mjs';
 import { getStatusStacks, getStatusEffectDefinitions, isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
 import { getResourceDefinitions, resourceRollKey } from './resourceDefinitions.mjs';
 import { getMaterials } from './materials.mjs';
@@ -183,6 +184,12 @@ export const CHECKS = {
     },
   },
   skillLevel: { group: 'creature', scope: 'actor', param: 'skill', value: (actor, param) => getActorSkillLevel(actor, param) },
+  // The most skills of one Patron that are at their highest level (Kardinal: four).
+  patronSkillsMaxed: {
+    group: 'creature', scope: 'actor', param: null,
+    value: actor => Math.max(0, ...getFaithDeities(actor).map(deity => (deity.skills ?? [])
+      .filter(skill => [5, 10].includes(findSkillDefinition(skill)?.maxLevel) && getActorSkillLevel(actor, skill) >= findSkillDefinition(skill).maxLevel).length)),
+  },
   talentCount: {
     group: 'creature', scope: 'actor', param: 'talentType',
     value: (actor, param) => actor.items.filter(item => item.type === 'talent' && item.system.talentType === param).length,

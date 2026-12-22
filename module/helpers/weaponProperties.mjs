@@ -15,7 +15,8 @@ import { getActorSizeCategory } from './movement.mjs';
  *   damage to Barrier), giantSlayer (Riesenfäller), rending (Abreißend),
  *   silvered (Versilbert: double damage to creatures weak to silver),
  *   shattering (Zerschmetternd), melee (a melee attack - Stachlig) and
- *   reflectable (damage of a real spell - Reflektierend) and infusion (damage of an Infusion weapon).
+ *   reflectable (damage of a real spell - Reflektierend), infusion (damage of an Infusion weapon), enemyDouble
+ *   (twice against Patronsfeinde) and noEnemyGain (no Glaube from it) - both of the Inquisition.
  * - HIT flags ride on the attack's damageDice entries, for the moment the
  *   hit is evaluated: antimagic (ignores AC bonuses from spells),
  *   keepsConcealment (Versteckt) and stunStacks (Betäubend).
@@ -26,7 +27,7 @@ export const ATTACK_MELEE_RANGE = 2;
 
 export { getWeaponReach };
 
-export const ENTRY_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable', 'infusion'];
+export const ENTRY_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable', 'infusion', 'enemyDouble', 'noEnemyGain'];
 
 /** The entry flags that also belong on bonus damage rolled at hit evaluation (Brutal, Attentat). */
 export const BONUS_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered'];
