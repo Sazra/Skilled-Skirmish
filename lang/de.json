@@ -4,6 +4,20 @@
             "Bless": "Segnung",
             "Ruin": "Ruin"
         },
+        "Ritual": {
+            "Units": "Menge",
+            "ManaForUnits": "{mana} Mana für {n}× {unit}",
+            "Radius": "Gebiet: {radius} m Radius",
+            "Save": "{attribute}-Rettungswurf SG {dc}: Bei Erfolg ist die Kreatur nicht betroffen.",
+            "BindConfirm": "Ritual durchführen? Es kostet das gesamte Mana ({mana}).",
+            "UnbindConfirm": "Die Bindung von „{name}“ lösen?",
+            "ManaSpent": "Das Ritual verbraucht {mana} Mana.",
+            "Bound": "{name}: an die Seele gebunden.",
+            "Unbound": "{name}: Bindung gelöst.",
+            "AuraLowered": "Aurastabilität −{value}",
+            "NoAuraStability": "{name}: Dafür fehlt freie Aurastabilität.",
+            "Restored": "Leben, negatives Leben und Mana sind vollständig wiederhergestellt."
+        },
         "Rogue": {
             "OutsidePerception": "Außerhalb der Wahrnehmung von {name} (gilt diesem Ziel gegenüber als getarnt)",
             "ConcealedTowards": "{name} gilt gegenüber {target} als getarnt.",
@@ -2622,6 +2636,9 @@
         },
         "ResourceUse": {
             "BonusSkillOrStatus": "Fertigkeit (Verkauf) / Status-Id (Status)",
+            "UnitName": "Gezählte Menge (Name)",
+            "AreaRadius": "Radius in m (Formel mit @n)",
+            "BindChanges": "Änderungen des gebundenen Effekts (Schlüssel=Wert)",
             "OfferConcealment": "Beim Einsatz fragen, ob der Nutzer außerhalb der Wahrnehmung des Ziels ist (dann gegenüber dem Ziel getarnt)",
             "ExcludedAttributes": "Ausgeschlossene Attribute (z. B. dex,con)",
             "EnemyDouble": "Doppelter Schaden gegen Patronsfeinde",
@@ -2631,6 +2648,9 @@
             "Kind": {
                 "dispel": "Effekt aufheben (selbst oder Ziel in Reichweite)",
                 "sale": "Verkaufen über Wert (Wurf mit Fertigkeit und zwei Attributen)",
+                "scaledArea": "Ritual mit eingegebener Menge (Mana, Radius, Rettungswurf)",
+                "bind": "Bindendes Ritual (kostet alles Mana, bleibt bis zum Lösen)",
+                "fullRestore": "Leben, negatives Leben und Mana voll wiederherstellen",
                 "targetStatus": "Status auf das anvisierte Ziel (bis Ende seines nächsten Zuges)",
                 "fateBattle": "Schlacht des Schicksals (anvisierter Gegner: kritischer Schaden verdoppelt)",
                 "giveLuck": "Glücksladung verschenken (anvisierte Kreatur)",

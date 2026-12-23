@@ -73,6 +73,11 @@
  *   copy of the talent (the GM may repeat it).
  * - "dispel" (no resource; Inquisitor Bannbrecher): the user picks an effect on itself or on the targeted creature within
  *   `rate` metres and it ends.
+ * - "scaledArea" (no resource; Materia Transmutatio): the user enters a number n; Mana price `rate`, radius `count` and saving throw
+ *   DC `saveDc` of `saveAttribute` are formulas with "@n", `bonus` names what n counts (helpers/alchemyAbilities.mjs).
+ * - "bind" (Das große Werk): a ritual for all current Mana that puts a permanent effect with the changes of `cures` on the user
+ *   (free Aurastabilität needed); using it again takes it off.
+ * - "fullRestore" (Stein der Weisen): Life, Negative Life and Mana back to their maximum.
  * - offerConcealment: for "targetStatus": the user may state to be outside the target's perception and then counts as
  *   concealed towards that target only (Schemen, helpers/rogueAbilities.mjs#isConcealedFrom).
  * - enemyDouble / noEnemyGain: for "damage": the damage counts twice against Patronsfeinde / does not count for the
@@ -93,7 +98,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore"]);
 
 /**
  * @param {object} fields   foundry.data.fields

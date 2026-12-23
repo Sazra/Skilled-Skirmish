@@ -255,6 +255,29 @@
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>
 <textarea name="system.abilityResourceUse.cures" rows="3" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{system.abilityResourceUse.cures}}</textarea>
 {{/if}}
+{{#if (eq system.abilityResourceUse.kind "scaledArea")}}
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.UnitName'}}</label>
+    <input type="text" name="system.abilityResourceUse.bonus" value="{{system.abilityResourceUse.bonus}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.AreaRadius'}}</label>
+    <input type="text" name="system.abilityResourceUse.count" value="{{system.abilityResourceUse.count}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.SaveDc'}}</label>
+    <input type="text" name="system.abilityResourceUse.saveDc" value="{{system.abilityResourceUse.saveDc}}" />
+    <select name="system.abilityResourceUse.saveAttribute">
+      {{selectOptions resourceUseSaveAttributeChoices selected=system.abilityResourceUse.saveAttribute localize=true}}
+    </select>
+  </div>
+</div>
+{{/if}}
+{{#if (eq system.abilityResourceUse.kind "bind")}}
+<label class="resource-label">{{localize 'SKSK.ResourceUse.BindChanges'}}</label>
+<textarea name="system.abilityResourceUse.cures" rows="2">{{system.abilityResourceUse.cures}}</textarea>
+{{/if}}
 {{#if (eq system.abilityResourceUse.kind "targetStatus")}}
 <label class="checkbox"><input type="checkbox" name="system.abilityResourceUse.offerConcealment" {{checked system.abilityResourceUse.offerConcealment}} /> {{localize 'SKSK.ResourceUse.OfferConcealment'}}</label>
 {{/if}}

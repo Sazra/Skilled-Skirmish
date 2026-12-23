@@ -4,6 +4,20 @@
         "Bless": "Bless",
         "Ruin": "Ruin"
     },
+    "Ritual": {
+        "Units": "Amount",
+        "ManaForUnits": "{mana} Mana for {n}× {unit}",
+        "Radius": "Area: {radius} m radius",
+        "Save": "{attribute} saving throw DC {dc}: on a success the creature is not affected.",
+        "BindConfirm": "Perform the ritual? It costs all Mana ({mana}).",
+        "UnbindConfirm": "Undo the binding of \"{name}\"?",
+        "ManaSpent": "The ritual consumes {mana} Mana.",
+        "Bound": "{name}: bound to the soul.",
+        "Unbound": "{name}: binding undone.",
+        "AuraLowered": "Aura stability −{value}",
+        "NoAuraStability": "{name}: not enough free Aura stability.",
+        "Restored": "Life, Negative Life and Mana are fully restored."
+    },
     "Rogue": {
             "OutsidePerception": "Outside the perception of {name} (counts as concealed towards this target)",
             "ConcealedTowards": "{name} counts as concealed towards {target}.",
@@ -2622,6 +2636,9 @@
     },
     "ResourceUse": {
         "BonusSkillOrStatus": "Skill (sale) / status id (status)",
+        "UnitName": "Counted amount (name)",
+        "AreaRadius": "Radius in m (formula with @n)",
+        "BindChanges": "Changes of the bound effect (key=value)",
         "OfferConcealment": "Ask on use whether the user is outside the target's perception (then concealed towards the target)",
         "ExcludedAttributes": "Excluded attributes (e.g. dex,con)",
         "EnemyDouble": "Double damage against Patron enemies",
@@ -2631,6 +2648,9 @@
         "Kind": {
             "dispel": "End an effect (self or target in range)",
             "sale": "Sell above value (roll with skill and two attributes)",
+            "scaledArea": "Ritual with an entered amount (Mana, radius, saving throw)",
+            "bind": "Binding ritual (costs all Mana, lasts until undone)",
+            "fullRestore": "Restore Life, Negative Life and Mana to their maximum",
             "targetStatus": "Status on the targeted creature (until the end of its next turn)",
             "fateBattle": "Battle of fate (targeted enemy: critical damage doubled)",
             "giveLuck": "Give a luck charge (targeted creature)",
