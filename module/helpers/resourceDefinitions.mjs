@@ -31,7 +31,8 @@
  *   value}] like the Changes of an Active Effect: "@value" in the value stands
  *   for the current amount of this resource. Kept as one Active Effect on the
  *   actor (flag resourceDefinitionId) per resource (see syncResourceEffects).
- *   Derived targets (system.life.max, ...) need type "custom" and phase "final".
+ *   Derived targets (system.life.max, ...) need phase "final". "custom" is applied as "add": Foundry resets a field to
+ *   its initial value when a custom change leaves it as it was (e.g. 0 points).
  *
  * Every defined abbreviation is always part of an actor's roll data
  * ("@leere", 0 when the actor has none), so formulas never break.
@@ -271,7 +272,7 @@ export function buildResourceEffectChanges(def) {
     .filter(rule => String(rule.key ?? '').trim())
     .map(rule => ({
       key: String(rule.key).trim(),
-      type: RESOURCE_EFFECT_TYPES.includes(rule.type) ? rule.type : 'add',
+      type: RESOURCE_EFFECT_TYPES.includes(rule.type) && rule.type !== 'custom' ? rule.type : 'add',
       phase: RESOURCE_EFFECT_PHASES.includes(rule.phase) ? rule.phase : 'initial',
       priority: null,
       // "@value" = this resource; "L" = the level (effects know it as @lvl).
@@ -330,7 +331,17 @@ export async function syncResourceEffects(actor) {
  * @param {Actor} actor
  * @return {Promise<boolean>}   Whether the actor was changed.
  */
-export async function syncGrantedResources(actor) {
+export function syncGrantedResources(actor) {
+  // Several items added at once fire several syncs together: one after the other, so none makes a second effect.
+  const run = (syncQueue.get(actor) ?? Promise.resolve()).catch(() => {}).then(() => syncActorResources(actor));
+  syncQueue.set(actor, run);
+  return run;
+}
+
+const syncQueue = new WeakMap();
+
+/** @param {Actor} actor  @return {Promise<boolean>} */
+async function syncActorResources(actor) {
   if (!actor?.isOwner || !actor.system?.customResources) return false;
   const desired = getGrantedDefinitionIds(actor);
   const resources = foundry.utils.deepClone(actor._source.system.customResources ?? []);
