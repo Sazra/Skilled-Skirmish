@@ -107,6 +107,7 @@
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.untilTurn" {{checked entry.selfEffect.untilTurn}} /> {{localize 'SKSK.SelfEffect.UntilTurn'}}</label>
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.endless" {{checked entry.selfEffect.endless}} /> {{localize 'SKSK.SelfEffect.Endless'}}</label>
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.canBeEndless" {{checked entry.selfEffect.canBeEndless}} title="{{localize 'SKSK.SelfEffect.CanBeEndlessHint'}}" /> {{localize 'SKSK.SelfEffect.CanBeEndless'}}</label>
+    <label class="resource-label">{{localize 'SKSK.SelfEffect.EndApCost'}} <input type="number" name="system.abilities.{{index}}.selfEffect.endApCost" value="{{entry.selfEffect.endApCost}}" min="0" /></label>
     <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.selfEffect.untilUsed" {{checked entry.selfEffect.untilUsed}} title="{{localize 'SKSK.SelfEffect.UntilUsedHint'}}" /> {{localize 'SKSK.SelfEffect.UntilUsed'}}</label>
     <input type="text" name="system.abilities.{{index}}.selfEffect.grantFp" value="{{entry.selfEffect.grantFp}}" placeholder="{{localize 'SKSK.SelfEffect.GrantFp'}}" title="{{localize 'SKSK.SelfEffect.GrantFpHint'}}" />
   </div>

@@ -1143,7 +1143,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     const bloodlineItems = this.actor.items.filter(item => item.type === 'bloodline');
     context.bloodlines = bloodlineItems.map(item => ({
       id: item.id, name: item.name, img: item.img || Item.DEFAULT_ICON, share: item.system.share,
-      tier: abilityTier(item.system.share), maxShare: maxShareFor(this.actor.items, item.id),
+      tier: abilityTier(item.system.share, this.actor.system.bloodlineBoost?.tier), maxShare: maxShareFor(this.actor.items, item.id),
       origin: item.system.origin,
       abilities: currentAbilityTexts(item),
     })).sort((a, b) => b.share - a.share || a.name.localeCompare(b.name));
@@ -1402,6 +1402,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       const distance = Math.max(0, perception * getActorSkillLevel(actor, 'observation'));
       context.fateInfo.push({ label: 'SKSK.Fate.TrueSight', value: `${distance} m` });
     }
+    // Mutation des Avatars: a True Sight range of its own.
+    if ((actor.system.trueSightRange ?? 0) > 0) context.fateInfo.push({ label: 'SKSK.Fate.TrueSight', value: `${actor.system.trueSightRange} m` });
 
     // Seelenstärke's own "Seelenmacht" (Soul Power) resource - listed among
     // the Additional Resources (general-overview.hbs) rather than the

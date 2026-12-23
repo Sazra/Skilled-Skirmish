@@ -3644,3 +3644,172 @@ span.sksk-critical-failure {
   font-weight: bold;
   text-decoration: underline;
 }
+
+/* Erschaffung einer Blutlinie (apps/bloodline-forge.mjs) */
+.sksk-forge .window-content {
+  background: radial-gradient(circle at 50% 35%, #2b0a12 0%, #12060a 60%, #0a0406 100%);
+  color: #f1dfd4;
+  overflow-y: auto;
+  gap: 0.4rem;
+}
+
+.sksk-forge .forge-hint {
+  margin: 0;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.sksk-forge .forge-orbs,
+.sksk-forge .forge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.sksk-forge .forge-orb,
+.sksk-forge .forge-chip {
+  width: auto;
+  height: auto;
+  min-height: 1.8rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid #6d2a36;
+  background: #1c0a0f;
+  color: inherit;
+}
+
+.sksk-forge .forge-orb {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sksk-forge .forge-orb .orb {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.sksk-forge .forge-orb.chosen {
+  border-color: var(--line);
+  box-shadow: 0 0 10px var(--line);
+}
+
+.sksk-forge .forge-chip.chosen {
+  background: #8f0f24;
+  border-color: #ff6b7a;
+  box-shadow: 0 0 8px #c4253c;
+}
+
+.sksk-forge .forge-chip:disabled {
+  opacity: 0.35;
+}
+
+.sksk-forge .forge-star {
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+.sksk-forge .forge-star .ring {
+  fill: none;
+  stroke: #6d2a36;
+  stroke-width: 1;
+  stroke-dasharray: 3 8;
+}
+
+.sksk-forge .forge-star .shape {
+  stroke: #ff8a94;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transform-origin: 360px 270px;
+  animation: sksk-forge-grow 0.45s ease-out, sksk-forge-glow 3.2s ease-in-out infinite;
+}
+
+.sksk-forge .forge-star .beam {
+  stroke-width: 2.5;
+  stroke-dasharray: 6 7;
+  opacity: 0.85;
+  animation: sksk-forge-flow 1.1s linear infinite;
+}
+
+.sksk-forge .forge-star .node {
+  cursor: pointer;
+}
+
+.sksk-forge .forge-star .node circle {
+  stroke: #f1dfd4;
+  stroke-width: 1.5;
+}
+
+.sksk-forge .forge-star .core {
+  fill: #14060a;
+  stroke: #ff6b7a;
+  stroke-width: 2.5;
+}
+
+.sksk-forge .forge-star text {
+  fill: #f1dfd4;
+  text-anchor: middle;
+  font-size: 12px;
+}
+
+.sksk-forge .forge-star .node-share {
+  fill: #14060a;
+  font-weight: 700;
+}
+
+.sksk-forge .forge-star .node-name {
+  paint-order: stroke;
+  stroke: #12060a;
+  stroke-width: 4px;
+}
+
+.sksk-forge .forge-star .core-name {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 6px;
+}
+
+.sksk-forge .forge-star .core-share {
+  font-size: 15px;
+  fill: #ff9aa4;
+}
+
+.sksk-forge .forge-star .core-count,
+.sksk-forge .forge-star .core-skill {
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+.sksk-forge .forge-spell select {
+  color: #f1dfd4;
+  background: #1c0a0f;
+}
+
+.sksk-forge .forge-create {
+  min-height: 2.2rem;
+  flex: 0 0 auto;
+  background: #8f0f24;
+  border-color: #ff6b7a;
+  color: #fff;
+}
+
+.sksk-forge .forge-create:disabled {
+  opacity: 0.4;
+}
+
+@keyframes sksk-forge-grow {
+  from { transform: scale(0.82) rotate(-6deg); opacity: 0.4; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+@keyframes sksk-forge-glow {
+  0%, 100% { filter: drop-shadow(0 0 6px #7d1022); }
+  50% { filter: drop-shadow(0 0 18px #e0304a); }
+}
+
+@keyframes sksk-forge-flow {
+  to { stroke-dashoffset: -13; }
+}

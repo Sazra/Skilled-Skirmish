@@ -52,6 +52,8 @@ export function buildSelfEffectField(fields) {
     rounds: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
     endless: new fields.BooleanField({ initial: false }),
     canBeEndless: new fields.BooleanField({ initial: false }),
+    // What ending the running effect by a second use costs (Naturform: 1 AP).
+    endApCost: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
     untilTurn: new fields.BooleanField({ initial: false }),
     untilUsed: new fields.BooleanField({ initial: false }),
     grantFp: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -82,4 +84,4 @@ export function buildSelfEffectField(fields) {
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, endless: false, canBeEndless: false, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", variants: [] });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, endless: false, canBeEndless: false, endApCost: 0, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", variants: [] });

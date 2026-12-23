@@ -16,6 +16,7 @@ import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
 import { buildRetaliationSchema } from '../helpers/retaliation.mjs';
 import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
 import { countActiveBloodlines, bloodlineAbilityValues } from '../helpers/bloodlines.mjs';
+import { collectBloodlineBoost } from '../helpers/bloodlineBoost.mjs';
 import { SKILL_VARIANT_KEYS } from '../helpers/rogueRules.mjs';
 import {
   computeMaxMeditationCharges, computeMaxRegenerationCharges,
@@ -1472,6 +1473,17 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     for (const key of ['omenDice', 'luckRerollAdvantage', 'luckRerollRepeat', 'fateSave', 'allyFumbleReroll', 'luckSabotage', 'trueSightFromObservation']) {
       schema[key] = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     }
+    // Package 10 (advanced classes). Avatar der Leere: voidAvatar (the resource Leere then has the Avatar's maximum and
+    // life loss, see its definition), damageReductionReducedBonus (taken off damage the actor already reduces in some
+    // way), trueSightRange (metres of True Sight, display). Erzdruide: attributeModDoubled.<attribute> (the modifier
+    // counts twice in rolls with that attribute). Hexenmeister: manaAlternativeHalfPrice ("BP:blood,witchery").
+    for (const key of ['voidAvatar', 'damageReductionReducedBonus', 'trueSightRange']) {
+      schema[key] = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    }
+    schema.attributeModDoubled = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.attributes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
+    ));
+    schema.manaAlternativeHalfPrice = new fields.StringField({ required: true, blank: true, initial: "" });
     // State of those abilities (not set by Active Effects): the unused Omen values, a luck charge another creature
     // gave (at most 1, used before the own ones) and the critical failures repeated since the last Pause.
     schema.omenValues = new fields.ArrayField(new fields.NumberField({ ...requiredInteger, min: 1, max: 20 }));
@@ -1836,6 +1848,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
 
   prepareBaseData() {
     super.prepareBaseData();
+    // Read from the items before the Active Effects apply: their "@bloodlineValues" already need the raised tier.
+    this.bloodlineBoost = collectBloodlineBoost(this.parent);
   }
 
   prepareDerivedData() {
@@ -1935,6 +1949,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       if (this.waterFlexibilityBonus && this.parent.effects?.some(effect => !effect.disabled && effect.name === 'Flexibilität des Wassers')) {
         this.attributeRollBonus.dex = (this.attributeRollBonus.dex ?? 0) + this.waterFlexibilityBonus;
       }
+      // Sprache der Natur: the modifier a second time on the attribute's own roll (skill rolls: helpers/skillRolls.mjs).
+      for (const [key, doubled] of Object.entries(this.attributeModDoubled ?? {})) {
+        if (doubled > 0) this.attributeRollBonus[key] = (this.attributeRollBonus[key] ?? 0) + (this.attributes[key]?.mod ?? 0);
+      }
       this.armorClass = computeArmorClass(this.parent);
       this.magicResistance = computeMagicResistance(this.parent);
       this.meditationCharges.max = computeMaxMeditationCharges(this.parent);
@@ -2028,7 +2046,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // (talentType "bloodline") count as one each until they are migrated.
     const ownedItems = this.parent?.items ?? [];
     // "@bloodlineValues.<key>" = the value of a Blutlinie ability for its current tier (helpers/bloodlines.mjs).
-    data.bloodlineValues = bloodlineAbilityValues(ownedItems);
+    data.bloodlineValues = bloodlineAbilityValues(ownedItems, this.bloodlineBoost?.tier ?? 0);
     data.bloodlines = countActiveBloodlines(ownedItems)
       + [...ownedItems].filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length;
 

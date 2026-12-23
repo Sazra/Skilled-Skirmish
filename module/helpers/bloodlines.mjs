@@ -49,12 +49,13 @@ export function normalizeShare(value) {
 /**
  * The tier (1-5) of a line's ability for a share, 0 below 20% (no effect).
  * @param {number} share
+ * @param {number} [bonus=0]   Tiers on top for a line that has an effect (Hexenmeister), still at most 5.
  * @return {number}
  */
-export function abilityTier(share) {
+export function abilityTier(share, bonus = 0) {
   const value = normalizeShare(share);
   if (value < BLOODLINE_EFFECT_SHARE) return 0;
-  return Math.min(BLOODLINE_TIERS, Math.floor(value / BLOODLINE_TIER_STEP));
+  return Math.min(BLOODLINE_TIERS, Math.floor(value / BLOODLINE_TIER_STEP) + Math.max(0, Number(bonus) || 0));
 }
 
 /**
@@ -242,8 +243,8 @@ export function meetsMinimumPurity(minPurity, share) {
  * @param {{system: {share: number, abilities: Array<{name: string, description: string, tiers: string[]}>}}} item
  * @return {Array<{name: string, description: string, tierText: string, tier: number}>}
  */
-export function currentAbilityTexts(item) {
-  const tier = abilityTier(item.system?.share);
+export function currentAbilityTexts(item, tierBonus = 0) {
+  const tier = abilityTier(item.system?.share, tierBonus);
   if (!tier) return [];
   return (item.system?.abilities ?? [])
     .filter(ability => ability.name || ability.description || (ability.tiers ?? []).some(Boolean))
@@ -275,11 +276,11 @@ export function findExclusiveConflicts(items) {
  * @param {Iterable<{type: string, system: object}>} items
  * @return {Object<string, number>}
  */
-export function bloodlineAbilityValues(items) {
+export function bloodlineAbilityValues(items, tierBonus = 0) {
   const values = {};
   for (const item of items) {
     if (item.type !== 'bloodline') continue;
-    const tier = abilityTier(item.system?.share);
+    const tier = abilityTier(item.system?.share, tierBonus);
     if (!tier) continue;
     for (const ability of item.system?.abilities ?? []) {
       if (!ability.key) continue;

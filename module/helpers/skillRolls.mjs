@@ -226,7 +226,7 @@ export async function rollSkillCheck(actor, skillKey, chosenAttributes, variant 
   const level = getActorSkillLevel(actor, skillKey) + (actor.system.skillRollBonus?.[skillKey] ?? 0)
     + (variantKey ? actor.system.skillVariantBonus?.[variantKey] ?? 0 : 0) + computePatronRollBonus(actor, skillKey);
   const modField = ignoreSpecial ? 'modExcludingSpecial' : 'mod';
-  const modTerms = chosenAttributes.map(a => `@attributes.${a}.${modField}`).join(' + ');
+  const modTerms = chosenAttributes.flatMap(a => Array((actor.system.attributeModDoubled?.[a] ?? 0) > 0 ? 2 : 1).fill(`@attributes.${a}.${modField}`)).join(' + ');
   const baseFormula = `d20 + ${level} + ${modTerms}`;
   const formula = applyD20Malus(baseFormula, actor, pickMalusAttribute(actor, chosenAttributes));
 

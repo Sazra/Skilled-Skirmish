@@ -559,7 +559,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       const tiers = Array.from({ length: BLOODLINE_TIERS }, (_, i) => i + 1);
       context.bloodlineTierNumbers = tiers;
       context.bloodlineTierLabels = tiers.map(tier => game.i18n.localize(`SKSK.Bloodline.Tier${tier}`));
-      context.bloodlineTier = item.actor ? abilityTier(item.system.share) : 0;
+      context.bloodlineTier = item.actor ? abilityTier(item.system.share, item.actor.system.bloodlineBoost?.tier) : 0;
       context.bloodlineTierLabel = context.bloodlineTier
         ? game.i18n.format('SKSK.Bloodline.TierCurrent', { tier: context.bloodlineTier })
         : game.i18n.localize('SKSK.Bloodline.NoEffect');
@@ -635,6 +635,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         scaledArea: 'SKSK.ResourceUse.Kind.scaledArea',
         bind: 'SKSK.ResourceUse.Kind.bind',
         fullRestore: 'SKSK.ResourceUse.Kind.fullRestore',
+        gainRestore: 'SKSK.ResourceUse.Kind.gainRestore',
+        combo: 'SKSK.ResourceUse.Kind.combo',
+        forgeBloodline: 'SKSK.ResourceUse.Kind.forgeBloodline',
         nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',
         legendaryResistance: 'SKSK.ResourceUse.Kind.legendaryResistance',
         cure: 'SKSK.ResourceUse.Kind.cure',

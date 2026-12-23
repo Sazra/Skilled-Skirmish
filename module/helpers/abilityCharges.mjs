@@ -7,6 +7,7 @@ import { SELF_EFFECT_DEFAULTS } from '../data/selfEffect.mjs';
 import { getEffectiveClassPatron } from './religion.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
+import { changeResource } from './resourceUse.mjs';
 
 /**
  * Charges of a Class/Species/Talent ability of the type "once" ("Aktiv,
@@ -277,8 +278,10 @@ export function listChargeAbilities(actor) {
 export function getChargeState(actor, ability) {
   if (!ability.chargesFormula?.trim()) return { has: false, max: 0, used: 0, current: 0 };
   // Starkes Blut: more uses for the abilities of a Blutlinie (system.bloodlineExtraCharges).
-  const extra = ability.item?.type === 'bloodline' ? (actor.system.bloodlineExtraCharges ?? 0) : 0;
-  const max = (evaluateChargeFormula(ability.chargesFormula, actor, ability.name) + extra) * (isChargeDoubled(actor, ability.name) ? 2 : 1);
+  // Geerbte Macht / Meister der Blutlinien: a factor on the charges and on those extra uses (system.bloodlineBoost).
+  const boost = ability.item?.type === 'bloodline' ? actor.system.bloodlineBoost : null;
+  const extra = ability.item?.type === 'bloodline' ? (actor.system.bloodlineExtraCharges ?? 0) * (boost?.extraScale ?? 1) : 0;
+  const max = (evaluateChargeFormula(ability.chargesFormula, actor, ability.name) * (boost?.chargeFactor ?? 1) + extra) * (isChargeDoubled(actor, ability.name) ? 2 : 1);
   const used = Math.max(0, Math.min(ability.chargesUsed ?? 0, max));
   return { has: true, max, used, current: max - used };
 }
@@ -294,6 +297,11 @@ export function getChargeState(actor, ability) {
 export async function changeCharges(actor, ability, delta) {
   const state = getChargeState(actor, ability);
   if (!state.has) return 0;
+  // This use is paid with a resource instead of a charge (Hexenmeister, see abilityRolls.mjs#chooseChargeSource).
+  if (delta < 0 && ability.substitute) {
+    await changeResource(actor, ability.substitute.resource, -ability.substitute.cost);
+    return delta;
+  }
   const used = Math.max(0, Math.min(state.max, state.used - delta));
   if (used === ability.chargesUsed) return 0;
   const changed = state.used - used;

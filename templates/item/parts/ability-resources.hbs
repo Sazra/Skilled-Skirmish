@@ -253,6 +253,29 @@
     <input type="text" name="system.abilities.{{index}}.supersedes.rate" value="{{entry.supersedes.rate}}" placeholder="{{localize 'SKSK.Ability.SupersedesRate'}}" />
   </div>
 </div>
+<label class="resource-label" title="{{localize 'SKSK.Ability.BloodlineBoostHint'}}">{{localize 'SKSK.Ability.BloodlineBoost'}}</label>
+<div class="grid grid-5col" title="{{localize 'SKSK.Ability.BloodlineBoostHint'}}">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Ability.BoostTier'}}</label>
+    <input type="number" name="system.abilities.{{index}}.bloodlineBoost.tier" value="{{entry.bloodlineBoost.tier}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Ability.BoostChargeFactor'}}</label>
+    <input type="number" name="system.abilities.{{index}}.bloodlineBoost.chargeFactor" value="{{entry.bloodlineBoost.chargeFactor}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Ability.BoostExtraScale'}}</label>
+    <input type="number" name="system.abilities.{{index}}.bloodlineBoost.extraScale" value="{{entry.bloodlineBoost.extraScale}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Ability.BoostResource'}}</label>
+    <input type="text" name="system.abilities.{{index}}.bloodlineBoost.chargeResource" value="{{entry.bloodlineBoost.chargeResource}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Ability.BoostCost'}}</label>
+    <input type="number" name="system.abilities.{{index}}.bloodlineBoost.chargeCost" value="{{entry.bloodlineBoost.chargeCost}}" />
+  </div>
+</div>
 <label class="resource-label" title="{{localize 'SKSK.AbilityResources.TriggersHint'}}">
   {{localize 'SKSK.AbilityResources.Triggers'}}
   <a class="item-control item-create" data-action="addAbilityResourceTrigger" data-parent-index="{{index}}" title="{{localize 'SKSK.AbilityResources.AddTrigger'}}"><i class="fas fa-plus"></i></a>

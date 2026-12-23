@@ -383,6 +383,10 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Zweihandwaffe, kritischer Treffer: so viele Zusatzwürfel mehr je Würfelgröße', key: 'system.twoHandedCritExtraDice' },
           { label: 'Angriffsbonus mit einer Waffe in jeder Hand (Formel möglich, Phase Final bei @skills)', key: 'system.secondWeaponAttackBonus' },
           { label: 'Blutlinien-Fähigkeiten mit Aufladungen: so viele Nutzungen mehr', key: 'system.bloodlineExtraCharges' },
+          { label: 'Zauber zum halben Preis, wenn mit Ressource gezahlt (z.B. BP:blood,witchery; Überschreiben)', key: 'system.manaAlternativeHalfPrice' },
+          { label: 'Avatar der Leere: Maximum und Lebensverlust der Leere nach Avatar-Regel (Zahl über 0 = an)', key: 'system.voidAvatar' },
+          { label: 'Wahre Sicht in Metern (Anzeige)', key: 'system.trueSightRange' },
+          { label: 'Charisma-Modifikator zählt doppelt in Charismawürfen (Zahl über 0 = an; andere Attribute entsprechend)', key: 'system.attributeModDoubled.cha' },
           { label: 'Zauber über der eigenen Schulstufe: so viel Prozent weniger Mana', key: 'system.aboveLevelSpellManaPercent' },
           { label: 'Zusatzpatron: Mindeststufe der Gunst', key: 'system.extraPatronGunstMin' },
           { label: 'Zusatzpatron: Priester-Effekte (mehr FP, weniger Mana) gelten halbiert auch für seine Fertigkeiten (Zahl über 0 = an)', key: 'system.extraPatronClassEffects' },
@@ -610,6 +614,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         hint: 'SKSK.EffectKeyReference.Category.DamageReductionHint',
         rows: [
           { label: 'Schadensreduktion: alle Schadensarten', key: 'system.damageReductionAll' },
+          { label: 'Zusätzliche Reduktion auf Schaden, den der Actor schon durch Fertigkeiten/Fähigkeiten verringert', key: 'system.damageReductionReducedBonus' },
           { label: 'Schadensreduktion: physisch (stumpf, schneidend, stechend)', key: 'system.damageReductionPhysical' },
           { label: 'Schadensreduktion: magisch (alle außer physisch und Äther)', key: 'system.damageReductionMagical' },
           ...vocabRows(CONFIG.SKSK.damageTypes, 'system.damageReduction.'),

@@ -176,6 +176,18 @@ export function buildAbilityResourceFields(fields) {
     // Items (uuid per line, world items) the owner gets once the ability counts, if it has none of that name yet -
     // Held: the talent Heroisch (helpers/grantedItems.mjs).
     grantItems: new fields.StringField({ required: true, blank: true, initial: "" }),
+    // What the ability changes about the owner's Blutlinien (Hexe/-r, Hexenmeister; the best value of all abilities
+    // counts, helpers/hexenmeisterRules.mjs#combineBloodlineBoosts): tier = tiers on top for every line with an effect,
+    // chargeFactor = times the charges of the Blutlinie abilities, extraScale = times the extra uses of
+    // system.bloodlineExtraCharges (Starkes Blut), chargeResource + chargeCost = a use may be paid with that many
+    // points instead of a charge.
+    bloodlineBoost: new fields.SchemaField({
+      tier: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
+      chargeFactor: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 1 }),
+      extraScale: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 1 }),
+      chargeResource: new fields.StringField({ required: true, blank: true, initial: "" }),
+      chargeCost: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
+    }),
     // Spells (one per line, "Name" or "Name=rounds" for a shortened duration) the owner may cast for apCost AP
     // instead of their casting time - Seher, Lesen des Gewebes (helpers/fateRules.mjs#findQuickCast).
     quickCast: new fields.SchemaField({
@@ -186,7 +198,7 @@ export function buildAbilityResourceFields(fields) {
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0 }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false, targetPatronEnemy: false });

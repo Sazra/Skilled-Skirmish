@@ -78,6 +78,11 @@
  * - "bind" (Das große Werk): a ritual for all current Mana that puts a permanent effect with the changes of `cures` on the user
  *   (free Aurastabilität needed); using it again takes it off.
  * - "fullRestore" (Stein der Weisen): Life, Negative Life and Mana back to their maximum.
+ * - "gainRestore" (Avatar der Leere): take 1 point of the resource, then restore Life or Mana (the user picks) by
+ *   `rate`, a formula worked out after the point was taken (helpers/voidAvatar.mjs).
+ * - "combo" (Mutation des Avatars): uses the abilities named in `rate` (one per line) that the owner has and has not
+ *   used this round, without their own costs, and locks them for the round (helpers/voidAvatar.mjs).
+ * - "forgeBloodline" (Hexenmeister): opens the window that merges Blutlinien into a new one (apps/bloodline-forge.mjs).
  * - offerConcealment: for "targetStatus": the user may state to be outside the target's perception and then counts as
  *   concealed towards that target only (Schemen, helpers/rogueAbilities.mjs#isConcealedFrom).
  * - enemyDouble / noEnemyGain: for "damage": the damage counts twice against Patronsfeinde / does not count for the
@@ -98,7 +103,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline"]);
 
 /**
  * @param {object} fields   foundry.data.fields

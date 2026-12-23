@@ -1,6 +1,7 @@
 import { getResourceDefinition } from './resourceDefinitions.mjs';
 import { getSpellSchool } from './spells.mjs';
 import { isPatronMagicSpell } from './patronEnemies.mjs';
+import { isHalfPriceAlternative } from './hexenmeisterRules.mjs';
 
 /**
  * "Zusätzliche Ressourcen als Mana-Alternative" - lets a custom resource
@@ -27,6 +28,16 @@ import { isPatronMagicSpell } from './patronEnemies.mjs';
  * @return {object|null}   An object shaped like a customResources entry with isManaAlternative, or null.
  */
 export function effectiveManaAlternative(entry, usageType, item = null, actor = null) {
+  const alternative = baseManaAlternative(entry, usageType, item, actor);
+  if (!alternative || usageType !== 'spells' || !item || !actor) return alternative;
+  // Hexenmeister: spells of some schools cost only half when paid with the resource (1 point = twice the Mana).
+  const def = entry.definitionId ? getResourceDefinition(entry.definitionId) : null;
+  if (!isHalfPriceAlternative(actor.system?.manaAlternativeHalfPrice, [entry.abbreviation, entry.name, def?.abbreviation], getSpellSchool(item.system))) return alternative;
+  return { ...alternative, manaAlternativeRateMana: Math.max(1, alternative.manaAlternativeRateMana ?? 1) * 2 };
+}
+
+/** The alternative without any price reduction. */
+function baseManaAlternative(entry, usageType, item, actor) {
   if (entry.isManaAlternative) return entry;
   const def = entry.definitionId ? getResourceDefinition(entry.definitionId) : null;
   // Granted by the actor itself (Blutmagier: BP for spells): 1 resource point = 1 Mana.

@@ -543,7 +543,10 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
     const order = Object.keys(CONFIG.SKSK.sizeCategories);
     percentFactor *= sizeReductionFactor(actor.system.sizeDamageReductionPercent, order.indexOf(getActorSizeCategory(actor)), order.indexOf(getActorSizeCategory(attacker)), damageType);
   }
-  const reduced = Math.max(0, Math.floor(working * netFraction * percentFactor) - flatReduction);
-  if ((flatReduction > 0 || reducedByBudget > 0 || percentFactor < 1) && outcome === 'normal' && reduced < amount) outcome = 'resisted';
+  // Schutz des Avatars: more off what the actor already reduces by a skill or ability (not armor alone, not aether).
+  const ownReduction = damageType !== 'aether' && (resistancePercent > 0 || flatReduction > 0 || percentFactor < 1);
+  const extraReduction = ownReduction ? Math.max(0, Number(actor.system.damageReductionReducedBonus) || 0) : 0;
+  const reduced = Math.max(0, Math.floor(working * netFraction * percentFactor) - flatReduction - extraReduction);
+  if ((flatReduction > 0 || reducedByBudget > 0 || percentFactor < 1 || extraReduction > 0) && outcome === 'normal' && reduced < amount) outcome = 'resisted';
   return { amount: reduced, healing: false, outcome };
 }

@@ -11,7 +11,7 @@ import {
 const line = (id, share, extra = {}) => ({ id, type: 'bloodline', name: id, system: { share, attributeBonuses: [], skillBonuses: [], ...extra } });
 
 test('ability tiers: nothing below 20%, then 20/40/60/80 steps, 5 only at exactly 100', () => {
-  assert.deepEqual([0, 19, 20, 39, 40, 59, 60, 79, 80, 99, 100].map(abilityTier), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5]);
+  assert.deepEqual([0, 19, 20, 39, 40, 59, 60, 79, 80, 99, 100].map(share => abilityTier(share)), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5]);
   assert.equal(hasEffect(19), false);
   assert.equal(hasEffect(20), true);
 });

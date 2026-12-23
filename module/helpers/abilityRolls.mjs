@@ -31,6 +31,8 @@ import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryRe
 import { useFateBattleAbility } from './fateBattle.mjs';
 import { useGiveLuckAbility } from './fateRolls.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
+import { useGainRestoreAbility, useComboAbility } from './voidAvatar.mjs';
+import { useForgeBloodlineAbility } from '../apps/bloodline-forge.mjs';
 import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility, useSacrificeManaAbility, useDispelAbility } from './magicAbilities.mjs';
 import { findAlternativePayment } from './patronEnemies.mjs';
 import { useSaleAbility, useTargetStatusAbility } from './rogueAbilities.mjs';
@@ -251,9 +253,7 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name, rounds: ability.roundsRemaining }));
   }
   const charges = getChargeState(actor, ability);
-  if (charges.has && charges.current <= 0) {
-    return ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
-  }
+  if (charges.has && !(await chooseChargeSource(actor, ability, charges))) return;
 
   // An ability that spends Inspiration charges (the Bard's schools): see useInspirationAbility.
   const inspiration = index !== null ? item.system.abilities?.[index]?.inspirationUse : null;
@@ -283,7 +283,7 @@ export async function useOnceAbility(actor, item, index = null) {
     const paidLines = await payAbilityCost(actor, ability.apCost, ability.rpCost, ability.manaCost, ability.resourceCost);
     if (paidLines === null) return null;
     const chargeLines = payCharges > 0 ? await spendInspirationCharges(actor, payCharges) : [];
-    return [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines, ...chargeLines];
+    return [...onceAbilityCostLines(ability, combatActive && offTurn), ...paidLines, ...chargeLines, ...substituteLines(ability)];
   };
   const onPaid = async () => {
     if (charges.has) {
@@ -317,6 +317,42 @@ export async function useOnceAbility(actor, item, index = null) {
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: after.current, max: after.max })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + chargeLine + descriptionHTML);
+}
+
+/**
+ * Where a use of an ability with charges comes from. A Blutlinie ability may be paid with a resource instead
+ * (Hexenmeister, system.bloodlineBoost): the choice is kept as ability.substitute, which changeCharges then pays.
+ * @param {Actor} actor
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @param {{current: number, max: number}} charges
+ * @return {Promise<boolean>}   false = no use possible or cancelled (warns itself).
+ */
+async function chooseChargeSource(actor, ability, charges) {
+  const name = ability.name;
+  const boost = ability.item?.type === 'bloodline' ? actor.system.bloodlineBoost : null;
+  const found = boost?.chargeCost > 0 ? findResource(actor, boost.chargeResource) : null;
+  if (!found || found.value < boost.chargeCost) {
+    if (charges.current > 0) return true;
+    ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
+    return false;
+  }
+  const buttons = [{ action: 'resource', label: game.i18n.format('SKSK.Bloodline.PayResource', { cost: boost.chargeCost, resource: boost.chargeResource }) }];
+  if (charges.current > 0) buttons.unshift({ action: 'charge', label: game.i18n.format('SKSK.Bloodline.PayCharge', { current: charges.current, max: charges.max }), default: true });
+  const choice = await foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.localize('SKSK.Bloodline.PayPrompt')}</p>`,
+    buttons,
+    rejectClose: false,
+  });
+  if (!choice) return false;
+  if (choice === 'resource') ability.substitute = { resource: boost.chargeResource, cost: boost.chargeCost };
+  return true;
+}
+
+/** The chat line of a use paid with a resource instead of a charge (else none). */
+function substituteLines(ability) {
+  if (!ability.substitute) return [];
+  return [`<div class="sksk-roll-line">${game.i18n.format('SKSK.Bloodline.PaidResource', { cost: ability.substitute.cost, resource: ability.substitute.resource })}</div>`];
 }
 
 /**
@@ -746,6 +782,9 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'scaledArea') return useScaledAreaAbility(actor, item, ability);
   if (use.kind === 'bind') return useBindAbility(actor, item, ability);
   if (use.kind === 'fullRestore') return useFullRestoreAbility(actor, item, ability);
+  if (use.kind === 'gainRestore') return useGainRestoreAbility(actor, item, ability);
+  if (use.kind === 'combo') return useComboAbility(actor, item, ability, { weaponAttack: useWeaponAttackAbility, resource: useResourceAbility });
+  if (use.kind === 'forgeBloodline') return useForgeBloodlineAbility(actor, item, ability);
   if (use.kind === 'regenerate') return useRegenerateAbility(actor, item, ability);
   if (use.kind === 'createBloodline') return useCreateBloodlineAbility(actor, item, ability);
   if (use.kind === 'sacrificeMana') return useSacrificeManaAbility(actor, item, ability);
@@ -1174,8 +1213,14 @@ async function useSelfEffectAbility(actor, item, ability) {
   const hasVariants = (effect.variants ?? []).length > 0;
   // With variants a second use picks again (the new effect replaces the running one).
   if (running && !hasVariants) {
+    let endLines = [];
+    if (effect.endApCost > 0) {
+      const paid = await payAbilityCost(actor, effect.endApCost, 0, 0);
+      if (paid === null) return;
+      endLines = [...onceAbilityCostLines({ apCost: effect.endApCost, rpCost: 0, manaCost: 0 }, isCombatActive() && !isActorsOwnTurn(actor)), ...paid];
+    }
     await running.delete();
-    return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, line(game.i18n.format('SKSK.SelfEffect.Ended', { name })));
+    return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, endLines.join('') + line(game.i18n.format('SKSK.SelfEffect.Ended', { name })));
   }
 
   // A self effect that depends on an element (Elementarmagier: Affinität): the user picks one of the chosen schools.
@@ -1462,15 +1507,15 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
   // An ability of a Blutlinie can have charges (each activation spends one).
   const chargeAbility = item.type === 'bloodline' ? readAbility(item, index) : null;
   const charges = chargeAbility ? getChargeState(actor, chargeAbility) : { has: false };
-  if (charges.has && charges.current <= 0) {
-    return ui.notifications.warn(game.i18n.format('SKSK.Ability.Charges.None', { name }));
-  }
+  if (charges.has && !(await chooseChargeSource(actor, chargeAbility, charges))) return;
   const lines = await payAbilityCost(actor, chargeAbility ? chargeAbility.apCost : entry.apCost, entry.rpCost, entry.manaCost);
   if (lines === null) return;
   if (charges.has) {
     await changeCharges(actor, chargeAbility, -1);
     if (charges.used === 0) await startChargeClocks(chargeAbility);
-    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: charges.current - 1, max: charges.max })}</div>`);
+    lines.push(...substituteLines(chargeAbility));
+    const left = getChargeState(actor, readAbility(item, index));
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Ability.Charges.Remaining', { current: left.current, max: left.max })}</div>`);
   }
 
   // A Blutlinie's effects sit on the item itself and are switched by the "active" flag (see sksk.mjs); every other
