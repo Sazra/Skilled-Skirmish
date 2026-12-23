@@ -76,6 +76,9 @@ function computeManaComponents(actor) {
   const manaCoreLevel = getActorSkillLevel(actor, 'manaCore') * 2;
   rows.push({ label: game.i18n.format('SKSK.Breakdown.Doubled', { name: game.i18n.localize('SKSK.Skill.Magic.ManaCore') }), perLevel: manaCoreLevel, value: manaCoreLevel * level });
 
+  const cultivated = actor.system.cultivation?.mana ?? 0;
+  if (cultivated) rows.push({ label: game.i18n.localize('SKSK.Cultivation.Breakdown'), perLevel: null, value: cultivated });
+
   const lehrenBonus = computeLehrenTargetBonus(actor, 'mana');
   if (lehrenBonus) rows.push({ label: game.i18n.localize('SKSK.Breakdown.LehrenBonus'), perLevel: null, value: lehrenBonus });
 

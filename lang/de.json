@@ -1,5 +1,60 @@
 {
     "SKSK": {
+        "Cultivation": {
+          "Title": "Kultivierung der Gesetze",
+          "Breakdown": "Kultivierung",
+          "Meditation": "Meditation",
+          "Hours": "Stunden",
+          "Meditate": "Meditieren",
+          "Body": "Läuterung des Körpers",
+          "Arts": "Erleuchtung der Künste",
+          "Vessels": "Gefäße des Qi",
+          "ManaSea": "Meer des Mana",
+          "LifeEssence": "Lebensessenz",
+          "Comprehend": "Begreifen",
+          "NoSkills": "Keine Fertigkeit vorhanden, die vertieft werden könnte.",
+          "Maximum": "Maximum",
+          "Cost": "{cost} Punkte",
+          "Bought": "bisher +{amount}",
+          "Meditated": "{name} meditiert {hours} Stunde(n) und erhält {amount} {resource}.",
+          "Spent": "{resource}: {from} → {to}",
+          "AttributeRaised": "{attribute} steigt auf {value}.",
+          "SkillRaised": "{skill}: +{points} Fertigkeitspunkte.",
+          "ManaRaised": "Maximales Mana +1.",
+          "LifeRaised": "Maximales Leben +1."
+        },
+        "Subordinate": {
+          "EffectName": "Untergebene/-r von {name}",
+          "Marked": "{name} ist jetzt untergeben.",
+          "Unmarked": "{name} ist nicht mehr untergeben.",
+          "NoTarget": "Visiere zuerst eine Kreatur an.",
+          "NotControlling": "{name}: Du steuerst gerade keine Kreatur.",
+          "Swapped": "Platz mit {name} getauscht."
+        },
+        "Talisman": {
+          "Confirm": "Bestätigen",
+          "Cancel": "Abbrechen",
+          "Type": "Talisman",
+          "Curse": "Fluch",
+          "Spell": "Zauber",
+          "Overcharge": "Überladungen",
+          "ExtraTier": "Zusatzmanastufe",
+          "NoPaper": "Du brauchst {paper}.",
+          "NoneAvailable": "Dir fehlen die Fertigkeiten für jeden Talisman.",
+          "NoCurse": "Du beherrschst keinen Fluch der Dunklen Magie oder der Todesmagie.",
+          "NoSpell": "Du beherrschst keinen Zauber, den du speichern kannst.",
+          "Drawn": "{name} gezeichnet (10 Minuten). {paper} übrig: {left}",
+          "NeedsControl": "Dafür ist Magiekontrolle auf Stufe 1 nötig.",
+          "OnlyOnmyoji": "Diesen Talisman kann nur benutzen, wer selbst Talismane zeichnen kann.",
+          "MissingSkill": "Dir fehlt die Fertigkeit für diesen Talisman.",
+          "Summoned": "Die beschworene Kreatur wird von Hand geführt (Shikigami).",
+          "Drained": "{name} erhält {amount} Leben zurück."
+        },
+        "AttackWard": {
+          "Title": "Dominante Aura",
+          "Passed": "Gegen {name} (DC {dc}): bestanden, der Angriff geht durch.",
+          "Failed": "Gegen {name} (DC {dc}): misslungen. Lenke den Angriff auf eine andere Kreatur in Reichweite um, sonst schlägt er fehl."
+        },
         "HolyAura": {
             "Bless": "Segnung",
             "Ruin": "Ruin"
@@ -2616,6 +2671,8 @@
             "EffectApplied": "{name}: Stapel {stacks} für {minutes} Minuten."
         },
         "SelfEffect": {
+            "Statuses": "Statuseffekte",
+            "StatusesHint": "Statuseffekte, die der Effekt trägt, mit Komma getrennt (z. B. blind).",
             "EndApCost": "AP zum Beenden",
             "Endless": "Ohne Dauer (bis zum erneuten Einsatz)",
             "Title": "Selbsteffekt",
@@ -2672,6 +2729,7 @@
             "AppliedUsed": "{name} wirkt bis zum nächsten passenden Angriff (höchstens {minutes} Minuten). Ein weiterer Einsatz beendet den Effekt."
         },
         "ResourceUse": {
+            "ChooseSpell": "Welcher Effekt?",
             "BonusSkillOrStatus": "Fertigkeit (Verkauf) / Status-Id (Status)",
             "UnitName": "Gezählte Menge (Name)",
             "AreaRadius": "Radius in m (Formel mit @n)",
@@ -2689,6 +2747,11 @@
                 "bind": "Bindendes Ritual (kostet alles Mana, bleibt bis zum Lösen)",
                 "gainRestore": "Punkt annehmen, dann Leben oder Mana wiederherstellen",
                 "combo": "Mehrere Fähigkeiten auf einmal (Namen, eine je Zeile)",
+                "swapPlaces": "Platz mit anvisierter Kreatur tauschen",
+                "markSubordinates": "Untergebene markieren (anvisierte Kreaturen)",
+                "cultivate": "Kultivierungs-Fenster (meditieren und Werte steigern)",
+                "chooseSpell": "Einen von mehreren Zaubern wirken (UUIDs, eine je Zeile)",
+                "drawTalisman": "Talisman zeichnen",
                 "forgeBloodline": "Blutlinien zu einer neuen verschmelzen",
                 "fullRestore": "Leben, negatives Leben und Mana voll wiederherstellen",
                 "targetStatus": "Status auf das anvisierte Ziel (bis Ende seines nächsten Zuges)",
@@ -2811,6 +2874,7 @@
                 "bonus": "Wurf als Bonus",
                 "extraDamage": "Zusatzschaden bis Nutzung",
                 "barrier": "Barriere verteilen",
+                "allies": "Würfel an alle Verbündeten (Menge = Reichweite in m)",
                 "spell": "Zauber ohne Mana wirken"
             },
             "Charges": "Würfel",
@@ -3358,6 +3422,14 @@
             }
         },
         "Spell": {
+            "MinimumDuration": "mindestens {rounds} Runden",
+            "MentalEffect": "Mentaler Effekt",
+            "MentalEffectHint": "Die Effekte dieses Zaubers erreichen mental immune Kreaturen nicht.",
+            "RestrainedEscapeDc": "Befreiungs-DC (Festhalten)",
+            "RestrainedEscapeDcHint": "Stärke-DC zum Befreien, als Zahl oder Formel des Wirkers (z. B. 10 + @attributes.wil.mod).",
+            "DrainPercent": "Lebensentzug in %",
+            "DrainPercentHint": "Der Wirker erhält diesen Anteil des verursachten Schadens als Leben zurück.",
+            "EffectImmune": "{target} ist immun gegen {name}.",
             "ToggleFavorite": "Favorit (in den Aktionen anzeigen)",
             "ManaCost": "Mana",
             "APCost": "AP",

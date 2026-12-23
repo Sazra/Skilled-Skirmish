@@ -268,6 +268,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     disabled: false,
     transfer: false,
     changes,
+    statuses: String(selfEffect.statuses ?? '').split(',').map(status => status.trim()).filter(Boolean),
     duration: selfEffectDuration(actor, selfEffect),
     flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey } } },
   }]);

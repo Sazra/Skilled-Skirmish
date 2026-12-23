@@ -178,6 +178,29 @@ async function grantInspirationToAllies(actor, dieSize, range) {
 }
 
 /**
+ * Nachhallende Stimme: every allied creature within the range gets an Inspiration die (targeted creatures instead, if
+ * any). The price is paid by the ability.
+ * @param {Actor} actor
+ * @param {number} dieSize
+ * @param {number} range   Metres.
+ * @return {Promise<string>}   Lines for the chat card ('' without a creature to give to).
+ */
+export async function giveDiceToAllies(actor, dieSize, range) {
+  const targeted = Array.from(game.user.targets ?? []).map(token => token.actor).filter(other => other && other !== actor);
+  const recipients = [...new Set(targeted.length ? targeted : getAllyTokens(actor, range).map(token => token.actor))];
+  if (!recipients.length) return '';
+  const barrier = getInspirationBarrier(actor);
+  for (const target of recipients) {
+    if (isUpgrade(target, dieSize)) await setInspirationDie(target, { size: dieSize, grantedByUuid: actor.uuid, grantedByName: actor.name });
+    await giveInspirationBarrier(target, barrier, actor);
+  }
+  const names = recipients.map(target => foundry.utils.escapeHTML(target.name)).join(', ');
+  let html = `<div class="sksk-roll-line">${game.i18n.format('SKSK.Inspiration.GrantedTo', { name: names, die: dieSize })}</div>`;
+  if (barrier > 0) html += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Inspiration.BarrierGiven', { barrier })}</div>`;
+  return html;
+}
+
+/**
  * Actions tab's Inspiration button, plain click - grants an Inspiration die
  * (sized by the granting actor's own Inspiration skill level) to the
  * clicking user's first Foundry target, if any; with no target, offers it

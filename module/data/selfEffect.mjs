@@ -63,6 +63,8 @@ export function buildSelfEffectField(fields) {
     altCosts: new fields.StringField({ required: true, blank: true, initial: "" }),
     gainResource: new fields.StringField({ required: true, blank: true, initial: "" }),
     changes: new fields.StringField({ required: true, blank: true, initial: "" }),
+    // Status effects the self effect carries, comma separated ("blind", Marionettenspieler).
+    statuses: new fields.StringField({ required: true, blank: true, initial: "" }),
     reminder: new fields.StringField({ required: true, blank: true, initial: "" }),
     variants: new fields.ArrayField(new fields.SchemaField({
       label: new fields.StringField({ required: true, blank: true, initial: "" }),

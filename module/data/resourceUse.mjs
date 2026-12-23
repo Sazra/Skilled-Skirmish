@@ -83,6 +83,15 @@
  * - "combo" (Mutation des Avatars): uses the abilities named in `rate` (one per line) that the owner has and has not
  *   used this round, without their own costs, and locks them for the round (helpers/voidAvatar.mjs).
  * - "forgeBloodline" (Hexenmeister): opens the window that merges Blutlinien into a new one (apps/bloodline-forge.mjs).
+ * - "swapPlaces" (no resource; Marionettenspieler): the user's token and the targeted one swap their places.
+ * - "markSubordinates" (no resource; Meisterstück, Horde): the targeted creatures get an effect with the changes of `cures`
+ *   as long as the user keeps them marked (using it on a marked one takes the mark off).
+ * - "cultivate" (Kultivierung der Gesetze): opens the window that meditates for points of the resource (`rate` per hour)
+ *   and spends them on attributes, skill points, maximum Mana and Life (apps/cultivation.mjs).
+ * - "chooseSpell" (no resource; Dominiere das Schlachtfeld): the user picks one of the spells of `cures` (one UUID per
+ *   line) and it is cast for the ability's own cost.
+ * - "drawTalisman" (Talismankrieger): the user picks a talisman of the list `cures`
+ *   ("Name | spell UUID, spell or summon | skill=level | curse", helpers/talismans.mjs) and draws it for one item `rate`.
  * - offerConcealment: for "targetStatus": the user may state to be outside the target's perception and then counts as
  *   concealed towards that target only (Schemen, helpers/rogueAbilities.mjs#isConcealedFrom).
  * - enemyDouble / noEnemyGain: for "damage": the damage counts twice against Patronsfeinde / does not count for the
@@ -103,7 +112,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman"]);
 
 /**
  * @param {object} fields   foundry.data.fields

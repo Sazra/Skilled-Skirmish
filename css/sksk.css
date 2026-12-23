@@ -3813,3 +3813,154 @@ span.sksk-critical-failure {
 @keyframes sksk-forge-flow {
   to { stroke-dashoffset: -13; }
 }
+
+/* Kultivierung der Gesetze (apps/cultivation.mjs): ink night, jade, gold and a red seal. */
+.sksk-cultivation .window-content {
+  background: radial-gradient(circle at 50% 8%, #24433f 0%, #10211f 45%, #070d0c 100%);
+  color: #ece3c8;
+  overflow-y: auto;
+  gap: 0.7rem;
+  font-family: "Palatino Linotype", "Book Antiqua", serif;
+}
+
+.sksk-cultivation .dantian {
+  position: relative;
+  width: 190px;
+  height: 190px;
+  flex: 0 0 auto;
+  margin: 0.4rem auto 0;
+}
+
+.sksk-cultivation .bagua {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #c9a75a;
+  border-radius: 50%;
+  animation: sksk-cultivation-turn 60s linear infinite;
+}
+
+.sksk-cultivation .bagua span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -0.65em 0 0 -0.65em;
+  width: 1.3em;
+  text-align: center;
+  color: #c9a75a;
+  font-size: 1.1rem;
+}
+
+.sksk-cultivation .bagua span:nth-child(1) { transform: translateY(-80px); }
+.sksk-cultivation .bagua span:nth-child(2) { transform: rotate(45deg) translateY(-80px); }
+.sksk-cultivation .bagua span:nth-child(3) { transform: rotate(90deg) translateY(-80px); }
+.sksk-cultivation .bagua span:nth-child(4) { transform: rotate(135deg) translateY(-80px); }
+.sksk-cultivation .bagua span:nth-child(5) { transform: rotate(180deg) translateY(-80px); }
+.sksk-cultivation .bagua span:nth-child(6) { transform: rotate(225deg) translateY(-80px); }
+.sksk-cultivation .bagua span:nth-child(7) { transform: rotate(270deg) translateY(-80px); }
+.sksk-cultivation .bagua span:nth-child(8) { transform: rotate(315deg) translateY(-80px); }
+
+.sksk-cultivation .dantian .core {
+  position: absolute;
+  inset: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #7fc6a4;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(127, 198, 164, 0.35), rgba(7, 13, 12, 0.9) 75%);
+  animation: sksk-cultivation-breathe 5s ease-in-out infinite;
+}
+
+.sksk-cultivation .core .glyph { font-size: 1.3rem; opacity: 0.8; }
+.sksk-cultivation .core strong { font-size: 1.9rem; color: #f6e3a1; line-height: 1.1; }
+
+.sksk-cultivation section {
+  flex: 0 0 auto;
+  border-top: 1px solid rgba(201, 167, 90, 0.55);
+  border-bottom: 1px solid rgba(201, 167, 90, 0.55);
+  background: rgba(236, 227, 200, 0.05);
+  padding: 0.4rem 0.6rem 0.6rem;
+}
+
+.sksk-cultivation h3 {
+  border: none;
+  margin: 0 0 0.4rem;
+  color: #f6e3a1;
+  letter-spacing: 0.08em;
+}
+
+.sksk-cultivation h3 .glyph {
+  display: inline-block;
+  padding: 0 0.25em;
+  margin-right: 0.3em;
+  border-radius: 3px;
+  background: #8e2a20;
+  color: #f8efd8;
+}
+
+.sksk-cultivation .row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sksk-cultivation .row label { flex: 0 0 auto; }
+.sksk-cultivation .row select { flex: 1 1 auto; }
+
+.sksk-cultivation input,
+.sksk-cultivation select {
+  background: #f1e8cf;
+  color: #241a10;
+  border: 1px solid #c9a75a;
+}
+
+.sksk-cultivation input[type="number"] { flex: 0 0 5rem; }
+
+.sksk-cultivation .seal-button {
+  flex: 0 0 auto;
+  width: auto;
+  background: #8e2a20;
+  color: #f8efd8;
+  border: 1px solid #c9a75a;
+}
+
+.sksk-cultivation .seal-button em { margin-left: 0.3em; color: #f6e3a1; }
+
+.sksk-cultivation .tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+
+.sksk-cultivation .tiles.two { grid-template-columns: repeat(2, 1fr); }
+
+.sksk-cultivation .jade-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+  padding: 0.35rem 0.2rem;
+  line-height: 1.2;
+  color: #ece3c8;
+  background: linear-gradient(160deg, #1f4a3d, #0f2721);
+  border: 1px solid #7fc6a4;
+  border-radius: 10px 2px;
+}
+
+.sksk-cultivation .jade-tile .value { font-size: 1.3rem; color: #f6e3a1; }
+.sksk-cultivation .jade-tile .value small { font-size: 0.7rem; opacity: 0.7; }
+.sksk-cultivation .jade-tile .cost { font-size: 0.75rem; opacity: 0.85; white-space: normal; }
+.sksk-cultivation .jade-tile .glyph { font-size: 1.6rem; color: #7fc6a4; }
+
+.sksk-cultivation button:not(:disabled):hover { box-shadow: 0 0 10px #c9a75a; }
+.sksk-cultivation button:disabled { opacity: 0.4; }
+
+@keyframes sksk-cultivation-turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sksk-cultivation-breathe {
+  0%, 100% { box-shadow: 0 0 8px #2f7a5e; }
+  50% { box-shadow: 0 0 26px #7fc6a4; }
+}

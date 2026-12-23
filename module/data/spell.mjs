@@ -395,6 +395,12 @@ export default class SKSKSpell extends SKSKItemBase {
     // skillBonuses scale the damage the same way a saving throw's bonuses
     // scale its value - a flat number to add once the formula is actually
     // rolled, each independently scaled by its own "@value" formula.
+    // Festhalten: the Strength DC (a formula of the caster) to get free of the restraint this spell applies.
+    schema.restrainedEscapeDc = new fields.StringField({ required: true, blank: true, initial: "" });
+    // A mental effect: its effects do not reach a mentally immune creature (Dominante Immunität).
+    schema.mentalEffect = new fields.BooleanField({ initial: false });
+    // The caster gets back this percentage of the damage the spell does (Grüntalisman).
+    schema.drainPercent = new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0, max: 100 });
     schema.damages = new fields.ArrayField(new fields.SchemaField({
       formula: new fields.StringField({ required: true, blank: true, initial: "1d6" }),
       damageType: new fields.StringField({ required: true, blank: false, initial: "fire" }),

@@ -76,7 +76,7 @@ export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "we
 export const RESOURCE_TRIGGER_EFFECTS = Object.freeze(["gain", "spend"]);
 export const ATTACK_STATUS_KINDS = Object.freeze(["any", "martialArts", "weapon", "spell"]);
 export const STATUS_GAIN_KINDS = Object.freeze(["choice", "mana", "life"]);
-export const INSPIRATION_USE_KINDS = Object.freeze(["pay", "roll", "rp", "mana", "bonus", "extraDamage", "barrier", "spell"]);
+export const INSPIRATION_USE_KINDS = Object.freeze(["pay", "roll", "rp", "mana", "bonus", "extraDamage", "barrier", "spell", "allies"]);
 
 /**
  * @param {object} fields   foundry.data.fields

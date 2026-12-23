@@ -25,6 +25,7 @@ import {
 } from './damageApplication.mjs';
 import { checkFlanking } from './flanking.mjs';
 import { recommendAttackMode } from './rollRecommendation.mjs';
+import { passAttackWards } from './attackWard.mjs';
 import { computePatronRollBonus } from './religion.mjs';
 import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
 import { renderRerollButton, wrapRerollIcons } from './luck.mjs';
@@ -1309,7 +1310,11 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   const [rollA, rollB] = rolls ?? [null, null];
   // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
   const targeted = getOtherTargetedActors(attacker);
-  const defenders = damageStep ? sortActorsByDistance(attacker, targeted) : targeted;
+  let defenders = damageStep ? sortActorsByDistance(attacker, targeted) : targeted;
+  if (!defenders.length) return '';
+  // Dominante Aura: a failed Willenskraft save keeps the attack away from that creature.
+  defenders = await passAttackWards(attacker, defenders);
+  // Nothing left: the card keeps its buttons, so the attack can be turned on another creature.
   if (!defenders.length) return '';
 
   const mode = autoHit ? 'neutral' : await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, damageDice, defender: defenders.length === 1 ? defenders[0] : null }));

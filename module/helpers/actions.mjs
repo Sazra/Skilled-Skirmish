@@ -2,6 +2,7 @@ import { getActorSkillLevel } from "./skills.mjs";
 import { RANGED_WEAPON_TYPES } from "../data/weapon.mjs";
 import { stepDamageDice } from "./unarmedDice.mjs";
 import { applyTwoHandedExtraDie } from "./damagePercent.mjs";
+import { reducedHealing } from "./package11Rules.mjs";
 import { fireTriggerActions } from "./triggerActions.mjs";
 import { renderTriggerButtons, classifyAttack } from './abilityTriggers.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
@@ -730,7 +731,7 @@ export async function rollRegeneration(actor, { count = 1, noCharges = false, ap
   const total = rolls.reduce((sum, r) => sum + r.total, 0);
 
   const life = actor.system.life;
-  const newValue = Math.min(life.max, life.value + total);
+  const newValue = Math.min(life.max, life.value + reducedHealing(total, actor.system.healingReceivedReduction));
   await actor.update({
     ...spendActionPoints(actor, totalAp),
     'system.life.value': newValue,
@@ -1066,6 +1067,11 @@ export async function useItem(actor, item) {
 export async function rollItemUsage(item) {
   const actor = item.actor;
   const system = item.system;
+  // A talisman casts its stored spell instead (helpers/talismans.mjs).
+  if (actor && item.getFlag('sksk', 'talisman')) {
+    const { useTalisman } = await import('./talismans.mjs');
+    return useTalisman(item);
+  }
   const parts = [formatRollCardHeading(item.name)];
 
   const descriptionHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(

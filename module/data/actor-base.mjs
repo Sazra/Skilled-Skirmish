@@ -1484,6 +1484,31 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       Object.keys(CONFIG.SKSK.attributes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
     ));
     schema.manaAlternativeHalfPrice = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Package 11. Nachhallende Stimme: the effects of spells of a school last at least this many rounds.
+    schema.spellMinDurationRounds = bySchool();
+    // Horde: metres within which an ally gives this creature the Vorteil recommendation for weapon attacks (0 = never).
+    // Mehr Leihmacht: the Leihmacht counts with the whole level ("@leihmachtByLevel" in the resource's maximum).
+    // Magischer Körper: the Willenskraft modifier is added to Stärke, Geschicklichkeit and Konstitution while the Mana is
+    // at least the Willenskraft value (above their maximum, without effect on the maximum Life).
+    for (const key of ['allyNearAttackAdvantage', 'leihmachtByLevel', 'magicBody']) {
+      schema[key] = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    }
+    // Dominante Aura: whoever attacks this creature from within the running aura `attackWardAura` (a self effect; reach
+    // `attackWardRange` metres, a formula) has to pass a Willenskraft saving throw of DC `attackWard` (a formula).
+    for (const key of ['attackWard', 'attackWardAura', 'attackWardRange']) {
+      schema[key] = new fields.StringField({ required: true, blank: true, initial: "" });
+    }
+    // Dominante Immunität: magic cannot hold this creature (restrained, petrified); mental effects: mentalImmunity.
+    schema.magicHoldImmunity = new fields.BooleanField({ initial: false });
+    // Silbertalisman: received healing is lowered by this many percent (the part taken away rounded up).
+    schema.healingReceivedReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 100 });
+    // Transzendentes Wachstum: every gain of skill points counts this many times.
+    schema.skillFpGainMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
+    // State (Kultivierung der Gesetze, apps/cultivation.mjs): maximum Mana and Life bought with Himmelsmacht.
+    schema.cultivation = new fields.SchemaField({
+      mana: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      life: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
     // State of those abilities (not set by Active Effects): the unused Omen values, a luck charge another creature
     // gave (at most 1, used before the own ones) and the critical failures repeated since the last Pause.
     schema.omenValues = new fields.ArrayField(new fields.NumberField({ ...requiredInteger, min: 1, max: 20 }));
@@ -1923,6 +1948,18 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       attribute.unlimitedBonus = this.parent ? computeUnlimitedAttributeBonus(this.parent, key) : 0;
     }
 
+    // Magischer Körper: after the loop, Willenskraft has to be computed first. baseValue/baseMod stay (maximum Life).
+    if ((this.magicBody ?? 0) > 0 && this.attributes.wil && (this.mana?.value ?? 0) >= this.attributes.wil.value) {
+      const bonus = Math.max(0, this.attributes.wil.mod);
+      for (const key of ['str', 'dex', 'con']) {
+        const attribute = this.attributes[key];
+        if (!attribute || !bonus) continue;
+        const modifier = attribute.mod - Math.floor((attribute.value - 10) / 2);
+        attribute.value += bonus;
+        attribute.mod = Math.floor((attribute.value - 10) / 2) + modifier;
+      }
+    }
+
     // A Character's pool of attribute points to distribute (helpers/attributePoints.mjs).
     if (pool) {
       Object.assign(this.attributePoints, { earned: pool.earned, spent: pool.spent, talentCost: pool.talentCost, available: pool.available });
@@ -1985,6 +2022,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
 
     data.lvl = this.resources.level.value;
     data.faithPerLevel = this.faithPerLevel ?? 0;
+    // Mehr Leihmacht: see the maximum formula of the Leihmacht resource.
+    data.leihmachtByLevel = this.leihmachtByLevel ?? 0;
 
     // For CONFIG.Combat.initiative's formula (see sksk.mjs) - the flat
     // Active-Effect-only bonus defined above.

@@ -130,4 +130,15 @@
     </label>
   </div>
 
+  <div class="resource">
+    <label class="resource-label casting-method-option" title="{{localize 'SKSK.Spell.MentalEffectHint'}}">
+      <input type="checkbox" name="system.mentalEffect" {{checked system.mentalEffect}} />
+      {{localize 'SKSK.Spell.MentalEffect'}}
+    </label>
+    <label class="resource-label" title="{{localize 'SKSK.Spell.RestrainedEscapeDcHint'}}">{{localize 'SKSK.Spell.RestrainedEscapeDc'}}</label>
+    <input type="text" name="system.restrainedEscapeDc" value="{{system.restrainedEscapeDc}}" title="{{localize 'SKSK.Spell.RestrainedEscapeDcHint'}}" />
+    <label class="resource-label" title="{{localize 'SKSK.Spell.DrainPercentHint'}}">{{localize 'SKSK.Spell.DrainPercent'}}</label>
+    <input type="text" name="system.drainPercent" value="{{system.drainPercent}}" data-dtype="Number" title="{{localize 'SKSK.Spell.DrainPercentHint'}}" />
+  </div>
+
 </section>

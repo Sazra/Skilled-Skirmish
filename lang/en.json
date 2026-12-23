@@ -1,5 +1,60 @@
 {
   "SKSK": {
+        "Cultivation": {
+          "Title": "Cultivation of the Laws",
+          "Breakdown": "Cultivation",
+          "Meditation": "Meditation",
+          "Hours": "Hours",
+          "Meditate": "Meditate",
+          "Body": "Tempering the Body",
+          "Arts": "Enlightenment of the Arts",
+          "Vessels": "Vessels of Qi",
+          "ManaSea": "Sea of Mana",
+          "LifeEssence": "Life Essence",
+          "Comprehend": "Comprehend",
+          "NoSkills": "No skill to deepen.",
+          "Maximum": "Maximum",
+          "Cost": "{cost} points",
+          "Bought": "so far +{amount}",
+          "Meditated": "{name} meditates for {hours} hour(s) and gains {amount} {resource}.",
+          "Spent": "{resource}: {from} → {to}",
+          "AttributeRaised": "{attribute} rises to {value}.",
+          "SkillRaised": "{skill}: +{points} skill points.",
+          "ManaRaised": "Maximum Mana +1.",
+          "LifeRaised": "Maximum Life +1."
+        },
+        "Subordinate": {
+          "EffectName": "Subordinate of {name}",
+          "Marked": "{name} is now a subordinate.",
+          "Unmarked": "{name} is no longer a subordinate.",
+          "NoTarget": "Target a creature first.",
+          "NotControlling": "{name}: You are not controlling a creature.",
+          "Swapped": "Swapped places with {name}."
+        },
+        "Talisman": {
+          "Confirm": "Confirm",
+          "Cancel": "Cancel",
+          "Type": "Talisman",
+          "Curse": "Curse",
+          "Spell": "Spell",
+          "Overcharge": "Overcharges",
+          "ExtraTier": "Extra Mana step",
+          "NoPaper": "You need {paper}.",
+          "NoneAvailable": "You lack the skills for every talisman.",
+          "NoCurse": "You command no curse of Dark or Death magic.",
+          "NoSpell": "You command no spell to store.",
+          "Drawn": "{name} drawn (10 minutes). {paper} left: {left}",
+          "NeedsControl": "This needs Magic Control level 1.",
+          "OnlyOnmyoji": "Only who can draw talismans can use this one.",
+          "MissingSkill": "You lack the skill for this talisman.",
+          "Summoned": "The summoned creature is played by hand (Shikigami).",
+          "Drained": "{name} gets {amount} Life back."
+        },
+        "AttackWard": {
+          "Title": "Dominant Aura",
+          "Passed": "Against {name} (DC {dc}): passed, the attack goes through.",
+          "Failed": "Against {name} (DC {dc}): failed. Redirect the attack to another creature in reach, else it fails."
+        },
     "HolyAura": {
         "Bless": "Bless",
         "Ruin": "Ruin"
@@ -2616,6 +2671,8 @@
       "EffectApplied": "{name}: stack {stacks} for {minutes} minutes."
     },
     "SelfEffect": {
+            "Statuses": "Status effects",
+            "StatusesHint": "Status effects the effect carries, comma separated (e.g. blind).",
         "EndApCost": "AP to end",
         "Endless": "No duration (until used again)",
         "Title": "Self effect",
@@ -2672,6 +2729,7 @@
         "AppliedUsed": "{name} lasts until the next fitting attack (at most {minutes} minutes). Using it again ends the effect."
     },
     "ResourceUse": {
+            "ChooseSpell": "Which effect?",
         "BonusSkillOrStatus": "Skill (sale) / status id (status)",
         "UnitName": "Counted amount (name)",
         "AreaRadius": "Radius in m (formula with @n)",
@@ -2689,6 +2747,11 @@
             "bind": "Binding ritual (costs all Mana, lasts until undone)",
             "gainRestore": "Take a point, then restore Life or Mana",
             "combo": "Several abilities at once (names, one per line)",
+                "swapPlaces": "Swap places with the target",
+                "markSubordinates": "Mark subordinates (targets)",
+                "cultivate": "Cultivation window (meditate and raise values)",
+                "chooseSpell": "Cast one of several spells (UUIDs, one per line)",
+                "drawTalisman": "Draw a talisman",
             "forgeBloodline": "Merge Bloodlines into a new one",
             "fullRestore": "Restore Life, Negative Life and Mana to their maximum",
             "targetStatus": "Status on the targeted creature (until the end of its next turn)",
@@ -2811,6 +2874,7 @@
             "bonus": "Roll as a bonus",
             "extraDamage": "Extra damage until used",
             "barrier": "Hand out a barrier",
+                "allies": "Die to every ally (amount = range in m)",
             "spell": "Cast a spell without Mana"
         },
         "Charges": "Dice",
@@ -3358,6 +3422,14 @@
       }
     },
     "Spell": {
+            "MinimumDuration": "at least {rounds} rounds",
+            "MentalEffect": "Mental effect",
+            "MentalEffectHint": "The effects of this spell do not reach mentally immune creatures.",
+            "RestrainedEscapeDc": "Escape DC (restraint)",
+            "RestrainedEscapeDcHint": "Strength DC to get free, a number or a formula of the caster (e.g. 10 + @attributes.wil.mod).",
+            "DrainPercent": "Drain in %",
+            "DrainPercentHint": "The caster gets this share of the damage back as Life.",
+            "EffectImmune": "{target} is immune to {name}.",
       "ToggleFavorite": "Favorite (show in the Actions window)",
       "ManaCost": "Mana",
       "APCost": "AP",

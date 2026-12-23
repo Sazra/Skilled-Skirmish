@@ -14,6 +14,7 @@
 
 import { attackContextOf, getAbilityAttackAdvantage, abilitiesBlockDisadvantage } from './conditions.mjs';
 import { hasCompanionNear, packLeaderScore } from './companions.mjs';
+import { getAllyTokens } from './tokenDistance.mjs';
 
 /**
  * The recommendation a score stands for.
@@ -126,6 +127,9 @@ export function recommendAttackMode(attacker, { comparisonType = 'armorClass', k
   // Companions: Vorteil while a companion is near (Tierpartner), Nachteil for attacks against a pack leader's side (Rudelführer).
   if (attacker?.system?.companionNearAdvantage > 0 && hasCompanionNear(attacker)) score += 1;
   score += packLeaderScore(defender);
+  // Horde: a marked subordinate with an ally close by has Vorteil on its weapon (and Martial Arts) attacks.
+  const allyRange = attacker?.system?.allyNearAttackAdvantage ?? 0;
+  if (allyRange > 0 && comparisonType === 'armorClass' && getAllyTokens(attacker, allyRange).length) score += 1;
   if (attacker) {
     try {
       score += getAbilityAttackAdvantage(attacker, attackContextOf(attacker, { comparisonType, killSkillKey, damageDice }, defender));

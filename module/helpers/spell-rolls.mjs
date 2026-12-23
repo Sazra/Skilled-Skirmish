@@ -856,7 +856,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
     const applyTech = technique && !techniqueDamageApplied;
     const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc);
-    Object.assign(entry, reflectFlag, schoolFlag);
+    // Grüntalisman: part of the damage comes back to the caster.
+    Object.assign(entry, reflectFlag, schoolFlag, system.drainPercent ? { drainPercent: system.drainPercent } : {});
     let fullHTML = html;
     if (applyTech) {
       const adjusted = await applyTechniqueBonusDamage(entry.amount, technique, actor?.getRollData());
@@ -1220,7 +1221,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // Ritualmagier: a spell cast as a Ritual is overcharged at least once.
   ritualCast = !!ritualCast && canCastAsRitual(system, actor);
   if (ritualCast && (actor.system.ritualCasting ?? 0) > 0 && overchargeCount < 1) overchargeCount = 1;
-  if (actor) overchargeCount = Math.min(overchargeCount, computeMaxOverchargeCount(actor));
+  // A talisman keeps the Überladungen of who drew it.
+  if (actor && !abilityOptions?.keepOvercharge) overchargeCount = Math.min(overchargeCount, computeMaxOverchargeCount(actor));
   extraCostTier = Math.max(0, Math.min(extraCostTier, computeMaxExtraCostTier(system)));
   extraCostCounts = normalizeExtraCostCounts(system, extraCostCounts);
 
@@ -1733,7 +1735,10 @@ async function renderSpellInfoParts(item, ctx, compact) {
     // system.spellDurationMultiplier...) changes the shown duration too.
     const durationFactor = getSpellDurationMultiplier(item.actor, getSpellSchool(system));
     const scaled = durationFactor !== 1 ? scaleDurationText(system.duration, durationFactor) : null;
-    parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.DurationLabel')}:</strong> ${scaled ? scaled.text : system.duration}</div>`);
+    // Nachhallende Stimme: the effects of the spell last at least that many rounds.
+    const minRounds = item.actor?.system?.spellMinDurationRounds?.[getSpellSchool(system)] ?? 0;
+    const atLeast = minRounds > 0 ? ` (${game.i18n.format('SKSK.Spell.MinimumDuration', { rounds: minRounds })})` : '';
+    parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.DurationLabel')}:</strong> ${scaled ? scaled.text : system.duration}${atLeast}</div>`);
   }
   if (compact) return parts;
 

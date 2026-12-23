@@ -143,6 +143,11 @@ function applySoulPowerGainBonus(actor, amount) {
  * @return {number}
  */
 function applySkillFpGainBonus(actor, skillKey, baseAmount, flatCount = 1) {
+  // Transzendentes Wachstum: every gain (use, training, rest) counts that many times, after all bonuses.
+  return applySkillFpGainEntries(actor, skillKey, baseAmount, flatCount) * (actor.system.skillFpGainMultiplier ?? 1);
+}
+
+function applySkillFpGainEntries(actor, skillKey, baseAmount, flatCount) {
   // An entry that turns into a Seelenmacht bonus at the maximum level (Seelenwuchs) no longer counts for the skill.
   const maxed = isSkillAtMaxLevel(actor, skillKey);
   const entries = collectSkillFpGainBonusEntries(actor, skillKey).filter(entry => !(maxed && entry.soulPowerAtMax));

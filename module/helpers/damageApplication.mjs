@@ -1,7 +1,7 @@
 import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
-  applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, increaseStatusStacks, getStatusEffectDefinitions,
+  applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
   checkConcentration, damageDealtFrom, getStatusInstancesTotal,
 } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
@@ -9,6 +9,8 @@ import {
   resolveSpellStatusStacks, isSpellFoundryEffectActive, replaceElementPlaceholders, getSpellDurationMultiplier, getSpellSchool,
 } from './spells.mjs';
 import { createVariantItem } from './spellVariants.mjs';
+import { evaluateResourceFormula } from './resourceDefinitions.mjs';
+import { MAGIC_HOLD_STATUSES, applyMinimumDuration, reducedHealing } from './package11Rules.mjs';
 import {
   ENTRY_FLAG_KEYS, pickFlags, getGiantSlayerFactor, isRendingTarget, isSilverWeak, getEquippedArmorWithProperty, getEffectiveProperty,
 } from './weaponProperties.mjs';
@@ -108,15 +110,15 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier, school } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent } = entry;
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
     const flags = pickFlags(entry);
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -246,7 +248,18 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
       lines.push(await applyWounds(defender, stacks));
       continue;
     }
+    // Dominante Immunität: magic cannot hold the creature.
+    if (defender.system.magicHoldImmunity && MAGIC_HOLD_STATUSES.includes(entry.statusId)) {
+      const held = getStatusEffectDefinitions().find(d => d.id === entry.statusId)?.name ?? entry.statusId;
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusEffect.StatusImmune', { name: defender.name, status: held })}</div>`);
+      continue;
+    }
     await increaseStatusStacks(defender, entry.statusId, stacks);
+    // Festhalten: the DC to get free comes from the spell, worked out for its caster.
+    if (entry.statusId === 'restrained' && item.system.restrainedEscapeDc) {
+      const dc = evaluateResourceFormula(item.system.restrainedEscapeDc, realItem.actor);
+      if (dc > 0) await setRestrainedConfig(defender, { dc, timing: 'start', apCost: 0 });
+    }
     const def = getStatusEffectDefinitions().find(d => d.id === entry.statusId);
     lines.push(`<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.Spell.StatusEffectApplied', { name: def?.name ?? entry.statusId, target: defender.name })}${stacks > 1 ? ` (×${stacks})` : ''}</div>`);
   }
@@ -274,12 +287,25 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
         change.value = replaceElementPlaceholders(change.value, element);
       }
     }
+    // Nachhallende Stimme: an effect with a duration lasts at least that many rounds.
+    effectData.duration = applyMinimumDuration(effectData.duration, realItem.actor?.system?.spellMinDurationRounds?.[getSpellSchool(item.system)]);
+    // Dominante Immunität: a mental effect, or a spell's restraint/petrification, does not reach an immune creature.
+    if ((item.system.mentalEffect && defender.system.mentalImmunity)
+      || (defender.system.magicHoldImmunity && (effectData.statuses ?? []).some(status => MAGIC_HOLD_STATUSES.includes(status)))) {
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectImmune', { name: entry.name || item.name, target: defender.name })}</div>`);
+      continue;
+    }
     // A spell's effect the caster puts on itself is magical (its weapon attacks count as magical for Körperlos etc.);
     // effects on others carry system.magicalAttacks by hand (a curse must not make the target's attacks magical).
     if (defender === realItem.actor && effectData.system?.changes) {
       effectData.system.changes = [...effectData.system.changes, { key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }];
     }
     await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
+    // A restraint carried by the effect itself gets the spell's escape DC as well.
+    if ((effectData.statuses ?? []).includes('restrained') && item.system.restrainedEscapeDc) {
+      const dc = evaluateResourceFormula(item.system.restrainedEscapeDc, realItem.actor);
+      if (dc > 0) await setRestrainedConfig(defender, { dc, timing: 'start', apCost: 0 });
+    }
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectApplied', { name: entry.name || item.name, target: defender.name })}</div>`);
   }
   return lines.join('');
@@ -482,6 +508,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let barrierValue = barrierStart;
   let barrierAbsorbed = 0;
   let healTotal = 0;
+  let drained = 0;
   let lifeDamage = 0;
   const lines = [...hitDiceLines, ...burnLines, ...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
@@ -556,6 +583,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     if (weakness > 0) heresyNotes.add(game.i18n.localize('SKSK.Patron.WeaknessToAether'));
     const { healing, outcome } = defended;
     const adjusted = healing ? defended.amount : defended.amount * fateFactor;
+    if (!healing && entry.drainPercent > 0) drained += Math.floor(adjusted * entry.drainPercent / 100);
     if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
     if (!killSkillKey && (entry.reflectable || entry.school) && !healing && adjusted > 0) spellDamageTypes.add(damageType);
     if (healing) {
@@ -663,6 +691,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(await applyLightWound(defender, lightWound));
   }
 
+  // Silbertalisman: received healing is lowered.
+  healTotal = reducedHealing(healTotal, defender.system.healingReceivedReduction);
   const netDelta = healTotal - lifeDamage;
   // Unsterbliche Wut: damage of an attack that would take the Life to 0 lets the defender roll a life save first.
   if (netDelta < 0 && !options.noSpecials && !options.noMitigation) lines.push(...await tryLifeSave(defender, netDelta));
@@ -674,6 +704,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.KillApplied', { name: defender.name })}</div>`);
   }
   const damageDealt = damageDealtFrom({ lifeDelta, negativeLifeDelta });
+  // Grüntalisman: the attacker gets back a share of what was taken (never more than the damage that arrived).
+  const returned = reducedHealing(Math.min(drained, damageDealt), attacker?.system?.healingReceivedReduction);
+  if (returned > 0 && attacker?.isOwner && attacker !== defender) {
+    await applyLifeChange(attacker, returned);
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Talisman.Drained', { name: attacker.name, amount: returned })}</div>`);
+  }
   // Resource triggers (data/abilityResources.mjs): the defender took damage, the attacker dealt it.
   if (damageDealt > 0) {
     const schools = [...new Set(entries.map(entry => entry.school).filter(Boolean))];

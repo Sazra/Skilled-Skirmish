@@ -106,7 +106,8 @@ function computeLifeComponents(actor) {
     subtotal,
     // system.tenacityEffectFactor: Tenacity counts that many times (Monster, Monarch der Wildnis: 2).
     toughnessMultiplier: 1 + 0.2 * getActorSkillLevel(actor, 'tenacity') * (actor.system.tenacityEffectFactor ?? 1),
-    flatBonus: actor.system.life?.bonus ?? 0,
+    // Kultivierung der Gesetze: maximum Life bought with Himmelsmacht counts point for point.
+    flatBonus: (actor.system.life?.bonus ?? 0) + (actor.system.cultivation?.life ?? 0),
     lehrenBonus,
   };
 }

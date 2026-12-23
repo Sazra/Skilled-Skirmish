@@ -2,9 +2,11 @@
  * Abilities that hand their owner another item ("system.abilities[].grantItems", one UUID per line): the Held gets the
  * talent Heroisch. Whenever a Class/Species arrives on an actor, the actor's level rises or an option is chosen, the
  * items of every available ability are copied onto the actor, unless it already has one of that name and type.
- * Nothing is taken away again.
+ * Nothing is taken away again. A line may set values on the handed out item ("uuid|system.elementChoice.chosen=mental",
+ * Dominante Aura: the Elementare Aura is mental); those are also set on one the actor already has.
  */
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
+import { parseGrantLine } from './package11Rules.mjs';
 
 const pending = new Map();
 
@@ -23,18 +25,24 @@ function grantedUuids(actor) {
 /** @param {Actor} actor */
 export async function grantAbilityItems(actor) {
   const missing = [];
-  for (const uuid of grantedUuids(actor)) {
+  for (const entry of grantedUuids(actor)) {
+    const { uuid, overrides } = parseGrantLine(entry);
     const source = await fromUuid(uuid);
     if (!source) {
       console.warn(`SKSK | granted item not found: ${uuid}`);
       continue;
     }
-    const has = actor.items.some(item => item.type === source.type && item.name === source.name)
-      || missing.some(data => data.type === source.type && data.name === source.name);
-    if (has) continue;
+    const owned = actor.items.find(item => item.type === source.type && item.name === source.name);
+    if (owned) {
+      const changes = Object.entries(overrides).filter(([path, value]) => String(foundry.utils.getProperty(owned, path) ?? '') !== value);
+      if (changes.length) await owned.update(Object.fromEntries(changes));
+      continue;
+    }
+    if (missing.some(data => data.type === source.type && data.name === source.name)) continue;
     const data = source.toObject();
     delete data._id;
     foundry.utils.setProperty(data, '_stats.compendiumSource', source.uuid);
+    for (const [path, value] of Object.entries(overrides)) foundry.utils.setProperty(data, path, value);
     missing.push(data);
   }
   if (missing.length) await actor.createEmbeddedDocuments('Item', missing);

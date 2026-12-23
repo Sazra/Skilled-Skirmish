@@ -18,7 +18,10 @@ import { collectAttackWeapons, promptAttackWeapons, promptMartialArtsAttack, has
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { getEntryElements, expandElementText, pickAbilityElement } from './abilityElements.mjs';
 import { computeBoostMax, computeBoostStep, promptBoostMana, placeBoostEffect, findReplacingBoost, computePerMana, computeStackCount, patronElements } from './manaBoost.mjs';
-import { getInspirationDieSize } from './inspiration.mjs';
+import { getInspirationDieSize, giveDiceToAllies } from './inspiration.mjs';
+import { useSwapPlacesAbility, useMarkSubordinatesAbility } from './subordinates.mjs';
+import { useDrawTalismanAbility } from './talismans.mjs';
+import { useCultivateAbility } from '../apps/cultivation.mjs';
 import { chooseInfusion, setWeaponInfusion } from './bladeInfusion.mjs';
 import { refillBarrierAtTurnStart } from './livingBarrier.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine, grantFlatSkillFp } from './skillFp.mjs';
@@ -425,7 +428,7 @@ async function promptInspirationDice(name, max) {
 async function useInspirationAbility(actor, item, ability, use) {
   const name = ability.name;
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
-  const needsDie = ['roll', 'mana', 'bonus', 'extraDamage'].includes(use.kind);
+  const needsDie = ['roll', 'mana', 'bonus', 'extraDamage', 'allies'].includes(use.kind);
   const dieSize = getInspirationDieSize(actor);
   if (needsDie && !dieSize) return ui.notifications.warn(game.i18n.localize('SKSK.Inspiration.NoLevel'));
 
@@ -523,6 +526,9 @@ async function useInspirationAbility(actor, item, ability, use) {
     const formula = String(use.amount).replace(/@insp\b/g, String(dieSize));
     await placeInspirationEffect(actor, item, name, `${name}: +${formula}`, keys.map(key => ({ key, mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE, value: formula })), { value: 1, units: 'minutes', expiry: EXTRA_DAMAGE_USE_EVENT }, 0);
     resultHTML = line(game.i18n.format('SKSK.InspirationUse.ExtraDamage', { formula }));
+  } else if (use.kind === 'allies') {
+    const range = Math.max(0, evaluateChargeFormula(use.amount, actor)) || 30;
+    resultHTML = await giveDiceToAllies(actor, dieSize, range) || line(game.i18n.format('SKSK.Inspiration.NoAllies', { range }));
   } else if (use.kind === 'barrier') {
     const barrier = await rollBarrierEntry(actor, { formula: use.amount }, { name, origin: item.uuid });
     if (barrier) resultHTML = barrier.html + renderApplyDamageButton(actor, [barrier.entry]);
@@ -785,6 +791,11 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'gainRestore') return useGainRestoreAbility(actor, item, ability);
   if (use.kind === 'combo') return useComboAbility(actor, item, ability, { weaponAttack: useWeaponAttackAbility, resource: useResourceAbility });
   if (use.kind === 'forgeBloodline') return useForgeBloodlineAbility(actor, item, ability);
+  if (use.kind === 'swapPlaces') return useSwapPlacesAbility(actor, item, ability);
+  if (use.kind === 'markSubordinates') return useMarkSubordinatesAbility(actor, item, ability);
+  if (use.kind === 'cultivate') return useCultivateAbility(actor, item, ability);
+  if (use.kind === 'chooseSpell') return useChooseSpellAbility(actor, item, ability);
+  if (use.kind === 'drawTalisman') return useDrawTalismanAbility(actor, item, ability);
   if (use.kind === 'regenerate') return useRegenerateAbility(actor, item, ability);
   if (use.kind === 'createBloodline') return useCreateBloodlineAbility(actor, item, ability);
   if (use.kind === 'sacrificeMana') return useSacrificeManaAbility(actor, item, ability);
@@ -1035,6 +1046,37 @@ async function useFullHealAbility(actor, item, ability) {
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + resultHTML + descriptionHTML);
+}
+
+/**
+ * "chooseSpell" (Dominator: Dominiere das Schlachtfeld): one of several spells, cast for the ability's own price.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+async function useChooseSpellAbility(actor, item, ability) {
+  const name = ability.name;
+  const uuids = String(ability.resourceUse.cures ?? '').split('\n').map(entry => entry.trim()).filter(Boolean);
+  const sources = (await Promise.all(uuids.map(uuid => fromUuid(uuid)))).map((source, i) => (source ? { uuid: uuids[i], name: source.name } : null)).filter(Boolean);
+  if (!sources.length) return ui.notifications.warn(game.i18n.format('SKSK.Ability.EffectSpellMissing', { name }));
+  const uuid = await foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.localize('SKSK.ResourceUse.ChooseSpell')}</p>`,
+    buttons: sources.map((source, position) => ({ action: `spell${position}`, label: source.name, default: position === 0, callback: () => source.uuid })),
+    rejectClose: false,
+  });
+  if (!uuid) return;
+  const spell = await ensureAbilitySpell(actor, uuid);
+  if (!spell) return ui.notifications.warn(game.i18n.format('SKSK.Ability.EffectSpellMissing', { name }));
+  const descriptionHTML = ability.description
+    ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
+    : '';
+  const { rollSpellItem } = await import('./spell-rolls.mjs');
+  return rollSpellItem(spell, 0, 0, -1, [], null, 1, {
+    name: `${name}: ${spell.name}`, descriptionHTML,
+    pay: () => payPlainAbility(actor, ability),
+  });
 }
 
 /**
