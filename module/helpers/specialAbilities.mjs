@@ -299,7 +299,7 @@ export async function useSpellStorageAbility(actor, item, ability) {
     const spell = actor.items.get(picked.spell);
     if (!spell) return ui.notifications.warn(L('SKSK.SpecialAbility.NoSpell'));
     if (capacity < 1) return ui.notifications.warn(L('SKSK.SpecialAbility.NoRuneRoom', { name }));
-    const mana = Math.max(0, computeSpellManaCost(spell.system, actor, 0));
+    const mana = Math.max(0, computeSpellManaCost(spell.system, actor, 0).cost);
     const paid = await payAbilityCost(actor, ability.apCost, ability.rpCost, mana, ability.resourceCost);
     if (paid === null) return;
     const stored = { id: foundry.utils.randomID(), spellId: spell.id, name: spell.name, trigger: picked.trigger, mana, state: 'ready' };
