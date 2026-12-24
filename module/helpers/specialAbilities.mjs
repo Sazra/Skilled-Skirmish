@@ -105,10 +105,12 @@ async function applyStatusRemoval(target, { name, img, remove, suppress, rounds 
   const gone = target.effects.filter(effect => remove.some(id => effect.statuses.has(id))).map(effect => effect.id);
   if (gone.length) await target.deleteEmbeddedDocuments('ActiveEffect', gone);
   const effects = [];
-  if (rounds > 0 && remove.length) {
+  // Immune against all the named statuses, the suppressed ones too: who does not have one yet cannot get it.
+  const immune = [...remove, ...suppress.map(entry => entry.id)];
+  if (rounds > 0 && immune.length) {
     effects.push({
       name, img, origin: target.uuid, duration: roundsDuration(rounds), flags: { sksk: { statusDuration: true } },
-      changes: remove.map(id => ({ key: `system.statusImmunity.${id}`, mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: '1' })),
+      changes: immune.map(id => ({ key: `system.statusImmunity.${id}`, mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: '1' })),
     });
   }
   for (const entry of suppress) {
