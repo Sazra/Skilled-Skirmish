@@ -26,6 +26,9 @@ export default class SKSKBloodline extends SKSKItemBase {
 
     // Lines of the same non-empty group cannot be combined (drakonisch/dämonisch); the actor sheet warns about it.
     schema.exclusiveGroup = new fields.StringField({ required: true, blank: true });
+    // Other groups this line cannot be combined with, comma-separated (a demon line: exclusiveGroup "dämonisch",
+    // incompatibleGroups "drakonisch").
+    schema.incompatibleGroups = new fields.StringField({ required: true, blank: true });
 
     // A vampire line: its share is the vampire's Blutreinheit (rank, minimum purity of the species).
     schema.vampireLine = new fields.BooleanField({ initial: false });

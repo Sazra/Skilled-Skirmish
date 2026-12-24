@@ -5,7 +5,7 @@ import { RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from '../data/resourceU
 import { WEAPON_ATTACK_DEFAULTS } from '../data/weaponAttack.mjs';
 import { SELF_EFFECT_DEFAULTS } from '../data/selfEffect.mjs';
 import { getEffectiveClassPatron } from './religion.mjs';
-import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
+import { hasEffect as hasBloodlineEffect, abilityTier } from './bloodlines.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
 import { changeResource } from './resourceUse.mjs';
 
@@ -34,9 +34,10 @@ const UNIT_SECONDS = { minutes: 60, hours: 3600, days: 86400 };
  * @param {string} formula
  * @param {Actor} actor
  * @param {string|null} [abilityName]   The ability the formula belongs to - enables "@copies".
+ * @param {Item|null} [item]            The item of the ability - a Blutlinie enables "@tier" (its tier, 1-5).
  * @return {number}   Rounded down, at least 0 (0 for a blank/invalid formula).
  */
-export function evaluateChargeFormula(formula, actor, abilityName = null) {
+export function evaluateChargeFormula(formula, actor, abilityName = null, item = null) {
   const text = String(formula ?? '').trim();
   if (!text) return 0;
   try {
@@ -44,6 +45,7 @@ export function evaluateChargeFormula(formula, actor, abilityName = null) {
     const data = actor.getRollData();
     // "@copies": how often the actor has the ability of that name (an ability that is learned twice, e.g. from two Classes).
     if (abilityName) data.copies = countAbilityCopies(actor, abilityName);
+    if (item?.type === 'bloodline') data.tier = abilityTier(item.system.share, actor.system.bloodlineBoost?.tier);
     const total = new Roll(expression, data).evaluateSync({ strict: false }).total;
     return Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
   } catch (error) {
@@ -175,7 +177,7 @@ export function readAbility(item, index = null) {
   if (upgrade?.rate) resourceUse.rate = upgrade.rate;
   return {
     item, index, name: entry.name || item.name, type: entry.type, description: entry.description ?? '',
-    apCost: item.type === 'bloodline' && entry.apCostFormula?.trim() && item.actor ? evaluateChargeFormula(entry.apCostFormula, item.actor, entry.name || item.name) : entry.apCost, rpCost: entry.rpCost, manaCost: entry.manaCost,
+    apCost: item.type === 'bloodline' && entry.apCostFormula?.trim() && item.actor ? evaluateChargeFormula(entry.apCostFormula, item.actor, entry.name || item.name, item) : entry.apCost, rpCost: entry.rpCost, manaCost: entry.manaCost,
     cooldownRounds: entry.cooldownRounds, roundsRemaining: entry.roundsRemaining,
     effectSpellUuid: entry.effectSpellFromPatron ? getPatronWeaponSpell(item) : entry.effectSpellUuid, chargesFormula,
     chargesUsed: entry.chargesUsed, chargeRecovery: foundry.utils.deepClone(entry.chargeRecovery ?? []),
@@ -281,7 +283,7 @@ export function getChargeState(actor, ability) {
   // Geerbte Macht / Meister der Blutlinien: a factor on the charges and on those extra uses (system.bloodlineBoost).
   const boost = ability.item?.type === 'bloodline' ? actor.system.bloodlineBoost : null;
   const extra = ability.item?.type === 'bloodline' ? (actor.system.bloodlineExtraCharges ?? 0) * (boost?.extraScale ?? 1) : 0;
-  const max = (evaluateChargeFormula(ability.chargesFormula, actor, ability.name) * (boost?.chargeFactor ?? 1) + extra) * (isChargeDoubled(actor, ability.name) ? 2 : 1);
+  const max = (evaluateChargeFormula(ability.chargesFormula, actor, ability.name, ability.item) * (boost?.chargeFactor ?? 1) + extra) * (isChargeDoubled(actor, ability.name) ? 2 : 1);
   const used = Math.max(0, Math.min(ability.chargesUsed ?? 0, max));
   return { has: true, max, used, current: max - used };
 }

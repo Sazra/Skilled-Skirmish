@@ -5,7 +5,7 @@
  * - "Erschaffung einer Blutlinie": chosen lines merge into one new line (apps/bloodline-forge.mjs).
  */
 
-import { normalizeShare, abilityTier, BLOODLINE_CAPACITY } from './bloodlines.mjs';
+import { normalizeShare, abilityTier, splitGroups, BLOODLINE_CAPACITY } from './bloodlines.mjs';
 
 /** A forged line: how many skills it names at most, their bonus at 100% and the level a skill of its own needs. */
 export const FORGE_MAX_SKILLS = 8;
@@ -143,6 +143,7 @@ export function buildForgedLine({ lines, skills, name, abilityName, textHead = [
       share,
       vampireLine: lines.some(line => line.system?.vampireLine),
       exclusiveGroup: lines.find(line => line.system?.exclusiveGroup)?.system.exclusiveGroup ?? '',
+      incompatibleGroups: [...new Set(lines.flatMap(line => splitGroups(line.system?.incompatibleGroups)))].join(', '),
       origin: [...new Set(lines.map(line => line.system?.origin).filter(Boolean))].join(', '),
       gmNotes: note,
       skillBonuses: skills.slice(0, FORGE_MAX_SKILLS).map(skill => ({ skill, bonus: FORGE_SKILL_BONUS })),

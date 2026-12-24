@@ -254,16 +254,34 @@ export function currentAbilityTexts(item, tierBonus = 0) {
 }
 
 /**
- * The pairs of lines that cannot be combined: both have a share and the same non-empty exclusive group (drakonisch/dämonisch).
+ * The groups of a comma-separated list, without blanks.
+ * @param {string} value
+ * @return {string[]}
+ */
+export function splitGroups(value) {
+  return String(value ?? '').split(',').map(group => group.trim()).filter(Boolean);
+}
+
+/** Whether the first line excludes the group of the second one. */
+function excludes(a, b) {
+  const group = String(b.system.exclusiveGroup ?? '').trim();
+  return !!group && splitGroups(a.system.incompatibleGroups).includes(group);
+}
+
+/**
+ * The pairs of lines that cannot be combined: both have a share and either the same non-empty exclusive group (drakonisch/dämonisch)
+ * or one of them lists the group of the other in incompatibleGroups.
  * @param {Iterable<{type: string, name?: string, system: object}>} items
  * @return {Array<[string, string]>}   The names of each conflicting pair.
  */
 export function findExclusiveConflicts(items) {
-  const lines = [...items].filter(item => item.type === 'bloodline' && normalizeShare(item.system?.share) > 0 && item.system?.exclusiveGroup);
+  const lines = [...items].filter(item => item.type === 'bloodline' && normalizeShare(item.system?.share) > 0);
   const pairs = [];
   for (let i = 0; i < lines.length; i++) {
     for (let j = i + 1; j < lines.length; j++) {
-      if (lines[i].system.exclusiveGroup === lines[j].system.exclusiveGroup) pairs.push([lines[i].name ?? '', lines[j].name ?? '']);
+      const [a, b] = [lines[i], lines[j]];
+      const same = !!a.system.exclusiveGroup && a.system.exclusiveGroup === b.system.exclusiveGroup;
+      if (same || excludes(a, b) || excludes(b, a)) pairs.push([a.name ?? '', b.name ?? '']);
     }
   }
   return pairs;

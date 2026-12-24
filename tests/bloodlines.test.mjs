@@ -113,6 +113,14 @@ test('lines of the same exclusive group conflict only when both have a share', (
   assert.deepEqual(findExclusiveConflicts([a, b]), []);
 });
 
+test('a line also conflicts with the groups it lists as incompatible', () => {
+  const dragon = line('Feurige Dracos', 30, { exclusiveGroup: 'drakonisch' });
+  const demon = line('Dämonische Klinge', 40, { exclusiveGroup: 'dämonisch', incompatibleGroups: 'untot, drakonisch' });
+  const free = line('Ewiger Fels', 20);
+  assert.deepEqual(findExclusiveConflicts([dragon, demon, free]), [['Feurige Dracos', 'Dämonische Klinge']]);
+  assert.deepEqual(findExclusiveConflicts([demon, dragon]), [['Dämonische Klinge', 'Feurige Dracos']]);
+});
+
 test('keyed abilities give the value of their current tier, nothing below 20%', () => {
   const abilities = [{ key: 'felsschuppen', tierValues: [7, 10, 13, 16, 20] }, { key: '', tierValues: [1, 1, 1, 1, 1] }];
   const at = share => bloodlineAbilityValues([line('a', share, { abilities })]);
