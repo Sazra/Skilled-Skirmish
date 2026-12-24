@@ -49,7 +49,7 @@ export const RESOURCE_EFFECT_PHASES = ['initial', 'final'];
 const EFFECT_FLAG = 'resourceDefinitionId';
 
 /** The item types that can grant resources. */
-export const RESOURCE_GRANTING_TYPES = ['class', 'species', 'talent'];
+export const RESOURCE_GRANTING_TYPES = ['class', 'species', 'talent', 'bloodline'];
 
 /**
  * The world's resource definitions.
@@ -235,7 +235,7 @@ export async function removeDecayedResources() {
 }
 
 /**
- * The definitions the actor's Class/Species/Talent items grant: those of the whole item, and those of
+ * The definitions the actor's Class/Species/Talent/Blutlinie items grant: those of the whole item, and those of
  * its single abilities that count (an option once chosen, a Class ability once unlocked - so a
  * school's resource depends on the chosen school).
  * @param {Actor} actor
@@ -464,8 +464,9 @@ export function registerResourceHooks() {
   Hooks.on('createItem', (item, options, userId) => syncOwner(item, userId));
   Hooks.on('deleteItem', (item, options, userId) => syncOwner(item, userId));
   Hooks.on('updateItem', (item, changes, options, userId) => {
-    // The abilities too: an option was chosen/taken back, an ability's own grants changed.
-    if (foundry.utils.hasProperty(changes, 'system.grantedResources') || foundry.utils.hasProperty(changes, 'system.abilities')) syncOwner(item, userId);
+    // The abilities too: an option was chosen/taken back, an ability's own grants changed. A Blutlinie's abilities count
+    // from 20% share.
+    if (['system.grantedResources', 'system.abilities', 'system.share'].some(path => foundry.utils.hasProperty(changes, path))) syncOwner(item, userId);
   });
   // A Class ability unlocks with the level.
   Hooks.on('updateActor', (actor, changes, options, userId) => {

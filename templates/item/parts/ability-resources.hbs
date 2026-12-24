@@ -325,6 +325,18 @@
     <div class="item-name">
       <label title="{{localize 'SKSK.AbilityResources.TargetPatronEnemyHint'}}"><input type="checkbox" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.targetPatronEnemy" {{checked trigger.targetPatronEnemy}} /> {{localize 'SKSK.AbilityResources.TargetPatronEnemy'}}</label>
     </div>
+    <div class="item-name">
+      <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.status" value="{{trigger.status}}"
+        placeholder="{{localize 'SKSK.AbilityResources.StatusPlaceholder'}}" title="{{localize 'SKSK.AbilityResources.StatusHint'}}" />
+    </div>
+    <div class="item-name">
+      <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.radius" value="{{trigger.radius}}" data-dtype="Number"
+        title="{{localize 'SKSK.AbilityResources.RadiusHint'}}" />
+    </div>
+    <div class="item-name">
+      <input type="text" name="system.abilities.{{../index}}.resourceTriggers.{{ti}}.note" value="{{trigger.note}}"
+        placeholder="{{localize 'SKSK.AbilityResources.NotePlaceholder'}}" />
+    </div>
     <div class="item-controls">
       <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"
         data-parent-index="{{../index}}" data-field="resourceTriggers" data-index="{{ti}}"><i class="fas fa-trash"></i></a>

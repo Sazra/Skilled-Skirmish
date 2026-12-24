@@ -1,6 +1,7 @@
 import SKSKItemBase from "./item-base.mjs";
 import { buildCombatRatingsField } from "./combatRatings.mjs";
 import { buildOnceAbilityFields } from "./abilityOnce.mjs";
+import { buildAbilityResourceFields } from "./abilityResources.mjs";
 
 /**
  * A Blutlinie. An actor owns several of them and splits its 100% Blutlinienkapazität between them: each owned copy
@@ -109,6 +110,8 @@ export default class SKSKBloodline extends SKSKItemBase {
       type: new fields.StringField({ required: true, blank: false, initial: "passive", choices: ["passive", "active", "once"] }),
       // Charges (a formula, "@bloodlineValues.<key>" for the value of the current tier) and how they come back.
       ...buildOnceAbilityFields(fields, requiredInteger),
+      // Resources, resource triggers and "replaces the ability X" (supersedes), like the abilities of Classes/Species.
+      ...buildAbilityResourceFields(fields),
       apCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       // A formula for the AP cost instead of the fixed number ("@bloodlineValues.<key>" = the value of the current tier); blank = apCost.
       apCostFormula: new fields.StringField({ required: true, blank: true, initial: "" }),

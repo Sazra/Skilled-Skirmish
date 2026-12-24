@@ -29,7 +29,7 @@ import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
 import { getSkillStacks } from './skills.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
-import { restoreConcealmentOnKill } from './rogueAbilities.mjs';
+import { restoreConcealmentOnKill, isAssassinationKill } from './rogueAbilities.mjs';
 
 /** Whether a kill-skill key is a weapon skill (not Kampfkunst) - the hit comes from a weapon attack. */
 const isWeaponAttackSkill = key => !!key && key !== 'martialArts' && Object.hasOwn(CONFIG.SKSK.skills.weapons ?? {}, key);
@@ -110,15 +110,15 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup } = entry;
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
     const flags = pickFlags(entry);
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -272,6 +272,12 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     delete effectData._id;
     effectData.disabled = false;
     effectData.origin = item.uuid;
+    // "{formula}" in a value is worked out for the caster at the moment the effect is put on (Kriegsschrei: "{ceil(@lvl / 4)}").
+    for (const change of effectData.system?.changes ?? []) {
+      if (realItem.actor && typeof change.value === 'string' && change.value.includes('{')) {
+        change.value = change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(evaluateResourceFormula(formula, realItem.actor)));
+      }
+    }
     // Verlängere/Transzendiere (helpers/metamagic.mjs): a longer duration.
     // ... and the caster's own duration factor (Active Effect keys
     // system.spellDurationMultiplier...) for this spell's school.
@@ -748,15 +754,21 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     // Kill FP only for sources with a configured "kill" rate (weapon/Martial
     // Arts attacks - killSkillKey); a spell kill has none but is still
     // announced in the chat.
-    if (attacker && killSkillKey) {
+    // A shot through several creatures gives its kill points only once (weaponAttack.fpOnce).
+    const fpGroup = entries.find(entry => entry.fpGroup)?.fpGroup;
+    const fpDone = !!fpGroup && attacker?.getFlag('sksk', 'killFpGroup') === fpGroup;
+    if (fpGroup && attacker?.isOwner && killSkillKey) await attacker.setFlag('sksk', 'killFpGroup', fpGroup);
+    const assassination = !!attacker && attacker !== defender && !!killSkillKey && isAssassinationKill(attacker, defender);
+    if (attacker && killSkillKey && !fpDone) {
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, killSkillKey, 'kill')));
     }
     lines.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.AttackRoll.KillConfirmed', { defender: defender.name })}</strong></div>`);
     if (attacker && attacker !== defender) lines.push(await restoreConcealmentOnKill(attacker, defender));
     // Resource triggers: the killed creature's level (a level 0 creature gives nothing).
     if (attacker && attacker !== defender) lines.push(...await triggerResources(attacker, 'kill', defender.system.resources?.level?.value ?? 0));
-    if (attacker && killSkillKey && getStatusStacks(attacker, 'concealed') > 0) {
-      lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'assassination', 'assassinationKill')));
+    if (assassination) {
+      if (!fpDone) lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'assassination', 'assassinationKill')));
+      lines.push(...await triggerResources(attacker, 'assassinationKill', 1, { defender }));
     }
   }
 

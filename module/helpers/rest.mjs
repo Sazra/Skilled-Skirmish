@@ -9,6 +9,7 @@ import { computeExtraFaithIntegration } from './religion.mjs';
 import { countActiveSummons } from './summoning.mjs';
 import { isCalendariaDailySettlementEnabled, isCalendariaActive } from './calendarIntegration.mjs';
 import { recoverChargesOnRest } from './abilityCharges.mjs';
+import { restSpellStorage } from './specialAbilities.mjs';
 import { removeBoostEffects } from './manaBoost.mjs';
 import { removeSelfEffects } from './selfEffect.mjs';
 import { applyElapsedRegen } from './passiveRegen.mjs';
@@ -547,6 +548,8 @@ export async function applyRest(actor, options) {
   // Charges of "once" abilities: per Abschnitt of a Pause, and - without
   // Calendaria - the "change of day" recovery after an Anpassungspause.
   lines.push(...await recoverChargesOnRest(actor, { segments, isBreak, tier, calendariaActive: isCalendariaActive() }));
+  // Gashaks Vorbereitung: released runes can be reloaded after a Pause.
+  lines.push(...await restSpellStorage(actor, tier));
   lines.push(...await recoverResources(actor, { mode: 'rest', segments, isBreak, tier, calendariaActive: isCalendariaActive() }));
   // Klingentänzer: the elemental infusions of the weapons end with a long rest (from Level 12 an Erholungspause).
   lines.push(...await clearInfusionsOnRest(actor, tier, actor.system.resources?.level?.value ?? 1));

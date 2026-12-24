@@ -253,3 +253,28 @@ export async function restoreConcealmentOnKill(attacker, defender) {
   await setStatusStacks(attacker, 'concealed', 1);
   return `<div class="sksk-roll-line">${L('SKSK.Rogue.ConcealmentKept', { name: esc(attacker.name) })}</div>`;
 }
+
+/**
+ * Remember whether the last attack on this creature was an Attentat (a hit from Concealment): the Tarnung is usually
+ * gone by the time the damage - and so the kill - is applied.
+ * @param {Actor|null} attacker
+ * @param {Actor|null} defender
+ * @param {boolean} assassinated
+ * @return {Promise<void>}
+ */
+export async function noteAssassination(attacker, defender, assassinated) {
+  if (!attacker?.isOwner || !defender) return;
+  const marked = attacker.getFlag('sksk', 'assassinationTarget') === defender.uuid;
+  if (assassinated && !marked) await attacker.setFlag('sksk', 'assassinationTarget', defender.uuid);
+  else if (!assassinated && marked) await attacker.unsetFlag('sksk', 'assassinationTarget');
+}
+
+/**
+ * Whether a kill of this creature is an Attentat kill.
+ * @param {Actor} attacker
+ * @param {Actor} defender
+ * @return {boolean}
+ */
+export function isAssassinationKill(attacker, defender) {
+  return getStatusStacks(attacker, 'concealed') > 0 || attacker.getFlag('sksk', 'assassinationTarget') === defender.uuid;
+}

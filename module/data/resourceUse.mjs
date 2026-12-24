@@ -77,7 +77,16 @@
  *   DC `saveDc` of `saveAttribute` are formulas with "@n", `bonus` names what n counts (helpers/alchemyAbilities.mjs).
  * - "bind" (Das große Werk): a ritual for all current Mana that puts a permanent effect with the changes of `cures` on the user
  *   (free Aurastabilität needed); using it again takes it off.
- * - "fullRestore" (Stein der Weisen): Life, Negative Life and Mana back to their maximum.
+ * - "fullRestore" (Stein der Weisen): Life, Negative Life and Mana back to their maximum; `cures` may name only some of
+ *   them ("mana", Innere Quelle).
+ * - "selfStatus": the user gets the status effects of `cures` (comma separated); `note` is a chat line.
+ * - "shiftAttribute" (Metamorphosis): the user changes the targeted creature (or itself): only its looks (one charge), or
+ *   one of the attributes of `cures` by 1 up or down for `count` charges, permanently and within the normal maximum. On
+ *   another creature the user must first make a roll of saveAttribute against saveDc ("@target.attributes.con.mod").
+ * - "revive" (Totenquelle): the targeted dead creature gets its full Life back, for a while or for good; for good locks
+ *   the ability for `count` days.
+ * - "spellStorage" (Gashaks Vorbereitung): spells are stored in runes, released without Mana and AP, and reloaded after a
+ *   rest for their Mana; `rate` is the number of runes (Geerbte Macht, Meister der Blutlinien and Starkes Blut count).
  * - "gainRestore" (Avatar der Leere): take 1 point of the resource, then restore Life or Mana (the user picks) by
  *   `rate`, a formula worked out after the point was taken (helpers/voidAvatar.mjs).
  * - "combo" (Mutation des Avatars): uses the abilities named in `rate` (one per line) that the owner has and has not
@@ -112,7 +121,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage"]);
 
 /**
  * @param {object} fields   foundry.data.fields

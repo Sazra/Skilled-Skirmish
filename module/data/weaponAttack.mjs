@@ -11,6 +11,7 @@
  * - perTarget: one attack per targeted creature, each rolled separately against its own target (Ranger Wirbelwindangriff,
  *   Salve); attacksFormula is not used then.
  * - noCrit: none of the attacks can hit critically.
+ * - fpOnce: the whole use gives skill points once (the attack once, a kill once) instead of per attack (Pfeil des Windsängers).
  * - autoHit: no attack roll, the attack always hits (Durchschuss).
  * - attacksFormula: how many attacks, a formula like the charges formula ("1", "@attributes.dex.mod").
  *   With several equipped weapons the attacks alternate between them.
@@ -34,6 +35,7 @@ export function buildWeaponAttackField(fields) {
     weaponKind: new fields.StringField({ required: true, blank: false, initial: "ranged", choices: WEAPON_ATTACK_KINDS }),
     autoHit: new fields.BooleanField({ initial: false }),
     noCrit: new fields.BooleanField({ initial: false }),
+    fpOnce: new fields.BooleanField({ initial: false }),
     perTarget: new fields.BooleanField({ initial: false }),
     payWeaponAp: new fields.BooleanField({ initial: false }),
     attacksFormula: new fields.StringField({ required: true, blank: true, initial: "1" }),
@@ -50,6 +52,6 @@ export function buildWeaponAttackField(fields) {
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
 export const WEAPON_ATTACK_DEFAULTS = Object.freeze({
-  enabled: false, weaponKind: "ranged", autoHit: false, noCrit: false, perTarget: false, payWeaponAp: false, attacksFormula: "1", damageStep: 0,
+  enabled: false, weaponKind: "ranged", autoHit: false, noCrit: false, fpOnce: false, perTarget: false, payWeaponAp: false, attacksFormula: "1", damageStep: 0,
   save: Object.freeze({ enabled: false, attribute: "con", dc: 16, failKills: true, successMultiplier: 3 }),
 });

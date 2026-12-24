@@ -58,6 +58,7 @@ import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
 import { handleChargeReturnFromChat } from './helpers/chargeReturn.mjs';
 import { handleStartConcealedFromChat } from './helpers/rogueAbilities.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
+import { registerDeathTriggerHooks } from './helpers/resourceTriggers.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
 import { getActorCreatureCategories } from './helpers/weaponProperties.mjs';
 import { clampShareToCapacity, normalizeShare, isBloodlineEffectSuppressed } from './helpers/bloodlines.mjs';
@@ -220,6 +221,7 @@ Hooks.once('ready', async function () {
   registerAbilityChargeHooks();
   registerManaBoostHooks();
   registerResourceHooks();
+  registerDeathTriggerHooks();
   registerAbilitySpellHooks();
 
   // The level-up attribute points of Characters that existed before them (helpers/attributePoints.mjs).

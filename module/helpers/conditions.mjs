@@ -151,6 +151,8 @@ export const CHECKS = {
 
   // --- Creature ------------------------------------------------------------
   level: { group: 'creature', scope: 'actor', param: null, value: actor => actor.system.resources?.level?.value ?? 1 },
+  // The factor Geerbte Macht (3) / Meister der Blutlinien (5) put on Blutlinie charges; 1 without either.
+  bloodlineFactor: { group: 'creature', scope: 'actor', param: null, value: actor => actor.system.bloodlineBoost?.chargeFactor ?? 1 },
   lifePercent: { group: 'creature', scope: 'actor', param: null, value: actor => percent(actor.system.life?.value ?? 0, actor.system.life?.max ?? 0) },
   manaPercent: { group: 'creature', scope: 'actor', param: null, value: actor => percent(actor.system.mana?.value ?? 0, actor.system.mana?.max ?? 0) },
   barrier: { group: 'creature', scope: 'actor', param: null, value: actor => actor.system.barrier?.value ?? 0 },

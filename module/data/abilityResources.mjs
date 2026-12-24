@@ -13,8 +13,12 @@
  *     Martial Arts), "damageDealt" (any damage) - for the last two @amount = the damage dealt.
  *   - event "spellCast": the owner casts a spell - @amount = the level of the spell (at least 1); the row's schools
  *     filter names the schools of the spell (Mystiker: light -> Yang, dark -> Yin; Nekromant: death, heal = @amount, no resource).
- *   - effect: "gain" (the resource rises by the amount) or "spend" (it falls by the amount, at most
- *     what the owner has).
+ *   - event "deathNearby": another creature within `radius` metres dies (whoever caused it) - @amount = the sum of
+ *     its attribute modifiers (at least 0). "assassinationKill": the owner kills with an Attentat (a hit from
+ *     Concealment) - @amount = 1.
+ *   - effect: "gain" (the resource rises by the amount), "spend" (it falls by the amount, at most
+ *     what the owner has) or "status" (the owner gets the status effect `status`; no resource).
+ *   - note: an optional line for the chat card of a "status" row; every {formula} in it is evaluated.
  *   - resource: the abbreviation (or name) of the resource; blank only together with a heal (the owner heals by it).
  *   - amount: a formula (default "@amount").
  *   - heal: optional formula for Life the owner regains, "@amount" = the points really gained/spent
@@ -72,8 +76,8 @@
  *   helpers/lifeSave.mjs.
  */
 
-export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt", "attackRoll", "spellCast"]);
-export const RESOURCE_TRIGGER_EFFECTS = Object.freeze(["gain", "spend"]);
+export const RESOURCE_TRIGGER_EVENTS = Object.freeze(["kill", "damageTaken", "weaponDamageDealt", "damageDealt", "attackRoll", "spellCast", "deathNearby", "assassinationKill"]);
+export const RESOURCE_TRIGGER_EFFECTS = Object.freeze(["gain", "spend", "status"]);
 export const ATTACK_STATUS_KINDS = Object.freeze(["any", "martialArts", "weapon", "spell"]);
 export const STATUS_GAIN_KINDS = Object.freeze(["choice", "mana", "life"]);
 export const INSPIRATION_USE_KINDS = Object.freeze(["pay", "roll", "rp", "mana", "bonus", "extraDamage", "barrier", "spell", "allies"]);
@@ -96,6 +100,10 @@ export function buildAbilityResourceFields(fields) {
       attackKinds: new fields.StringField({ required: true, blank: true, initial: "" }),
       refundMana: new fields.BooleanField({ initial: false }),
       targetPatronEnemy: new fields.BooleanField({ initial: false }),
+      status: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // For "deathNearby": how far away (m) the death may be; 0 = anywhere.
+      radius: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 0 }),
+      note: new fields.StringField({ required: true, blank: true, initial: "" }),
     })),
     // The spells (names, one per line) whose use lets the owner take back a charge of this ability, with a button in the
     // chat once the spell had its effect (Inquisitor Bannbrecher: Zauberkontrolle, Hebe Fluch auf).
@@ -180,13 +188,15 @@ export function buildAbilityResourceFields(fields) {
     // counts, helpers/hexenmeisterRules.mjs#combineBloodlineBoosts): tier = tiers on top for every line with an effect,
     // chargeFactor = times the charges of the Blutlinie abilities, extraScale = times the extra uses of
     // system.bloodlineExtraCharges (Starkes Blut), chargeResource + chargeCost = a use may be paid with that many
-    // points instead of a charge.
+    // points instead of a charge, resourceFactor = a factor formulas of Blutlinie resources may use
+    // ("@bloodlineResourceFactor", Seelensammler).
     bloodlineBoost: new fields.SchemaField({
       tier: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
       chargeFactor: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 1 }),
       extraScale: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 1 }),
       chargeResource: new fields.StringField({ required: true, blank: true, initial: "" }),
       chargeCost: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
+      resourceFactor: new fields.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 1 }),
     }),
     // Spells (one per line, "Name" or "Name=rounds" for a shortened duration) the owner may cast for apCost AP
     // instead of their casting time - Seher, Lesen des Gewebes (helpers/fateRules.mjs#findQuickCast).
@@ -198,7 +208,7 @@ export function buildAbilityResourceFields(fields) {
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0 }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0, resourceFactor: 1 }) });
 
 /** A new row of an ability's resource triggers. */
-export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false, targetPatronEnemy: false });
+export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false, targetPatronEnemy: false, status: "", radius: 0, note: "" });

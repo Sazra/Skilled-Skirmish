@@ -40,6 +40,7 @@ import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, us
 import { findAlternativePayment } from './patronEnemies.mjs';
 import { useSaleAbility, useTargetStatusAbility } from './rogueAbilities.mjs';
 import { useScaledAreaAbility, useBindAbility, useFullRestoreAbility } from './alchemyAbilities.mjs';
+import { useSelfStatusAbility, useShiftAttributeAbility, useReviveAbility, useSpellStorageAbility } from './specialAbilities.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -638,13 +639,15 @@ async function useWeaponAttackAbility(actor, item, ability) {
     freeReload: hasAbilityNamed(actor, 'Revolverheld'),
     savePlan: wa.save?.enabled ? { ...wa.save, name } : null,
     noCrit: !!wa.noCrit,
+    // Pfeil des Windsängers: skill points once for the whole use.
+    fpGroup: wa.fpOnce ? foundry.utils.randomID() : null,
   };
   try {
     for (let index = 0; index < attacks; index++) {
       if (wa.perTarget) originalTargets[index].setTarget(true, { releaseOthers: true });
       // Unarmed attacks are paid by the ability (free: no AP of their own).
       if (martialArts) await rollMartialArtsAttack(actor, martialIndex, { followUp: name, free: true, noCrit: !!wa.noCrit });
-      else await rollWeaponItem(chosen[index % chosen.length], options);
+      else await rollWeaponItem(chosen[index % chosen.length], { ...options, skipUseFp: !!wa.fpOnce && index > 0 });
     }
   } finally {
     if (wa.perTarget) {
@@ -796,6 +799,10 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'cultivate') return useCultivateAbility(actor, item, ability);
   if (use.kind === 'chooseSpell') return useChooseSpellAbility(actor, item, ability);
   if (use.kind === 'drawTalisman') return useDrawTalismanAbility(actor, item, ability);
+  if (use.kind === 'selfStatus') return useSelfStatusAbility(actor, item, ability);
+  if (use.kind === 'shiftAttribute') return useShiftAttributeAbility(actor, item, ability);
+  if (use.kind === 'revive') return useReviveAbility(actor, item, ability);
+  if (use.kind === 'spellStorage') return useSpellStorageAbility(actor, item, ability);
   if (use.kind === 'regenerate') return useRegenerateAbility(actor, item, ability);
   if (use.kind === 'createBloodline') return useCreateBloodlineAbility(actor, item, ability);
   if (use.kind === 'sacrificeMana') return useSacrificeManaAbility(actor, item, ability);

@@ -2086,6 +2086,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     const ownedItems = this.parent?.items ?? [];
     // "@bloodlineValues.<key>" = the value of a Blutlinie ability for its current tier (helpers/bloodlines.mjs).
     data.bloodlineValues = bloodlineAbilityValues(ownedItems, this.bloodlineBoost?.tier ?? 0);
+    // Starkes Blut and Geerbte Macht / Meister der Blutlinien, for formulas of Blutlinie abilities.
+    data.bloodlineExtraCharges = this.bloodlineExtraCharges ?? 0;
+    data.bloodlineResourceFactor = this.bloodlineBoost?.resourceFactor ?? 1;
     data.bloodlines = countActiveBloodlines(ownedItems)
       + [...ownedItems].filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length;
 

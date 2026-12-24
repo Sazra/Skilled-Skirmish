@@ -1418,7 +1418,10 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // Charges of "once" abilities (see helpers/abilityCharges.mjs) - listed
     // among the other resources in the overview, where they can be used and
     // corrected by hand.
-    context.abilityCharges = listChargeAbilities(actor).map(ability => {
+    // A Blutlinie ability whose conditions fail (Mantel der Toten without Geerbte Macht) shows no charges.
+    context.abilityCharges = listChargeAbilities(actor)
+      .filter(ability => ability.item?.type !== 'bloodline' || evaluateConditions(actor, ability.conditions))
+      .map(ability => {
       const state = getChargeState(actor, ability);
       return {
         itemId: ability.item.id, index: ability.index ?? '', name: ability.name,

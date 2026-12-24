@@ -1,5 +1,54 @@
 {
   "SKSK": {
+        "SpecialAbility": {
+          "OneTarget": "Please target only one creature.",
+          "NeedTarget": "This needs another creature as target.",
+          "StatusGained": "{name} gains the status \"{status}\".",
+          "LooksOnly": "Change only the looks (1 charge)",
+          "ChargeCost": "{cost} charges",
+          "ShiftTarget": "Change {name}",
+          "AtMaximum": "{name} already has the normal maximum of this attribute.",
+          "AtMinimum": "This attribute of {name} cannot be lowered any further.",
+          "NotEnoughCharges": "{name}: needs {need} charges, only {current} left.",
+          "ShiftSuccess": "Roll {total} against DC {dc}: the change of {name} succeeds.",
+          "ShiftFailed": "Roll {total} against DC {dc}: the change of {name} fails.",
+          "Shifted": "{name}: {attribute} {delta} (permanent).",
+          "LooksChanged": "The looks of {name} change.",
+          "NotDead": "{name} is not dead.",
+          "ReviveHint": "Revive {name} - for a while (dies after 2 hours) or for good (the ability is locked afterwards)?",
+          "Temporary": "For a while (2 hours)",
+          "Permanent": "For good",
+          "RevivedTemporary": "{name} is revived for 2 hours and obeys.",
+          "RevivedPermanent": "{name} is revived for good.",
+          "ReviveMarker": "{name}: dies again when the time is up",
+          "NowLocked": "The ability is locked for {days} days.",
+          "Locked": "{name} is locked for {days} more day(s).",
+          "UseAnyway": "Use it anyway?",
+          "RuneCount": "Runes in use: {count} of {max}",
+          "NoRunes": "No spells stored yet.",
+          "RuneEntry": "Rune",
+          "RuneSpell": "Spell",
+          "RuneTrigger": "Trigger",
+          "RuneStore": "Store",
+          "RuneRelease": "Release",
+          "RuneReload": "Reload",
+          "RuneRemove": "Remove",
+          "NoSpell": "The actor does not have this spell (any more).",
+          "NoRuneRoom": "{name}: no rune is available.",
+          "RuneStored": "\"{spell}\" stored in a rune ({mana} Mana). Trigger: {trigger}",
+          "RunePreparation": "Preparation: {minutes} minutes.",
+          "RuneRemoved": "The rune with \"{spell}\" is deleted.",
+          "RuneReloaded": "The rune with \"{spell}\" is charged again ({mana} Mana).",
+          "RuneReleased": "The rune goes off (free action, no Mana). Trigger: {trigger}",
+          "RuneNotReady": "The rune with \"{spell}\" is not charged.",
+          "RuneNotReloadable": "The rune with \"{spell}\" can only be reloaded after a rest.",
+          "RunesRested": "{name}: released runes can be reloaded.",
+          "Rune": {
+            "ready": "charged",
+            "spent": "released, needs a rest",
+            "rested": "reload for {mana} Mana"
+          }
+        },
         "Cultivation": {
           "Title": "Cultivation of the Laws",
           "Breakdown": "Cultivation",
@@ -92,6 +141,7 @@
       "Already": "{name}: You already created a bloodline ({line})."
     },
     "Ritual": {
+        "RestoredMana": "Mana is fully restored.",
         "Units": "Amount",
         "ManaForUnits": "{mana} Mana for {n}× {unit}",
         "Radius": "Area: {radius} m radius",
@@ -2443,6 +2493,7 @@
         "failure": "Critical failure"
       },
       "Check": {
+        "bloodlineFactor": "Bloodline charge factor (Inherited Power 3, Master of Bloodlines 5)",
         "patronSkillsMaxed": "Patron skills at their highest level",
         "weaponCount": "Equipped weapons (number)",
         "weaponTypeCount": "Equipped weapons of a type (number)",
@@ -2542,6 +2593,8 @@
         "NoDamage": "{name}: No damage per Mana is set."
     },
     "WeaponAttack": {
+        "FpOnce": "Skill points only once",
+        "FpOnceHint": "The whole use gives the points for attacking and killing only once.",
         "Title": "Weapon attack",
         "Hint": "The ability makes normal weapon attacks with special rules (Barrage, Piercing Shot, Heart Shot).",
         "Enabled": "Weapon attack",
@@ -2587,6 +2640,10 @@
         "ManaRefunded": "{name} regains {amount} Mana ({resource}, {ability})."
     },
     "AbilityResources": {
+        "StatusPlaceholder": "Status (concealed)",
+        "StatusHint": "For \"Gains status\": the id of the status effect.",
+        "RadiusHint": "Deaths nearby only: range in metres (0 = unlimited).",
+        "NotePlaceholder": "Chat line with {formulas}",
         "TargetPatronEnemy": "Patron enemies only",
         "TargetPatronEnemyHint": "Only for damage to enemies of the Patron; of several such rows the highest per resource counts.",
         "Granted": "Granted resources",
@@ -2607,6 +2664,8 @@
         "SchoolsPlaceholder": "Only spells of schools",
         "SchoolsHint": "Optional: magic school keys, comma separated (e.g. blood, witchery). The trigger only fires for damage of a spell of these schools. \"bloodline\" stands for the schools the character's Blutlinien-Talente give skill levels in.",
         "Event": {
+            "deathNearby": "A creature dies nearby (amount = sum of its attribute modifiers)",
+            "assassinationKill": "Kills with an Assassination",
             "kill": "Kills a creature",
             "damageTaken": "Takes damage",
             "weaponDamageDealt": "Deals weapon damage",
@@ -2615,6 +2674,7 @@
             "spellCast": "Casts a spell (amount = spell level)"
         },
         "Effect": {
+            "status": "Gains status",
             "gain": "Gains",
             "spend": "Loses"
         }
@@ -2743,6 +2803,10 @@
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
+            "selfStatus": "Status on the user",
+            "shiftAttribute": "Change an attribute of a target for good (costs charges)",
+            "revive": "Revive the dead target",
+            "spellStorage": "Spell storage (runes)",
             "dispel": "End an effect (self or target in range)",
             "sale": "Sell above value (roll with skill and two attributes)",
             "scaledArea": "Ritual with an entered amount (Mana, radius, saving throw)",

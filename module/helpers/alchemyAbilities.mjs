@@ -119,9 +119,14 @@ export async function useBindAbility(actor, item, ability) {
 export async function useFullRestoreAbility(actor, item, ability) {
   const costLines = await payPlainAbility(actor, ability);
   if (costLines === null) return;
-  const { life, negativeLife, mana } = actor.system;
-  await actor.update({ 'system.life.value': life.max, 'system.negativeLife.value': negativeLife.max, 'system.mana.value': mana.max });
-  const ended = actor.effects.filter(effect => !effect.transfer && (effect.statuses.has('unconscious') || effect.statuses.has('dead')));
-  if (ended.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ended.map(effect => effect.id));
-  return postCard(actor, ability.name, costLines.join('') + line(L('SKSK.Ritual.Restored')) + await descriptionHTML(item, ability));
+  // "cures" may name only some of life, negativeLife and mana (Innere Quelle: "mana"); blank = all.
+  const named = String(ability.resourceUse.cures ?? '').split(',').map(key => key.trim()).filter(Boolean);
+  const wanted = ['life', 'negativeLife', 'mana'].filter(key => !named.length || named.includes(key));
+  await actor.update(Object.fromEntries(wanted.map(key => [`system.${key}.value`, actor.system[key].max])));
+  if (wanted.includes('life')) {
+    const ended = actor.effects.filter(effect => !effect.transfer && (effect.statuses.has('unconscious') || effect.statuses.has('dead')));
+    if (ended.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ended.map(effect => effect.id));
+  }
+  const restored = named.length === 1 && named[0] === 'mana' ? 'SKSK.Ritual.RestoredMana' : 'SKSK.Ritual.Restored';
+  return postCard(actor, ability.name, costLines.join('') + line(L(restored)) + await descriptionHTML(item, ability));
 }

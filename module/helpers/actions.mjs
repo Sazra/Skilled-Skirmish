@@ -178,10 +178,12 @@ async function rollWeaponReload(item, baseApCost, free = false) {
  * @param {object|null} [options.savePlan]   A saving throw of the target (Herzschuss, data/weaponAttack.mjs
  *   "save" + name): the attack is not applied automatically, the card offers the save button instead.
  * @param {boolean} [options.freeReload]   Reloading an empty weapon costs no AP (Revolverheld).
+ * @param {string|null} [options.fpGroup]   Attacks of one use that give the kill points only once (weaponAttack.fpOnce).
+ * @param {boolean} [options.skipUseFp]   This attack gives no points for attacking (the use already did).
  * @return {Promise<ChatMessage>}
  */
 export async function rollWeaponItem(item, options = {}) {
-  const { followUp = null, autoHit = false, damageStep = 0, savePlan = null, freeReload = false } = options;
+  const { followUp = null, autoHit = false, damageStep = 0, savePlan = null, freeReload = false, fpGroup = null, skipUseFp = false } = options;
   let noCrit = options.noCrit ?? false;
   const actor = item.actor;
   const reloadEntry = (item.system.effectiveProperties ?? []).find(e => e.property === 'reload');
@@ -267,11 +269,10 @@ export async function rollWeaponItem(item, options = {}) {
       parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.WeaponProperty.DistantAttributes')}</div>`);
     }
 
-    const fpGrant = await grantSkillUsageFp(actor, item.system.weaponType, 'weaponAttack');
-    parts.push(formatSkillFpGrantLine(fpGrant));
+    if (!skipUseFp) parts.push(formatSkillFpGrantLine(await grantSkillUsageFp(actor, item.system.weaponType, 'weaponAttack')));
     // Auslöser-Aktionen "attackMade".
     parts.push(...await fireTriggerActions(actor, 'attackMade'));
-    if (flank.flanking) parts.push(formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'tactic', 'flankAttack')));
+    if (flank.flanking && !skipUseFp) parts.push(formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'tactic', 'flankAttack')));
   }
 
   let applyButtonIndex = -1;
@@ -340,6 +341,7 @@ export async function rollWeaponItem(item, options = {}) {
       if (reachHalving) for (const entry of infusion.entries) entry.amount = Math.floor(entry.amount / 2);
       damageEntries.push(...infusion.entries);
     }
+    if (fpGroup) for (const entry of damageEntries) entry.fpGroup = fpGroup;
     applyButtonIndex = parts.length;
     // With a saving throw (Herzschuss) the target's save decides what is applied.
     parts.push(savePlan

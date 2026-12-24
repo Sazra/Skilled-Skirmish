@@ -44,7 +44,7 @@ import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
 import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel, applyStatusGains } from './attackStatus.mjs';
 import { renderSneakSaveHTML } from './weaponAttack.mjs';
-import { noteConcealedAttack, isConcealedFrom, hasTargetedConcealment, endTargetedConcealment } from './rogueAbilities.mjs';
+import { noteConcealedAttack, isConcealedFrom, hasTargetedConcealment, endTargetedConcealment, noteAssassination } from './rogueAbilities.mjs';
 
 /**
  * Tactic level 10's own flat AC bonus (see helpers/flanking.mjs) - a
@@ -917,6 +917,9 @@ async function evaluateHitAgainstDefender({
       extraHTML += formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'assassination', 'assassinationAttack'));
     }
   }
+
+  // The kill may only be applied after the Tarnung broke (Todbringer, the "assassinationKill" Fertigkeitspunkte).
+  if (attacker && comparisonType === 'armorClass') await noteAssassination(attacker, defender, !!assassinated);
 
   // Tarnung (Concealment) breaks automatically once the attacker attacks
   // from it - checked AFTER Attentat's own bonus above, which always uses

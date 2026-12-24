@@ -7,7 +7,10 @@
 import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
-import { applyLifeChange, getStatusStacks } from './statusEffects.mjs';
+import { applyLifeChange, getStatusStacks, setStatusStacks, getStatusEffectName } from './statusEffects.mjs';
+import { renderAbilityNote } from './abilityRolls.mjs';
+import { measureTokenDistance } from './tokenDistance.mjs';
+import { attributeModifierSum, isDeadCreature } from './specialRules.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { hasEffect } from './bloodlines.mjs';
 import { isPatronEnemy } from './patronEnemies.mjs';
@@ -24,7 +27,8 @@ export function findResourceTriggers(actor, event) {
   for (const item of actor.items) {
     if (!holdsAbilityList(item)) continue;
     (item.system.abilities ?? []).forEach((entry, index) => {
-      const triggers = (entry.resourceTriggers ?? []).filter(trigger => trigger.event === event && (String(trigger.resource ?? '').trim() || String(trigger.heal ?? '').trim()));
+      const triggers = (entry.resourceTriggers ?? []).filter(trigger => trigger.event === event
+        && (String(trigger.resource ?? '').trim() || String(trigger.heal ?? '').trim() || (trigger.effect === 'status' && trigger.status)));
       if (!triggers.length || !isAbilityAvailable(actor, item, index)) return;
       if (!evaluateConditions(actor, entry.conditions)) return;
       for (const trigger of triggers) found.push({ name: entry.name || item.name, trigger });
@@ -73,12 +77,14 @@ function bloodlineSchools(actor) {
  * Whether a trigger row's own filters (targetStatus, schools) hold for the damage that set it off.
  * @param {object} trigger
  * @param {Actor} actor   The owner of the ability.
- * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number, noEnemyGain?: boolean}} context
+ * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number, noEnemyGain?: boolean, distance?: number}} context
  * @return {boolean}
  */
 function matchesTriggerContext(trigger, actor, context) {
   // Glaube of Bischof/Heiliger/Inquisitor: only damage to a Patronsfeind counts (never that of the Inquisition).
   if (trigger.targetPatronEnemy && (context.noEnemyGain || !isPatronEnemy(actor, context.defender))) return false;
+  // "deathNearby": only within the row's radius.
+  if (trigger.event === 'deathNearby' && trigger.radius > 0 && !(context.distance <= trigger.radius)) return false;
   const status = String(trigger.targetStatus ?? '').trim();
   if (status && !(context.defender && getStatusStacks(context.defender, status) > 0)) return false;
   const kinds = String(trigger.attackKinds ?? '').split(',').map(key => key.trim()).filter(Boolean);
@@ -115,19 +121,27 @@ function matchingTriggers(actor, eventKey, amount, context) {
 /**
  * Run the resource triggers of an event for the actor.
  * @param {Actor|null} actor   The actor whose abilities are looked at.
- * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"|"attackRoll"|"spellCast"} event
- * @param {number} amount   The killed creature's level / the damage / the attack roll.
+ * @param {"kill"|"damageTaken"|"weaponDamageDealt"|"damageDealt"|"attackRoll"|"spellCast"|"deathNearby"|"assassinationKill"} event
+ * @param {number} amount   The killed creature's level / the damage / the attack roll / the dead creature's modifiers.
  * @param {{defender?: Actor|null, schools?: string[], kinds?: string[], manaPaid?: number}} [context]   The creature on the other side, the magic
  *   schools of the spell the damage came from and the kinds of the attack - for the rows with a targetStatus/schools/attackKinds filter.
  * @return {Promise<string[]>}   Chat lines.
  */
 export async function runResourceTriggers(actor, event, amount, context = {}) {
   const lines = [];
-  if (!actor || !(amount > 0)) return lines;
+  // A death nearby counts even if the creature had no positive modifier (the row may add a fixed amount).
+  if (!actor || !(amount > 0 || event === 'deathNearby')) return lines;
   // A weapon hit is damage dealt as well.
   const events = event === 'weaponDamageDealt' ? ['weaponDamageDealt', 'damageDealt'] : [event];
   for (const eventKey of events) {
     for (const { name, trigger } of matchingTriggers(actor, eventKey, amount, context)) {
+      // The owner gets a status effect (Mantel der Toten: concealed after an Attentat kill).
+      if (trigger.effect === 'status') {
+        if (!getStatusStacks(actor, trigger.status)) await setStatusStacks(actor, trigger.status, 1);
+        lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.SpecialAbility.StatusGained', { name: foundry.utils.escapeHTML(actor.name), status: foundry.utils.escapeHTML(getStatusEffectName(trigger.status)) })} (${foundry.utils.escapeHTML(name)})</div>`);
+        lines.push(renderAbilityNote(trigger.note, actor));
+        continue;
+      }
       // Without a resource the row only heals the owner (Nekromant: Zauber der Todesmagie).
       if (!String(trigger.resource ?? '').trim()) {
         const heal = evaluateTriggerFormula(trigger.heal, actor, amount);
@@ -179,10 +193,10 @@ export async function runResourceTriggers(actor, event, amount, context = {}) {
  * @return {Promise<string[]>}
  */
 export async function triggerResources(actor, event, amount, context = {}) {
-  if (!actor || !(amount > 0)) return [];
+  if (!actor || !(amount > 0 || event === 'deathNearby')) return [];
   if (actor.isOwner) return runResourceTriggers(actor, event, amount, context);
   if (findResourceTriggers(actor, event).length) {
-    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [], kinds: context.kinds ?? [], manaPaid: context.manaPaid ?? 0, noEnemyGain: !!context.noEnemyGain });
+    requestGmAction('resourceTriggers', { actorUuid: actor.uuid, event, amount, defenderUuid: context.defender?.uuid ?? '', schools: context.schools ?? [], kinds: context.kinds ?? [], manaPaid: context.manaPaid ?? 0, noEnemyGain: !!context.noEnemyGain, distance: context.distance ?? null });
   }
   return [];
 }
@@ -191,8 +205,57 @@ registerGmRelayAction('resourceTriggers', async (data) => {
   const actor = await fromUuid(data.actorUuid);
   if (!actor) return;
   const defender = data.defenderUuid ? await fromUuid(data.defenderUuid) : null;
-  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [], kinds: data.kinds ?? [], manaPaid: data.manaPaid ?? 0, noEnemyGain: !!data.noEnemyGain });
+  const lines = await runResourceTriggers(actor, data.event, data.amount, { defender: defender?.actor ?? defender, schools: data.schools ?? [], kinds: data.kinds ?? [], manaPaid: data.manaPaid ?? 0, noEnemyGain: !!data.noEnemyGain, distance: data.distance ?? undefined });
   if (lines.length) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sksk-chat-card sksk-action-card">${lines.join('')}</div>` });
   }
 });
+
+/* -------------------------------------------- */
+/*  Deaths nearby                               */
+/* -------------------------------------------- */
+
+/** The distance (m) between two tokens of one scene; from their documents if the scene is not on the canvas. */
+function deathDistance(dead, other) {
+  if (dead.object && other.object) return measureTokenDistance(dead.object, other.object);
+  const grid = dead.parent.grid;
+  const center = token => ({ x: token.x + (token.width * grid.size) / 2, y: token.y + (token.height * grid.size) / 2 });
+  const [a, b] = [center(dead), center(other)];
+  return (Math.hypot(a.x - b.x, a.y - b.y) / grid.size) * grid.distance;
+}
+
+/**
+ * A creature died: run the "deathNearby" triggers of every other creature on its scene.
+ * @param {Actor} dead
+ * @return {Promise<void>}
+ */
+async function runDeathNearbyTriggers(dead) {
+  // The GM may look at another scene: then the token on the active one.
+  const token = dead.token ?? dead.getActiveTokens()[0]?.document ?? game.scenes.active?.tokens.find(entry => entry.actorId === dead.id);
+  if (!token?.parent) return;
+  const amount = attributeModifierSum(dead.system.attributes);
+  const seen = new Set([dead]);
+  for (const other of token.parent.tokens) {
+    const actor = other.actor;
+    if (other === token || !actor || seen.has(actor) || !findResourceTriggers(actor, 'deathNearby').length) continue;
+    seen.add(actor);
+    if (isDeadCreature(actor.system, [...actor.statuses])) continue;
+    const lines = await runResourceTriggers(actor, 'deathNearby', amount, { defender: dead, distance: deathDistance(token, other) });
+    if (lines.length) {
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sksk-chat-card sksk-action-card">${lines.join('')}</div>` });
+    }
+  }
+}
+
+/** Every death counts, however the Life was lost: noted before the update, run by the active GM after it. */
+export function registerDeathTriggerHooks() {
+  const touchesLife = changes => ['system.life.value', 'system.negativeLife.value'].some(path => foundry.utils.hasProperty(changes, path));
+  Hooks.on('preUpdateActor', (actor, changes, options) => {
+    if (touchesLife(changes)) options.skskWasDead = isDeadCreature(actor.system);
+  });
+  Hooks.on('updateActor', (actor, changes, options) => {
+    if (game.user.id !== game.users.activeGM?.id || !touchesLife(changes)) return;
+    if (options.skskWasDead !== false || !isDeadCreature(actor.system)) return;
+    runDeathNearbyTriggers(actor);
+  });
+}

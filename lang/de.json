@@ -1,5 +1,54 @@
 {
     "SKSK": {
+        "SpecialAbility": {
+          "OneTarget": "Bitte nur ein Ziel anvisieren.",
+          "NeedTarget": "Dafür muss eine andere Kreatur anvisiert sein.",
+          "StatusGained": "{name} erhält den Status „{status}“.",
+          "LooksOnly": "Nur das Aussehen verändern (1 Ladung)",
+          "ChargeCost": "{cost} Ladungen",
+          "ShiftTarget": "Veränderung an {name}",
+          "AtMaximum": "{name} hat bei diesem Attribut schon das normale Limit erreicht.",
+          "AtMinimum": "Bei {name} lässt sich dieses Attribut nicht weiter senken.",
+          "NotEnoughCharges": "{name}: Dafür braucht es {need} Ladungen, vorhanden sind {current}.",
+          "ShiftSuccess": "Wurf {total} gegen DC {dc}: Die Verwandlung von {name} gelingt.",
+          "ShiftFailed": "Wurf {total} gegen DC {dc}: Die Verwandlung von {name} schlägt fehl.",
+          "Shifted": "{name}: {attribute} {delta} (dauerhaft).",
+          "LooksChanged": "Das Aussehen von {name} wird verändert.",
+          "NotDead": "{name} ist nicht tot.",
+          "ReviveHint": "{name} wiederbeleben – nur kurz (stirbt nach 2 Stunden) oder dauerhaft (Fähigkeit danach gesperrt)?",
+          "Temporary": "Kurz (2 Stunden)",
+          "Permanent": "Dauerhaft",
+          "RevivedTemporary": "{name} ist für 2 Stunden wiederbelebt und gehorcht.",
+          "RevivedPermanent": "{name} ist dauerhaft wiederbelebt.",
+          "ReviveMarker": "{name}: stirbt wieder, wenn die Zeit abläuft",
+          "NowLocked": "Die Fähigkeit ist für {days} Tage gesperrt.",
+          "Locked": "{name} ist noch {days} Tag(e) gesperrt.",
+          "UseAnyway": "Trotzdem einsetzen?",
+          "RuneCount": "Belegte Runen: {count} von {max}",
+          "NoRunes": "Noch keine Zauber gespeichert.",
+          "RuneEntry": "Rune",
+          "RuneSpell": "Zauber",
+          "RuneTrigger": "Auslöser",
+          "RuneStore": "Speichern",
+          "RuneRelease": "Auslösen",
+          "RuneReload": "Neu laden",
+          "RuneRemove": "Entfernen",
+          "NoSpell": "Diesen Zauber gibt es beim Actor nicht (mehr).",
+          "NoRuneRoom": "{name}: Es ist keine Rune verfügbar.",
+          "RuneStored": "„{spell}“ in einer Rune gespeichert ({mana} Mana). Auslöser: {trigger}",
+          "RunePreparation": "Vorbereitung: {minutes} Minuten.",
+          "RuneRemoved": "Die Rune mit „{spell}“ ist gelöscht.",
+          "RuneReloaded": "Die Rune mit „{spell}“ ist wieder geladen ({mana} Mana).",
+          "RuneReleased": "Die Rune löst aus (freie Aktion, ohne Mana). Auslöser: {trigger}",
+          "RuneNotReady": "Die Rune mit „{spell}“ ist nicht geladen.",
+          "RuneNotReloadable": "Die Rune mit „{spell}“ lässt sich erst nach einer Pause neu laden.",
+          "RunesRested": "{name}: Ausgelöste Runen können neu geladen werden.",
+          "Rune": {
+            "ready": "geladen",
+            "spent": "ausgelöst, Pause nötig",
+            "rested": "neu laden für {mana} Mana"
+          }
+        },
         "Cultivation": {
           "Title": "Kultivierung der Gesetze",
           "Breakdown": "Kultivierung",
@@ -92,6 +141,7 @@
           "Already": "{name}: Du hast bereits eine Blutlinie erschaffen ({line})."
         },
         "Ritual": {
+            "RestoredMana": "Das Mana ist vollständig wiederhergestellt.",
             "Units": "Menge",
             "ManaForUnits": "{mana} Mana für {n}× {unit}",
             "Radius": "Gebiet: {radius} m Radius",
@@ -2443,6 +2493,7 @@
                 "failure": "Kritischer Fehlschlag"
             },
             "Check": {
+                "bloodlineFactor": "Ladungsfaktor der Blutlinien (Geerbte Macht 3, Meister der Blutlinien 5)",
                 "patronSkillsMaxed": "Patronsfertigkeiten auf maximaler Stufe",
                 "weaponCount": "Anzahl ausgerüsteter Waffen",
                 "weaponTypeCount": "Anzahl ausgerüsteter Waffen einer Art",
@@ -2542,6 +2593,8 @@
             "NoDamage": "{name}: Es ist kein Schaden pro Mana festgelegt."
         },
         "WeaponAttack": {
+            "FpOnce": "Fertigkeitspunkte nur einmal",
+            "FpOnceHint": "Der ganze Einsatz gibt die Punkte für Angriff und Tötung nur einmal.",
             "Title": "Waffenangriff",
             "Hint": "Die Fähigkeit führt normale Waffenangriffe mit besonderen Regeln aus (Barrage, Durchschuss, Herzschuss).",
             "Enabled": "Waffenangriff",
@@ -2587,6 +2640,10 @@
             "ManaRefunded": "{name} erhält {amount} Mana zurück ({resource}, {ability})."
         },
         "AbilityResources": {
+            "StatusPlaceholder": "Status (concealed)",
+            "StatusHint": "Für „Erhält Status“: die ID des Statuseffekts.",
+            "RadiusHint": "Nur für Tode im Umkreis: Reichweite in Metern (0 = unbegrenzt).",
+            "NotePlaceholder": "Chatzeile mit {Formeln}",
             "TargetPatronEnemy": "nur Patronsfeinde",
             "TargetPatronEnemyHint": "Nur für Schaden an Feinden des Patrons; von mehreren solchen Zeilen zählt je Ressource die höchste.",
             "Granted": "Gewährte Ressourcen",
@@ -2607,6 +2664,8 @@
             "SchoolsPlaceholder": "Nur Zauber der Schulen",
             "SchoolsHint": "Optional: Schlüssel von Magieschulen, mit Komma getrennt (z. B. blood, witchery). Der Auslöser wirkt nur bei Schaden eines Zaubers dieser Schulen. \"bloodline\" steht für die Schulen, in denen die Blutlinien-Talente des Charakters Fertigkeitsstufen geben.",
             "Event": {
+                "deathNearby": "Kreatur stirbt im Umkreis (Menge = Summe ihrer Attributsmodifikatoren)",
+                "assassinationKill": "Tötet mit einem Attentat",
                 "kill": "Tötet eine Kreatur",
                 "damageTaken": "Erleidet Schaden",
                 "weaponDamageDealt": "Verursacht Waffenschaden",
@@ -2615,6 +2674,7 @@
                 "spellCast": "Wirkt einen Zauber (Menge = Zauberstufe)"
             },
             "Effect": {
+                "status": "Erhält Status",
                 "gain": "Erhält",
                 "spend": "Verliert"
             }
@@ -2743,6 +2803,10 @@
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
+                "selfStatus": "Status auf sich selbst",
+                "shiftAttribute": "Attribut eines Ziels dauerhaft ändern (kostet Ladungen)",
+                "revive": "Totes Ziel wiederbeleben",
+                "spellStorage": "Zauberspeicher (Runen)",
                 "dispel": "Effekt aufheben (selbst oder Ziel in Reichweite)",
                 "sale": "Verkaufen über Wert (Wurf mit Fertigkeit und zwei Attributen)",
                 "scaledArea": "Ritual mit eingegebener Menge (Mana, Radius, Rettungswurf)",

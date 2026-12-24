@@ -15,15 +15,16 @@ export const FORGE_SKILL_LEVEL = 10;
 /**
  * The combined effect of every bloodlineBoost that counts: the best value of each, they do not add up.
  * @param {Iterable<object>} boosts
- * @return {{tier: number, chargeFactor: number, extraScale: number, chargeResource: string, chargeCost: number}}
+ * @return {{tier: number, chargeFactor: number, extraScale: number, chargeResource: string, chargeCost: number, resourceFactor: number}}
  */
 export function combineBloodlineBoosts(boosts) {
-  const result = { tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: '', chargeCost: 0 };
+  const result = { tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: '', chargeCost: 0, resourceFactor: 1 };
   for (const boost of boosts) {
     if (!boost) continue;
     result.tier = Math.max(result.tier, Number(boost.tier) || 0);
     result.chargeFactor = Math.max(result.chargeFactor, Number(boost.chargeFactor) || 1);
     result.extraScale = Math.max(result.extraScale, Number(boost.extraScale) || 1);
+    result.resourceFactor = Math.max(result.resourceFactor, Number(boost.resourceFactor) || 1);
     const resource = String(boost.chargeResource ?? '').trim();
     const cost = Number(boost.chargeCost) || 0;
     if (resource && cost > 0 && (!result.chargeCost || cost < result.chargeCost)) {

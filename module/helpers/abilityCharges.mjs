@@ -301,7 +301,7 @@ export async function changeCharges(actor, ability, delta) {
   if (!state.has) return 0;
   // This use is paid with a resource instead of a charge (Hexenmeister, see abilityRolls.mjs#chooseChargeSource).
   if (delta < 0 && ability.substitute) {
-    await changeResource(actor, ability.substitute.resource, -ability.substitute.cost);
+    await changeResource(actor, ability.substitute.resource, -ability.substitute.cost * -delta);
     return delta;
   }
   const used = Math.max(0, Math.min(state.max, state.used - delta));

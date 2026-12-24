@@ -19,7 +19,7 @@ test('a raised tier only counts for lines with an effect and stops at 5', () => 
 
 test('the best bloodline boost counts', () => {
   const boost = combineBloodlineBoosts([{ chargeFactor: 3, extraScale: 2 }, { tier: 1, chargeFactor: 5, extraScale: 5 }, { chargeResource: 'BP', chargeCost: 20 }]);
-  assert.deepEqual(boost, { tier: 1, chargeFactor: 5, extraScale: 5, chargeResource: 'BP', chargeCost: 20 });
+  assert.deepEqual(boost, { tier: 1, chargeFactor: 5, extraScale: 5, chargeResource: 'BP', chargeCost: 20, resourceFactor: 1 });
 });
 
 test('half price only for the named resource and schools', () => {
