@@ -39,6 +39,51 @@ export function attributeModifierSum(attributes) {
 }
 
 /**
+ * The status list of a "removeStatus" ability: "restrained, prone, crippled:5". A status with rounds is only
+ * suppressed for that long, the others are removed (and the creature is immune for a while).
+ * @param {string} text
+ * @return {{remove: string[], suppress: Array<{id: string, rounds: number}>}}
+ */
+export function parseStatusList(text) {
+  const remove = [];
+  const suppress = [];
+  for (const raw of String(text ?? '').split(/[,\n]/)) {
+    const [id, rounds] = raw.split(':').map(part => part.trim());
+    if (!id) continue;
+    const count = Math.floor(Number(rounds) || 0);
+    if (count > 0) suppress.push({ id, rounds: count });
+    else remove.push(id);
+  }
+  return { remove, suppress };
+}
+
+/**
+ * Stacks of a status that turns into another one (4 short forms of madness are one long form).
+ * @param {number} stacks
+ * @param {number} at   Stacks that make one of the other status; 0 or 1 = never.
+ * @return {{keep: number, gained: number}}
+ */
+export function escalateStacks(stacks, at) {
+  if (!(at > 1) || stacks < at) return { keep: stacks, gained: 0 };
+  return { keep: stacks % at, gained: Math.floor(stacks / at) };
+}
+
+/**
+ * The wider radii of an aura: "3=12, 5=30" (from Blutlinie charge factor 3 on 12 m, from 5 on 30 m). Only the ones the
+ * owner reaches are returned, narrowest first.
+ * @param {string} text
+ * @param {number} factor   The owner's charge factor (1 without Geerbte Macht).
+ * @return {Array<{factor: number, radius: number}>}
+ */
+export function auraBoosts(text, factor) {
+  return String(text ?? '').split(/[,\n]/)
+    .map(raw => raw.split('=').map(part => Number(part.trim())))
+    .filter(([needed, radius]) => Number.isFinite(needed) && radius > 0 && factor >= needed)
+    .map(([needed, radius]) => ({ factor: needed, radius }))
+    .sort((a, b) => a.radius - b.radius);
+}
+
+/**
  * How many runes a spell storage holds: counted like the charges of a Blutlinie ability.
  * @param {number} base
  * @param {{chargeFactor?: number, extraScale?: number}|null} [boost]

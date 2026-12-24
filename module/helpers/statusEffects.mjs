@@ -16,6 +16,8 @@ import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { recommendRollMode, recommendationFromScore } from './rollRecommendation.mjs';
 import { applyElementalDefense } from './defense.mjs';
+import { escalateStacks } from './specialRules.mjs';
+import { turnAuraSections, resetAuraBoosts } from './turnAura.mjs';
 import {
   getElementalLightStatusRollBonus, getElementalLifeChargeHeal, getElementalNatureManaGen,
 } from './elementalChargeEffects.mjs';
@@ -152,7 +154,53 @@ const DROPPED_CORE_STATUS_IDS = new Set([
 export const STATUS_MOVEMENT_REQUIREMENTS = { fly: 'flying', hover: 'hovering', burrow: 'digging' };
 
 /** The mental status effects: an actor with system.mentalImmunity cannot get them (sksk.mjs preCreateActiveEffect). */
-export const MENTAL_STATUSES = Object.freeze(['charmed', 'feared']);
+export const MENTAL_STATUSES = Object.freeze(['charmed', 'feared', 'dominated', 'confused', 'madnessShort', 'madnessLong', 'madnessPermanent']);
+
+/**
+ * Whether the actor is immune against a status: an Active Effect key system.statusImmunity.<status> above 0. Statuses
+ * of the world (not built into the system) have no data field, so their key is looked up in the effects themselves.
+ * @param {Actor} actor
+ * @param {string} id
+ * @return {boolean}
+ */
+export function isStatusImmune(actor, id) {
+  if ((actor.system.statusImmunity?.[id] ?? 0) > 0) return true;
+  const key = `system.statusImmunity.${id}`;
+  return (actor.appliedEffects ?? []).some(effect => (effect.system?.changes ?? effect.changes ?? [])
+    .some(change => change.key === key && Number(change.value) > 0));
+}
+
+/**
+ * The stacks at which a status turns into another one: the world's definition first, else the built-in one.
+ * @param {string} id
+ * @return {{at: number, to: string}|null}
+ */
+function getEscalation(id) {
+  const world = getStatusEffectDefinitions().find(d => d.id === id);
+  const builtIn = CONFIG.SKSK.predefinedStatusEffects.find(d => d.id === id);
+  const at = Math.floor(Number(world?.escalateAt) || Number(builtIn?.escalateAt) || 0);
+  const to = String(world?.escalateTo || builtIn?.escalateTo || '').trim();
+  return at > 1 && to && to !== id ? { at, to } : null;
+}
+
+/**
+ * Draw from the random table of a status (Settings > Status Effects, a table name or UUID) for every new stack.
+ * @param {string} reference
+ * @param {number} times
+ * @return {Promise<void>}
+ */
+async function drawStatusTable(reference, times) {
+  const wanted = String(reference ?? '').trim();
+  if (!wanted || times <= 0) return;
+  const table = game.tables.getName(wanted) ?? (wanted.includes('.') ? await fromUuid(wanted) : game.tables.get(wanted));
+  if (!table) return void ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.NoTable', { table: wanted }));
+  try {
+    for (let i = 0; i < times; i++) await table.draw();
+  } catch (error) {
+    // A player may lack the right to draw from the table; the status itself still counts.
+    console.warn('sksk | could not draw from the table of a status', error);
+  }
+}
 
 /**
  * Register every status effect definition into Foundry's own
@@ -496,6 +544,7 @@ export async function setStatusStacks(actor, id, stacks) {
   if (maxStacks > 0) clamped = Math.min(clamped, maxStacks);
   const durationMinutes = Math.max(0, Number(limits?.durationMinutes) || 0);
   const effect = getStatusEffect(actor, id);
+  const before = getStatusStacks(actor, id);
 
   if (clamped <= 0) {
     if (effect) await effect.delete();
@@ -541,6 +590,17 @@ export async function setStatusStacks(actor, id, stacks) {
 
   if (id === 'exhaustion' && clamped >= 10) {
     await actor.update({ 'system.life.value': 0, 'system.negativeLife.value': 0 });
+  }
+
+  // New stacks: a form drawn from the status's table, and enough of them turn into the next status (Wahnsinn).
+  if (clamped > before && getStatusEffect(actor, id)) {
+    await drawStatusTable(def?.rollTable, clamped - before);
+    const rule = getEscalation(id);
+    const { keep, gained } = escalateStacks(clamped, rule?.at ?? 0);
+    if (gained) {
+      await setStatusStacks(actor, id, keep);
+      await increaseStatusStacks(actor, rule.to, gained);
+    }
   }
 }
 
@@ -2109,6 +2169,9 @@ export async function handleCombatTurnStart(actor, round) {
   ];
   const reminder = handleActiveEffectReminder(actor);
   if (reminder) extraSections.push(reminder);
+  // Auras: the creature's own widened ones end, the ones it stands in ask for their saving throw.
+  await resetAuraBoosts(actor);
+  extraSections.push(...turnAuraSections(actor));
   await postCombatTurnStartCard(actor, descriptionLines, extraSections);
 
   await checkConcentration(actor, totalDamage);

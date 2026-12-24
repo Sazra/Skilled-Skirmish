@@ -32,12 +32,14 @@ import {
   computeMainSpeciesBaseDays, computeSubMultiplierProduct, computePermanentLifeManaTotal, recalculateDaysFromBaseline,
 } from './helpers/longevity.mjs';
 import {
-  ensurePredefinedStatusEffects, registerConfigStatusEffects, getStatusEffectDefinitions, STATUS_MOVEMENT_REQUIREMENTS, MENTAL_STATUSES, handleCombatTurnStart, handleCombatTurnEnd,
+  ensurePredefinedStatusEffects, registerConfigStatusEffects, getStatusEffectDefinitions, STATUS_MOVEMENT_REQUIREMENTS, MENTAL_STATUSES, isStatusImmune, handleCombatTurnStart, handleCombatTurnEnd,
   activateActiveManaCore, deactivateActiveManaCore, handleConcentrationEnded,
 } from './helpers/statusEffects.mjs';
 import { clampSingleAttributeSelection } from './helpers/models.mjs';
 import { registerCalendariaIntegration } from './helpers/calendarIntegration.mjs';
 import { isEffectOfUnchosenOption, isAbilityAvailable } from './helpers/abilityChoice.mjs';
+import { isEffectOfSuppressedStatus } from './helpers/specialAbilities.mjs';
+import { endAuraSuppression } from './helpers/turnAura.mjs';
 import { isEffectOfUnmetConditions, evaluateConditions } from './helpers/conditions.mjs';
 import { registerHealAdvantageHooks } from './helpers/healAdvantage.mjs';
 import { registerWeaponSwapHooks } from './helpers/weaponSwap.mjs';
@@ -109,7 +111,7 @@ Hooks.once('init', function () {
   if (suppressedDescriptor?.get) {
     Object.defineProperty(effectProto, 'isSuppressed', {
       configurable: true,
-      get() { return isEffectOfUnchosenOption(this) || isEffectOfUnmetConditions(this) || isEffectOfInactiveBloodline(this) || suppressedDescriptor.get.call(this); },
+      get() { return isEffectOfSuppressedStatus(this) || isEffectOfUnchosenOption(this) || isEffectOfUnmetConditions(this) || isEffectOfInactiveBloodline(this) || suppressedDescriptor.get.call(this); },
     });
   }
 
@@ -258,7 +260,7 @@ Hooks.once('ready', async function () {
       return false;
     }
     // Immunity against single statuses (system.statusImmunity.<status>).
-    const immuneTo = [...effect.statuses].find(statusId => (effect.parent.system.statusImmunity?.[statusId] ?? 0) > 0);
+    const immuneTo = [...effect.statuses].find(statusId => isStatusImmune(effect.parent, statusId));
     if (immuneTo) {
       if (game.user.id === userId) {
         ui.notifications.info(game.i18n.format('SKSK.StatusEffect.StatusImmune', {
@@ -287,7 +289,10 @@ Hooks.once('ready', async function () {
   Hooks.on('deleteActiveEffect', (effect, options, userId) => {
     if (game.user.id !== userId) return;
     if (!(effect.parent instanceof Actor)) return;
-    if (effect.statuses.has('concentration')) handleConcentrationEnded(effect.parent);
+    if (effect.statuses.has('concentration')) {
+      handleConcentrationEnded(effect.parent);
+      endAuraSuppression(effect.parent);
+    }
     if (effect.statuses.has('activeManaCore')) deactivateActiveManaCore(effect.parent);
   });
 

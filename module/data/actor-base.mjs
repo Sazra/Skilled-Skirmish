@@ -1149,6 +1149,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.twoHandedCritExtraDice = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.secondWeaponAttackBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.bloodlineExtraCharges = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // The actor cannot be disarmed (above 0; helpers/reactions.mjs).
+    schema.disarmImmunity = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.aboveLevelSpellManaPercent = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 100 });
     schema.extraPatronGunstMin = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.extraPatronClassEffects = new fields.NumberField({ ...requiredInteger, initial: 0 });
@@ -2089,6 +2091,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Starkes Blut and Geerbte Macht / Meister der Blutlinien, for formulas of Blutlinie abilities.
     data.bloodlineExtraCharges = this.bloodlineExtraCharges ?? 0;
     data.bloodlineResourceFactor = this.bloodlineBoost?.resourceFactor ?? 1;
+    data.bloodlineChargeFactor = this.bloodlineBoost?.chargeFactor ?? 1;
     data.bloodlines = countActiveBloodlines(ownedItems)
       + [...ownedItems].filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length;
 

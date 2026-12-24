@@ -1,6 +1,37 @@
 {
     "SKSK": {
+        "TurnAura": {
+            "Hint": "Kreaturen, die ihren Zug im Radius beginnen, machen den Rettungswurf oder erleiden den Status.",
+            "Radius": "Radius (m)",
+            "Status": "Status bei Fehlschlag (ID)",
+            "Boosts": "Größere Radien",
+            "BoostsHint": "\"Faktor=Radius\", mit Komma getrennt: ab diesem Blutlinien-Ladungsfaktor (Geerbte Macht 3, Meister der Blutlinien 5) wählbar, z.B. 3=12, 5=30. Gilt bis zum eigenen nächsten Zug.",
+            "BoostApCost": "AP zum Erweitern",
+            "FreeSuppress": "Unterdrücken ohne Konzentration ab Faktor",
+            "FreeSuppressHint": "0 = Unterdrücken braucht immer Konzentration; 3 = ab Geerbte Macht ohne.",
+            "Within": "{owner}: {aura} - Rettungswurf, sonst {status}.",
+            "Suppress": "Unterdrücken",
+            "Resume": "Wieder wirken lassen",
+            "Widen": "Auf {radius} m erweitern ({ap} AP)",
+            "IsActive": "Die Aura wirkt im Radius von {radius} m.",
+            "IsSuppressed": "Die Aura ist unterdrückt.",
+            "SuppressedFree": "{name} unterdrückt die Aura.",
+            "SuppressedConcentration": "{name} unterdrückt die Aura, solange die Konzentration hält.",
+            "Resumed": "Die Aura von {name} wirkt wieder.",
+            "Widened": "Die Aura reicht bis zum nächsten eigenen Zug {radius} m weit.",
+            "NotYours": "Diesen Rettungswurf macht {name}.",
+            "Resisted": "Widerstanden.",
+            "Failed": "{name} erleidet: {status}."
+        },
         "SpecialAbility": {
+          "StatusList": "Aufgehobene Status",
+          "StatusListHint": "Status-IDs, mit Komma getrennt. Mit \":Runden\" wird der Status nur so lange unterdrückt (crippled:5). \"Wert\" = Runden Immunität.",
+          "TargetCount": "Weitere Ziele (Formel)",
+          "TargetCountHint": "So viele anvisierte Kreaturen zusätzlich zum Nutzer.",
+          "TooManyTargets": "{name}: höchstens {max} weitere Ziele anvisieren.",
+          "NoGm": "Ohne Spielleiter kann {name} nicht verändert werden.",
+          "StatusesRemoved": "Befreit: {targets}. Aufgehoben: {statuses}; {rounds} Runde(n) immun dagegen.",
+          "StatusSuppressed": "{status} wirkt {rounds} Runden lang nicht.",
           "OneTarget": "Bitte nur ein Ziel anvisieren.",
           "NeedTarget": "Dafür muss eine andere Kreatur anvisiert sein.",
           "StatusGained": "{name} erhält den Status „{status}“.",
@@ -2806,6 +2837,8 @@
                 "selfStatus": "Status auf sich selbst",
                 "shiftAttribute": "Attribut eines Ziels dauerhaft ändern (kostet Ladungen)",
                 "revive": "Totes Ziel wiederbeleben",
+                "removeStatus": "Status aufheben (selbst und Ziele)",
+                "turnAura": "Aura mit Rettungswurf am Zugbeginn",
                 "spellStorage": "Zauberspeicher (Runen)",
                 "dispel": "Effekt aufheben (selbst oder Ziel in Reichweite)",
                 "sale": "Verkaufen über Wert (Wurf mit Fertigkeit und zwei Attributen)",
@@ -3935,6 +3968,7 @@
             "TurnStartBeginsFemale": "Beginnt ihren Zug.",
             "NegativeLifeOverflow": "{amount} davon geht in das negative Leben über",
             "MentalImmune": "{name} ist immun gegen mentale Statuseffekte.",
+            "NoTable": "Die Zufallstabelle \"{table}\" des Status wurde nicht gefunden.",
             "StatusImmune": "{name} ist immun gegen den Status {status}.",
             "ConcentrationBlocked": "{name} kann keine Konzentration halten.",
             "ConcentrationCheck": "Konzentrations-Check (SG {dc})",
@@ -3957,6 +3991,11 @@
             "MaxStacks": "Max. Stapel",
             "MaxStacksHint": "Höchste Stapelanzahl dieses Status, 0 = unbegrenzt.",
             "DurationMinutes": "Dauer (Minuten)",
+            "RollTable": "Zufallstabelle",
+            "RollTableHint": "Name oder UUID einer Tabelle. Für jeden neuen Stapel dieses Status wird daraus gezogen. Leer = keine.",
+            "EscalateAt": "Aufstieg ab Stapeln",
+            "EscalateTo": "Aufstieg zu (Status-ID)",
+            "EscalateHint": "So viele Stapel werden zu einem Stapel des anderen Status. 0 / leer = die eingebaute Regel (Wahnsinn) oder keine.",
             "DurationMinutesHint": "Der Status endet nach so vielen Minuten Weltzeit; jeder neue Stapel setzt die Zeit neu. 0 = dauerhaft. Unter 1 Minute zählt in Runden (0,1 = eine Runde).",
             "AddKeyChange": "Schlüssel hinzufügen",
             "RemoveKeyChange": "Schlüssel entfernen",
@@ -4064,6 +4103,26 @@
             "Feared": {
                 "Name": "Angst",
                 "Description": "Diese Kreatur hat panische Angst vor etwas oder jemanden. Sie kann sich nicht freiwillig der Quelle dieses Statuseffekts nähern und erleidet Nachteil auf alle Würfe, während sie die Quelle sehen, hören oder sonstwie wahrnehmen kann."
+            },
+            "Dominated": {
+                "Name": "Dominiert",
+                "Description": "Diese Kreatur steht unter der Kontrolle einer anderen Kreatur und handelt nach deren Willen."
+            },
+            "Confused": {
+                "Name": "Verwirrt",
+                "Description": "Diese Kreatur kann Freund und Feind nicht sicher unterscheiden und handelt unberechenbar."
+            },
+            "MadnessShort": {
+                "Name": "Kurzfristiger Wahnsinn",
+                "Description": "Diese Kreatur leidet unter Formen von kurzfristigem Wahnsinn. Vier davon werden zu einer Form von langfristigem Wahnsinn."
+            },
+            "MadnessLong": {
+                "Name": "Langfristiger Wahnsinn",
+                "Description": "Diese Kreatur leidet unter Formen von langfristigem Wahnsinn. Drei davon werden zu einer Form von dauerhaftem Wahnsinn."
+            },
+            "MadnessPermanent": {
+                "Name": "Dauerhafter Wahnsinn",
+                "Description": "Diese Kreatur leidet unter Formen von dauerhaftem Wahnsinn."
             },
             "Petrified": {
                 "Name": "Versteinert",

@@ -45,6 +45,21 @@
             </div>
           </div>
 
+          <div class="grid grid-3col">
+            <div class="grid-span-1">
+              <label class="resource-label" title="{{localize 'SKSK.StatusEffect.RollTableHint'}}">{{localize 'SKSK.StatusEffect.RollTable'}}</label>
+              <input type="text" name="statusEffects.{{index}}.rollTable" value="{{entry.rollTable}}" title="{{localize 'SKSK.StatusEffect.RollTableHint'}}" />
+            </div>
+            <div class="grid-span-1">
+              <label class="resource-label" title="{{localize 'SKSK.StatusEffect.EscalateHint'}}">{{localize 'SKSK.StatusEffect.EscalateAt'}}</label>
+              <input type="text" name="statusEffects.{{index}}.escalateAt" value="{{entry.escalateAt}}" data-dtype="Number" title="{{localize 'SKSK.StatusEffect.EscalateHint'}}" />
+            </div>
+            <div class="grid-span-1">
+              <label class="resource-label" title="{{localize 'SKSK.StatusEffect.EscalateHint'}}">{{localize 'SKSK.StatusEffect.EscalateTo'}}</label>
+              <input type="text" name="statusEffects.{{index}}.escalateTo" value="{{entry.escalateTo}}" title="{{localize 'SKSK.StatusEffect.EscalateHint'}}" />
+            </div>
+          </div>
+
           <div class="bonus-group status-effect-key-changes">
             <label class="resource-label">{{localize 'SKSK.StatusEffect.KeyChanges'}}</label>
             <p class="hint">{{localize 'SKSK.StatusEffect.KeyChangesHint'}}</p>

@@ -647,6 +647,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         shiftAttribute: 'SKSK.ResourceUse.Kind.shiftAttribute',
         revive: 'SKSK.ResourceUse.Kind.revive',
         spellStorage: 'SKSK.ResourceUse.Kind.spellStorage',
+        removeStatus: 'SKSK.ResourceUse.Kind.removeStatus',
+        turnAura: 'SKSK.ResourceUse.Kind.turnAura',
         nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',
         legendaryResistance: 'SKSK.ResourceUse.Kind.legendaryResistance',
         cure: 'SKSK.ResourceUse.Kind.cure',

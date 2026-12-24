@@ -1,6 +1,37 @@
 {
   "SKSK": {
+        "TurnAura": {
+            "Hint": "Creatures starting their turn within the radius make the saving throw or suffer the status.",
+            "Radius": "Radius (m)",
+            "Status": "Status on a failure (id)",
+            "Boosts": "Wider radii",
+            "BoostsHint": "\"factor=radius\", comma separated: available from that Bloodline charge factor on (Inherited Power 3, Master of Bloodlines 5), e.g. 3=12, 5=30. Lasts until the owner's next turn.",
+            "BoostApCost": "AP to widen",
+            "FreeSuppress": "Suppress without Concentration from factor",
+            "FreeSuppressHint": "0 = suppressing always needs Concentration; 3 = not needed from Inherited Power on.",
+            "Within": "{owner}: {aura} - saving throw, or {status}.",
+            "Suppress": "Suppress",
+            "Resume": "Let it act again",
+            "Widen": "Widen to {radius} m ({ap} AP)",
+            "IsActive": "The aura acts within {radius} m.",
+            "IsSuppressed": "The aura is suppressed.",
+            "SuppressedFree": "{name} suppresses the aura.",
+            "SuppressedConcentration": "{name} suppresses the aura while the Concentration lasts.",
+            "Resumed": "The aura of {name} acts again.",
+            "Widened": "The aura reaches {radius} m until the next own turn.",
+            "NotYours": "{name} makes this saving throw.",
+            "Resisted": "Resisted.",
+            "Failed": "{name} suffers: {status}."
+        },
         "SpecialAbility": {
+          "StatusList": "Removed statuses",
+          "StatusListHint": "Status ids, comma separated. With \":rounds\" the status is only kept from acting that long (crippled:5). \"Value\" = rounds of immunity.",
+          "TargetCount": "Further targets (formula)",
+          "TargetCountHint": "So many targeted creatures besides the user.",
+          "TooManyTargets": "{name}: target at most {max} further creatures.",
+          "NoGm": "{name} cannot be changed without a Game Master.",
+          "StatusesRemoved": "Freed: {targets}. Removed: {statuses}; immune against them for {rounds} round(s).",
+          "StatusSuppressed": "{status} does not act for {rounds} rounds.",
           "OneTarget": "Please target only one creature.",
           "NeedTarget": "This needs another creature as target.",
           "StatusGained": "{name} gains the status \"{status}\".",
@@ -2806,6 +2837,8 @@
             "selfStatus": "Status on the user",
             "shiftAttribute": "Change an attribute of a target for good (costs charges)",
             "revive": "Revive the dead target",
+            "removeStatus": "Remove statuses (user and targets)",
+            "turnAura": "Aura with a saving throw at turn start",
             "spellStorage": "Spell storage (runes)",
             "dispel": "End an effect (self or target in range)",
             "sale": "Sell above value (roll with skill and two attributes)",
@@ -3935,6 +3968,7 @@
       "TurnStartBeginsFemale": "Begins her turn.",
       "NegativeLifeOverflow": "{amount} of that overflows into Negative Life",
       "MentalImmune": "{name} is immune to mental status effects.",
+      "NoTable": "The random table \"{table}\" of the status was not found.",
       "StatusImmune": "{name} is immune to the status {status}.",
       "ConcentrationBlocked": "{name} cannot hold Concentration.",
       "ConcentrationCheck": "Concentration check (DC {dc})",
@@ -3957,6 +3991,11 @@
       "MaxStacks": "Max. stacks",
       "MaxStacksHint": "Highest stack count of this status, 0 = unlimited.",
       "DurationMinutes": "Duration (minutes)",
+      "RollTable": "Random table",
+      "RollTableHint": "Name or UUID of a table. It is drawn from for every new stack of this status. Blank = none.",
+      "EscalateAt": "Turns at stacks",
+      "EscalateTo": "Turns into (status id)",
+      "EscalateHint": "This many stacks become one stack of the other status. 0 / blank = the built-in rule (madness) or none.",
       "DurationMinutesHint": "The status ends after this many minutes of world time; every new stack restarts the time. 0 = permanent. Less than 1 minute is counted in rounds (0.1 = one round).",
       "AddKeyChange": "Add key",
       "RemoveKeyChange": "Remove key",
@@ -4064,6 +4103,26 @@
       "Feared": {
         "Name": "Fear",
         "Description": "This creature is in a state of panicked fear of something or someone. It can't voluntarily move closer to the source of this status effect, and suffers disadvantage on all rolls while it can see, hear, or otherwise perceive the source."
+      },
+      "Dominated": {
+          "Name": "Dominated",
+          "Description": "This creature is under the control of another creature and acts on its will."
+      },
+      "Confused": {
+          "Name": "Confused",
+          "Description": "This creature cannot reliably tell friend from foe and acts unpredictably."
+      },
+      "MadnessShort": {
+          "Name": "Short-term Madness",
+          "Description": "This creature suffers forms of short-term madness. Four of them become one form of long-term madness."
+      },
+      "MadnessLong": {
+          "Name": "Long-term Madness",
+          "Description": "This creature suffers forms of long-term madness. Three of them become one form of permanent madness."
+      },
+      "MadnessPermanent": {
+          "Name": "Permanent Madness",
+          "Description": "This creature suffers forms of permanent madness."
       },
       "Petrified": {
         "Name": "Petrified",

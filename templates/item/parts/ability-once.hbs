@@ -259,7 +259,50 @@
   </div>
 </div>
 {{/if}}
-{{#if (or (eq entry.resourceUse.kind "heal") (eq entry.resourceUse.kind "cure") (eq entry.resourceUse.kind "consumeAll"))}}
+{{#if (eq entry.resourceUse.kind "removeStatus")}}
+<div class="grid grid-2col">
+  <div class="grid-span-1" title="{{localize 'SKSK.SpecialAbility.StatusListHint'}}">
+    <label class="resource-label">{{localize 'SKSK.SpecialAbility.StatusList'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.cures" value="{{entry.resourceUse.cures}}" />
+  </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.SpecialAbility.TargetCountHint'}}">
+    <label class="resource-label">{{localize 'SKSK.SpecialAbility.TargetCount'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.count" value="{{entry.resourceUse.count}}" />
+  </div>
+</div>
+{{/if}}
+{{#if (eq entry.resourceUse.kind "turnAura")}}
+<div class="grid grid-3col" title="{{localize 'SKSK.TurnAura.Hint'}}">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.TurnAura.Radius'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnAura.radius" value="{{entry.turnAura.radius}}" data-dtype="Number" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.SaveDc'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnAura.dc" value="{{entry.turnAura.dc}}" />
+    <select name="system.abilities.{{index}}.turnAura.attribute">
+      {{selectOptions resourceUseSaveAttributeChoices selected=entry.turnAura.attribute localize=true}}
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.TurnAura.Status'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnAura.status" value="{{entry.turnAura.status}}" />
+  </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.TurnAura.BoostsHint'}}">
+    <label class="resource-label">{{localize 'SKSK.TurnAura.Boosts'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnAura.boosts" value="{{entry.turnAura.boosts}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.TurnAura.BoostApCost'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnAura.boostApCost" value="{{entry.turnAura.boostApCost}}" data-dtype="Number" />
+  </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.TurnAura.FreeSuppressHint'}}">
+    <label class="resource-label">{{localize 'SKSK.TurnAura.FreeSuppress'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnAura.freeSuppressFactor" value="{{entry.turnAura.freeSuppressFactor}}" data-dtype="Number" />
+  </div>
+</div>
+{{/if}}
+{{#if (or (eq entry.resourceUse.kind "heal") (eq entry.resourceUse.kind "cure") (eq entry.resourceUse.kind "consumeAll") (eq entry.resourceUse.kind "selfStatus"))}}
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{localize 'SKSK.ResourceUse.Cures'}}</label>
 <textarea name="system.abilities.{{index}}.resourceUse.cures" rows="3" title="{{localize 'SKSK.ResourceUse.CuresHint'}}">{{entry.resourceUse.cures}}</textarea>
 {{/if}}

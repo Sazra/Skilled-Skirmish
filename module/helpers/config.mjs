@@ -174,6 +174,27 @@ SKSK.predefinedStatusEffects = [
     nameKey: 'SKSK.StatusEffect.Blind.Name', descriptionKey: 'SKSK.StatusEffect.Blind.Description',
   },
   {
+    id: 'dominated', img: 'icons/svg/target.svg',
+    nameKey: 'SKSK.StatusEffect.Dominated.Name', descriptionKey: 'SKSK.StatusEffect.Dominated.Description',
+  },
+  {
+    id: 'confused', img: 'icons/svg/stoned.svg',
+    nameKey: 'SKSK.StatusEffect.Confused.Name', descriptionKey: 'SKSK.StatusEffect.Confused.Description',
+  },
+  // Wahnsinn: escalateAt stacks of a status turn into one stack of escalateTo (helpers/statusEffects.mjs).
+  {
+    id: 'madnessShort', img: 'icons/svg/mystery-man.svg', escalateAt: 4, escalateTo: 'madnessLong',
+    nameKey: 'SKSK.StatusEffect.MadnessShort.Name', descriptionKey: 'SKSK.StatusEffect.MadnessShort.Description',
+  },
+  {
+    id: 'madnessLong', img: 'icons/svg/mystery-man.svg', escalateAt: 3, escalateTo: 'madnessPermanent',
+    nameKey: 'SKSK.StatusEffect.MadnessLong.Name', descriptionKey: 'SKSK.StatusEffect.MadnessLong.Description',
+  },
+  {
+    id: 'madnessPermanent', img: 'icons/svg/mystery-man.svg',
+    nameKey: 'SKSK.StatusEffect.MadnessPermanent.Name', descriptionKey: 'SKSK.StatusEffect.MadnessPermanent.Description',
+  },
+  {
     id: 'concentration', img: 'icons/svg/aura.svg',
     nameKey: 'SKSK.StatusEffect.Concentration.Name', descriptionKey: 'SKSK.StatusEffect.Concentration.Description',
   },

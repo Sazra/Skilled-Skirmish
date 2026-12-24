@@ -106,7 +106,7 @@ function collectOptions({ defender, attacker, comparisonType, damageDice, isArea
 
   // Entwaffnend: a melee attack with a weapon (not Martial Arts) can be disarmed.
   const weaponUuid = damageDice.find(d => d.weaponUuid && d.melee)?.weaponUuid;
-  if (comparisonType === 'armorClass' && weaponUuid && attacker && getEquippedWithProperty(defender, 'disarming').length) {
+  if (comparisonType === 'armorClass' && weaponUuid && attacker && !(attacker.system.disarmImmunity > 0) && getEquippedWithProperty(defender, 'disarming').length) {
     let weapon = null;
     try { weapon = fromUuidSync(weaponUuid); } catch (error) { weapon = null; }
     if (weapon?.system?.equipped) options.disarm = { weapon };

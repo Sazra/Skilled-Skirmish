@@ -117,6 +117,18 @@ export function buildAbilityResourceFields(fields) {
     }),
     // While the ability counts, the sheet shows the class under this name (Bischof -> Kardinal).
     classTitle: new fields.StringField({ required: true, blank: true, initial: "" }),
+    // Kind "turnAura" (helpers/turnAura.mjs): creatures starting their turn within `radius` m roll `attribute` against
+    // `dc` (a formula of the owner) or get `status`. `boosts` ("3=12, 5=30": from that Blutlinien charge factor on, that
+    // radius) widen it for boostApCost AP; from freeSuppressFactor on, suppressing needs no Concentration (0 = never).
+    turnAura: new fields.SchemaField({
+      radius: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 6 }),
+      attribute: new fields.StringField({ required: true, blank: false, initial: "wil" }),
+      dc: new fields.StringField({ required: true, blank: true, initial: "" }),
+      status: new fields.StringField({ required: true, blank: true, initial: "madnessShort" }),
+      boosts: new fields.StringField({ required: true, blank: true, initial: "" }),
+      boostApCost: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 1 }),
+      freeSuppressFactor: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
+    }),
     woundBurst: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
       radius: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 10 }),
@@ -208,7 +220,7 @@ export function buildAbilityResourceFields(fields) {
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0, resourceFactor: 1 }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), turnAura: Object.freeze({ radius: 6, attribute: "wil", dc: "", status: "madnessShort", boosts: "", boostApCost: 1, freeSuppressFactor: 0 }), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0, resourceFactor: 1 }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false, targetPatronEnemy: false, status: "", radius: 0, note: "" });

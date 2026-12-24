@@ -14,7 +14,7 @@ import { setStatusStacks, getStatusStacks, getStatusEffectName, isActorsOwnTurn,
 import { computeSpellManaCost, computeSpellApCost } from './spells.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
-import { addAttributeShift, isDeadCreature, runeCapacity, storeRune } from './specialRules.mjs';
+import { addAttributeShift, isDeadCreature, runeCapacity, storeRune, parseStatusList } from './specialRules.mjs';
 
 const SHIFT_FLAG = 'shiftedAttributes';
 const STORAGE_FLAG = 'spellStorage';
@@ -61,6 +61,81 @@ export async function useSelfStatusAbility(actor, item, ability) {
     html += line(L('SKSK.SpecialAbility.StatusGained', { name: esc(actor.name), status: esc(getStatusEffectName(status)) }));
   }
   return postCard(actor, ability.name, costLines.join('') + html + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionHTML(item, ability));
+}
+
+/* -------------------------------------------- */
+/*  Removing statuses                           */
+/* -------------------------------------------- */
+
+/**
+ * Freiheit: the user and up to `count` targeted creatures lose the statuses of `cures` ("prone, charmed"), are immune
+ * against them for `rate` rounds, and the ones written with rounds ("crippled:5") do not act that long.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {import("./abilityCharges.mjs").AbilityDescriptor} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useRemoveStatusAbility(actor, item, ability) {
+  const use = ability.resourceUse;
+  const { remove, suppress } = parseStatusList(use.cures);
+  const max = Math.max(0, Math.floor(evaluateAbilityFormula(use.count || '0', actor)));
+  const others = [...new Set(Array.from(game.user.targets ?? []).map(token => token.actor).filter(other => other && other !== actor))];
+  if (others.length > max) return ui.notifications.warn(L('SKSK.SpecialAbility.TooManyTargets', { name: ability.name, max }));
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+
+  const data = { name: ability.name, img: item.img, remove, suppress, rounds: Math.max(0, Math.floor(evaluateAbilityFormula(use.rate || '0', actor))) };
+  const targets = [actor, ...others];
+  for (const target of targets) {
+    if (target.isOwner) await applyStatusRemoval(target, data);
+    else if (!requestGmAction('removeStatuses', { uuid: target.uuid, ...data })) ui.notifications.warn(L('SKSK.SpecialAbility.NoGm', { name: target.name }));
+  }
+
+  const names = ids => ids.map(id => esc(getStatusEffectName(id))).join(', ');
+  let html = costLines.join('') + line(L('SKSK.SpecialAbility.StatusesRemoved', { targets: targets.map(target => esc(target.name)).join(', '), statuses: names(remove), rounds: data.rounds }));
+  for (const entry of suppress) html += line(L('SKSK.SpecialAbility.StatusSuppressed', { status: names([entry.id]), rounds: entry.rounds }));
+  return postCard(actor, ability.name, html + renderAbilityNote(use.note, actor) + await descriptionHTML(item, ability));
+}
+
+const roundsDuration = rounds => (isCombatActive()
+  ? { value: rounds, units: 'rounds', expiry: 'turnStart' }
+  : { value: rounds * 6, units: 'seconds' });
+
+async function applyStatusRemoval(target, { name, img, remove, suppress, rounds }) {
+  const gone = target.effects.filter(effect => remove.some(id => effect.statuses.has(id))).map(effect => effect.id);
+  if (gone.length) await target.deleteEmbeddedDocuments('ActiveEffect', gone);
+  const effects = [];
+  if (rounds > 0 && remove.length) {
+    effects.push({
+      name, img, origin: target.uuid, duration: roundsDuration(rounds), flags: { sksk: { statusDuration: true } },
+      changes: remove.map(id => ({ key: `system.statusImmunity.${id}`, mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: '1' })),
+    });
+  }
+  for (const entry of suppress) {
+    if (!target.effects.some(effect => effect.statuses.has(entry.id))) continue;
+    effects.push({
+      name: `${name}: ${getStatusEffectName(entry.id)}`, img, origin: target.uuid, duration: roundsDuration(entry.rounds),
+      flags: { sksk: { statusDuration: true, suppressStatuses: [entry.id] } },
+    });
+  }
+  if (effects.length) await target.createEmbeddedDocuments('ActiveEffect', effects);
+}
+
+registerGmRelayAction('removeStatuses', async ({ uuid, ...data }) => {
+  const target = await fromUuid(uuid);
+  if (target) await applyStatusRemoval(target, data);
+});
+
+/**
+ * Whether a status effect on an actor does not act because another effect there suppresses its status for a while.
+ * @param {ActiveEffect} effect
+ * @return {boolean}
+ */
+export function isEffectOfSuppressedStatus(effect) {
+  const actor = effect.parent;
+  if (actor?.documentName !== 'Actor' || !effect.statuses?.size) return false;
+  return actor.effects.some(other => other !== effect && !other.disabled && !other.duration?.expired
+    && (other.flags?.sksk?.suppressStatuses ?? []).some(id => effect.statuses.has(id)));
 }
 
 /* -------------------------------------------- */

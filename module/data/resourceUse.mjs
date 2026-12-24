@@ -87,6 +87,10 @@
  *   the ability for `count` days.
  * - "spellStorage" (Gashaks Vorbereitung): spells are stored in runes, released without Mana and AP, and reloaded after a
  *   rest for their Mana; `rate` is the number of runes (Geerbte Macht, Meister der Blutlinien and Starkes Blut count).
+ * - "removeStatus" (Freiheit): the user and up to `count` targeted creatures lose the statuses of `cures` (comma
+ *   separated) and are immune against them for `rate` rounds; "id:n" only keeps that status from acting for n rounds.
+ * - "turnAura" (Aura des Wahnsinns): an aura with a saving throw at the start of other creatures' turns, set up in the
+ *   field turnAura (data/abilityResources.mjs); using the ability suppresses, resumes or widens it.
  * - "gainRestore" (Avatar der Leere): take 1 point of the resource, then restore Life or Mana (the user picks) by
  *   `rate`, a formula worked out after the point was taken (helpers/voidAvatar.mjs).
  * - "combo" (Mutation des Avatars): uses the abilities named in `rate` (one per line) that the owner has and has not
@@ -121,7 +125,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura"]);
 
 /**
  * @param {object} fields   foundry.data.fields

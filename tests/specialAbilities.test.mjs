@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { addAttributeShift, isDeadCreature, attributeModifierSum, runeCapacity, storeRune } from '../module/helpers/specialRules.mjs';
+import { addAttributeShift, isDeadCreature, attributeModifierSum, runeCapacity, storeRune, parseStatusList, escalateStacks, auraBoosts } from '../module/helpers/specialRules.mjs';
 import { combineBloodlineBoosts } from '../module/helpers/hexenmeisterRules.mjs';
 
 test('attribute changes add up per attribute and leave out what cancels', () => {
@@ -43,4 +43,22 @@ test('the same spell replaces its rune, the oldest rune makes room', () => {
 test('the resource factor of the best boost counts', () => {
   assert.equal(combineBloodlineBoosts([{ resourceFactor: 2 }, { resourceFactor: 3 }]).resourceFactor, 3);
   assert.equal(combineBloodlineBoosts([]).resourceFactor, 1);
+});
+
+test('a status list separates the removed from the only suppressed', () => {
+  assert.deepEqual(parseStatusList('prone, charmed, crippled:5'), { remove: ['prone', 'charmed'], suppress: [{ id: 'crippled', rounds: 5 }] });
+  assert.deepEqual(parseStatusList(''), { remove: [], suppress: [] });
+});
+
+test('stacks turn into the next status once there are enough', () => {
+  assert.deepEqual(escalateStacks(3, 4), { keep: 3, gained: 0 });
+  assert.deepEqual(escalateStacks(4, 4), { keep: 0, gained: 1 });
+  assert.deepEqual(escalateStacks(9, 4), { keep: 1, gained: 2 });
+  assert.deepEqual(escalateStacks(9, 0), { keep: 9, gained: 0 });
+});
+
+test('an aura only offers the radii the charge factor reaches', () => {
+  assert.deepEqual(auraBoosts('5=30, 3=12', 1), []);
+  assert.deepEqual(auraBoosts('5=30, 3=12', 3), [{ factor: 3, radius: 12 }]);
+  assert.deepEqual(auraBoosts('5=30, 3=12', 5).map(boost => boost.radius), [12, 30]);
 });

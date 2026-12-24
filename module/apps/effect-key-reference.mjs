@@ -1,5 +1,6 @@
 import { getSkillLabel } from '../helpers/skills.mjs';
 import { copyEffectKeyToClipboard } from '../helpers/effectKeyReference.mjs';
+import { getStatusEffectDefinitions } from '../helpers/statusEffects.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -275,6 +276,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Steht in der Kampfreihenfolge immer ganz oben (Zahl über 0 = an; Unfaire Mittel)', key: 'system.initiativeFirst' },
           { label: 'Angegriffene Kreaturen lösen keine Reaktionen aus: kein Parieren, Konter, Schaden blocken, Entwaffnend, Umleitung (Zahl über 0 = an)', key: 'system.noReactionsTriggered' },
           { label: 'Kein Schaden durch zurückgeworfenen Schaden (Vergeltung, Stachlig, Reflektierend; Zahl über 0 = an)', key: 'system.retaliationImmune' },
+          { label: 'Kann nicht entwaffnet werden (Zahl über 0 = an; Körperkontrolle der Amazonen)', key: 'system.disarmImmunity' },
           ...Object.entries({ meditation: 'Meditation', regeneration: 'Regeneration', inspiration: 'Inspiration', adrenalin: 'Adrenalin', luck: 'Glück' }).map(([key, label]) => ({
             label: `Ladungen ${label}: Faktor auf das Maximum (Multiplizieren; z.B. 2 = doppelt)`, key: `system.chargeMultiplier.${key}`,
           })),
@@ -293,8 +295,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           ...Object.entries(CONFIG.SKSK.creatureCategories).map(([key, labelKey]) => ({
             label: `Verfolgte Art: ${game.i18n.localize(labelKey)} (Zahl über 0 = an; Erlegen)`, key: `system.trackedCategories.${key}`,
           })),
-          ...CONFIG.SKSK.predefinedStatusEffects.map(status => ({
-            label: `Immun gegen den Status ${game.i18n.localize(status.nameKey)} (1 = immun)`, key: `system.statusImmunity.${status.id}`,
+          ...getStatusEffectDefinitions().map(status => ({
+            label: `Immun gegen den Status ${status.name} (1 = immun)`, key: `system.statusImmunity.${status.id}`,
           })),
           { label: 'Keine Nachteil-Empfehlung bei 0 Leben (Schalter)', key: 'system.zeroLifeDisadvantageIgnored' },
           { label: 'Waffenangriffe sind magisch (Schalter, für Effekte; Zaubereffekte bekommen ihn automatisch)', key: 'system.magicalAttacks' },

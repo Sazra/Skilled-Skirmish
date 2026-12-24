@@ -40,7 +40,8 @@ import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, us
 import { findAlternativePayment } from './patronEnemies.mjs';
 import { useSaleAbility, useTargetStatusAbility } from './rogueAbilities.mjs';
 import { useScaledAreaAbility, useBindAbility, useFullRestoreAbility } from './alchemyAbilities.mjs';
-import { useSelfStatusAbility, useShiftAttributeAbility, useReviveAbility, useSpellStorageAbility } from './specialAbilities.mjs';
+import { useSelfStatusAbility, useShiftAttributeAbility, useReviveAbility, useSpellStorageAbility, useRemoveStatusAbility } from './specialAbilities.mjs';
+import { useTurnAuraAbility } from './turnAura.mjs';
 
 /**
  * A Class/Species/Talent "Fähigkeit"'s own AP-/RP-/Mana-costed activation -
@@ -800,6 +801,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'chooseSpell') return useChooseSpellAbility(actor, item, ability);
   if (use.kind === 'drawTalisman') return useDrawTalismanAbility(actor, item, ability);
   if (use.kind === 'selfStatus') return useSelfStatusAbility(actor, item, ability);
+  if (use.kind === 'removeStatus') return useRemoveStatusAbility(actor, item, ability);
+  if (use.kind === 'turnAura') return useTurnAuraAbility(actor, item, ability);
   if (use.kind === 'shiftAttribute') return useShiftAttributeAbility(actor, item, ability);
   if (use.kind === 'revive') return useReviveAbility(actor, item, ability);
   if (use.kind === 'spellStorage') return useSpellStorageAbility(actor, item, ability);

@@ -139,6 +139,10 @@ export class SKSKStatusEffectsConfig extends HandlebarsApplicationMixin(Applicat
       // Optional cap on the stacks and lifetime of the status (0 = none); a lifetime runs in world time.
       result.maxStacks = Math.max(0, Math.floor(Number(entry.maxStacks) || 0));
       result.durationMinutes = Math.max(0, Number(entry.durationMinutes) || 0);
+      // A random table drawn for every new stack, and the stacks that turn into another status (blank = built-in rule).
+      result.rollTable = String(entry.rollTable ?? '').trim();
+      result.escalateAt = Math.max(0, Math.floor(Number(entry.escalateAt) || 0));
+      result.escalateTo = String(entry.escalateTo ?? '').trim();
       result.keyChanges = Object.values(entry.keyChanges ?? {}).map(row => ({
         key: String(row.key ?? '').trim(),
         mode: Number(row.mode) || 2,

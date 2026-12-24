@@ -4,7 +4,7 @@ import { renderApplyDamageButton, resolveClickRoller } from './damageApplication
 import { chooseGenericRollMode, evaluateD20WithMode, resolveCheckSuccess, wrapCriticalInline } from './criticalRolls.mjs';
 import { grantHeroPointOnCritical } from './heroPoints.mjs';
 import { recommendSaveMode } from './rollRecommendation.mjs';
-import { applyD20Malus, increaseStatusStacks } from './statusEffects.mjs';
+import { applyD20Malus, increaseStatusStacks, getStatusEffectName } from './statusEffects.mjs';
 import { applyHolyAura } from './holyAura.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 
@@ -156,12 +156,15 @@ export function renderSneakSaveHTML(attacker, name, save, entries, killSkillKey)
  */
 export async function rollWeaponSaveFromChat(button) {
   const data = JSON.parse(decodeURIComponent(button.dataset.payload || '{}'));
-  const roller = resolveClickRoller();
+  // A button made for one creature (an aura's save on its turn-start card) is rolled by that creature.
+  const roller = data.rollerUuid ? await fromUuid(data.rollerUuid) : resolveClickRoller();
   if (!roller) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.NoCharacter'));
+  if (data.rollerUuid && !roller.isOwner) return ui.notifications.warn(game.i18n.format('SKSK.TurnAura.NotYours', { name: roller.name }));
   const attacker = data.attackerUuid ? await fromUuid(data.attackerUuid) : null;
 
   const mode = await chooseGenericRollMode(recommendSaveMode(roller, {
     testAttributes: { [data.attribute]: true }, modField: 'mod', getSkillLevel: () => 0,
+    statuses: data.failStatus ? [data.failStatus] : [],
   }));
   if (!mode) return;
   const mod = roller.system.attributes?.[data.attribute]?.mod ?? 0;
@@ -174,7 +177,11 @@ export async function rollWeaponSaveFromChat(button) {
   const outcome = wrapCriticalInline(game.i18n.localize(outcomeKey), criticalType);
 
   let resultHTML;
-  if (data.failStatus) {
+  if (data.auraSave) {
+    if (!success) await increaseStatusStacks(roller, data.failStatus, 1);
+    resultHTML = `<div class="sksk-roll-line">${success ? game.i18n.localize('SKSK.TurnAura.Resisted')
+      : `<strong>${game.i18n.format('SKSK.TurnAura.Failed', { name: foundry.utils.escapeHTML(roller.name), status: foundry.utils.escapeHTML(getStatusEffectName(data.failStatus)) })}</strong>`}</div>`;
+  } else if (data.failStatus) {
     // A save against a status alone (Gottes Hammer).
     if (!success) await increaseStatusStacks(roller, data.failStatus, 1);
     resultHTML = `<div class="sksk-roll-line">${game.i18n.localize(success ? 'SKSK.FaithStrike.Resisted' : 'SKSK.FaithStrike.Dazed')}</div>`;
