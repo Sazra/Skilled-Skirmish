@@ -1,3 +1,5 @@
+import { getStatusEffectDefinitions } from '../helpers/statusEffects.mjs';
+
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /**
@@ -53,6 +55,7 @@ export class SKSKMartialArtsAttacksDialog extends HandlebarsApplicationMixin(App
     context.attributeChoices = CONFIG.SKSK.attributes;
     context.attributeUsageChoices = CONFIG.SKSK.attributeUsageTypes;
     context.damageTypeChoices = CONFIG.SKSK.damageTypes;
+    context.statusChoices = { '': '-', ...Object.fromEntries(getStatusEffectDefinitions().map(def => [def.id, def.name])) };
     return context;
   }
 
@@ -76,6 +79,11 @@ export class SKSKMartialArtsAttacksDialog extends HandlebarsApplicationMixin(App
         attributes: Object.fromEntries(
           Object.keys(CONFIG.SKSK.attributes).map(key => [key, !!entry.attributes?.[key]])
         ),
+        wounds: Math.max(0, Math.floor(Number(entry.wounds) || 0)),
+        saveStatus: entry.saveStatus ?? '',
+        saveStacks: Math.max(1, Math.floor(Number(entry.saveStacks) || 1)),
+        saveAttribute: entry.saveAttribute || 'con',
+        saveDc: entry.saveDc ?? '',
       };
     });
     await this.actor.update({ 'system.martialArtsAttacks': attacks });

@@ -44,6 +44,34 @@
         </div>
       </div>
 
+      <label class="resource-label" title="{{localize 'SKSK.MartialArtsAttack.OnHitHint'}}">{{localize 'SKSK.MartialArtsAttack.OnHitTitle'}}</label>
+      <div class="grid grid-5col" title="{{localize 'SKSK.MartialArtsAttack.OnHitHint'}}">
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.MartialArtsAttack.Wounds'}}</label>
+          <input type="text" name="martialArtsAttacks.{{index}}.wounds" value="{{attack.wounds}}" data-dtype="Number" />
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.MartialArtsAttack.SaveStatus'}}</label>
+          <select name="martialArtsAttacks.{{index}}.saveStatus">
+            {{selectOptions ../statusChoices selected=attack.saveStatus}}
+          </select>
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.MartialArtsAttack.SaveStacks'}}</label>
+          <input type="text" name="martialArtsAttacks.{{index}}.saveStacks" value="{{attack.saveStacks}}" data-dtype="Number" />
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.MartialArtsAttack.SaveAttribute'}}</label>
+          <select name="martialArtsAttacks.{{index}}.saveAttribute">
+            {{selectOptions ../attributeChoices selected=attack.saveAttribute localize=true}}
+          </select>
+        </div>
+        <div class="grid-span-1">
+          <label class="resource-label">{{localize 'SKSK.MartialArtsAttack.SaveDc'}}</label>
+          <input type="text" name="martialArtsAttacks.{{index}}.saveDc" value="{{attack.saveDc}}" />
+        </div>
+      </div>
+
       <label class="resource-label">{{localize 'SKSK.MartialArtsAttack.Attributes'}}</label>
       <div class="grid grid-4col model-checkbox-grid">
         {{#each ../attributeChoices as |label key|}}

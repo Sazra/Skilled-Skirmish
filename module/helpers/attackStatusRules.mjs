@@ -40,3 +40,16 @@ export function attackStatusApplies(data, attackKind, context = {}) {
   const techniques = String(data.onTechniques ?? '').split(',').map(name => name.trim()).filter(Boolean);
   return !!context.technique && techniques.includes(context.technique);
 }
+
+/**
+ * The saving throw a hit with a Martial Arts attack forces (its fields saveStatus, saveStacks, saveAttribute and
+ * saveDc), or null: it needs a status and a DC.
+ * @param {object} attack   An entry of system.martialArtsAttacks.
+ * @return {{status: string, stacks: number, attribute: string, dc: string}|null}   dc is still a formula.
+ */
+export function getAttackOnHitSave(attack) {
+  const status = String(attack?.saveStatus ?? '').trim();
+  const dc = String(attack?.saveDc ?? '').trim();
+  if (!status || !dc) return null;
+  return { status, dc, stacks: Math.max(1, Math.floor(Number(attack.saveStacks) || 1)), attribute: attack.saveAttribute || 'con' };
+}

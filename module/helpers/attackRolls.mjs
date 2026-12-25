@@ -43,7 +43,7 @@ import { isPatronEnemy } from './patronEnemies.mjs';
 import { onceAbilityCostLines } from './abilityRolls.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
 import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel, applyStatusGains } from './attackStatus.mjs';
-import { renderSneakSaveHTML } from './weaponAttack.mjs';
+import { renderSneakSaveHTML, renderOnHitSaveHTML } from './weaponAttack.mjs';
 import { noteConcealedAttack, isConcealedFrom, hasTargetedConcealment, endTargetedConcealment, noteAssassination } from './rogueAbilities.mjs';
 
 /**
@@ -1308,7 +1308,7 @@ export function greyOutManualEvalButtons(html) {
  * @return {Promise<string>}
  */
 export async function autoResolveAttackForTargets(rolls, comparisonType, attacker, options = {}) {
-  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0 } = options;
+  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null } = options;
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
   // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
@@ -1341,12 +1341,12 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
       relayedCount += requestGmAction('autoResolveHit', {
         defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, mode,
         rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB,
-        comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0,
+        comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0, onHit,
       }) ? 1 : 0;
       continue;
     }
     const resolveArgs = {
-      mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0,
+      mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0, onHit,
     };
     const result = await resolveAndApplyOneAttack(defender, attacker, resolveArgs);
     blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs) + renderCritFollowUp(attacker, result, resolveArgs) + renderDefenderReactions(attacker, result, resolveArgs));
@@ -1390,6 +1390,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   const {
     mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries, techniqueItemUuid,
     noFp = false, wounds = 0, attackBonus = 0, isArea = false, noReactions = false, autoHit = false, lineProjectile = false, noHeroPoint = false,
+    onHit = null,
   } = args;
 
   // Pff, Reaktionen: the creatures this attacker attacks cannot react.
@@ -1468,6 +1469,8 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     // Todesstich: a hit from Concealment - the target saves or takes the damage a second time.
     const sneak = assassinated && damageEntries.length ? findSneakSave(attacker) : null;
     if (sneak) damageHTML += renderSneakSaveHTML(attacker, sneak.name, sneak, damageEntries, killSkillKey);
+    // A Martial Arts attack with a save: the creature that was hit rolls it.
+    if (onHit) damageHTML += renderOnHitSaveHTML(attacker, onHit, defender.uuid);
     damageHTML += renderFaithStrikeSaveHTML(attacker, damageDice);
   } else if (faithStrikeMissPercent(damageDice, comparisonType)) {
     // Gottes Hammer (25 Glaube): a miss still deals a share of the damage, also when parried or resisted.

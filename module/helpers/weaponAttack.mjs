@@ -149,6 +149,31 @@ export function renderSneakSaveHTML(attacker, name, save, entries, killSkillKey)
 }
 
 /**
+ * The saving-throw button a hit with a Martial Arts attack brings along (its on-hit save, helpers/
+ * attackStatusRules.mjs#getAttackOnHitSave): on a failed save the target gets the status.
+ * @param {Actor} attacker
+ * @param {{name: string, status: string, stacks: number, attribute: string, dc: number}} onHit
+ * @param {string|null} [rollerUuid]   The creature that was hit; null = whoever has the token selected rolls.
+ * @return {string}
+ */
+export function renderOnHitSaveHTML(attacker, onHit, rollerUuid = null) {
+  const attribute = game.i18n.localize(CONFIG.SKSK.attributes[onHit.attribute] ?? onHit.attribute);
+  const payload = encodeURIComponent(JSON.stringify({
+    attackerUuid: attacker?.uuid ?? null, rollerUuid, name: onHit.name, attribute: onHit.attribute, dc: onHit.dc,
+    failStatus: onHit.status,
+    saveEffect: { status: onHit.status, stacks: onHit.stacks, successStacks: 0, damage: 0, damageType: '', successHalf: false, rounds: 0, hours: 0 },
+  }));
+  const info = game.i18n.format('SKSK.MartialArtsAttack.OnHitSave', {
+    name: foundry.utils.escapeHTML(onHit.name), attribute, dc: onHit.dc,
+    status: foundry.utils.escapeHTML(getStatusEffectName(onHit.status)), stacks: onHit.stacks,
+  });
+  return `<div class="sksk-roll-line">${info}</div>
+    <button type="button" class="sksk-roll-save" data-action="rollWeaponSave" data-payload="${payload}">
+      ${game.i18n.format('SKSK.WeaponAttack.SaveButton', { attribute, dc: onHit.dc })}
+    </button>`;
+}
+
+/**
  * Handle a click on the saving-throw button of a weapon attack: the clicking user's selected token (the
  * target) rolls 1d20 + the attribute modifier against the DC and gets the fitting result button - the kill
  * button on a failure, the multiplied damage on a success.

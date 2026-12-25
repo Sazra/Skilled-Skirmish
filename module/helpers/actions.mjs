@@ -27,7 +27,9 @@ import { wrapCriticalBlock } from "./criticalRolls.mjs";
 import { formatRollCardHeading } from "./rollCard.mjs";
 import { grantSkillUsageFp, formatSkillFpGrantLine, checkReflexActionTrigger, grantFlatSkillFp } from "./skillFp.mjs";
 import { renderApplyDamageButton, resolveClickDefender } from "./damageApplication.mjs";
-import { renderWeaponSaveHTML } from "./weaponAttack.mjs";
+import { renderWeaponSaveHTML, renderOnHitSaveHTML } from "./weaponAttack.mjs";
+import { getAttackOnHitSave } from "./attackStatusRules.mjs";
+import { evaluateChargeFormula } from "./abilityCharges.mjs";
 import { rollBarrierEntry } from "./barrier.mjs";
 import {
   consumePrimedTechnique, applyTechniqueBonusDamage, applyTechniqueDiceIncrease,
@@ -601,12 +603,16 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const rerollContext = buildAttackContext({ attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType] });
   const rollPostAdjust = { type: 'delta', value: damageTotal - rollTotal };
   const rerollOnesIcon = renderDamageRerollOnesIcon(actor, attack.damageType, pickedRoll, damageBlockId, rollPostAdjust, rerollContext);
+  // What a hit with this attack also does: Wounds, and a saving throw against a status.
+  const wounds = Math.max(0, Number(attack.wounds) || 0);
+  const save = getAttackOnHitSave(attack);
+  const onHit = save ? { ...save, name: attack.name || game.i18n.localize('SKSK.Action.MartialArtsAttack'), dc: evaluateChargeFormula(save.dc, actor) } : null;
   const rerollSpec = { entry: mainEntry, damageType: attack.damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
   let renderedDamage = wrapDamageBlock(damageBlockId,
     `<div class="sksk-roll-damage"><strong>${game.i18n.localize('SKSK.Spell.Roll.Damage')}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${renderedRoll}`
   );
   const techniqueEffect = getTechniqueEffectPayload(technique);
-  const renderApplyHTML = () => renderApplyDamageButton(actor, damageEntries, 'martialArts', techniqueEffect)
+  const renderApplyHTML = () => renderApplyDamageButton(actor, damageEntries, 'martialArts', techniqueEffect, null, wounds)
     + renderTechniqueSavingThrowHTML(technique);
   let applyDamageHTML = renderApplyHTML();
 
@@ -617,8 +623,10 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // either way, just visually dimmed once this actually did something.
   const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
     damageEntries, damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
-    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec],
+    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit,
   });
+  // Without targets the save button sits on this card; a resolved hit brings its own for the target.
+  const onHitHTML = onHit && !autoResolveHTML ? renderOnHitSaveHTML(actor, onHit) : '';
   if (autoResolveHTML) {
     attackHTML = stripRerollButton(greyOutManualEvalButtons(attackHTML));
     if (rerollSpec.noteHTML) {
@@ -660,7 +668,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: title,
-    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(title)}${apCostHTML}${attackHTML}${renderedDamage}${extraDamage.html}${techniqueLine}${applyDamageHTML}${fpHTML}${autoResolveHTML}${triggerHTML}${consumedHTML}</div>`,
+    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(title)}${apCostHTML}${attackHTML}${renderedDamage}${extraDamage.html}${techniqueLine}${applyDamageHTML}${onHitHTML}${fpHTML}${autoResolveHTML}${triggerHTML}${consumedHTML}</div>`,
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
   return ChatMessage.create(messageData);

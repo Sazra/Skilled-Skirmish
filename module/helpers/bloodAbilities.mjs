@@ -370,7 +370,10 @@ export async function useSaveEffectAbility(actor, item, ability) {
 export async function resolveSaveEffect(roller, attacker, effect, success) {
   const lines = [];
   const stacks = success ? effect.successStacks : effect.stacks;
-  if (effect.status && stacks > 0 && !isStatusImmune(roller, effect.status)) {
+  // A Wound rolls its own damage (helpers/wounds.mjs) instead of stacking.
+  if (effect.status === 'wound' && stacks > 0) {
+    lines.push(await applyWounds(roller, stacks));
+  } else if (effect.status && stacks > 0 && !isStatusImmune(roller, effect.status)) {
     await increaseStatusStacks(roller, effect.status, stacks);
     const duration = effect.rounds > 0 ? roundsDuration(effect.rounds)
       : effect.hours > 0 ? { value: effect.hours, units: 'hours' } : null;

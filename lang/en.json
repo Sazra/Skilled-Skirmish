@@ -1308,7 +1308,15 @@
       "Add": "Add Attack",
       "Remove": "Remove",
       "None": "No Martial Arts Attacks defined yet.",
-      "OpenDialog": "Open Martial Arts Attacks"
+      "OpenDialog": "Open Martial Arts Attacks",
+      "OnHitTitle": "On a hit",
+      "OnHitHint": "The target takes the Wounds with the damage. Status: the target saves against the DC (number or formula) and gets it on a failure; needs both a status and a DC.",
+      "Wounds": "Wounds",
+      "SaveStatus": "Status on failure",
+      "SaveStacks": "Stacks",
+      "SaveAttribute": "Saving throw",
+      "SaveDc": "DC",
+      "OnHitSave": "{name}: on a hit a {attribute} saving throw DC {dc}, else {status} ({stacks})."
     },
     "ManualDamage": {
       "Title": "Manual Damage",

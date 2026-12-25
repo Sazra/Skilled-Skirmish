@@ -884,6 +884,13 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         required: true, blank: false, initial: "highestMultiple",
         choices: ["highestSingle", "all", "highestMultiple"],
       }),
+      // What a hit with this attack also does: that many Wounds (helpers/wounds.mjs), and/or a saving throw of the target
+      // (saveAttribute against the formula saveDc) that gives it saveStacks of saveStatus on a failure.
+      wounds: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      saveStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
+      saveStacks: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
+      saveAttribute: new fields.StringField({ required: true, blank: true, initial: "con" }),
+      saveDc: new fields.StringField({ required: true, blank: true, initial: "" }),
     }), {
       // Every attribute key must be explicitly present (true or false) -
       // schema validation doesn't fill in a nested BooleanField's own
@@ -896,10 +903,12 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
           {
             name: game.i18n.localize('SKSK.MartialArtsAttack.DefaultMainHand'),
             formula: "1d4", apCost: 2, damageType: "blunt", attributes: strDexOnly, attributeUsage: "highestMultiple",
+            wounds: 0, saveStatus: "", saveStacks: 1, saveAttribute: "con", saveDc: "",
           },
           {
             name: game.i18n.localize('SKSK.MartialArtsAttack.DefaultOffHand'),
             formula: "1d4", apCost: 1, damageType: "blunt", attributes: { ...strDexOnly }, attributeUsage: "highestMultiple",
+            wounds: 0, saveStatus: "", saveStacks: 1, saveAttribute: "con", saveDc: "",
           },
         ];
       },

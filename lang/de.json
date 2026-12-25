@@ -1308,7 +1308,15 @@
             "Add": "Angriff hinzufügen",
             "Remove": "Entfernen",
             "None": "Noch keine Kampfkunstangriffe definiert.",
-            "OpenDialog": "Kampfkunstangriffe öffnen"
+            "OpenDialog": "Kampfkunstangriffe öffnen",
+            "OnHitTitle": "Bei Treffer",
+            "OnHitHint": "Wunden bekommt das Ziel mit dem Schaden. Status: Das Ziel würfelt gegen den DC (Zahl oder Formel) und erhält ihn bei Misserfolg; dafür braucht es Status und DC.",
+            "Wounds": "Wunden",
+            "SaveStatus": "Status bei Misserfolg",
+            "SaveStacks": "Stapel",
+            "SaveAttribute": "Rettungswurf",
+            "SaveDc": "DC",
+            "OnHitSave": "{name}: Bei einem Treffer {attribute}-Rettungswurf DC {dc}, sonst {status} ({stacks})."
         },
         "ManualDamage": {
             "Title": "Manueller Schaden",
