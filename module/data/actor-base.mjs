@@ -8,6 +8,7 @@ import {
 import { computeNpcAttributeThresholdBonuses } from '../helpers/attributeBonuses.mjs';
 import { computeAttributePool, computeNpcAttributePlan } from '../helpers/attributePoints.mjs';
 import { computeMaxLife, computeMaxNegativeLife } from '../helpers/life.mjs';
+import { getShape, shapesAttribute, shapeAttributeValue } from '../helpers/shapeRules.mjs';
 import { applyResourceDefinitions, getResourceDefinitions, resourceRollKey } from '../helpers/resourceDefinitions.mjs';
 import { computeMaxMana } from '../helpers/mana.mjs';
 import { computeMaxActionPoints, computeMaxReactionPoints } from '../helpers/points.mjs';
@@ -1928,6 +1929,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       this.auraStability.available = stability.available;
     }
 
+    const shape = getShape(this.parent);
     for (const key in this.attributes) {
       if (!this.attributes[key]) continue;
       const attribute = this.attributes[key];
@@ -1966,6 +1968,23 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       attribute.mod += Math.max(0, attribute.baseMod) * (this.naturalModifierBonus?.[key] ?? 0);
       attribute.modExcludingSpecial = attribute.baseMod + modifierBonus;
       attribute.label = game.i18n.localize(CONFIG.SKSK.attributes[key]) ?? key;
+      // Gestaltwandel (helpers/shapeshift.mjs): the value of the form (or form plus own) instead of the own one. The own
+      // values stay in "own" for Life and Mana; penalties of the actor and its roll modifiers still apply.
+      if (shapesAttribute(shape, key)) {
+        attribute.own = { value: attribute.value, baseValue: attribute.baseValue, baseMod: attribute.baseMod };
+        const value = shapeAttributeValue({
+          form: shape.values.attributes?.[key], own: attribute.value, mode: shape.options.attributeMode,
+          bonus: shape.values.attributeBonus?.[key], penalty: specialBonus,
+        });
+        attribute.value = value;
+        attribute.baseValue = value;
+        attribute.max = Math.max(attribute.max, value);
+        attribute.baseMod = Math.floor((value - 10) / 2);
+        attribute.mod = attribute.baseMod + modifierBonus + Math.max(0, attribute.baseMod) * (this.naturalModifierBonus?.[key] ?? 0);
+        attribute.modExcludingSpecial = attribute.baseMod + modifierBonus;
+      } else {
+        attribute.own = null;
+      }
       // "Unbegrenzte X"/Corpus Immortalis/Umlimitiert - see
       // helpers/attributes.mjs#computeUnlimitedAttributeBonus. Only ever
       // added to this one attribute's own "reiner" roll (attributes.hbs),
@@ -1999,7 +2018,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Actor, for its items and skill levels) - unavailable in a few edge
     // cases (e.g. schema validation off a bare data model).
     if (this.parent) {
-      this.life.max = computeMaxLife(this.parent);
+      // A shape with its own Life pool: the maximum of the form.
+      this.life.max = shape?.options.life === 'form' ? shape.values.life : computeMaxLife(this.parent);
       this.negativeLife.max = computeMaxNegativeLife(this.parent);
       this.mana.max = computeMaxMana(this.parent);
       this.actionPoints.max = computeMaxActionPoints(this.parent);
@@ -2073,6 +2093,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         for (const [key, def] of Object.entries(category)) {
           if (def.maxLevel !== 5 && def.maxLevel !== 10) {
             data.skills[key] = 0;
+            continue;
+          }
+          const shape = getShape(this.parent);
+          if (shape?.options.skills === 'form') {
+            data.skills[key] = Math.max(0, Math.min(def.maxLevel, (shape.values.skills?.[key] ?? 0) + (this.skillLevelBonus?.[key] ?? 0)));
             continue;
           }
           const skillData = this.skills?.[key] ?? {};

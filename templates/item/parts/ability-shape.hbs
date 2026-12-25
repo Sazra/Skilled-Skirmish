@@ -1,0 +1,52 @@
+{{!--
+  The settings of an ability of kind "shapeshift" (helpers/shapeshift.mjs), for ability-once.hbs
+  (prefix "system.abilities.N.resourceUse.shape") and ability-once-talent.hbs ("system.abilityResourceUse.shape").
+--}}
+<div class="grid grid-1col" title="{{localize 'SKSK.Shape.FormsHint'}}">
+  <label class="resource-label">{{localize 'SKSK.Shape.Forms'}}</label>
+  <input type="text" name="{{prefix}}.forms" value="{{shape.forms}}" />
+</div>
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Shape.Attributes'}}</label>
+    <select name="{{prefix}}.attributes">
+      {{selectOptions @root.shapeChoices.attributes selected=shape.attributes localize=true}}
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Shape.AttributeMode'}}</label>
+    <select name="{{prefix}}.attributeMode">
+      {{selectOptions @root.shapeChoices.attributeMode selected=shape.attributeMode localize=true}}
+    </select>
+  </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.Shape.AttributeBonusHint'}}">
+    <label class="resource-label">{{localize 'SKSK.Shape.AttributeBonus'}}</label>
+    <input type="text" name="{{prefix}}.attributeBonus" value="{{shape.attributeBonus}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Shape.Skills'}}</label>
+    <select name="{{prefix}}.skills">
+      {{selectOptions @root.shapeChoices.skills selected=shape.skills localize=true}}
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Shape.Life'}}</label>
+    <select name="{{prefix}}.life">
+      {{selectOptions @root.shapeChoices.life selected=shape.life localize=true}}
+    </select>
+  </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.Shape.RoundsHint'}}">
+    <label class="resource-label">{{localize 'SKSK.Shape.Rounds'}}</label>
+    <input type="text" name="{{prefix}}.rounds" value="{{shape.rounds}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Shape.EndApCost'}}</label>
+    <input type="number" name="{{prefix}}.endApCost" value="{{shape.endApCost}}" min="0" step="1" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Shape.ExhaustionOnZero'}}</label>
+    <input type="number" name="{{prefix}}.exhaustionOnZero" value="{{shape.exhaustionOnZero}}" min="0" step="1" />
+  </div>
+</div>
+<label class="checkbox"><input type="checkbox" name="{{prefix}}.canEnd" {{checked shape.canEnd}} /> {{localize 'SKSK.Shape.CanEnd'}}</label>
+<label class="checkbox"><input type="checkbox" name="{{prefix}}.keepGear" {{checked shape.keepGear}} /> {{localize 'SKSK.Shape.KeepGear'}}</label>

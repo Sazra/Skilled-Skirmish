@@ -1,4 +1,5 @@
 import { getActorSkillLevel } from "./skills.mjs";
+import { getMartialArtsAttacks } from './shapeRules.mjs';
 import { RANGED_WEAPON_TYPES } from "../data/weapon.mjs";
 import { stepDamageDice } from "./unarmedDice.mjs";
 import { applyTwoHandedExtraDie } from "./damagePercent.mjs";
@@ -532,7 +533,7 @@ function resolveMartialArtsAttributeBonus(actor, attributes, attributeUsage) {
 export async function rollMartialArtsAttack(actor, index, options = {}) {
   const { followUp = null, free = false } = options;
   let noCrit = options.noCrit ?? false;
-  const attack = actor.system.martialArtsAttacks?.[index];
+  const attack = getMartialArtsAttacks(actor)[index];
   if (!attack) return;
   const apCost = free ? 0 : attack.apCost;
   if (!canUseWeaponAttack(actor)) {

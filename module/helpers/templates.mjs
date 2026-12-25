@@ -21,6 +21,7 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/sksk/templates/item/parts/ability-once.hbs',
     'systems/sksk/templates/item/parts/ability-choice.hbs',
     'systems/sksk/templates/item/parts/ability-once-talent.hbs',
+    'systems/sksk/templates/item/parts/ability-shape.hbs',
     'systems/sksk/templates/item/parts/trigger-actions-talent.hbs',
     'systems/sksk/templates/item/parts/mitigation.hbs',
     'systems/sksk/templates/item/parts/ability-conditions.hbs',

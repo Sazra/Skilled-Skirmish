@@ -1,4 +1,5 @@
 import { getActorSkillLevel, isActorSkillUnlocked, getSkillStacks, getSkillLabel } from "./skills.mjs";
+import { getShape } from "./shapeRules.mjs";
 import { computeLehrenTargetBonus } from "./lehren.mjs";
 import { computeDurabilityRatio } from "./materials.mjs";
 import { getUnmetRequirements } from "./weaponProperties.mjs";
@@ -37,8 +38,11 @@ function levelBasedMaterialBonus(level) {
 export function computeNaturalMaterialBonus(actor) {
   const level = actor.system.resources.level.value;
   const naturalMaterialBonus = actor.system.naturalMaterialBonus;
+  const shape = getShape(actor);
+  const formAdjustment = shape ? (shape.values.materialAdjustment ?? 0) - (actor._source?.system?.naturalMaterialBonus?.adjustment ?? 0) : 0;
   return Math.round(
     levelBasedMaterialBonus(level)
+    + formAdjustment
     + (naturalMaterialBonus?.adjustment ?? 0)
     + (naturalMaterialBonus?.bonus ?? 0)
   );
@@ -200,7 +204,10 @@ function computeArmorClassComponents(actor) {
 
   // Runenaura (Kriegsmagier): the Willenskraft modifier instead of Konstitution.
   const fromWillpower = (Number(system.armorClassFromWillpower) || 0) > 0;
-  const groundArmorClass = (system.baseArmorClass ?? 0) + (system.attributes?.[fromWillpower ? 'wil' : 'con']?.mod ?? 0);
+  // Gestaltwandel: the form's natural armour instead of the own one (bonuses of the actor's effects stay).
+  const shape = getShape(actor);
+  const formArmor = shape ? (shape.values.baseArmorClass ?? 10) - (actor._source?.system?.baseArmorClass ?? 10) : 0;
+  const groundArmorClass = (system.baseArmorClass ?? 0) + formArmor + (system.attributes?.[fromWillpower ? 'wil' : 'con']?.mod ?? 0);
   rows.push({ label: game.i18n.localize(fromWillpower ? 'SKSK.Breakdown.GroundArmorClassWillpower' : 'SKSK.Breakdown.GroundArmorClass'), perLevel: null, value: groundArmorClass });
   const groundReduction = reductionAboveFloor(groundArmorClass, system.groundArmorClassReduction, GROUND_ARMOR_CLASS_FLOOR);
   if (groundReduction) rows.push({ label: game.i18n.localize('SKSK.Curse.GroundArmorClassReduction'), perLevel: null, value: -groundReduction });

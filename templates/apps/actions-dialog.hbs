@@ -71,7 +71,7 @@
               <span class="entry-main">
                 <span class="entry-name">{{localize 'SKSK.Action.MartialArtsAttack'}}</span>
                 <select class="martial-arts-attack-select">
-                  {{#each system.martialArtsAttacks as |attack index|}}
+                  {{#each martialArtsAttacks as |attack index|}}
                   <option value="{{index}}">{{attack.name}}</option>
                   {{else}}
                   <option value="" disabled>{{localize 'SKSK.MartialArtsAttack.None'}}</option>
@@ -146,6 +146,18 @@
             {{else}}
             <li class="actions-empty">{{localize 'SKSK.Action.NoUsableItems'}}</li>
             {{/each}}
+            {{#if shape}}
+            <li class="action-entry" data-key="shape:active">
+              <span class="entry-icon"><img src="{{shapeImg}}" alt="" /></span>
+              <span class="entry-main">
+                <span class="entry-name">{{shape.name}}</span>
+                <span class="entry-sub">{{localize 'SKSK.Shape.Title'}}{{#if shape.rounds}} ({{shape.rounds}}){{/if}}</span>
+              </span>
+              <span class="entry-buttons">
+                <button type="button" class="action-roll-button" data-action="endShape" title="{{localize 'SKSK.Shape.End'}}"><i class="fas fa-rotate-left"></i></button>
+              </span>
+            </li>
+            {{/if}}
             {{#each shapeshiftItems as |shapeItem|}}
             <li class="action-entry" data-key="shape:{{shapeItem.id}}">
               <span class="entry-icon"><img src="{{shapeItem.img}}" alt="" /></span>

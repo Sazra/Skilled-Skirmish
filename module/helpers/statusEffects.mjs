@@ -8,6 +8,7 @@ import { handlePendingSpellTurnStart } from './spell-rolls.mjs';
 import { handleBarrierTurnStart } from './barrier.mjs';
 import { handlePathAbilityTurnStart } from './soulPathRolls.mjs';
 import { handleAbilityTurnStart } from './abilityRolls.mjs';
+import { handleShapeTurnStart } from './shapeshift.mjs';
 import { gainFromTornWounds, handleTurnRegeneration } from './bloodAbilities.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import {
@@ -2158,6 +2159,7 @@ export async function handleCombatTurnStart(actor, round) {
   const pathAbilityLines = await handlePathAbilityTurnStart(actor);
   const abilityLines = await handleAbilityTurnStart(actor);
   abilityLines.push(...await handleTurnRegeneration(actor));
+  abilityLines.push(...await handleShapeTurnStart(actor));
   const barrierLines = await handleBarrierTurnStart(actor);
   const manaRegenLines = [...await handleManaRegenTurnStart(actor), ...await handleLifeRegenTurnStart(actor), ...await handleRoundCostTurnStart(actor)];
 

@@ -1,5 +1,68 @@
 {
   "SKSK": {
+        "Shape": {
+            "Title": "Shapeshifting",
+            "EffectName": "Form: {form}",
+            "Transform": "Transform",
+            "Cancel": "Cancel",
+            "End": "Leave the form",
+            "Form": "Form",
+            "Forms": "Forms (NPCs)",
+            "FormsHint": "Names or UUIDs of the NPCs, separated by commas. Blank: the GM picks any NPC.",
+            "Attributes": "Attributes taken over",
+            "AttributeGroup": {
+                "none": "None",
+                "physical": "Physical (STR, DEX, CON, PER, APP)",
+                "mental": "Mental (WIL, AUR, CHA)",
+                "all": "All"
+            },
+            "AttributeMode": "Kind of takeover",
+            "Mode": {
+                "replace": "Values of the form",
+                "add": "Form plus own values"
+            },
+            "AttributeBonus": "Attribute bonus",
+            "AttributeBonusHint": "On the attributes taken over, e.g. \"con: 2\" (formulas allowed).",
+            "Skills": "Skills",
+            "SkillMode": {
+                "own": "Keep own",
+                "form": "Take the form's"
+            },
+            "Life": "Life",
+            "LifeMode": {
+                "own": "Own Life",
+                "barrier": "Form's Life as a Barrier",
+                "form": "Separate Life pool of the form"
+            },
+            "Level": "Level of the form",
+            "LevelMode": {
+                "own": "Character's level",
+                "form": "NPC's level"
+            },
+            "Rounds": "Duration (rounds)",
+            "RoundsHint": "Number or formula; blank or 0: until ended. 1 minute = 10 rounds.",
+            "EndApCost": "AP to leave",
+            "ExhaustionOnZero": "Exhaustion at 0 Life",
+            "CanEnd": "Can be ended by oneself",
+            "KeepGear": "Equipment stays effective",
+            "BarrierTooStrong": "The current Barrier ({barrier}) is at least as strong as the form's Life ({life}).",
+            "CannotEnd": "{form} cannot be left voluntarily.",
+            "OnlyGM": "Only the GM can grant an arbitrary form.",
+            "NoNpc": "There is no NPC whose form could be taken.",
+            "NoForm": "{name}: no matching form found ({forms}).",
+            "AlreadyShaped": "The running form ({form}) has to end first.",
+            "Takes": "{actor} takes the form of {form}.",
+            "LifePool": "Life of the form: {life}",
+            "LifeBarrier": "Barrier of the form: {life}",
+            "Lasts": "Duration: {rounds} rounds",
+            "Ended": {
+                "ended": "{actor} leaves the form: {form}.",
+                "time": "Time is up: {actor} leaves the form {form}.",
+                "life": "The form {form} drops to 0 Life: {actor} returns to their own.",
+                "barrier": "The Barrier is used up: {actor} leaves the form {form}."
+            },
+            "Exhaustion": "Exhaustion +{amount}"
+        },
         "Vampire": {
             "Rank": {
                 "general": "General",
@@ -2928,6 +2991,7 @@
             "resourceBoost": "Resource into spell damage",
             "absorbEnergy": "Turn energy into resource",
             "doubleSkill": "Double a skill level",
+            "shapeshift": "Shapeshifting (take a form)",
             "selfStatus": "Status on the user",
             "shiftAttribute": "Change an attribute of a target for good (costs charges)",
             "revive": "Revive the dead target",

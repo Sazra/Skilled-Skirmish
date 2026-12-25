@@ -81,6 +81,8 @@ import { SKSKCustomResourceManaAlternativeDialog } from '../apps/custom-resource
 import { SKSKTechniqueDialog } from '../apps/technique-dialog.mjs';
 import { SKSKActionsDialog } from '../apps/actions-dialog.mjs';
 import { SKSKManualDamageDialog } from '../apps/manual-damage-dialog.mjs';
+import { openShapeshiftDialog } from '../helpers/shapeshift.mjs';
+import { getShape } from '../helpers/shapeRules.mjs';
 import {
   getSoulPathItem, isPathAbilityVisible, getPathAbilityStatusLabel, getPathAbilityActionLabel,
   isBreakthroughUnlocked, isBreakthroughAttemptable, getBreakthroughEffectiveValues,
@@ -214,6 +216,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       openLehrenDialog: SKSKActorSheet.#openLehrenDialog,
       toggleHeaderToolbar: SKSKActorSheet.#toggleHeaderToolbar,
       openManualDamageDialog: SKSKActorSheet.#openManualDamageDialog,
+      openShapeshiftDialog: SKSKActorSheet.#openShapeshiftDialog,
       openTechniqueDialog: SKSKActorSheet.#openTechniqueDialog,
       grantPassivePerceptionFp: SKSKActorSheet.#grantPassivePerceptionFp,
       increaseStatusStack: SKSKActorSheet.#increaseStatusStack,
@@ -542,6 +545,14 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       button.dataset.action = 'openManualDamageDialog';
       button.dataset.tooltip = game.i18n.localize('SKSK.ManualDamage.Title');
       button.setAttribute('aria-label', game.i18n.localize('SKSK.ManualDamage.Title'));
+      this.window.controls?.insertAdjacentElement('beforebegin', button);
+    }
+    // Gestaltwandel (helpers/shapeshift.mjs); shown for the GM, or while shaped - see _onRender.
+    {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.classList.add('header-control', 'icon', 'fas', 'fa-paw', 'sksk-shape-control');
+      button.dataset.action = 'openShapeshiftDialog';
       this.window.controls?.insertAdjacentElement('beforebegin', button);
     }
     // Minimized-state attribute-roll bar (Character and NPC both) - a row
@@ -910,7 +921,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       // strings, bundled here rather than a separate context map to avoid
       // an extra {{#with}} nesting level in the template.
       context.attributeBonusFlags[key] = {
-        value: specialBonus !== 0, mod: specialBonus !== 0 || modifierBonus !== 0,
+        // A value taken over from a form (Gestaltwandel) is marked like a bonus.
+        value: specialBonus !== 0 || !!attributeData.own, mod: specialBonus !== 0 || modifierBonus !== 0 || !!attributeData.own,
         rollBonus: actor.system.attributeRollBonus?.[key] ?? 0,
         pointShow: !!attributePointButtons[key]?.show, pointEnabled: !!attributePointButtons[key]?.enabled,
         pointOver: !!attributePointButtons[key]?.over, pointChoice: !!attributePointButtons[key]?.choice,
@@ -1747,6 +1759,15 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
   /** @override */
   async _onRender(context, options) {
     await super._onRender(context, options);
+    const shapeButton = this.element.querySelector('.sksk-shape-control');
+    if (shapeButton) {
+      const shape = getShape(this.actor);
+      shapeButton.style.display = game.user.isGM || shape ? '' : 'none';
+      const label = game.i18n.localize(shape ? 'SKSK.Shape.End' : 'SKSK.Shape.Title');
+      shapeButton.dataset.tooltip = shape ? `${label} (${shape.name})` : label;
+      shapeButton.setAttribute('aria-label', label);
+      shapeButton.classList.toggle('active', !!shape);
+    }
 
     // Every declared tab group needs its active tab force-applied on first
     // render (Foundry only wires up clicks after that, it doesn't apply an
@@ -2464,6 +2485,10 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
    * _renderFrame. Not bound to this.actor at all; the dialog resolves its
    * own target only once its own Roll & Apply button is clicked.
    */
+  static async #openShapeshiftDialog(event, target) {
+    await openShapeshiftDialog(this.actor);
+  }
+
   static #openManualDamageDialog(event, target) {
     new SKSKManualDamageDialog().render(true);
   }

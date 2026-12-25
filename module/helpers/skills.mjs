@@ -1,6 +1,7 @@
 import { getClassPactSkillBonuses } from './religion.mjs';
 import { computeBloodlineSkillTotals } from './bloodlines.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
+import { getShape, isShapeItem } from './shapeRules.mjs';
 
 /**
  * Skill points required to REACH a given level of a skill - cumulative,
@@ -182,7 +183,8 @@ function computeItemSkillBonusTotals(actor) {
   const totals = {};
   const replaced = getReplacedTalentIds(actor);
   for (const item of actor.items) {
-    if (replaced.has(item.id)) continue;
+    // The items that came with a shape bring no skill levels (the form's skills are in its snapshot).
+    if (replaced.has(item.id) || isShapeItem(item)) continue;
     const grants = item.type === 'species' || item.type === 'talent'
       || (item.type === 'class' && item.system.classType === 'first');
     if (!grants) continue;
@@ -330,9 +332,16 @@ export function getSkillLabel(skillKey) {
  * @param {string} skillKey
  * @return {number}
  */
-export function getActorSkillLevel(actor, skillKey) {
+export function getActorSkillLevel(actor, skillKey, { own = false } = {}) {
   const def = findSkillDefinition(skillKey);
   if (!def || (def.maxLevel !== 5 && def.maxLevel !== 10)) return 0;
+
+  // A shape that takes over the form's skills (helpers/shapeshift.mjs): its level, temporary effects still on top.
+  // "own": the actor's own level regardless (Life, which stays the actor's own).
+  const shape = own ? null : getShape(actor);
+  if (shape?.options.skills === 'form') {
+    return Math.max(0, Math.min(def.maxLevel, (shape.values.skills?.[skillKey] ?? 0) + (actor.system.skillLevelBonus?.[skillKey] ?? 0)));
+  }
 
   const data = actor.system.skills?.[skillKey] ?? {};
   const bonus = computeSkillBonusTotals(actor)[skillKey] ?? 0;
@@ -383,6 +392,9 @@ export function isActorSkillUnlocked(actor, skillKey) {
   const def = findSkillDefinition(skillKey);
   if (!def || def.maxLevel !== 1) return false;
 
+  const shape = getShape(actor);
+  if (shape?.options.skills === 'form') return !!shape.values.unlocked?.[skillKey] || (actor.system.skillLevelBonus?.[skillKey] ?? 0) >= 1;
+
   if ((computeSkillBonusTotals(actor)[skillKey] ?? 0) >= 1) return true;
   if ((actor.system.skillLevelBonus?.[skillKey] ?? 0) >= 1) return true;
   if ((actor.system.skillLevelMin?.[skillKey] ?? 0) >= 1) return true;
@@ -411,6 +423,8 @@ export function getSkillStacks(actor, skillKey) {
 
   const data = actor.system.skills?.[skillKey] ?? {};
   const effectBonus = actor.system.skillLevelBonus?.[skillKey] ?? 0;
+  const shape = getShape(actor);
+  if (shape?.options.skills === 'form') return Math.max(0, (shape.values.stacks?.[skillKey] ?? 0) + effectBonus);
   const raw = actor.type === 'npc' ? evaluateSkillFormula(data.formula ?? '', actor.getRollData()) : (data.points ?? 0);
   return Math.max(0, raw + effectBonus);
 }

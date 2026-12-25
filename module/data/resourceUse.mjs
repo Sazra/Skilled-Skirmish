@@ -135,8 +135,9 @@
  */
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
+import { SHAPE_ATTRIBUTE_GROUPS, SHAPE_ATTRIBUTE_MODES, SHAPE_SKILL_MODES, SHAPE_LIFE_MODES, SHAPE_DEFAULTS } from "../helpers/shapeRules.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "doubleSkill"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "doubleSkill", "shapeshift"]);
 
 /**
  * @param {object} fields   foundry.data.fields
@@ -158,6 +159,35 @@ export function buildResourceUseField(fields) {
     enemyDouble: new fields.BooleanField({ initial: false }),
     noEnemyGain: new fields.BooleanField({ initial: false }),
     offerConcealment: new fields.BooleanField({ initial: false }),
+    shape: buildShapeField(fields),
+  });
+}
+
+/**
+ * The settings of kind "shapeshift" (helpers/shapeshift.mjs): take the form of an NPC.
+ * - forms: the NPCs to choose from, names or uuids, separated by commas; blank = the GM picks any NPC.
+ * - attributes: which are taken over ("physical": str, dex, con, per, app; "mental": wil, aur, cha); attributeMode
+ *   "replace" or "add" (own value on top); attributeBonus: "con: 2" (formulas), added to the taken values.
+ * - skills: "own" or "form". life: "own" (unchanged), "barrier" (the form's Life as Barrier, the shape ends with it) or
+ *   "form" (the form's Life pool, the shape ends at 0 and the own Life returns).
+ * - rounds: a formula, blank = until ended. canEnd / endApCost: ending it by oneself. keepGear: equipment stays in use.
+ * - exhaustionOnZero: levels of Erschöpfung if the form's Life falls to 0.
+ * @param {object} fields   foundry.data.fields
+ * @return {foundry.data.fields.SchemaField}
+ */
+function buildShapeField(fields) {
+  return new fields.SchemaField({
+    forms: new fields.StringField({ required: true, blank: true, initial: "" }),
+    attributes: new fields.StringField({ required: true, blank: false, initial: "physical", choices: Object.keys(SHAPE_ATTRIBUTE_GROUPS) }),
+    attributeMode: new fields.StringField({ required: true, blank: false, initial: "replace", choices: SHAPE_ATTRIBUTE_MODES }),
+    attributeBonus: new fields.StringField({ required: true, blank: true, initial: "" }),
+    skills: new fields.StringField({ required: true, blank: false, initial: "own", choices: SHAPE_SKILL_MODES }),
+    life: new fields.StringField({ required: true, blank: false, initial: "own", choices: SHAPE_LIFE_MODES }),
+    rounds: new fields.StringField({ required: true, blank: true, initial: "" }),
+    canEnd: new fields.BooleanField({ initial: SHAPE_DEFAULTS.canEnd }),
+    endApCost: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
+    keepGear: new fields.BooleanField({ initial: false }),
+    exhaustionOnZero: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
   });
 }
 
@@ -173,5 +203,5 @@ export function buildResourceCostField(fields) {
 }
 
 /** The blank values of the fields (a Class's spelled-out default entries need them). */
-export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", count: "", note: "", boostTarget: "", saveDc: "", saveAttribute: "", enemyDouble: false, noEnemyGain: false, offerConcealment: false });
+export const RESOURCE_USE_DEFAULTS = Object.freeze({ kind: "none", resource: "", rate: "1", damageType: "", cures: "", bonus: "", count: "", note: "", boostTarget: "", saveDc: "", saveAttribute: "", enemyDouble: false, noEnemyGain: false, offerConcealment: false, shape: SHAPE_DEFAULTS });
 export const RESOURCE_COST_DEFAULTS = Object.freeze({ resource: "", amount: "1" });

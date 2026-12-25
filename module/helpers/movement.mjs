@@ -1,4 +1,5 @@
 import { applyDazedMovementReduction } from './statusEffects.mjs';
+import { getShape } from './shapeRules.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { computeBloodlineMovementBonus, hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches, applyBloodlineMovementRules, movementEntryActive } from './bloodlines.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
@@ -81,6 +82,17 @@ export function computeEnduranceSpeedFactor(actor) {
  * @return {Object<string, number>}   Final speed per movement type key.
  */
 export function computeMovementSpeeds(actor) {
+  // Gestaltwandel: the speeds of the form, with the actor's own effects and hindrances on top.
+  const shape = getShape(actor);
+  if (shape) {
+    const formSpeeds = {};
+    for (const key of Object.keys(CONFIG.SKSK.movementTypes)) {
+      formSpeeds[key] = (shape.values.movement?.[key] ?? 0) + (actor.system.movementBonusAll ?? 0) + (actor.system.movementBonus?.[key] ?? 0);
+    }
+    const slowed = Math.min(100, Math.max(0, actor.system.movementReductionPercent ?? 0));
+    if (slowed) for (const key of Object.keys(formSpeeds)) formSpeeds[key] = Math.floor(formSpeeds[key] * (100 - slowed) / 100);
+    return applyDazedMovementReduction(actor, formSpeeds);
+  }
   const speeds = {};
   for (const key of Object.keys(CONFIG.SKSK.movementTypes)) {
     speeds[key] = actor.system.movement?.[key] ?? 0;
@@ -244,7 +256,7 @@ export function getMainSpeciesItem(actor) {
  * @return {string}
  */
 export function getActorSizeCategory(actor) {
-  const base = actor.system.sizeCategory || 'medium';
+  const base = getShape(actor)?.values?.sizeCategory || actor.system.sizeCategory || 'medium';
   const step = actor.system.sizeCategoryStep ?? 0;
   if (!step) return base;
   const order = Object.keys(CONFIG.SKSK.sizeCategories);

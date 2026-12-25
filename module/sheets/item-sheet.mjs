@@ -620,6 +620,13 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.weaponAttackKindChoices = { ranged: 'SKSK.WeaponAttack.Kind.ranged', melee: 'SKSK.WeaponAttack.Kind.melee', any: 'SKSK.WeaponAttack.Kind.any', martialArts: 'SKSK.WeaponAttack.Kind.martialArts' };
       context.weaponAttackAttributeChoices = { ...CONFIG.SKSK.attributes };
       context.resourceUseSaveAttributeChoices = { '': 'SKSK.ResourceUse.NoSave', ...CONFIG.SKSK.attributes };
+      // Gestaltwandel (kind "shapeshift", helpers/shapeshift.mjs).
+      context.shapeChoices = {
+        attributes: { none: 'SKSK.Shape.AttributeGroup.none', physical: 'SKSK.Shape.AttributeGroup.physical', mental: 'SKSK.Shape.AttributeGroup.mental', all: 'SKSK.Shape.AttributeGroup.all' },
+        attributeMode: { replace: 'SKSK.Shape.Mode.replace', add: 'SKSK.Shape.Mode.add' },
+        skills: { own: 'SKSK.Shape.SkillMode.own', form: 'SKSK.Shape.SkillMode.form' },
+        life: { own: 'SKSK.Shape.LifeMode.own', barrier: 'SKSK.Shape.LifeMode.barrier', form: 'SKSK.Shape.LifeMode.form' },
+      };
       // The use of a custom resource (data/resourceUse.mjs).
       context.resourceUseKindChoices = {
         none: 'SKSK.ResourceUse.Kind.none',
@@ -673,6 +680,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         freeSpell: 'SKSK.ResourceUse.Kind.freeSpell',
         gain: 'SKSK.ResourceUse.Kind.gain',
         absorbLife: 'SKSK.ResourceUse.Kind.absorbLife',
+        shapeshift: 'SKSK.ResourceUse.Kind.shapeshift',
         fullHeal: 'SKSK.ResourceUse.Kind.fullHeal',
         infuseWeapon: 'SKSK.ResourceUse.Kind.infuseWeapon',
         damageRoll: 'SKSK.ResourceUse.Kind.damageRoll',

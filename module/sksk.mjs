@@ -48,6 +48,7 @@ import { applyCustomActiveEffectChange, addPhaseSelectToActiveEffectChanges } fr
 import { attachEffectKeyAutocomplete } from './helpers/effectKeyAutocomplete.mjs';
 import { attachEffectValueAutocomplete } from './helpers/effectValueAutocomplete.mjs';
 import { initGmRelay } from './helpers/gmRelay.mjs';
+import { registerShapeHooks, startShapeshift, endShapeshift } from './helpers/shapeshift.mjs';
 import { createMacroFromDrop, runRollMacro, rollItemMacro } from './helpers/macroRolls.mjs';
 import { registerItemPilesIntegration } from './helpers/itemPiles.mjs';
 import * as models from './data/_module.mjs';
@@ -622,6 +623,9 @@ Hooks.once('ready', async function () {
   });
 
   registerCompanionHooks();
+  registerShapeHooks();
+  // For macros and other modules: game.sksk.shapeshift(actor, npc, {attributes, skills, life, ...}).
+  game.sksk = { ...game.sksk, shapeshift: startShapeshift, endShapeshift };
   registerHealAdvantageHooks();
   registerWeaponSwapHooks();
   registerLevelCapHook();

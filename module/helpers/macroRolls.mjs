@@ -1,4 +1,5 @@
 import { rollMartialArtsAttack, useItem } from './actions.mjs';
+import { getMartialArtsAttacks } from './shapeRules.mjs';
 import { getSkillLabel } from './skills.mjs';
 import { chooseSpellCastOptions } from './spell-rolls.mjs';
 
@@ -270,7 +271,7 @@ export async function runRollMacro(payload) {
 
   // Not a click on any DOM row - rolled straight from the actor's own data.
   if (payload.action === 'rollMartialArtsAttack') {
-    const attacks = actor.system.martialArtsAttacks ?? [];
+    const attacks = getMartialArtsAttacks(actor);
     // Prefer the attack's own name (stable across a reorder); fall back to
     // its recorded position.
     const byName = params.name ? attacks.findIndex(a => a.name === params.name) : -1;

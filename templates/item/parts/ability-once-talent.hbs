@@ -217,13 +217,16 @@
       {{selectOptions resourceUseKindChoices selected=system.abilityResourceUse.kind localize=true}}
     </select>
   </div>
-  {{#unless (eq system.abilityResourceUse.kind "none")}}
+  {{#unless (or (eq system.abilityResourceUse.kind "none") (eq system.abilityResourceUse.kind "shapeshift"))}}
   <div class="grid-span-1">
     <input type="text" name="system.abilityResourceUse.resource" value="{{system.abilityResourceUse.resource}}" placeholder="{{localize 'SKSK.ResourceUse.Resource'}}" title="{{localize 'SKSK.ResourceUse.Resource'}}" />
   </div>
   {{/unless}}
 </div>
-{{#unless (eq system.abilityResourceUse.kind "none")}}
+{{#if (eq system.abilityResourceUse.kind "shapeshift")}}
+{{> "systems/sksk/templates/item/parts/ability-shape.hbs" shape=system.abilityResourceUse.shape prefix="system.abilityResourceUse.shape"}}
+{{/if}}
+{{#unless (or (eq system.abilityResourceUse.kind "none") (eq system.abilityResourceUse.kind "shapeshift"))}}
 <div class="grid grid-2col">
   <div class="grid-span-1" title="{{localize 'SKSK.ResourceUse.RateHint'}}">
     <label class="resource-label">{{localize 'SKSK.ResourceUse.Rate'}}</label>

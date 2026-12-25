@@ -4,6 +4,7 @@ import { isAbilityChosen, getAbilityUnlockLevel } from './abilityChoice.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { getSpellUpkeep } from './spells.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
+import { isShapeItem } from './shapeRules.mjs';
 
 /**
  * The shared building blocks behind computeMaxMana and getManaBreakdown
@@ -43,6 +44,7 @@ function computeManaComponents(actor) {
 
   const replaced = getReplacedTalentIds(actor);
   for (const item of actor.items) {
+    if (isShapeItem(item)) continue;
     if (item.type === 'class') {
       const unlockLevels = getClassAbilityLevels(item.system.classType, hasAdvancedClass);
       item.system.abilities?.forEach((ability, index) => {
@@ -64,16 +66,18 @@ function computeManaComponents(actor) {
   // baseValue, not value - Mana is a resource, so it only ever grows from
   // Base-tier bonuses (Species/Talent/Status Effects), never Spezial-/
   // Modifikator-Boni.
-  const aura = actor.system.attributes?.aur?.baseValue ?? 0;
+  // While shapeshifted the Mana maximum stays the actor's own (attributes.<key>.own), like Life.
+  const aur = actor.system.attributes?.aur;
+  const aura = aur?.own?.baseValue ?? aur?.baseValue ?? 0;
   rows.push({ label: game.i18n.localize('SKSK.Attribute.Aur.long'), perLevel: aura, value: aura * level });
 
-  const manaCapacityLevel = getActorSkillLevel(actor, 'manaCapacity');
+  const manaCapacityLevel = getActorSkillLevel(actor, 'manaCapacity', { own: true });
   rows.push({ label: game.i18n.localize('SKSK.Skill.Magic.ManaCapacity'), perLevel: manaCapacityLevel, value: manaCapacityLevel * level });
 
-  const sourceBoundLevel = getActorSkillLevel(actor, 'sourceBound');
+  const sourceBoundLevel = getActorSkillLevel(actor, 'sourceBound', { own: true });
   rows.push({ label: game.i18n.localize('SKSK.Skill.Magic.SourceBound'), perLevel: sourceBoundLevel, value: sourceBoundLevel * level });
 
-  const manaCoreLevel = getActorSkillLevel(actor, 'manaCore') * 2;
+  const manaCoreLevel = getActorSkillLevel(actor, 'manaCore', { own: true }) * 2;
   rows.push({ label: game.i18n.format('SKSK.Breakdown.Doubled', { name: game.i18n.localize('SKSK.Skill.Magic.ManaCore') }), perLevel: manaCoreLevel, value: manaCoreLevel * level });
 
   const cultivated = actor.system.cultivation?.mana ?? 0;

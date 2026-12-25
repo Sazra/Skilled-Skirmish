@@ -4,6 +4,7 @@ import { isAbilityChosen, getAbilityUnlockLevel } from './abilityChoice.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { getEffectiveClassLife } from './religion.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
+import { isShapeItem } from './shapeRules.mjs';
 
 /**
  * The shared building blocks behind computeMaxLife, computeMaxNegativeLife
@@ -50,6 +51,7 @@ function computeLifeComponents(actor) {
   // Physisch: more Life dice per level (system.extraLifeDicePerLevel).
   const diceFactor = 1 + (Number(actor.system.extraLifeDicePerLevel) || 0);
   for (const item of actor.items) {
+    if (isShapeItem(item)) continue;
     if (item.type === 'class') {
       const classLife = getEffectiveClassLife(actor, item) * diceFactor;
       if (item.system.classType === 'first' && classLife) {
@@ -86,11 +88,13 @@ function computeLifeComponents(actor) {
   // baseMod, not mod - Life is a resource, so it only ever grows from
   // Base-tier bonuses (Species/Talent/Status Effects), never Spezial-/
   // Modifikator-Boni (Item/Armor/Weapon/Technique/Spell/Status Effects).
-  const conMod = actor.system.attributes?.con?.baseMod ?? 0;
-  rows.push({ label: game.i18n.localize('SKSK.Attribute.Con.long'), perLevel: conMod, value: conMod * level });
+  // While shapeshifted this stays the actor's own Life (attributes.<key>.own, the form's Life is a snapshot).
+  const con = actor.system.attributes?.con;
+  const conMod = con?.own?.baseMod ?? con?.baseMod ?? 0;
+  rows.push({ key: 'con', label: game.i18n.localize('SKSK.Attribute.Con.long'), perLevel: conMod, value: conMod * level });
 
-  const healthLevel = getActorSkillLevel(actor, 'health');
-  rows.push({ label: game.i18n.localize('SKSK.Skill.Fighter.Health'), perLevel: healthLevel, value: healthLevel * level });
+  const healthLevel = getActorSkillLevel(actor, 'health', { own: true });
+  rows.push({ key: 'health', label: game.i18n.localize('SKSK.Skill.Fighter.Health'), perLevel: healthLevel, value: healthLevel * level });
 
   if (hasAdvancedClass && level >= 13) {
     rows.push({ label: game.i18n.localize('SKSK.Breakdown.AdvancedClassBonus'), perLevel: 20, value: 20 * level });
@@ -105,7 +109,7 @@ function computeLifeComponents(actor) {
     rows,
     subtotal,
     // system.tenacityEffectFactor: Tenacity counts that many times (Monster, Monarch der Wildnis: 2).
-    toughnessMultiplier: 1 + 0.2 * getActorSkillLevel(actor, 'tenacity') * (actor.system.tenacityEffectFactor ?? 1),
+    toughnessMultiplier: 1 + 0.2 * getActorSkillLevel(actor, 'tenacity', { own: true }) * (actor.system.tenacityEffectFactor ?? 1),
     // Kultivierung der Gesetze: maximum Life bought with Himmelsmacht counts point for point.
     flatBonus: (actor.system.life?.bonus ?? 0) + (actor.system.cultivation?.life ?? 0),
     lehrenBonus,
@@ -124,6 +128,17 @@ function computeLifeComponents(actor) {
 export function computeMaxLife(actor) {
   const { subtotal, toughnessMultiplier, flatBonus } = computeLifeComponents(actor);
   return Math.max(0, Math.round(subtotal * toughnessMultiplier + flatBonus));
+}
+
+/**
+ * The parts of a form's Life that are its own (helpers/shapeshift.mjs): everything but Constitution and Health, which
+ * the shape counts with its resulting values, and the flat bonus.
+ * @param {Actor} form   The NPC at the level of the shape.
+ * @return {{base: number, flat: number}}
+ */
+export function computeFormLifeBase(form) {
+  const { rows, flatBonus } = computeLifeComponents(form);
+  return { base: rows.filter(row => !['con', 'health'].includes(row.key)).reduce((sum, row) => sum + row.value, 0), flat: flatBonus };
 }
 
 /**

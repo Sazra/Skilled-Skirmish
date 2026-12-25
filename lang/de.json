@@ -1,5 +1,68 @@
 {
     "SKSK": {
+        "Shape": {
+            "Title": "Gestaltwandel",
+            "EffectName": "Gestalt: {form}",
+            "Transform": "Verwandeln",
+            "Cancel": "Abbrechen",
+            "End": "Gestalt verlassen",
+            "Form": "Gestalt",
+            "Forms": "Gestalten (NSC)",
+            "FormsHint": "Namen oder UUIDs der NSCs, durch Komma getrennt. Leer: der Spielleiter wählt einen beliebigen NSC.",
+            "Attributes": "Übernommene Attribute",
+            "AttributeGroup": {
+                "none": "Keine",
+                "physical": "Körperliche (STÄ, GES, KON, WAH, AUS)",
+                "mental": "Geistige (WIL, AUR, CHA)",
+                "all": "Alle"
+            },
+            "AttributeMode": "Art der Übernahme",
+            "Mode": {
+                "replace": "Werte der Gestalt",
+                "add": "Gestalt plus eigene Werte"
+            },
+            "AttributeBonus": "Attributsbonus",
+            "AttributeBonusHint": "Auf die übernommenen Attribute, z. B. \"con: 2\" (Formeln möglich).",
+            "Skills": "Fertigkeiten",
+            "SkillMode": {
+                "own": "Eigene behalten",
+                "form": "Von der Gestalt übernehmen"
+            },
+            "Life": "Leben",
+            "LifeMode": {
+                "own": "Eigenes Leben",
+                "barrier": "Leben der Gestalt als Barriere",
+                "form": "Eigener Lebenspool der Gestalt"
+            },
+            "Level": "Stufe der Gestalt",
+            "LevelMode": {
+                "own": "Stufe des Charakters",
+                "form": "Stufe des NSC"
+            },
+            "Rounds": "Dauer (Runden)",
+            "RoundsHint": "Zahl oder Formel; leer oder 0: bis zum Beenden. 1 Minute = 10 Runden.",
+            "EndApCost": "AP zum Verlassen",
+            "ExhaustionOnZero": "Erschöpfung bei 0 Leben",
+            "CanEnd": "Kann selbst beendet werden",
+            "KeepGear": "Ausrüstung bleibt wirksam",
+            "BarrierTooStrong": "Die vorhandene Barriere ({barrier}) ist mindestens so stark wie das Leben der Gestalt ({life}).",
+            "CannotEnd": "{form} kann nicht freiwillig verlassen werden.",
+            "OnlyGM": "Nur der Spielleiter kann eine beliebige Gestalt verleihen.",
+            "NoNpc": "Es gibt keinen NSC, dessen Gestalt angenommen werden kann.",
+            "NoForm": "{name}: keine passende Gestalt gefunden ({forms}).",
+            "AlreadyShaped": "Die laufende Gestalt ({form}) muss zuerst enden.",
+            "Takes": "{actor} nimmt die Gestalt an: {form}.",
+            "LifePool": "Leben der Gestalt: {life}",
+            "LifeBarrier": "Barriere der Gestalt: {life}",
+            "Lasts": "Dauer: {rounds} Runden",
+            "Ended": {
+                "ended": "{actor} verlässt die Gestalt: {form}.",
+                "time": "Die Zeit ist um: {actor} verlässt die Gestalt {form}.",
+                "life": "Die Gestalt {form} fällt auf 0 Leben: {actor} nimmt wieder die eigene an.",
+                "barrier": "Die Barriere ist aufgebraucht: {actor} verlässt die Gestalt {form}."
+            },
+            "Exhaustion": "Erschöpfung +{amount}"
+        },
         "Vampire": {
             "Rank": {
                 "general": "Allgemein",
@@ -2928,6 +2991,7 @@
                 "resourceBoost": "Ressource in Zauberschaden",
                 "absorbEnergy": "Energie in Ressource wandeln",
                 "doubleSkill": "Fertigkeitsstufe verdoppeln",
+                "shapeshift": "Gestaltwandel",
                 "selfStatus": "Status auf sich selbst",
                 "shiftAttribute": "Attribut eines Ziels dauerhaft ändern (kostet Ladungen)",
                 "revive": "Totes Ziel wiederbeleben",

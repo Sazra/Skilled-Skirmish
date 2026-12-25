@@ -1,4 +1,5 @@
 import { getActorSkillLevel, isActorSkillUnlocked, getSkillLabel, findSkillDefinition } from './skills.mjs';
+import { isShapeItem } from './shapeRules.mjs';
 import { computeBloodlineBonus, bloodlineContributions } from './bloodlines.mjs';
 
 /**
@@ -82,7 +83,7 @@ export function computeUnlimitedAttributeBonus(actor, attributeKey) {
 export function computeBaseAttributeBonus(actor, attributeKey) {
   let bonus = actor.system.attributeBonuses?.[attributeKey]?.base ?? 0;
   for (const item of actor.items) {
-    if (!['species', 'talent'].includes(item.type)) continue;
+    if (!['species', 'talent'].includes(item.type) || isShapeItem(item)) continue;
     for (const entry of item.system.attributeBonuses ?? []) {
       if (entry.attribute === attributeKey) bonus += entry.bonus ?? 0;
     }
@@ -105,7 +106,7 @@ export function computeBaseAttributeBonus(actor, attributeKey) {
 export function getAttributeBaseBonusBreakdown(actor, attributeKey) {
   const rows = [];
   for (const item of actor.items) {
-    if (!['species', 'talent'].includes(item.type)) continue;
+    if (!['species', 'talent'].includes(item.type) || isShapeItem(item)) continue;
     for (const entry of item.system.attributeBonuses ?? []) {
       if (entry.attribute !== attributeKey || !entry.bonus) continue;
       rows.push({ label: item.name, perLevel: null, value: entry.bonus });

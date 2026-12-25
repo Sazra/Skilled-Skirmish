@@ -1,4 +1,6 @@
 import { isAbilityChosen, isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
+import { getMartialArtsAttacks, getShape } from './shapeRules.mjs';
+import { useShapeshiftAbility, requestEndShapeshift } from './shapeshift.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
 import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
 import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant } from './selfEffect.mjs';
@@ -258,6 +260,8 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format(hasBloodlineEffect(item.system.share) ? 'SKSK.Bloodline.NotForYou' : 'SKSK.Bloodline.TooLow', { name }));
   }
   if (!conditionsMetOrWarn(actor, name, ability.conditions)) return;
+  // Gestaltwandel: the ability of the running shape ends it again (no charge is needed for that).
+  if (ability.resourceUse?.kind === 'shapeshift' && getShape(actor)?.abilityKey === `${item.id}:${index ?? ''}`) return requestEndShapeshift(actor);
   // The spell comes from the Patron (Paladin) - without a Patron weapon spell there is nothing to cast.
   if (index !== null && item.system.abilities?.[index]?.effectSpellFromPatron && !ability.effectSpellUuid) {
     return ui.notifications.warn(game.i18n.format('SKSK.Ability.NoPatronSpell', { name }));
@@ -598,7 +602,7 @@ async function useWeaponAttackAbility(actor, item, ability) {
   let martialIndex = 0;
   let chosen = [];
   if (martialArts) {
-    const attacks = actor.system.martialArtsAttacks ?? [];
+    const attacks = getMartialArtsAttacks(actor);
     if (!attacks.length) return ui.notifications.warn(game.i18n.format('SKSK.WeaponAttack.NoMartialArts', { name }));
     martialIndex = await promptMartialArtsAttack(name, attacks);
     if (martialIndex === null || martialIndex === undefined) return;
@@ -818,6 +822,7 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'resourceBoost') return useResourceBoostAbility(actor, item, ability);
   if (use.kind === 'absorbEnergy') return useAbsorbEnergyAbility(actor, item, ability);
   if (use.kind === 'doubleSkill') return useDoubleSkillAbility(actor, item, ability);
+  if (use.kind === 'shapeshift') return useShapeshiftAbility(actor, item, ability);
   if (use.kind === 'shiftAttribute') return useShiftAttributeAbility(actor, item, ability);
   if (use.kind === 'revive') return useReviveAbility(actor, item, ability);
   if (use.kind === 'spellStorage') return useSpellStorageAbility(actor, item, ability);

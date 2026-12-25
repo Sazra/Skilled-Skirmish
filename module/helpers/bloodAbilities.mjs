@@ -11,6 +11,7 @@
  * - "doubleSkill": a skill level counts twice for some rounds.
  */
 import { payAbilityCost, evaluateAbilityFormula } from './abilityRolls.mjs';
+import { getMartialArtsAttacks } from './shapeRules.mjs';
 import { getChargeState, changeCharges, startChargeClocks } from './abilityCharges.mjs';
 import { postActionChatCard, resolveAttackFlanking } from './actions.mjs';
 import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
@@ -82,7 +83,7 @@ export async function useBiteAbility(actor, item, ability) {
   const costLines = await payAndSpend(actor, ability, apCost);
   if (costLines === null) return;
 
-  const attack = actor.system.martialArtsAttacks?.[0] ?? { attributes: ['str', 'dex'], attributeUsage: 'highest' };
+  const attack = getMartialArtsAttacks(actor)[0] ?? { attributes: ['str', 'dex'], attributeUsage: 'highest' };
   const damageType = use.damageType || 'piercing';
   const flank = resolveAttackFlanking(actor);
   const bonus = computeMartialArtsAttackBonus(actor, attack) + (flank.flanking ? getActorSkillLevel(actor, 'tactic') : 0);

@@ -3,6 +3,8 @@ import {
   useShapeshifting,
 } from '../helpers/actions.mjs';
 import { getActorSkillLevel, isActorSkillUnlocked, getSkillStacks } from '../helpers/skills.mjs';
+import { getMartialArtsAttacks, getShape } from '../helpers/shapeRules.mjs';
+import { requestEndShapeshift } from '../helpers/shapeshift.mjs';
 import { computeWeaponRangeLabel } from '../helpers/attackRolls.mjs';
 import { addHandSwitchInfo, toggleHeldOneHanded } from '../helpers/weaponProperties.mjs';
 import { rollSkillFromSheet } from '../helpers/skillRolls.mjs';
@@ -143,6 +145,7 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
       openTechniqueDialog: SKSKActionsDialog.#onOpenTechniqueDialog,
       useItem: SKSKActionsDialog.#onUseItem,
       useShapeshifting: SKSKActionsDialog.#onUseShapeshifting,
+      endShape: SKSKActionsDialog.#onEndShape,
       toggleHeldOneHanded: SKSKActionsDialog.#onToggleHeldOneHanded,
       rollSkill: SKSKActionsDialog.#onRollSkill,
       castSpell: SKSKActionsDialog.#onCastSpell,
@@ -174,6 +177,9 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
     const actor = this.actor;
     const system = actor.system;
     context.system = system;
+    context.martialArtsAttacks = getMartialArtsAttacks(actor);
+    context.shape = getShape(actor);
+    context.shapeImg = context.shape ? actor.effects.get(context.shape.effectId)?.img : null;
     context.filters = FILTERS;
     context.canEdit = actor.isOwner;
     context.movementTypeChoices = CONFIG.SKSK.movementTypes;
@@ -277,6 +283,9 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
       { hook: 'createItem', id: Hooks.on('createItem', refreshIfOwnItem) },
       { hook: 'deleteItem', id: Hooks.on('deleteItem', refreshIfOwnItem) },
       { hook: 'updateActor', id: Hooks.on('updateActor', refreshIfThisActor) },
+      // A shape (Gestaltwandel) is an effect on the actor.
+      { hook: 'createActiveEffect', id: Hooks.on('createActiveEffect', refreshIfOwnItem) },
+      { hook: 'deleteActiveEffect', id: Hooks.on('deleteActiveEffect', refreshIfOwnItem) },
       { hook: 'renderApplicationV2', id: Hooks.on('renderApplicationV2', resyncIfActorSheet) },
       { hook: 'closeApplicationV2', id: Hooks.on('closeApplicationV2', resyncIfActorSheet) },
     ];
@@ -699,6 +708,11 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
   static async #onUseItem(event, target) {
     const item = this.actor.items.get(target.dataset.itemId);
     if (item) await useItem(this.actor, item);
+  }
+
+  static async #onEndShape() {
+    await requestEndShapeshift(this.actor);
+    this.render();
   }
 
   static async #onUseShapeshifting(event, target) {
