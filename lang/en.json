@@ -231,6 +231,7 @@
           }
         },
         "Cultivation": {
+          "TrainingLimit": "{skill}: training limit reached, at most {points} more points.",
           "Title": "Cultivation of the Laws",
           "Breakdown": "Cultivation",
           "Meditation": "Meditation",
@@ -1553,6 +1554,10 @@
         "SkillRoll": "Skill Roll Bonuses",
         "SkillLevel": "Skill Level Bonuses",
         "SkillLevelMin": "Minimum Skill Levels",
+        "SkillLevelPermanent": "Permanent Skill Levels",
+        "SkillLevelPermanentHint": "Levels that belong to the creature for good (a passive ability of a Species, Class, Talent or Bloodline), e.g. \"system.skillLevelPermanent.darkResistance\" with mode \"Add\" and value 5. FP progress from there; a Resistance can be trained up to 3 levels above it. Use the Skill Level Bonuses for temporary or switchable bonuses.",
+        "SkillTrainingMax": "Own Training Limit",
+        "SkillTrainingMaxHint": "The highest level FP can reach, e.g. \"system.skillTrainingMax.fireResistance\" with mode \"Upgrade\" and value 7. Replaces the normal rule for this skill (Resistances: 3 levels above the permanent level). Temporary bonuses are added on top.",
         "SkillLevelMinHint": "Raises the skill LEVEL to at least the value if it is below (\"system.skillLevelMin.reflexes\" with mode \"Upgrade\" and value 1: the creature gains Reflexes at level 1 if it does not have the skill or has it lower). Several sources take the highest value; a higher level stays as it is. For binary skills any value of 1 or more unlocks them.",
         "SkillLevelHint": "Raises (or lowers) the skill LEVEL itself directly, e.g. \"system.skillLevelBonus.waterResistance\" with mode \"Add\" and value 5 for Water Resistance 5. Added on top of the finished level (0 to its max level), so it changes neither points nor level-up XP and suits toggleable/temporary effects. For binary skills (Absorption, Immunity, ...) any value of 1 or more unlocks them; for Weaknesses it raises the stack count.",
         "ChargeBonus": "Charge Bonuses",
@@ -2552,6 +2557,7 @@
       "CurrentLevelEffectBonus": " (includes +{bonus} level(s) from effects)",
       "CurrentLevelWeakness": " (Weakness x{stacks}: +{percent}% damage taken)",
       "PointsForNextLevel": "Skill points for next level: {points}",
+      "TrainingLimitReached": "Training limit reached (level {limit})",
       "MaxLevelReached": "Max level reached",
       "GainHint": "Not-yet-integrated skill points - added to the real points (and reset to 0) once an Adjustment or Recuperation Pause is taken.",
       "ChooseAttributePrompt": "Choose which attribute to use:",

@@ -1,5 +1,5 @@
 import {
-  getActorSkillLevel, isActorSkillUnlocked, getSkillLevel, findSkillDefinition, computeSkillBonusTotals,
+  getActorSkillLevel, isActorSkillUnlocked, getTrainedSkillLevel, findSkillDefinition, computeSkillBonusTotals,
 } from './skills.mjs';
 import { clearInfusionsOnRest } from './bladeInfusion.mjs';
 import { postActionChatCard, getRegenerationDieSizes } from './actions.mjs';
@@ -163,8 +163,8 @@ function computeSkillLevelUpXpTotal(actor) {
     const def = findSkillDefinition(key);
     if (!def || (def.maxLevel !== 5 && def.maxLevel !== 10)) continue;
     const bonus = skillBonusTotals[key] ?? 0;
-    const beforeLevel = getSkillLevel(skillData.points ?? 0, def.maxLevel, bonus);
-    const afterLevel = getSkillLevel((skillData.points ?? 0) + skillData.gain, def.maxLevel, bonus);
+    const beforeLevel = getTrainedSkillLevel(actor, key, skillData.points ?? 0, bonus);
+    const afterLevel = getTrainedSkillLevel(actor, key, (skillData.points ?? 0) + skillData.gain, bonus);
     total += computeSkillLevelUpXp(beforeLevel, afterLevel, def.maxLevel);
   }
   // Every Zusatzpatron's own Gunst is a 10-level skill too.
@@ -421,8 +421,8 @@ export async function applyRest(actor, options) {
           const def = findSkillDefinition(key);
           if (def && (def.maxLevel === 5 || def.maxLevel === 10)) {
             const bonus = skillBonusTotals[key] ?? 0;
-            const beforeLevel = getSkillLevel(beforePoints, def.maxLevel, bonus);
-            const afterLevel = getSkillLevel(afterPoints, def.maxLevel, bonus);
+            const beforeLevel = getTrainedSkillLevel(actor, key, beforePoints, bonus);
+            const afterLevel = getTrainedSkillLevel(actor, key, afterPoints, bonus);
             skillLevelUpXp += computeSkillLevelUpXp(beforeLevel, afterLevel, def.maxLevel);
           }
         }

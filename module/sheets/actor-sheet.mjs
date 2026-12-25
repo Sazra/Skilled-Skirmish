@@ -7,7 +7,7 @@ import {
 } from '../helpers/effects.mjs';
 import {
   evaluateSkillFormula, computeSkillBonusTotals, getActorSkillLevel, isActorSkillUnlocked, getSkillStacks,
-  getNextLevelPoints,
+  getNextLevelPoints, getSkillTrainingLimit,
 } from '../helpers/skills.mjs';
 import { rollSkillFromSheet } from '../helpers/skillRolls.mjs';
 import {
@@ -1314,7 +1314,8 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
             row.points = evaluateSkillFormula(row.formula, rollData);
           }
           row.level = getActorSkillLevel(actor, key);
-          row.nextLevelPoints = getNextLevelPoints(row.points, def.maxLevel, row.bonus);
+          row.trainingLimit = getSkillTrainingLimit(actor, key, row.bonus);
+          row.nextLevelPoints = getNextLevelPoints(row.points, def.maxLevel, row.bonus, row.trainingLimit);
           row.effectLevelBonus = actor.system.skillLevelBonus?.[key] ?? 0;
         }
 
@@ -1354,8 +1355,11 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         if (row.weaknessStacks) {
           lines[0] += game.i18n.format('SKSK.Skill.CurrentLevelWeakness', { stacks: row.weaknessStacks, percent: row.weaknessDamagePercent });
         }
+        const atLimit = row.trainingLimit < row.maxLevel
+          ? game.i18n.format('SKSK.Skill.TrainingLimitReached', { limit: row.trainingLimit })
+          : game.i18n.localize('SKSK.Skill.MaxLevelReached');
         lines.push(row.nextLevelPoints === null
-          ? game.i18n.localize('SKSK.Skill.MaxLevelReached')
+          ? atLimit
           : game.i18n.format('SKSK.Skill.PointsForNextLevel', { points: row.nextLevelPoints }));
         row.levelTitle = lines.join('\n');
       }

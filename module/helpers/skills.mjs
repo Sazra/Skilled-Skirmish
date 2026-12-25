@@ -2,6 +2,7 @@ import { getClassPactSkillBonuses } from './religion.mjs';
 import { computeBloodlineSkillTotals } from './bloodlines.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
 import { getShape, isShapeItem } from './shapeRules.mjs';
+import { computeTrainingLimit, RESISTANCE_TRAINING_STEPS } from './trainingRules.mjs';
 
 /**
  * Skill points required to REACH a given level of a skill - cumulative,
@@ -37,12 +38,13 @@ export function getSkillPointThreshold(level, maxLevel) {
  * @param {number} points
  * @param {number} maxLevel
  * @param {number} [startLevel=0]
+ * @param {number} [limit=maxLevel]  The highest level FP can reach (getSkillTrainingLimit).
  * @return {number|null}
  */
-export function getNextLevelPoints(points, maxLevel, startLevel = 0) {
+export function getNextLevelPoints(points, maxLevel, startLevel = 0, limit = maxLevel) {
   if (maxLevel <= 1) return null;
   const level = getSkillLevel(points, maxLevel, startLevel);
-  if (level >= maxLevel) return null;
+  if (level >= Math.min(maxLevel, limit)) return null;
   const start = Math.max(0, Math.min(startLevel, maxLevel));
   const baseline = start > 0 ? getSkillPointThreshold(start, maxLevel) : 0;
   return getSkillPointThreshold(level + 1, maxLevel) - baseline;
@@ -227,8 +229,8 @@ function getSkillGrantThresholds() {
 }
 
 /**
- * Total skill LEVEL bonuses of an actor: computeItemSkillBonusTotals's
- * Species/Talent/Class grants plus - NPC only - one level of the granted
+ * Total permanent skill LEVELS of an actor: computeItemSkillBonusTotals's
+ * Species/Talent/Class grants, the permanent effect levels (system.skillLevelPermanent) plus - NPC only - one level of the granted
  * skill for every "skill" mode threshold (e.g. Ausdauer 5 -> Adrenalin 1)
  * whose source skill has reached its level. A Character instead receives
  * those as a one-time FP grant (helpers/attributeBonuses.mjs). The source
@@ -239,6 +241,10 @@ function getSkillGrantThresholds() {
  */
 export function computeSkillBonusTotals(actor) {
   const totals = computeItemSkillBonusTotals(actor);
+  // Permanent levels from effects (a passive ability): training counts from them, like from an item's skillBonuses.
+  for (const [skill, value] of Object.entries(actor.system.skillLevelPermanent ?? {})) {
+    if (value) totals[skill] = (totals[skill] ?? 0) + value;
+  }
   if (actor.type !== 'npc') return totals;
 
   const grants = getSkillGrantThresholds();
@@ -323,6 +329,37 @@ export function getSkillLabel(skillKey) {
 }
 
 /**
+ * The highest level FP can raise a skill to: a character's Resistance 3 levels above its permanent level, anything else
+ * up to its maximum. system.skillTrainingMax (Active Effect) gives a skill a limit of its own.
+ * @param {Actor} actor
+ * @param {string} skillKey
+ * @param {number} [permanent]  The permanent levels, if already known.
+ * @return {number}
+ */
+export function getSkillTrainingLimit(actor, skillKey, permanent = computeSkillBonusTotals(actor)[skillKey] ?? 0) {
+  const resistance = skillKey in (CONFIG.SKSK.skills.resistances ?? {});
+  return computeTrainingLimit({
+    maxLevel: findSkillDefinition(skillKey)?.maxLevel ?? 0,
+    permanent,
+    ownLimit: actor.system.skillTrainingMax?.[skillKey] ?? 0,
+    steps: resistance && actor.type === 'character' ? RESISTANCE_TRAINING_STEPS : null,
+  });
+}
+
+/**
+ * The level the permanent levels and the FP give, without temporary effects.
+ * @param {Actor} actor
+ * @param {string} skillKey   A 5- or 10-level skill.
+ * @param {number} points
+ * @param {number} permanent
+ * @return {number}
+ */
+export function getTrainedSkillLevel(actor, skillKey, points, permanent) {
+  const level = getSkillLevel(points, findSkillDefinition(skillKey).maxLevel, permanent);
+  return Math.min(level, getSkillTrainingLimit(actor, skillKey, permanent));
+}
+
+/**
  * Current level of a single multi-level skill on an actor, including
  * starting bonuses from equipped Species/Class items - the same
  * derivation the actor sheet's Skills tab uses per row. Only meaningful
@@ -353,7 +390,7 @@ export function getActorSkillLevel(actor, skillKey, { own = false } = {}) {
   // on top of the FINAL level, never folded into "bonus" above, so a
   // temporary effect doesn't shift the points progression.
   const effectBonus = actor.system.skillLevelBonus?.[skillKey] ?? 0;
-  const level = Math.max(0, Math.min(def.maxLevel, getSkillLevel(points, def.maxLevel, bonus) + effectBonus));
+  const level = Math.max(0, Math.min(def.maxLevel, getTrainedSkillLevel(actor, skillKey, points, bonus) + effectBonus));
   // The skillLevelMin target: the skill counts at least at that level (class abilities "gains the skill at level N").
   // weaponSkillLevelMin (Waffenmeister): the same for every weapon skill.
   const weaponMin = skillKey in (CONFIG.SKSK.skills.weapons ?? {}) ? (actor.system.weaponSkillLevelMin ?? 0) : 0;
@@ -426,7 +463,7 @@ export function getSkillStacks(actor, skillKey) {
   const shape = getShape(actor);
   if (shape?.options.skills === 'form') return Math.max(0, (shape.values.stacks?.[skillKey] ?? 0) + effectBonus);
   const raw = actor.type === 'npc' ? evaluateSkillFormula(data.formula ?? '', actor.getRollData()) : (data.points ?? 0);
-  return Math.max(0, raw + effectBonus);
+  return Math.max(0, raw + effectBonus + (actor.system.skillLevelPermanent?.[skillKey] ?? 0));
 }
 
 /**

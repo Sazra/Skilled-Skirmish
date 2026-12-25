@@ -231,6 +231,7 @@
           }
         },
         "Cultivation": {
+          "TrainingLimit": "{skill}: Trainingsgrenze erreicht, höchstens noch {points} Punkte.",
           "Title": "Kultivierung der Gesetze",
           "Breakdown": "Kultivierung",
           "Meditation": "Meditation",
@@ -1553,6 +1554,10 @@
                 "SkillRoll": "Fertigkeitswurf-Boni",
                 "SkillLevel": "Fertigkeitsstufen-Boni",
                 "SkillLevelMin": "Mindest-Fertigkeitsstufen",
+                "SkillLevelPermanent": "Permanente Fertigkeitsstufen",
+                "SkillLevelPermanentHint": "Stufen, die dauerhaft zur Kreatur gehören (passive Fähigkeit von Spezies, Klasse, Talent oder Blutlinie), z.B. \"system.skillLevelPermanent.darkResistance\" mit Modus \"Add\" und Wert 5. FP steigern von dort aus weiter; eine Resistenz ist damit bis 3 Stufen darüber trainierbar. Für zeitweise oder schaltbare Boni die Fertigkeitsstufen-Boni nutzen.",
+                "SkillTrainingMax": "Eigene Trainingsgrenze",
+                "SkillTrainingMaxHint": "Höchste Stufe, die mit FP erreicht werden kann, z.B. \"system.skillTrainingMax.fireResistance\" mit Modus \"Upgrade\" und Wert 7. Ersetzt für diese Fertigkeit die normale Regel (Resistenzen: 3 Stufen über der permanenten Stufe). Temporäre Boni kommen obendrauf.",
                 "SkillLevelMinHint": "Hebt die FERTIGKEITSSTUFE auf mindestens den Wert an, falls sie darunter liegt (\"system.skillLevelMin.reflexes\" mit Modus \"Upgrade\" und Wert 1: die Kreatur erhält Reflexe auf Stufe 1, wenn sie die Fertigkeit noch nicht oder niedriger hat). Mehrere Quellen nehmen den höchsten Wert; eine höhere Stufe bleibt unverändert. Bei binären Fertigkeiten schaltet jeder Wert ab 1 sie frei.",
                 "SkillLevelHint": "Erhöht (oder senkt) die FERTIGKEITSSTUFE selbst direkt, z.B. \"system.skillLevelBonus.waterResistance\" mit Modus \"Add\" und Wert 5 für Wasserresistenz 5. Wird auf die fertige Stufe aufgeschlagen (0 bis Maximalstufe), verändert also weder Punkte noch Level-Up-XP und eignet sich für schaltbare/zeitweise Effekte. Bei binären Fertigkeiten (Absorption, Immunität, ...) schaltet jeder Wert ab 1 sie frei, bei Schwächen erhöht er die Stapelzahl.",
                 "ChargeBonus": "Ladungsboni",
@@ -2571,6 +2576,7 @@
             "CurrentLevelEffectBonus": " (enthält +{bonus} Stufe(n) durch Effekte)",
             "CurrentLevelWeakness": " (Schwäche x{stacks}: +{percent}% erlittener Schaden)",
             "PointsForNextLevel": "Fertigkeitspunkte für nächste Stufe: {points}",
+            "TrainingLimitReached": "Trainingsgrenze erreicht (Stufe {limit})",
             "MaxLevelReached": "Maximalstufe erreicht",
             "GainHint": "Noch nicht integrierte Fertigkeitspunkte - werden bei einer Anpassungs- oder Genesungspause zu den normalen Punkten hinzugefügt (und danach zurückgesetzt).",
             "ChooseAttributePrompt": "Wähle, welches Attribut verwendet werden soll:",

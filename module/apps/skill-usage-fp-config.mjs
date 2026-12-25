@@ -11,7 +11,7 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
  * for where each trigger is actually wired up - "kill" (helpers/
  * damageApplication.mjs#applyDamageFromChat + apps/mass-kill-dialog.mjs) and
  * "damageTaken" (helpers/damageApplication.mjs, capped at Resistance level
- * 3 - see helpers/skillFp.mjs#capResistanceGain) are both wired now.
+ * 3 - see helpers/skillFp.mjs#capTrainingGain) are both wired now.
  */
 const CATEGORY_FIELDS = {
   weapons: {

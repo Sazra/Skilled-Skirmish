@@ -60,7 +60,9 @@ export async function syncSkillChoiceEffect(item) {
   for (const entry of item.system.skillChoices ?? []) {
     for (const skill of entry.chosen ?? []) {
       if (entry.grantLevel > 0) changes.push({ key: `system.skillLevelMin.${skill}`, type: 'upgrade', value: String(entry.grantLevel), phase: 'initial', priority: 20 });
-      if (entry.levelBonus) changes.push({ key: `system.skillLevelBonus.${skill}`, type: 'add', value: String(entry.levelBonus), phase: 'initial', priority: 20 });
+      // A Resistance from a talent is permanent: training counts from it (helpers/trainingRules.mjs).
+      const levelKey = skill in (CONFIG.SKSK.skills.resistances ?? {}) ? 'skillLevelPermanent' : 'skillLevelBonus';
+      if (entry.levelBonus) changes.push({ key: `system.${levelKey}.${skill}`, type: 'add', value: String(entry.levelBonus), phase: 'initial', priority: 20 });
       if (entry.fpDouble || entry.fpPercent > 0) fpGainBonuses.push({ skill, bonusType: 'multiplicative', amount: Math.max(100 * !!entry.fpDouble, entry.fpPercent), allowZero: false });
       if (entry.fpExtra) fpGainBonuses.push({ skill, bonusType: 'positive', amount: entry.fpExtra, allowZero: false });
     }

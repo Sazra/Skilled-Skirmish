@@ -1,34 +1,28 @@
 import {
-  getSkillLabel, getActorSkillLevel, findSkillDefinition, getSkillPointThreshold, computeSkillBonusTotals,
+  getSkillLabel, getActorSkillLevel, findSkillDefinition, getSkillPointThreshold, computeSkillBonusTotals, getSkillTrainingLimit,
 } from './skills.mjs';
 import { getExtraFaithList, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { grantHeroPointOnCritical } from './heroPoints.mjs';
 
 /**
- * Resistances' own special cap (the only skill category with one): pending
- * "gain" for a Resistance skill can never accumulate (combined with its
- * own already-integrated points) beyond what's needed to raise its
- * points-driven level 3 levels past wherever an equipped Species/Class/
- * Item's own skill bonus (computeSkillBonusTotals) already puts it - that
- * bonus itself doesn't count against the cap, so e.g. a Species granting
- * +5 to Fire Resistance still lets FP gain push the final displayed level
- * to 8 (5 + 3), not just 3. Mirrors getSkillLevel's own baseline-
- * subtraction math (helpers/skills.mjs) so "3 levels past the bonus" is
- * computed the exact same way the final level itself is. Doesn't touch
- * the skill's actual points at all - a GM/player can still raise or lower
- * those directly without limit, unaffected. A no-op (returns amount
- * unchanged) for every other skill category.
+ * The training limit for new FP (helpers/skills.mjs#getSkillTrainingLimit - Resistances: 3 levels above the permanent
+ * level): pending "gain" and integrated points together never accumulate beyond what the limit level needs. Mirrors
+ * getSkillLevel's baseline-subtraction math. Points already on the skill stay as they are (the level they give is
+ * limited as well). A no-op for a skill without a limit.
  * @param {Actor} actor
  * @param {string} skillKey
  * @param {number} amount   The FP amount that would otherwise be granted.
  * @return {number} The amount actually still grantable - may be less, or 0.
  */
-function capResistanceGain(actor, skillKey, amount) {
-  if (!(skillKey in (CONFIG.SKSK.skills.resistances ?? {}))) return amount;
+export function capTrainingGain(actor, skillKey, amount) {
   const maxLevel = findSkillDefinition(skillKey)?.maxLevel;
-  const bonus = computeSkillBonusTotals(actor)[skillKey] ?? 0;
+  if (maxLevel !== 5 && maxLevel !== 10) return amount;
+  const total = computeSkillBonusTotals(actor)[skillKey] ?? 0;
+  const limit = getSkillTrainingLimit(actor, skillKey, total);
+  if (limit >= maxLevel && !(skillKey in (CONFIG.SKSK.skills.resistances ?? {}))) return amount;
+  const bonus = Math.max(0, Math.min(maxLevel, total));
   const baseline = bonus > 0 ? getSkillPointThreshold(bonus, maxLevel) : 0;
-  const maxAllowedPoints = getSkillPointThreshold(bonus + 3, maxLevel) - baseline;
+  const maxAllowedPoints = getSkillPointThreshold(limit, maxLevel) - baseline;
   if (Number.isNaN(maxAllowedPoints)) return amount;
 
   const data = actor.system.skills?.[skillKey] ?? {};
@@ -201,7 +195,7 @@ export function applyTrainingFpGainBonus(actor, skillKey, hours, rate) {
  * special cases grantSkillUsageFp already applies to usage FP: Seelenstärke
  * (soulforce) at level 5+ has nowhere left to put FP, so it goes to
  * Seelenmacht (Soul Power) instead; any Resistance is capped by
- * capResistanceGain (possibly down to 0). Every other skill passes through
+ * capTrainingGain (possibly down to 0). Every other skill passes through
  * unchanged.
  * @param {Actor} actor
  * @param {string} skillKey
@@ -210,7 +204,7 @@ export function applyTrainingFpGainBonus(actor, skillKey, hours, rate) {
  */
 export function resolveTrainingFpDestination(actor, skillKey, amount) {
   if (skillKey === 'soulforce' && getActorSkillLevel(actor, 'soulforce') >= 5) return { amount: applySoulPowerGainBonus(actor, amount), soulPower: true };
-  return { amount: capResistanceGain(actor, skillKey, amount), soulPower: false };
+  return { amount: capTrainingGain(actor, skillKey, amount), soulPower: false };
 }
 
 /**
@@ -250,7 +244,7 @@ export function getSkillFpRate(skillKey, trigger) {
  * @return {Promise<{label: string, amount: number}|null>} What was granted,
  *   for the caller to append a chat line with (see formatSkillFpGrantLine) -
  *   null if nothing was (NPC, no configured rate, floors to 0, or a
- *   Resistance already at its own level-3 gain cap - see capResistanceGain).
+ *   Resistance already at its own level-3 gain cap - see capTrainingGain).
  */
 export async function grantSkillUsageFp(actor, skillKey, trigger, multiplier = 1) {
   // Every critical success of a d20 roll passes here: Held gets a heroic point back.
@@ -279,7 +273,7 @@ export async function grantSkillUsageFp(actor, skillKey, trigger, multiplier = 1
     return { label: game.i18n.localize('SKSK.Resource.SoulPower'), amount };
   }
 
-  amount = capResistanceGain(actor, skillKey, amount);
+  amount = capTrainingGain(actor, skillKey, amount);
   if (amount <= 0) return null;
 
   const current = actor.system.skills?.[skillKey]?.gain ?? 0;
@@ -389,7 +383,7 @@ export async function grantFlatSkillFp(actor, skillKey, amount) {
   if (flatAmount <= 0) return null;
 
   flatAmount = applySkillFpGainBonus(actor, skillKey, flatAmount);
-  flatAmount = capResistanceGain(actor, skillKey, flatAmount);
+  flatAmount = capTrainingGain(actor, skillKey, flatAmount);
   if (flatAmount <= 0) return null;
 
   const current = actor.system.skills?.[skillKey]?.gain ?? 0;

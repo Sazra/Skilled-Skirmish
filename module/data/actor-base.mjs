@@ -1,6 +1,6 @@
 import { SUMMON_KINDS } from './summonKinds.mjs';
 import { getPatronChannelUses } from '../helpers/religion.mjs';
-import { computeSkillBonusTotals, evaluateSkillFormula, getSkillLevel } from '../helpers/skills.mjs';
+import { computeSkillBonusTotals, evaluateSkillFormula, getTrainedSkillLevel } from '../helpers/skills.mjs';
 import {
   computeUnlimitedAttributeBonus, computeAttributeMax, computeAttributeDistributionCap,
   computeBaseAttributeBonus, computeSpecialAttributeBonus, computeModifierAttributeBonus, computeAuraStability,
@@ -589,8 +589,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // toggleable "Resistance 5 while in water" effect ("system.skillLevelBonus.
     // waterResistance", add 5). Unlike an item's skillBonuses (a free starting
     // level that points then progress from - see helpers/skills.mjs#
-    // computeSkillBonusTotals), this never touches the points progression,
-    // XP for level-ups or the Resistance gain cap, so a temporary effect can
+    // computeSkillBonusTotals) or skillLevelPermanent below, this never touches the points progression,
+    // XP for level-ups or the training limit, so a temporary effect can
     // be switched on/off without disturbing any of that. For a binary skill
     // any value >= 1 counts as unlocked; for a stackable one (Weakness) it's
     // added to the stack count. See helpers/skills.mjs#getActorSkillLevel/
@@ -598,6 +598,21 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.skillLevelBonus = new fields.SchemaField(Object.fromEntries(
       Object.values(CONFIG.SKSK.skills).flatMap(category => Object.keys(category))
         .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+
+    // Per-skill PERMANENT levels from an effect (a passive ability of a Species, Class, Talent or Blutlinie): they count
+    // like an item's skillBonuses - FP progress from there and a Resistance can be trained 3 levels further. Temporary
+    // or switchable bonuses use skillLevelBonus above.
+    schema.skillLevelPermanent = new fields.SchemaField(Object.fromEntries(
+      Object.values(CONFIG.SKSK.skills).flatMap(category => Object.keys(category))
+        .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+
+    // A training limit of its own for a skill (mode "Override" or "Upgrade"): the highest level FP can reach, instead
+    // of the normal rule (helpers/trainingRules.mjs). 0 = the normal rule.
+    schema.skillTrainingMax = new fields.SchemaField(Object.fromEntries(
+      Object.values(CONFIG.SKSK.skills).flatMap(category => Object.keys(category))
+        .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
     ));
 
     // Per-skill MINIMUM level, also purely an Active Effect target (mode "Upgrade", or "Override"): while the
@@ -2115,7 +2130,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
             ? evaluateSkillFormula(skillData.formula ?? '', { lvl: data.lvl })
             : (skillData.points ?? 0);
           const effectBonus = this.skillLevelBonus?.[key] ?? 0;
-          const clamped = Math.max(0, Math.min(def.maxLevel, getSkillLevel(points, def.maxLevel, bonus) + effectBonus));
+          const clamped = Math.max(0, Math.min(def.maxLevel, getTrainedSkillLevel(this.parent, key, points, bonus) + effectBonus));
           data.skills[key] = Math.max(clamped, Math.min(def.maxLevel, Math.max(this.skillLevelMin?.[key] ?? 0, key in (CONFIG.SKSK.skills.weapons ?? {}) ? (this.weaponSkillLevelMin ?? 0) : 0)));
         }
       }
