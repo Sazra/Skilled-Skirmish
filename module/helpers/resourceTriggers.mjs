@@ -12,7 +12,7 @@ import { renderAbilityNote } from './abilityRolls.mjs';
 import { measureTokenDistance } from './tokenDistance.mjs';
 import { attributeModifierSum, isDeadCreature } from './specialRules.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
-import { hasEffect } from './bloodlines.mjs';
+import { hasEffect, lineRankBonuses } from './bloodlines.mjs';
 import { isPatronEnemy } from './patronEnemies.mjs';
 
 /**
@@ -69,6 +69,7 @@ function bloodlineSchools(actor) {
       || (item.type === 'talent' && item.system.talentType === 'bloodline');
     if (!isLine) continue;
     for (const bonus of item.system.skillBonuses ?? []) if (bonus.skill) schools.add(bonus.skill);
+    if (item.type === 'bloodline') for (const bonus of lineRankBonuses(item, actor.items)) if (bonus.type === 'skill') schools.add(bonus.key);
   }
   return schools;
 }

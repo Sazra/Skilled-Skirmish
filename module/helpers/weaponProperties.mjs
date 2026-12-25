@@ -27,7 +27,7 @@ export const ATTACK_MELEE_RANGE = 2;
 
 export { getWeaponReach };
 
-export const ENTRY_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable', 'infusion', 'enemyDouble', 'noEnemyGain'];
+export const ENTRY_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable', 'infusion', 'enemyDouble', 'noEnemyGain', 'bite'];
 
 /** The entry flags that also belong on bonus damage rolled at hit evaluation (Brutal, Attentat). */
 export const BONUS_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered'];
@@ -202,6 +202,7 @@ export function isRendingTarget(defender) {
  * @return {boolean}
  */
 export function isSilverWeak(defender) {
+  if ((defender.system.weaknessIgnored?.silver ?? 0) > 0) return false;
   if (defender.system.silverWeakness) return true;
   return defender.items.some(item => item.type === 'species' && item.system.silverWeakness);
 }

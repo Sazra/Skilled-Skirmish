@@ -1,6 +1,6 @@
 import { applyDazedMovementReduction } from './statusEffects.mjs';
 import { getActorSkillLevel } from './skills.mjs';
-import { computeBloodlineMovementBonus, hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches, applyBloodlineMovementRules } from './bloodlines.mjs';
+import { computeBloodlineMovementBonus, hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches, applyBloodlineMovementRules, movementEntryActive } from './bloodlines.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
 
 /**
@@ -200,7 +200,7 @@ function collectBloodlineMovement(actor) {
   const rules = [];
   for (const item of actor.items) {
     if (item.type !== 'bloodline') continue;
-    const entries = (item.system.movementBonuses ?? []).filter(entry => bloodlineMovementCategoryMatches(entry, categories));
+    const entries = (item.system.movementBonuses ?? []).filter(entry => bloodlineMovementCategoryMatches(entry, categories) && movementEntryActive(entry, item));
     const fixed = entries.filter(entry => (entry.mode ?? 'add') === 'add' && (entry.source ?? 'fixed') === 'fixed');
     if (fixed.length) {
       scaled.push({

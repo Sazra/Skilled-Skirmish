@@ -91,6 +91,17 @@
  *   separated) and are immune against them for `rate` rounds; "id:n" only keeps that status from acting for n rounds.
  * - "turnAura" (Aura des Wahnsinns): an aura with a saving throw at the start of other creatures' turns, set up in the
  *   field turnAura (data/abilityResources.mjs); using the ability suppresses, resumes or widens it.
+ * - "bite" (Vampirbiss): a Martial Arts attack whose damage is only the formula `rate` of type `damageType`; a hit gains
+ *   the attacker as many points of `resource` (blank = none). A bitten vampire loses those points first. Lines add
+ *   Wounds to it (system.bite.*).
+ * - "drainWounds" (Reißende Fänge): every Wound this creature has torn with its bite deals its damage at once; the
+ *   creature gains that damage times the factor `rate` in points of `resource`.
+ * - "saveEffect" (Schrei der Banshee, Fesselndes Blut): see the field saveEffect (data/abilityResources.mjs).
+ * - "resourceBoost" (Blutnacht): pay up to `rate` points of `resource`; the next damage spell deals that much more.
+ * - "absorbEnergy" (Nekrotische Ernährung): the user enters an amount; amount x `rate` points of `resource`; a warning
+ *   once more than `count` points were gained this way within a day.
+ * - "doubleSkill" (Tagläufer): the skill `cures` counts twice for `rate` rounds; if that reaches its maximum of 10 and
+ *   `count` names an immunity skill, the user has that too.
  * - "gainRestore" (Avatar der Leere): take 1 point of the resource, then restore Life or Mana (the user picks) by
  *   `rate`, a formula worked out after the point was taken (helpers/voidAvatar.mjs).
  * - "combo" (Mutation des Avatars): uses the abilities named in `rate` (one per line) that the owner has and has not
@@ -125,7 +136,7 @@
 
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "doubleSkill"]);
 
 /**
  * @param {object} fields   foundry.data.fields

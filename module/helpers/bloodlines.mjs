@@ -8,7 +8,10 @@
  * - The abilities (and the Kampfstärke ratings) of a line only work from 20% on, in five tiers:
  *   20-39 = 1, 40-59 = 2, 60-79 = 3, 80-99 = 4, exactly 100 = 5.
  * - "@bloodlines" in formulas = the number of lines with at least 20%.
- * - A vampire's rank follows from the share of its vampire line (see vampireRank).
+ * - A vampire's rank comes from its species (species.system.vampireRank). The share of its vampire line is only the
+ *   Blutreinheit, which should reach the rank's minimum (purityWarning). For a vampire line the rank is the ability
+ *   tier, and its rank bonuses count in full; a creature that is no vampire gets the "general" tier and the general
+ *   skill bonuses (no attribute bonuses) by the normal share rule.
  *
  * Pure functions only (no Foundry access) so the rules can be tested directly.
  */
@@ -25,14 +28,15 @@ export const BLOODLINE_TIER_STEP = 20;
 export const BLOODLINE_TIERS = 5;
 
 /**
- * Vampire ranks by the share of the vampire line, highest first. "general" is the unranked Vampir (from 20%).
+ * Vampire ranks, highest first: the minimum Blutreinheit (share of the vampire line) and the ability tier of the rank.
+ * "general" is the unranked Vampir.
  */
 export const VAMPIRE_RANKS = Object.freeze([
-  { rank: 'pure', min: 100 },
-  { rank: 'ruler', min: 75 },
-  { rank: 'count', min: 50 },
-  { rank: 'baron', min: 25 },
-  { rank: 'general', min: BLOODLINE_EFFECT_SHARE },
+  { rank: 'pure', min: 100, tier: 5 },
+  { rank: 'ruler', min: 75, tier: 4 },
+  { rank: 'count', min: 50, tier: 3 },
+  { rank: 'baron', min: 25, tier: 2 },
+  { rank: 'general', min: BLOODLINE_EFFECT_SHARE, tier: 1 },
 ]);
 
 /**
@@ -122,17 +126,84 @@ export function computeBloodlineBonus(items, listName, keyName, key) {
  * @return {Array<{label: string, share: number, bonus: number, fraction: number}>}
  */
 export function bloodlineContributions(items, listName, keyName, key) {
+  const list = [...items];
+  const rankType = listName === 'attributeBonuses' ? 'attribute' : listName === 'skillBonuses' ? 'skill' : null;
   const rows = [];
-  for (const item of items) {
+  const add = (item, share, bonus, rank = '') => rows.push({ label: item.name ?? '', share, bonus, fraction: scaledFraction(bonus, share), ...(rank ? { rank } : {}) });
+  for (const item of list) {
     if (item.type !== 'bloodline') continue;
     const share = normalizeShare(item.system?.share);
     if (share < BLOODLINE_BONUS_SHARE) continue;
     for (const entry of item.system?.[listName] ?? []) {
       if (entry[keyName] !== key || !entry.bonus) continue;
-      rows.push({ label: item.name ?? '', share, bonus: entry.bonus, fraction: scaledFraction(entry.bonus, share) });
+      add(item, share, entry.bonus);
+    }
+    if (!rankType) continue;
+    for (const entry of lineRankBonuses(item, list)) {
+      if (entry.type === rankType && entry.key === key) add(item, entry.share, entry.bonus, entry.rank);
     }
   }
   return rows;
+}
+
+/**
+ * How the points of a bonus entry fall on its keys. One key: the whole bonus. Several keys ("str,dex"): the owner's
+ * pick. With targets 0/1 the whole bonus goes to picks[choice].selected; with more targets the owner's points
+ * (picks[choice][key]) count, at most "max" per key, at most "targets" keys and at most the bonus in total.
+ * @param {{keys: string, bonus: number, max?: number, targets?: number, choice?: string}} entry
+ * @param {object} [picks]   system.picks of the owned line.
+ * @return {Array<{key: string, points: number}>}
+ */
+export function allocateChoice(entry, picks = {}) {
+  const keys = splitGroups(entry.keys);
+  const bonus = Number(entry.bonus) || 0;
+  if (!bonus || !keys.length) return [];
+  if (keys.length === 1) return [{ key: keys[0], points: bonus }];
+  const chosen = picks?.[entry.choice] ?? {};
+  if ((entry.targets ?? 0) <= 1) return keys.includes(chosen.selected) ? [{ key: chosen.selected, points: bonus }] : [];
+  const perKey = entry.max > 0 ? entry.max : bonus;
+  const result = [];
+  let left = bonus;
+  for (const key of keys) {
+    const points = Math.min(Math.max(0, Math.floor(Number(chosen[key]) || 0)), perKey, left);
+    if (!points || result.length >= entry.targets) continue;
+    result.push({ key, points });
+    left -= points;
+  }
+  return result;
+}
+
+/**
+ * The rank and variant bonuses (system.rankBonuses) of one line that count for this owner. An entry without a rank
+ * counts like the normal bonus lists. An entry of a rank counts from 20% share: for a vampire only the one of its own
+ * rank, in full; for anyone else only the "general" skill entries, by the share.
+ * @param {{type: string, system: object}} item
+ * @param {Iterable<{type: string, system: object}>} items   All items of the owner (the species gives the rank).
+ * @return {Array<{type: "attribute"|"skill", key: string, bonus: number, share: number}>}
+ */
+export function lineRankBonuses(item, items) {
+  const share = normalizeShare(item.system?.share);
+  const entries = item.system?.rankBonuses ?? [];
+  if (share < BLOODLINE_BONUS_SHARE || !entries.length) return [];
+  const vampire = !!speciesVampireRank(items);
+  const result = [];
+  for (const entry of entries) {
+    if (entry.variant && entry.variant !== item.system.variant) continue;
+    let counted = share;
+    let rank = '';
+    if (entry.rank) {
+      if (!item.system.vampireLine || !hasEffect(share)) continue;
+      if (vampire) {
+        if (entry.rank !== effectiveRank(item, items)) continue;
+        counted = BLOODLINE_CAPACITY;
+        rank = entry.rank;
+      } else if (entry.rank !== 'general' || entry.type === 'attribute') continue;
+    }
+    for (const { key, points } of allocateChoice(entry, item.system.picks)) {
+      result.push({ type: entry.type, key, bonus: points, share: counted, rank });
+    }
+  }
+  return result;
 }
 
 /**
@@ -145,6 +216,9 @@ export function computeBloodlineSkillTotals(items) {
   for (const item of items) {
     if (item.type !== 'bloodline') continue;
     for (const entry of item.system?.skillBonuses ?? []) if (entry.skill) keys.add(entry.skill);
+    for (const entry of item.system?.rankBonuses ?? []) {
+      if (entry.type === 'skill') for (const key of splitGroups(entry.keys)) keys.add(key);
+    }
   }
   const totals = {};
   for (const key of keys) {
@@ -202,8 +276,8 @@ export function clampShareToCapacity(wanted, items, itemId) {
 }
 
 /**
- * The rank a vampire line's share gives: "general" (20-24), "baron" (25-49), "count" (50-74), "ruler" (75-99),
- * "pure" (100); null below 20%.
+ * The rank a vampire line's share would be enough for: "general" (20-24), "baron" (25-49), "count" (50-74),
+ * "ruler" (75-99), "pure" (100); null below 20%.
  * @param {number} share
  * @return {"general"|"baron"|"count"|"ruler"|"pure"|null}
  */
@@ -212,18 +286,92 @@ export function vampireRank(share) {
   return VAMPIRE_RANKS.find(entry => value >= entry.min)?.rank ?? null;
 }
 
+/** The ability tier (1-5) of a vampire rank, 0 for none. */
+export function rankTier(rank) {
+  return VAMPIRE_RANKS.find(entry => entry.rank === rank)?.tier ?? 0;
+}
+
 /**
- * The rank of an actor's vampire line: the highest share over its Blutlinien flagged as vampire line, or null.
- * Only meant for an actor whose species is a Vampir (the caller checks that).
+ * The vampire rank the actor's species gives (the highest of them), null for a creature that is no vampire.
  * @param {Iterable<{type: string, system: object}>} items
- * @return {{rank: string|null, share: number}}
+ * @return {string|null}
  */
-export function actorVampireRank(items) {
+export function speciesVampireRank(items) {
+  let best = null;
+  for (const item of items ?? []) {
+    if (item.type === 'species' && rankTier(item.system?.vampireRank) > rankTier(best)) best = item.system.vampireRank;
+  }
+  return best;
+}
+
+/**
+ * The rank a line works with: the owner's species rank, at most the line's maxRank (Mischblut: Baron); "general" for
+ * a creature that is no vampire.
+ * @return {string}
+ */
+export function effectiveRank(item, items) {
+  const own = speciesVampireRank(items);
+  if (!own) return 'general';
+  const max = item.system?.maxRank;
+  return max && rankTier(max) < rankTier(own) ? max : own;
+}
+
+/**
+ * The ability tier of an owned line: by its share, for a vampire line by the rank. 0 below 20%.
+ * @param {{system: {share: number, vampireLine?: boolean, maxRank?: string}}} item
+ * @param {Iterable<{type: string, system: object}>} items   All items of the owner.
+ * @param {number} [bonus=0]   Tiers on top (Hexenmeister), still within the line's maximum.
+ * @return {number}
+ */
+export function lineTier(item, items = [], bonus = 0) {
+  if (!hasEffect(item.system?.share)) return 0;
+  if (!item.system.vampireLine) return abilityTier(item.system.share, bonus);
+  const cap = rankTier(item.system.maxRank) || BLOODLINE_TIERS;
+  return Math.min(cap, rankTier(effectiveRank(item, items)) + Math.max(0, Number(bonus) || 0));
+}
+
+/**
+ * Whether an ability of a line counts for this owner: its audience (only vampires / only others), its variant and its
+ * tier range.
+ * @param {{audience?: string, variant?: string, minTier?: number, maxTier?: number}} ability
+ * @param {{system: {variant?: string}}} item
+ * @param {Iterable<{type: string, system: object}>} items
+ * @param {number} [tier=0]   The line's tier; 0 = do not check the tier range.
+ * @return {boolean}
+ */
+export function abilityApplies(ability, item, items, tier = 0) {
+  if (ability.audience === 'vampire' && !speciesVampireRank(items)) return false;
+  if (ability.audience === 'nonVampire' && speciesVampireRank(items)) return false;
+  if (ability.variant && ability.variant !== item.system?.variant) return false;
+  if (tier && ((ability.minTier || 1) > tier || (ability.maxTier || BLOODLINE_TIERS) < tier)) return false;
+  return true;
+}
+
+/**
+ * The Blutreinheit of an actor: the highest share over its vampire lines.
+ * @param {Iterable<{type: string, system: object}>} items
+ * @return {number}
+ */
+export function vampirePurity(items) {
   let share = 0;
   for (const item of items) {
     if (item.type === 'bloodline' && item.system?.vampireLine) share = Math.max(share, normalizeShare(item.system.share));
   }
-  return { rank: vampireRank(share), share };
+  return share;
+}
+
+/**
+ * A vampire whose Blutreinheit is below the minimum of its species rank (only shown, never enforced).
+ * @param {Iterable<{type: string, system: object}>} items
+ * @return {{rank: string, min: number, purity: number}|null}
+ */
+export function purityWarning(items) {
+  const list = [...items];
+  const rank = speciesVampireRank(list);
+  if (!rank) return null;
+  const { min } = VAMPIRE_RANKS.find(entry => entry.rank === rank);
+  const purity = vampirePurity(list);
+  return meetsMinimumPurity(min, purity) ? null : { rank, min, purity };
 }
 
 /**
@@ -243,10 +391,11 @@ export function meetsMinimumPurity(minPurity, share) {
  * @param {{system: {share: number, abilities: Array<{name: string, description: string, tiers: string[]}>}}} item
  * @return {Array<{name: string, description: string, tierText: string, tier: number}>}
  */
-export function currentAbilityTexts(item, tierBonus = 0) {
-  const tier = abilityTier(item.system?.share, tierBonus);
+export function currentAbilityTexts(item, tierBonus = 0, items = []) {
+  const tier = lineTier(item, items, tierBonus);
   if (!tier) return [];
   return (item.system?.abilities ?? [])
+    .filter(ability => abilityApplies(ability, item, items, tier))
     .filter(ability => ability.name || ability.description || (ability.tiers ?? []).some(Boolean))
     .map(ability => ({
       name: ability.name ?? '', description: ability.description ?? '', tier, tierText: ability.tiers?.[tier - 1] ?? '',
@@ -295,17 +444,31 @@ export function findExclusiveConflicts(items) {
  * @return {Object<string, number>}
  */
 export function bloodlineAbilityValues(items, tierBonus = 0) {
+  const list = [...items];
   const values = {};
-  for (const item of items) {
+  for (const item of list) {
     if (item.type !== 'bloodline') continue;
-    const tier = abilityTier(item.system?.share, tierBonus);
+    const tier = lineTier(item, list, tierBonus);
     if (!tier) continue;
     for (const ability of item.system?.abilities ?? []) {
-      if (!ability.key) continue;
-      values[ability.key] = Number(ability.tierValues?.[tier - 1]) || 0;
+      if (ability.key) values[ability.key] = Number(ability.tierValues?.[tier - 1]) || 0;
+      // Further numbers of the same ability (extraValues): duration, AP, a second bonus ...
+      for (const extra of ability.extraValues ?? []) {
+        if (extra.key) values[extra.key] = Number(extra.values?.[tier - 1]) || 0;
+      }
     }
   }
   return values;
+}
+
+/**
+ * Whether a movement entry counts now: one tied to an ability (abilityKey) only while that ability is switched on.
+ * @param {{abilityKey?: string}} entry
+ * @param {{system: object}} item
+ * @return {boolean}
+ */
+export function movementEntryActive(entry, item) {
+  return !entry.abilityKey || (item.system?.abilities ?? []).some(ability => ability.key === entry.abilityKey && ability.active);
 }
 
 /**
@@ -319,6 +482,8 @@ export function isBloodlineEffectSuppressed(item, abilityIndex, getCategories = 
   if (!hasEffect(item.system?.share)) return true;
   if (!Number.isInteger(abilityIndex)) return false;
   const ability = item.system?.abilities?.[abilityIndex];
+  const items = item.actor?.items ?? [];
+  if (ability && !abilityApplies(ability, item, items, lineTier(item, items, item.actor?.system?.bloodlineBoost?.tier))) return true;
   if (ability && (ability.category || ability.notCategory) && getCategories && !bloodlineMovementCategoryMatches(ability, getCategories())) return true;
   return ability?.type === 'active' && !ability.active;
 }

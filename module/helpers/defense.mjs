@@ -533,7 +533,7 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
     ? immunityLevel
     : Math.max(0, getActorSkillLevel(actor, `${damageType}Resistance`) + (nonMagical ? (Number(actor.system.nonMagicalResistance?.[damageType]) || 0) : 0) + enemyResistance - penetration);
   const resistancePercent = Math.min(99, resistanceLevel * 10);
-  const weaknessStacks = actor.system.ignoreWeaknesses ? 0 : getSkillStacks(actor, `${damageType}Weakness`);
+  const weaknessStacks = actor.system.ignoreWeaknesses || (actor.system.weaknessIgnored?.[damageType] ?? 0) > 0 ? 0 : getSkillStacks(actor, `${damageType}Weakness`);
   const netFraction = 1 + weaknessStacks - resistancePercent / 100;
   let outcome = netFraction < 1 ? 'resisted' : netFraction > 1 ? 'weakened' : 'normal';
   const flatReduction = computeFlatDamageReduction(actor, damageType);

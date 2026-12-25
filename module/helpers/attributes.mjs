@@ -114,7 +114,8 @@ export function getAttributeBaseBonusBreakdown(actor, attributeKey) {
   // A Blutlinie: its share of the bonus; the rounding of the sum gets its own row.
   const lineRows = bloodlineContributions(actor.items, 'attributeBonuses', 'attribute', attributeKey);
   for (const line of lineRows) {
-    rows.push({ label: `${line.label} (${line.share}%)`, perLevel: null, value: Math.round(line.fraction * 100) / 100 });
+    const note = line.rank ? game.i18n.localize(`SKSK.Vampire.Rank.${line.rank}`) : `${line.share}%`;
+    rows.push({ label: `${line.label} (${note})`, perLevel: null, value: Math.round(line.fraction * 100) / 100 });
   }
   if (lineRows.length) {
     const exact = lineRows.reduce((sum, line) => sum + line.fraction, 0);

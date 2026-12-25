@@ -103,8 +103,9 @@ import { recommendRollMode } from '../helpers/rollRecommendation.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine, tradeSoulPowerForFp } from '../helpers/skillFp.mjs';
 import { computeAttributeRollCost } from '../helpers/skillRollCost.mjs';
 import {
-  BLOODLINE_CAPACITY, abilityTier, maxShareFor, usedCapacity, currentAbilityTexts, findExclusiveConflicts, normalizeShare,
+  BLOODLINE_CAPACITY, maxShareFor, usedCapacity, currentAbilityTexts, findExclusiveConflicts, normalizeShare, lineTier, purityWarning,
 } from '../helpers/bloodlines.mjs';
+import { completeFormData } from '../helpers/formArrays.mjs';
 import { ROLL_DRAGGABLE_SELECTOR, buildRollDragData, getAttributeRollFormulas } from '../helpers/macroRolls.mjs';
 
 /**
@@ -1143,13 +1144,16 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     const bloodlineItems = this.actor.items.filter(item => item.type === 'bloodline');
     context.bloodlines = bloodlineItems.map(item => ({
       id: item.id, name: item.name, img: item.img || Item.DEFAULT_ICON, share: item.system.share,
-      tier: abilityTier(item.system.share, this.actor.system.bloodlineBoost?.tier), maxShare: maxShareFor(this.actor.items, item.id),
+      tier: lineTier(item, this.actor.items, this.actor.system.bloodlineBoost?.tier), maxShare: maxShareFor(this.actor.items, item.id),
       origin: item.system.origin,
-      abilities: currentAbilityTexts(item),
+      abilities: currentAbilityTexts(item, this.actor.system.bloodlineBoost?.tier, this.actor.items),
     })).sort((a, b) => b.share - a.share || a.name.localeCompare(b.name));
     const usedShare = usedCapacity(this.actor.items);
     context.bloodlineCapacity = { used: usedShare, free: Math.max(0, BLOODLINE_CAPACITY - usedShare), percent: Math.min(100, usedShare) };
     context.bloodlineConflicts = findExclusiveConflicts(bloodlineItems).map(([a, b]) => game.i18n.format('SKSK.Bloodline.Conflict', { a, b }));
+    // A vampire below the Blutreinheit of its rank (only a note, never enforced).
+    const purity = purityWarning(this.actor.items);
+    if (purity) context.bloodlineConflicts.push(game.i18n.format('SKSK.Vampire.PurityTooLow', { rank: game.i18n.localize(`SKSK.Vampire.Rank.${purity.rank}`), min: purity.min, purity: purity.purity }));
 
     // Assign and return
     context.gear = gear;
@@ -1730,6 +1734,14 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // reactivated - see helpers/scrollPreservation.mjs for why Foundry's
     // own built-in scroll restoration alone isn't enough on this sheet.
     this.#scrollPositions = captureScrollPositions(this);
+  }
+
+  /** @override */
+  _processFormData(event, form, formData) {
+    const data = super._processFormData(event, form, formData);
+    // Arrays of objects (resources, attacks ...): keep what the sheet does not show (helpers/formArrays.mjs).
+    if (data?.system) data.system = completeFormData(this.document.toObject().system, data.system);
+    return data;
   }
 
   /** @override */

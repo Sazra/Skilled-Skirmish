@@ -29,6 +29,10 @@ import { rollBarrierEntry } from './barrier.mjs';
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
+import {
+  useBiteAbility, useDrainWoundsAbility, useSaveEffectAbility, useResourceBoostAbility, useAbsorbEnergyAbility,
+  useDoubleSkillAbility,
+} from './bloodAbilities.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryResistanceAbility } from './talentAbilities.mjs';
 import { useFateBattleAbility } from './fateBattle.mjs';
@@ -186,7 +190,12 @@ export function getAbilityStatusLabel(entry) {
       : game.i18n.localize('SKSK.Ability.StatusReady');
   }
   if (entry.type !== 'active') return '';
-  if (entry.active) return game.i18n.format('SKSK.Ability.StatusActive', { rounds: entry.roundsRemaining });
+  if (entry.active) {
+    // Active with no rounds left to count: until it is ended (or its charges run out).
+    return !(entry.roundsRemaining > 0) && (entry.durationFormula || entry.perRoundFormula)
+      ? game.i18n.localize('SKSK.Ability.StatusActiveOpen')
+      : game.i18n.format('SKSK.Ability.StatusActive', { rounds: entry.roundsRemaining });
+  }
   return entry.roundsRemaining > 0
     ? game.i18n.format('SKSK.Ability.StatusCooldown', { rounds: entry.roundsRemaining })
     : game.i18n.localize('SKSK.Ability.StatusReady');
@@ -245,8 +254,8 @@ export async function useOnceAbility(actor, item, index = null) {
   const name = ability.name;
   if (abilityLockedOrWarn(actor, item, name)) return;
   // A Blutlinie's abilities only work from 20% share.
-  if (item.type === 'bloodline' && !hasBloodlineEffect(item.system.share)) {
-    return ui.notifications.warn(game.i18n.format('SKSK.Bloodline.TooLow', { name }));
+  if (item.type === 'bloodline' && !isAbilityAvailable(actor, item, index)) {
+    return ui.notifications.warn(game.i18n.format(hasBloodlineEffect(item.system.share) ? 'SKSK.Bloodline.NotForYou' : 'SKSK.Bloodline.TooLow', { name }));
   }
   if (!conditionsMetOrWarn(actor, name, ability.conditions)) return;
   // The spell comes from the Patron (Paladin) - without a Patron weapon spell there is nothing to cast.
@@ -803,6 +812,12 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'selfStatus') return useSelfStatusAbility(actor, item, ability);
   if (use.kind === 'removeStatus') return useRemoveStatusAbility(actor, item, ability);
   if (use.kind === 'turnAura') return useTurnAuraAbility(actor, item, ability);
+  if (use.kind === 'bite') return useBiteAbility(actor, item, ability);
+  if (use.kind === 'drainWounds') return useDrainWoundsAbility(actor, item, ability);
+  if (use.kind === 'saveEffect') return useSaveEffectAbility(actor, item, ability);
+  if (use.kind === 'resourceBoost') return useResourceBoostAbility(actor, item, ability);
+  if (use.kind === 'absorbEnergy') return useAbsorbEnergyAbility(actor, item, ability);
+  if (use.kind === 'doubleSkill') return useDoubleSkillAbility(actor, item, ability);
   if (use.kind === 'shiftAttribute') return useShiftAttributeAbility(actor, item, ability);
   if (use.kind === 'revive') return useReviveAbility(actor, item, ability);
   if (use.kind === 'spellStorage') return useSpellStorageAbility(actor, item, ability);
@@ -878,6 +893,12 @@ async function useResourceAbility(actor, item, ability) {
   }
 
   const change = found ? await changeResource(actor, use.resource, (use.kind === 'manaToResource' || use.kind === 'gain') ? gained : -spent) : null;
+  // A gain that takes the place of the last bite's gain (Geraubte Ewigkeit below Graf): that gain is given back.
+  const replaced = use.kind === 'gain' && use.cures ? actor.getFlag('sksk', 'lastBiteGain') : null;
+  if (replaced?.resource && replaced.resource === use.cures) {
+    await changeResource(actor, replaced.resource, -replaced.amount);
+    await actor.unsetFlag('sksk', 'lastBiteGain');
+  }
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   const values = { resource: foundry.utils.escapeHTML(found?.name ?? ''), from: change?.from ?? 0, to: change?.to ?? 0 };
   let resultHTML;
@@ -1538,18 +1559,26 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
   const name = entry.name || item.name;
 
   if (entry.active) {
+    // Some cost AP to end, some cannot be ended at all (only the GM).
+    const offCost = String(entry.offApFormula ?? '').trim() ? Math.floor(evaluateAbilityFormula(entry.offApFormula, actor)) : 0;
+    let offLines = [];
+    if (offCost < 0 && !game.user.isGM) return ui.notifications.warn(game.i18n.format('SKSK.Ability.CannotEnd', { name }));
+    if (offCost > 0) {
+      offLines = await payAbilityCost(actor, offCost, 0, 0);
+      if (offLines === null) return;
+    }
     const effect = entry.effectId ? actor.effects.get(entry.effectId) : null;
     if (effect) await effect.update({ disabled: true });
     const updated = foundry.utils.deepClone(abilities);
     updated[index] = { ...updated[index], active: false, roundsRemaining: combatActive ? entry.cooldownRounds : 0 };
     await item.update({ 'system.abilities': updated });
-    return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Deactivated', { name }), null, 0);
+    return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Deactivated', { name }), null, 0, offLines.join(''));
   }
 
   if (abilityLockedOrWarn(actor, item, name)) return;
   // A Blutlinie's abilities only work from 20% share.
-  if (item.type === 'bloodline' && !hasBloodlineEffect(item.system.share)) {
-    return ui.notifications.warn(game.i18n.format('SKSK.Bloodline.TooLow', { name }));
+  if (item.type === 'bloodline' && !isAbilityAvailable(actor, item, index)) {
+    return ui.notifications.warn(game.i18n.format(hasBloodlineEffect(item.system.share) ? 'SKSK.Bloodline.NotForYou' : 'SKSK.Bloodline.TooLow', { name }));
   }
   if (entry.roundsRemaining > 0) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name, rounds: entry.roundsRemaining }));
@@ -1579,7 +1608,11 @@ export async function toggleClassSpeciesAbility(actor, item, index) {
   }
 
   const updated = foundry.utils.deepClone(item.system.abilities);
-  updated[index] = { ...updated[index], active: true, roundsRemaining: entry.durationRounds };
+  // A duration formula replaces the fixed rounds; an ability paid per round runs until it is ended.
+  const duration = String(entry.perRoundFormula ?? '').trim() ? 0
+    : String(entry.durationFormula ?? '').trim() ? evaluateChargeFormula(entry.durationFormula, actor, name, item)
+    : entry.durationRounds;
+  updated[index] = { ...updated[index], active: true, roundsRemaining: duration };
   await item.update({ 'system.abilities': updated });
 
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Activated', { name }), null, 0, lines.join(''));
@@ -1655,7 +1688,8 @@ export async function handleAbilityTurnStart(actor) {
   for (const item of actor.items.filter(i => i.type === 'class' || i.type === 'species' || i.type === 'bloodline')) {
     const abilities = foundry.utils.deepClone(item.system.abilities ?? []);
     let changed = false;
-    for (const entry of abilities) {
+    const perRound = [];
+    for (const [index, entry] of abilities.entries()) {
       if (entry.type === 'once') {
         if ((entry.roundsRemaining ?? 0) > 0) {
           entry.roundsRemaining -= 1;
@@ -1666,6 +1700,12 @@ export async function handleAbilityTurnStart(actor) {
       if (entry.type !== 'active') continue;
 
       if (entry.active) {
+        if (String(entry.perRoundFormula ?? '').trim()) {
+          perRound.push(index);
+          continue;
+        }
+        // Until ended.
+        if (!(entry.roundsRemaining > 0) && String(entry.durationFormula ?? '').trim()) continue;
         const remaining = (entry.roundsRemaining ?? 0) - 1;
         if (remaining > 0) {
           entry.roundsRemaining = remaining;
@@ -1684,6 +1724,21 @@ export async function handleAbilityTurnStart(actor) {
       }
     }
     if (changed) await item.update({ 'system.abilities': abilities });
+    // Every further round of such an ability costs charges; without enough it ends.
+    for (const index of perRound) {
+      const ability = readAbility(item, index);
+      if (!ability) continue;
+      const cost = evaluateChargeFormula(item.system.abilities[index].perRoundFormula, actor, ability.name, item);
+      const state = getChargeState(actor, ability);
+      if (cost > 0 && state.has && state.current >= cost) {
+        await changeCharges(actor, ability, -cost);
+        const left = getChargeState(actor, readAbility(item, index));
+        lines.push(game.i18n.format('SKSK.Ability.PerRound', { name: ability.name, current: left.current, max: left.max }));
+      } else if (cost > 0) {
+        await updateAbility(ability, { active: false, roundsRemaining: 0 });
+        lines.push(game.i18n.format('SKSK.Ability.Expired', { name: ability.name }));
+      }
+    }
   }
 
   for (const item of actor.items.filter(i => i.type === 'talent')) {

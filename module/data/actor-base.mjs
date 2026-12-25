@@ -1042,6 +1042,27 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.patronEnemyOf = new fields.ObjectField();
     // Vampires: resources with a half-life (halfLifeMinutes) do not decay faster during a Pause.
     schema.noPauseDecayAcceleration = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Vampires and their Blutlinien: more healing / cost of the regeneration at the turn start (1 = doubled), no
+    // spellcasting, the natural modifier of an attribute counted again, the resistance of a skill also against silver.
+    schema.turnRegenHealBonus = new fields.NumberField({ required: true, nullable: false, initial: 0 });
+    schema.turnRegenCostBonus = new fields.NumberField({ required: true, nullable: false, initial: 0 });
+    schema.spellcastingBlocked = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.naturalModifierBonus = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.attributes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+    schema.silverResistanceSkill = new fields.StringField({ required: true, blank: true, initial: "" });
+    // What the Blutlinien add to the bite (resourceUse kind "bite"): a light Wound of level / lightWoundDivisor (rounded
+    // up; 0 = none), bleeding Wounds, AP it costs less, and whether every tick of such a Wound gains the resource.
+    schema.bite = new fields.SchemaField({
+      lightWoundDivisor: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      wounds: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      apReduction: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      tickGain: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+    });
+    // Single weaknesses that do not count (Tagläufer Reinblüter: light and silver).
+    schema.weaknessIgnored = new fields.SchemaField(Object.fromEntries(
+      [...Object.keys(CONFIG.SKSK.damageTypes), 'silver'].map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
     schema.meditationManaBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // Talent package 5 (Körperkontrolle, Magieschlächter, Magischer Scharfschütze, Magisches Genie, Meister der Anfängermagie,
     // Meister der einfachen Kleidung, Meister der Rüstung):
@@ -1941,6 +1962,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       attribute.value = Math.min(attribute.baseValue + specialBonus, attribute.max);
       attribute.baseMod = Math.floor((attribute.baseValue - 10) / 2);
       attribute.mod = Math.floor((attribute.value - 10) / 2) + modifierBonus;
+      // Blutbestie: the natural modifier counts again (once per point of system.naturalModifierBonus).
+      attribute.mod += Math.max(0, attribute.baseMod) * (this.naturalModifierBonus?.[key] ?? 0);
       attribute.modExcludingSpecial = attribute.baseMod + modifierBonus;
       attribute.label = game.i18n.localize(CONFIG.SKSK.attributes[key]) ?? key;
       // "Unbegrenzte X"/Corpus Immortalis/Umlimitiert - see

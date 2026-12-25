@@ -19,7 +19,7 @@ const FURTHER_MAX_LEVEL = 6;
 /** Class entry fields that are bookkeeping of the class itself and never move to the talent. */
 const BOOKKEEPING = new Set(['name', 'description', 'patronAbilityIndex', 'optionOf', 'chosen', 'choiceCount', 'choiceExtraFrom', 'effectId', 'active', 'roundsRemaining', 'chargesUsed']);
 /** Class entry fields a talent cannot hold - reported if the adopted ability uses them. */
-const UNSUPPORTED = new Set(['element', 'elementsFrom', 'elementChanges', 'resourceTriggers', 'woundBurst', 'attackStatus', 'statusGain', 'attackBonus', 'sneakSave', 'lifeSave', 'barrierGrant', 'freeOvercharge', 'inspirationUse']);
+const UNSUPPORTED = new Set(['element', 'elementsFrom', 'elementChanges', 'resourceTriggers', 'woundBurst', 'attackStatus', 'statusGain', 'attackBonus', 'sneakSave', 'lifeSave', 'barrierGrant', 'freeOvercharge', 'inspirationUse', 'turnRegeneration', 'saveEffect']);
 
 /** Whether a field value says anything (a switched-on flag, a number, a text, a list entry). */
 function hasContent(value) {
@@ -50,7 +50,8 @@ export function buildTalentDataFromEntry(entry, source) {
   for (const [key, value] of Object.entries(foundry.utils.deepClone(entry))) {
     if (BOOKKEEPING.has(key)) continue;
     if (UNSUPPORTED.has(key)) {
-      if (hasContent(value)) dropped.push(key);
+      // saveEffect has filled defaults (attribute, stacks); only one with a DC is in use.
+      if (key === 'saveEffect' ? !!value?.dc : hasContent(value)) dropped.push(key);
       continue;
     }
     const prefixed = `ability${key[0].toUpperCase()}${key.slice(1)}`;

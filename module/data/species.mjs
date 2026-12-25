@@ -15,6 +15,10 @@ export default class SKSKSpecies extends SKSKItemBase {
     // A species is either used directly (main) or stacked onto a main
     // species as an extension (sub), e.g. main species Orc + sub-species
     // Cambion (half-demon).
+    // The vampire rank this species gives its creatures ("" = no vampire). It decides which rank bonuses and abilities
+    // of the vampire line count (helpers/bloodlines.mjs); the line's share should reach the rank's Blutreinheit.
+    schema.vampireRank = new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "general", "baron", "count", "ruler", "pure"] });
+
     schema.speciesType = new fields.StringField({
       required: true, blank: false, initial: "main", choices: ["main", "sub"]
     });

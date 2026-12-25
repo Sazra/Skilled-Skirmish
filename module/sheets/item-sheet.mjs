@@ -36,7 +36,9 @@ import { getWorldDeities, PACT_ABILITY_COUNT } from '../helpers/religion.mjs';
 import { checkOneHandedAllowed } from '../helpers/weaponProperties.mjs';
 import { getConditionChoices } from '../helpers/conditions.mjs';
 import { captureScrollPositions, restoreScrollPositions } from '../helpers/scrollPreservation.mjs';
-import { abilityTier, maxShareFor, BLOODLINE_TIERS } from '../helpers/bloodlines.mjs';
+import { lineTier, maxShareFor, BLOODLINE_TIERS } from '../helpers/bloodlines.mjs';
+import { completeFormData } from '../helpers/formArrays.mjs';
+import { vampireRankChoices, bloodlinePicks } from '../helpers/bloodlineChoices.mjs';
 
 /**
  * Extend the basic ItemSheet with some very simple modifications
@@ -125,6 +127,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       toggleClassSpeciesAbility: SKSKItemSheet.#toggleClassSpeciesAbility,
       toggleTalentAbility: SKSKItemSheet.#toggleTalentAbility,
       addBloodlineAbility: SKSKItemSheet.#addBloodlineAbility,
+      addRankBonus: SKSKItemSheet.#addRankBonus,
+      addLineVariant: SKSKItemSheet.#addLineVariant,
+      addExtraValues: SKSKItemSheet.#addExtraValues,
     }
   };
 
@@ -472,6 +477,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
     // Prepare active effects for easier access
     context.effects = prepareActiveEffectCategories(item.effects);
 
+    if (item.type === 'species' || item.type === 'bloodline') context.vampireRankChoices = vampireRankChoices();
     if (item.type === 'species') {
       context.speciesTypeChoices = CONFIG.SKSK.speciesTypes;
       context.attributeChoicesNoAura = Object.fromEntries(
@@ -559,11 +565,15 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       const tiers = Array.from({ length: BLOODLINE_TIERS }, (_, i) => i + 1);
       context.bloodlineTierNumbers = tiers;
       context.bloodlineTierLabels = tiers.map(tier => game.i18n.localize(`SKSK.Bloodline.Tier${tier}`));
-      context.bloodlineTier = item.actor ? abilityTier(item.system.share, item.actor.system.bloodlineBoost?.tier) : 0;
+      context.bloodlineTier = item.actor ? lineTier(item, item.actor.items, item.actor.system.bloodlineBoost?.tier) : 0;
       context.bloodlineTierLabel = context.bloodlineTier
         ? game.i18n.format('SKSK.Bloodline.TierCurrent', { tier: context.bloodlineTier })
         : game.i18n.localize('SKSK.Bloodline.NoEffect');
       context.bloodlineMaxShare = item.actor ? maxShareFor(item.actor.items, item.id) : 100;
+      context.rankBonusTypeChoices = { attribute: 'SKSK.General.Attribute', skill: 'SKSK.General.Skill' };
+      context.audienceChoices = { '': 'SKSK.Vampire.Everyone', vampire: 'SKSK.Vampire.OnlyVampires', nonVampire: 'SKSK.Vampire.OnlyOthers' };
+      context.variantChoices = { '': '—', ...Object.fromEntries((item.system.variants ?? []).map(variant => [variant.key, variant.label || variant.key])) };
+      context.bloodlinePicks = item.actor ? bloodlinePicks(item, item.actor.items) : [];
     }
 
     if (item.type === 'species' || item.type === 'class' || item.type === 'talent' || item.type === 'bloodline') {
@@ -649,6 +659,12 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         spellStorage: 'SKSK.ResourceUse.Kind.spellStorage',
         removeStatus: 'SKSK.ResourceUse.Kind.removeStatus',
         turnAura: 'SKSK.ResourceUse.Kind.turnAura',
+        bite: 'SKSK.ResourceUse.Kind.bite',
+        drainWounds: 'SKSK.ResourceUse.Kind.drainWounds',
+        saveEffect: 'SKSK.ResourceUse.Kind.saveEffect',
+        resourceBoost: 'SKSK.ResourceUse.Kind.resourceBoost',
+        absorbEnergy: 'SKSK.ResourceUse.Kind.absorbEnergy',
+        doubleSkill: 'SKSK.ResourceUse.Kind.doubleSkill',
         nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',
         legendaryResistance: 'SKSK.ResourceUse.Kind.legendaryResistance',
         cure: 'SKSK.ResourceUse.Kind.cure',
@@ -768,7 +784,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
     // max level - see helpers/spells.mjs#getCombinedSchoolOverrideLevel)
     // share the same attribute/skill-bonus UI and choices across all three
     // item types.
-    if (item.type === 'species' || item.type === 'class' || item.type === 'talent') {
+    if (item.type === 'species' || item.type === 'class' || item.type === 'talent' || item.type === 'bloodline') {
       // The resources (Ressourcen-Definitionen) this item can grant.
       context.resourceChoices = Object.fromEntries(getResourceDefinitions().map(def => [def.id, def.name || def.abbreviation || def.id]));
       context.hasResourceChoices = Object.keys(context.resourceChoices).length > 0;
@@ -1191,6 +1207,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         data.system.upkeepVariable = false;
       }
     }
+    // Arrays of objects: keep what the form does not show (helpers/formArrays.mjs).
+    if (data?.system) data.system = completeFormData(this.document.toObject().system, data.system);
     return data;
   }
 
@@ -1302,6 +1320,18 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
 
   static async #addSkillBonus(event, target) {
     await this.#addArrayEntry('skillBonuses', { skill: 'axe', bonus: 1 });
+  }
+
+  static async #addRankBonus(event, target) {
+    await this.#addArrayEntry('rankBonuses', { rank: 'general', type: 'attribute', keys: 'str', bonus: 1 });
+  }
+
+  static async #addLineVariant(event, target) {
+    await this.#addArrayEntry('variants', { key: '', label: '' });
+  }
+
+  static async #addExtraValues(event, target) {
+    await this.#addNestedArrayEntry('abilities', Number(target.dataset.parentIndex), 'extraValues', { key: '', values: [0, 0, 0, 0, 0] });
   }
 
   static async #addBloodlineAbility(event, target) {

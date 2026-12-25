@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   abilityTier, hasEffect, scaledFraction, sumScaledBonus, computeBloodlineBonus, computeBloodlineSkillTotals,
-  countActiveBloodlines, usedCapacity, maxShareFor, clampShareToCapacity, vampireRank, actorVampireRank,
+  countActiveBloodlines, usedCapacity, maxShareFor, clampShareToCapacity, vampireRank, lineTier, speciesVampireRank, purityWarning, allocateChoice, lineRankBonuses, abilityApplies,
   meetsMinimumPurity, normalizeShare, currentAbilityTexts, findExclusiveConflicts,
   bloodlineAbilityValues, isBloodlineEffectSuppressed, computeBloodlineMovementBonus, bloodlineMovementCategoryMatches, applyBloodlineMovementRules,
 } from '../module/helpers/bloodlines.mjs';
@@ -82,10 +82,55 @@ test('vampire rank follows the share of the vampire line', () => {
     [null, null, 'general', 'general', 'baron', 'baron', 'count', 'count', 'ruler', 'ruler', 'pure']);
 });
 
-test('the actor rank uses its strongest vampire line', () => {
-  const items = [line('a', 30, { vampireLine: true }), line('b', 55, { vampireLine: true }), line('c', 10)];
-  assert.deepEqual(actorVampireRank(items), { rank: 'count', share: 55 });
-  assert.deepEqual(actorVampireRank([line('c', 90)]), { rank: null, share: 0 });
+const species = rank => ({ type: 'species', system: { vampireRank: rank } });
+
+test('the vampire rank comes from the species, the line share is only the purity', () => {
+  const vampire = line('a', 30, { vampireLine: true });
+  assert.equal(speciesVampireRank([species(''), species('count'), species('baron')]), 'count');
+  assert.equal(lineTier(vampire, [vampire, species('ruler')]), 4);
+  // No vampire: the general tier; the Hexenmeister adds one.
+  assert.equal(lineTier(vampire, [vampire]), 1);
+  assert.equal(lineTier(vampire, [vampire], 1), 2);
+  // Mischblut stops at Baron.
+  const mixed = line('m', 100, { vampireLine: true, maxRank: 'baron' });
+  assert.equal(lineTier(mixed, [mixed, species('pure')], 1), 2);
+  assert.equal(lineTier(line('a', 19, { vampireLine: true }), [species('pure')]), 0);
+  // A normal line keeps the share tiers.
+  assert.equal(lineTier(line('n', 100), [species('baron')]), 5);
+  assert.deepEqual(purityWarning([vampire, species('count')]), { rank: 'count', min: 50, purity: 30 });
+  assert.equal(purityWarning([vampire, species('baron')]), null);
+});
+
+test('rank bonuses count in full for a vampire, others get only the general skill bonuses by their share', () => {
+  const rankBonuses = [
+    { rank: 'general', type: 'attribute', keys: 'str', bonus: 1 },
+    { rank: 'general', type: 'skill', keys: 'health', bonus: 1 },
+    { rank: 'baron', type: 'attribute', keys: 'str,dex', bonus: 1, choice: 'either' },
+  ];
+  const item = line('a', 30, { vampireLine: true, rankBonuses, picks: { either: { selected: 'dex' } } });
+  assert.deepEqual(lineRankBonuses(item, [species('baron')]).map(e => [e.key, e.bonus, e.share]), [['dex', 1, 100]]);
+  assert.deepEqual(lineRankBonuses(item, []).map(e => [e.key, e.bonus, e.share]), [['health', 1, 30]]);
+  assert.equal(computeBloodlineBonus([item, species('baron')], 'attributeBonuses', 'attribute', 'dex'), 1);
+  assert.equal(computeBloodlineBonus([item], 'skillBonuses', 'skill', 'health'), 1);
+  assert.equal(computeBloodlineBonus([item], 'attributeBonuses', 'attribute', 'str'), 0);
+  assert.deepEqual(computeBloodlineSkillTotals([item, species('general')]), { health: 1 });
+});
+
+test('free points: at most "max" per key, "targets" keys and the bonus in total', () => {
+  const entry = { keys: 'str,dex,con,per', bonus: 4, max: 2, targets: 3, choice: 'free' };
+  assert.deepEqual(allocateChoice(entry, { free: { str: 3, dex: 2, con: 2, per: 1 } }), [{ key: 'str', points: 2 }, { key: 'dex', points: 2 }]);
+  assert.deepEqual(allocateChoice({ ...entry, bonus: 3 }, { free: { str: 1, con: 1, per: 1 } }).length, 3);
+  assert.deepEqual(allocateChoice(entry, {}), []);
+});
+
+test('abilities can be for vampires or others only, for a variant and a tier range', () => {
+  const item = { system: { variant: 'undead' } };
+  assert.equal(abilityApplies({ audience: 'nonVampire' }, item, []), true);
+  assert.equal(abilityApplies({ audience: 'nonVampire' }, item, [species('baron')]), false);
+  assert.equal(abilityApplies({ audience: 'vampire' }, item, []), false);
+  assert.equal(abilityApplies({ variant: 'fey' }, item, []), false);
+  assert.equal(abilityApplies({ variant: 'undead', minTier: 3 }, item, [], 2), false);
+  assert.equal(abilityApplies({ minTier: 1, maxTier: 2 }, item, [], 2), true);
 });
 
 test('minimum purity is only checked, species without a minimum always pass', () => {

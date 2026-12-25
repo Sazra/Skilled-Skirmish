@@ -7,6 +7,7 @@ import { recommendSaveMode } from './rollRecommendation.mjs';
 import { applyD20Malus, increaseStatusStacks, getStatusEffectName } from './statusEffects.mjs';
 import { applyHolyAura } from './holyAura.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
+import { resolveSaveEffect } from './bloodAbilities.mjs';
 
 /**
  * Helpers of the weapon attack abilities (data/weaponAttack.mjs): which weapons may be used, the
@@ -177,7 +178,9 @@ export async function rollWeaponSaveFromChat(button) {
   const outcome = wrapCriticalInline(game.i18n.localize(outcomeKey), criticalType);
 
   let resultHTML;
-  if (data.auraSave) {
+  if (data.saveEffect) {
+    resultHTML = await resolveSaveEffect(roller, attacker, data.saveEffect, success);
+  } else if (data.auraSave) {
     if (!success) await increaseStatusStacks(roller, data.failStatus, 1);
     resultHTML = `<div class="sksk-roll-line">${success ? game.i18n.localize('SKSK.TurnAura.Resisted')
       : `<strong>${game.i18n.format('SKSK.TurnAura.Failed', { name: foundry.utils.escapeHTML(roller.name), status: foundry.utils.escapeHTML(getStatusEffectName(data.failStatus)) })}</strong>`}</div>`;

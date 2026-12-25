@@ -105,8 +105,31 @@
     <label class="resource-label">{{localize 'SKSK.FreeOvercharge.Levels'}}</label>
     <input type="text" name="system.abilities.{{index}}.freeOvercharge.levels" value="{{entry.freeOvercharge.levels}}" />
   </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.FreeOvercharge.CostHint'}}">
+    <label class="resource-label">{{localize 'SKSK.FreeOvercharge.Cost'}}</label>
+    <input type="text" name="system.abilities.{{index}}.freeOvercharge.cost" value="{{entry.freeOvercharge.cost}}" />
+  </div>
 </div>
 {{/if}}
+<label class="resource-label" title="{{localize 'SKSK.Vampire.RegenerationHint'}}">{{localize 'SKSK.Vampire.Regeneration'}}</label>
+<div class="grid grid-4col" title="{{localize 'SKSK.Vampire.RegenerationHint'}}">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Vampire.Heal'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnRegeneration.heal" value="{{entry.turnRegeneration.heal}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.FreeOvercharge.Resource'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnRegeneration.resource" value="{{entry.turnRegeneration.resource}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.FreeOvercharge.Cost'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnRegeneration.cost" value="{{entry.turnRegeneration.cost}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Vampire.BlockedTypes'}}</label>
+    <input type="text" name="system.abilities.{{index}}.turnRegeneration.blockedTypes" value="{{entry.turnRegeneration.blockedTypes}}" />
+  </div>
+</div>
 <label class="resource-label" title="{{localize 'SKSK.StatusGain.Hint'}}">{{localize 'SKSK.StatusGain.Title'}}</label>
 <label class="checkbox" title="{{localize 'SKSK.StatusGain.Hint'}}"><input type="checkbox" name="system.abilities.{{index}}.statusGain.enabled" {{checked entry.statusGain.enabled}} /> {{localize 'SKSK.StatusGain.Enabled'}}</label>
 {{#if entry.statusGain.enabled}}

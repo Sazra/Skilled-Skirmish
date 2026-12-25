@@ -1,5 +1,5 @@
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
-import { isAbilityChosen, getAbilityUnlockLevel } from './abilityChoice.mjs';
+import { isAbilityChosen, getAbilityUnlockLevel, isAbilityAvailable } from './abilityChoice.mjs';
 import { getAbilityStatusLabel, getAbilityActionLabel } from './abilityRolls.mjs';
 import { readAbility, getChargeState } from './abilityCharges.mjs';
 import { hasEffect } from './bloodlines.mjs';
@@ -75,7 +75,7 @@ export function getActivatableAbilities(actor) {
       // A Blutlinie's abilities can only be switched on from 20% share (helpers/bloodlines.mjs).
       if (!hasEffect(item.system.share)) continue;
       (item.system.abilities ?? []).forEach((ability, index) => {
-        if ((!ability.name && !ability.description) || !isActivatable(ability.type)) return;
+        if ((!ability.name && !ability.description) || !isActivatable(ability.type) || !isAbilityAvailable(actor, item, index)) return;
         add(3, 0, {
           kind: 'classSpecies', itemId: item.id, index, name: ability.name || item.name, source: item.name, img: item.img,
           type: ability.type, active: !!ability.active, state: abilityState(ability),

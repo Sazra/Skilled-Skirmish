@@ -277,6 +277,21 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Angegriffene Kreaturen lösen keine Reaktionen aus: kein Parieren, Konter, Schaden blocken, Entwaffnend, Umleitung (Zahl über 0 = an)', key: 'system.noReactionsTriggered' },
           { label: 'Kein Schaden durch zurückgeworfenen Schaden (Vergeltung, Stachlig, Reflektierend; Zahl über 0 = an)', key: 'system.retaliationImmune' },
           { label: 'Kann nicht entwaffnet werden (Zahl über 0 = an; Körperkontrolle der Amazonen)', key: 'system.disarmImmunity' },
+          { label: 'Selbstheilung zu Zugbeginn: Zuschlag auf die Heilung je Zug (1 = doppelt; Blutbestie)', key: 'system.turnRegenHealBonus' },
+          { label: 'Selbstheilung zu Zugbeginn: Zuschlag auf die Kosten (1 = doppelt)', key: 'system.turnRegenCostBonus' },
+          { label: 'Keine Magie wirkbar (Zahl über 0 = an; Blutbestie)', key: 'system.spellcastingBlocked' },
+          ...Object.entries(CONFIG.SKSK.attributes).map(([key, labelKey]) => ({
+            label: `Natürlicher Modifikator zählt zusätzlich (1 = doppelt): ${game.i18n.localize(labelKey)}`, key: `system.naturalModifierBonus.${key}`,
+          })),
+          { label: 'Silberschwäche wird zur Silberresistenz mit der Stufe dieser Fertigkeit (Überschreiben mit Schlüssel, z. B. lightResistance)', key: 'system.silverResistanceSkill' },
+          { label: 'Biss: leichte Wunde mit Charakterlevel / diese Zahl (aufgerundet)', key: 'system.bite.lightWoundDivisor' },
+          { label: 'Biss: Wunden je Treffer', key: 'system.bite.wounds' },
+          { label: 'Biss: AP-Ersparnis', key: 'system.bite.apReduction' },
+          { label: 'Biss: Gewinn aus gerissenen Wunden je Zug des Ziels (Zahl über 0 = an)', key: 'system.bite.tickGain' },
+          ...['silver', 'light', 'fire'].map(type => ({
+            label: `Schwäche ignorieren: ${type === 'silver' ? 'Silber' : game.i18n.localize(CONFIG.SKSK.damageTypes[type] ?? type)} (Zahl über 0 = an)`,
+            key: `system.weaknessIgnored.${type}`,
+          })),
           ...Object.entries({ meditation: 'Meditation', regeneration: 'Regeneration', inspiration: 'Inspiration', adrenalin: 'Adrenalin', luck: 'Glück' }).map(([key, label]) => ({
             label: `Ladungen ${label}: Faktor auf das Maximum (Multiplizieren; z.B. 2 = doppelt)`, key: `system.chargeMultiplier.${key}`,
           })),

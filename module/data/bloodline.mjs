@@ -31,8 +31,32 @@ export default class SKSKBloodline extends SKSKItemBase {
     // incompatibleGroups "drakonisch").
     schema.incompatibleGroups = new fields.StringField({ required: true, blank: true });
 
-    // A vampire line: its share is the vampire's Blutreinheit (rank, minimum purity of the species).
+    // A vampire line: its share is the vampire's Blutreinheit; the rank itself comes from the species
+    // (species.system.vampireRank). maxRank: the line never counts higher than that rank (Mischblut: baron).
     schema.vampireLine = new fields.BooleanField({ initial: false });
+    schema.maxRank = new fields.StringField({ required: true, blank: true, initial: "" });
+
+    // Bonuses by vampire rank and bonuses the owner chooses (helpers/bloodlines.mjs#lineRankBonuses). rank "" = like the
+    // lists above (by the share). keys: one attribute/skill, or several to choose from; bonus: the points; targets and
+    // max: how many keys and how many points per key may take them; choice: the name the pick is stored under;
+    // variant: only for that variant of the line.
+    schema.rankBonuses = new fields.ArrayField(new fields.SchemaField({
+      rank: new fields.StringField({ required: true, blank: true, initial: "general", choices: ["", "general", "baron", "count", "ruler", "pure"] }),
+      type: new fields.StringField({ required: true, blank: false, initial: "attribute", choices: ["attribute", "skill"] }),
+      keys: new fields.StringField({ required: true, blank: true, initial: "" }),
+      bonus: new fields.NumberField({ ...requiredInteger, initial: 1 }),
+      max: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      targets: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      choice: new fields.StringField({ required: true, blank: true, initial: "" }),
+      variant: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }));
+    // Variants of a line (Mischblut: its Herkunft); "variant" and "picks" are set on the actor's copy.
+    schema.variants = new fields.ArrayField(new fields.SchemaField({
+      key: new fields.StringField({ required: true, blank: true, initial: "" }),
+      label: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }));
+    schema.variant = new fields.StringField({ required: true, blank: true, initial: "" });
+    schema.picks = new fields.ObjectField();
 
     // Freeform GM-only notes.
     schema.gmNotes = new fields.StringField({ required: true, blank: true });
@@ -66,6 +90,8 @@ export default class SKSKBloodline extends SKSKItemBase {
       mode: new fields.StringField({ required: true, blank: false, initial: "add", choices: ["add", "atLeast", "set"] }),
       category: new fields.StringField({ required: true, blank: true, initial: "" }),
       notCategory: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Only while the active ability with this value key is switched on (Nebelform); blank = always.
+      abilityKey: new fields.StringField({ required: true, blank: true, initial: "" }),
     }));
 
     // Access to a combined magic school (Sturmmagie ...) up to a level, from 20% share - same fields as the Class/Species/Talent
@@ -105,6 +131,22 @@ export default class SKSKBloodline extends SKSKItemBase {
       tierValues: new fields.ArrayField(new fields.NumberField({ required: true, nullable: false, initial: 0 }), {
         initial: [0, 0, 0, 0, 0]
       }),
+      // Further numbers per tier, each with its own "@bloodlineValues.<key>" (duration, AP cost, a second bonus).
+      extraValues: new fields.ArrayField(new fields.SchemaField({
+        key: new fields.StringField({ required: true, blank: true, initial: "" }),
+        values: new fields.ArrayField(new fields.NumberField({ required: true, nullable: false, initial: 0 }), { initial: [0, 0, 0, 0, 0] }),
+      })),
+      // Who has the ability: everyone, only vampires, only others; only a variant of the line; only these tiers.
+      audience: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "vampire", "nonVampire"] }),
+      variant: new fields.StringField({ required: true, blank: true, initial: "" }),
+      minTier: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1, max: 5 }),
+      maxTier: new fields.NumberField({ ...requiredInteger, initial: 5, min: 1, max: 5 }),
+      // Active abilities: a formula for the duration instead of durationRounds; charges paid for every further round
+      // (from the start of the owner's turn, off once they run out); the AP to switch it off (blank = free, below 0 =
+      // it cannot be switched off).
+      durationFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      perRoundFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      offApFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
       // "active" abilities are switched on/off like the abilities of Classes/Species (Actions window); their Active
       // Effects (on this item, flag sksk.abilityIndex) only work while the ability is on and the share is 20% or more.
       type: new fields.StringField({ required: true, blank: false, initial: "passive", choices: ["passive", "active", "once"] }),

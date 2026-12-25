@@ -5,7 +5,7 @@ import { RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from '../data/resourceU
 import { WEAPON_ATTACK_DEFAULTS } from '../data/weaponAttack.mjs';
 import { SELF_EFFECT_DEFAULTS } from '../data/selfEffect.mjs';
 import { getEffectiveClassPatron } from './religion.mjs';
-import { hasEffect as hasBloodlineEffect, abilityTier } from './bloodlines.mjs';
+import { hasEffect as hasBloodlineEffect, lineTier } from './bloodlines.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
 import { changeResource } from './resourceUse.mjs';
 
@@ -45,7 +45,7 @@ export function evaluateChargeFormula(formula, actor, abilityName = null, item =
     const data = actor.getRollData();
     // "@copies": how often the actor has the ability of that name (an ability that is learned twice, e.g. from two Classes).
     if (abilityName) data.copies = countAbilityCopies(actor, abilityName);
-    if (item?.type === 'bloodline') data.tier = abilityTier(item.system.share, actor.system.bloodlineBoost?.tier);
+    if (item?.type === 'bloodline') data.tier = lineTier(item, actor.items, actor.system.bloodlineBoost?.tier);
     const total = new Roll(expression, data).evaluateSync({ strict: false }).total;
     return Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
   } catch (error) {

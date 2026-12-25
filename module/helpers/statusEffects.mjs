@@ -8,6 +8,7 @@ import { handlePendingSpellTurnStart } from './spell-rolls.mjs';
 import { handleBarrierTurnStart } from './barrier.mjs';
 import { handlePathAbilityTurnStart } from './soulPathRolls.mjs';
 import { handleAbilityTurnStart } from './abilityRolls.mjs';
+import { gainFromTornWounds, handleTurnRegeneration } from './bloodAbilities.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import {
   resolveCheckSuccess, wrapCriticalBlock, chooseGenericRollMode, evaluateD20WithMode, GENERIC_ROLL_MODES,
@@ -1379,6 +1380,8 @@ async function handleWoundTurnStart(actor) {
   if (lifeChange.negativeLifeDelta) {
     descriptionLines.push(formatNegativeLifeOverflowLine(actor, lifeChange.negativeLifeDelta));
   }
+  // Reißende Fänge: whoever tore these Wounds may gain from the damage.
+  descriptionLines.push(...await gainFromTornWounds(actor));
   return { damage: damageDealtFrom(lifeChange), descriptionLines, extraSections: [] };
 }
 
@@ -2154,6 +2157,7 @@ export async function handleCombatTurnStart(actor, round) {
   const elementalChargeLines = await handleElementalChargeTurnStart(actor);
   const pathAbilityLines = await handlePathAbilityTurnStart(actor);
   const abilityLines = await handleAbilityTurnStart(actor);
+  abilityLines.push(...await handleTurnRegeneration(actor));
   const barrierLines = await handleBarrierTurnStart(actor);
   const manaRegenLines = [...await handleManaRegenTurnStart(actor), ...await handleLifeRegenTurnStart(actor), ...await handleRoundCostTurnStart(actor)];
 

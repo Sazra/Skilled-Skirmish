@@ -27,7 +27,8 @@ import { tryLifeSave } from './lifeSave.mjs';
 import { getFateBattleFactor } from './fateBattle.mjs';
 import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
-import { getSkillStacks } from './skills.mjs';
+import { getSkillStacks, getActorSkillLevel } from './skills.mjs';
+import { absorbBiteWithResource, applyBiteHit, recordHurtTypes } from './bloodAbilities.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
 import { restoreConcealmentOnKill, isAssassinationKill } from './rogueAbilities.mjs';
 
@@ -117,8 +118,9 @@ export function mergeDamageEntries(entries) {
     const flags = pickFlags(entry);
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...flags };
+    const { biteResource } = entry;
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -542,6 +544,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     })();
   // The damage types a spell actually dealt, for attackStatus rules of the kind "spellDamage".
   const spellDamageTypes = new Set();
+  // The damage types that got through (they can stop a regeneration).
+  const hurtTypes = new Set();
   // Patronsfeinde: Kampf der Ketzerei (double damage, Patron element damage on a weakness becomes aether) and Inquisition.
   const enemyOfAttacker = !!attacker && isPatronEnemy(attacker, defender);
   const heresyElements = (attacker?.system?.patronWeaknessToAether ?? 0) > 0 ? getPatronElements(attacker) : [];
@@ -549,6 +553,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   for (const entry of entries.filter(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill')) {
     const { damageType, ignoresBarrier } = entry;
     let amount = entry.amount;
+    // A bite takes the resource of a bitten vampire first (helpers/bloodAbilities.mjs).
+    if (entry.bite) {
+      const absorbed = await absorbBiteWithResource(defender, entry);
+      amount = absorbed.amount;
+      lines.push(...absorbed.lines);
+    }
     // Riesenfäller (Giant Slayer): extra damage by the target's size category.
     if (entry.giantSlayer) {
       const factor = getGiantSlayerFactor(defender);
@@ -564,7 +574,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
     // Versilbert (Silvered): +100% damage to creatures weak to silver.
     if (entry.silvered && isSilverWeak(defender)) {
-      amount *= 2;
+      // Tagläufer: the resistance of a skill lowers the extra damage of silver (10% per level).
+      const silverSkill = defender.system.silverResistanceSkill;
+      const silverResistance = silverSkill ? Math.min(10, getActorSkillLevel(defender, silverSkill)) : 0;
+      amount = Math.floor(amount * (2 - silverResistance / 10));
       propertyNotes.add(game.i18n.localize('SKSK.WeaponProperty.SilveredDouble'));
     }
     if (enemyOfAttacker && entry.enemyDouble) {
@@ -577,7 +590,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       heresyNotes.add(game.i18n.format('SKSK.Patron.EnemyDamage', { factor: enemyFactor }));
     }
     // After every bonus: the Patron element on a creature weak to it turns into aether damage, the weakness included.
-    const weakness = heresyElements.includes(damageType) && !defender.system.ignoreWeaknesses ? getSkillStacks(defender, `${damageType}Weakness`) : 0;
+    const weakness = heresyElements.includes(damageType) && !defender.system.ignoreWeaknesses && !(defender.system.weaknessIgnored?.[damageType] > 0)
+      ? getSkillStacks(defender, `${damageType}Weakness`) : 0;
     // Magiestörend (Antimagic): double damage to Barrier.
     const entryBarrierFactor = barrierFactorFor(damageType) * (entry.antimagic ? 2 : 1);
     // A weapon or Martial Arts hit is non-magical unless the attacker has a magical effect on it (system.magicalAttacks);
@@ -592,6 +606,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     if (!healing && entry.drainPercent > 0) drained += Math.floor(adjusted * entry.drainPercent / 100);
     if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
     if (!killSkillKey && (entry.reflectable || entry.school) && !healing && adjusted > 0) spellDamageTypes.add(damageType);
+    if (!healing && adjusted > 0) {
+      hurtTypes.add(damageType);
+      if (entry.silvered) hurtTypes.add('silvered');
+    }
     if (healing) {
       healTotal += adjusted;
     } else if (ignoresBarrier || barrierValue <= 0) {
@@ -690,6 +708,11 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
 
   // A weapon with the "Verwundend" property: the hit inflicts Wounds too.
   if (wounds > 0) lines.push(await applyWounds(defender, wounds));
+  // A bite: the attacker's gain and the Wounds it tears.
+  if (attacker && attacker !== defender) {
+    for (const entry of entries.filter(entry => entry.bite && entry.amount > 0)) lines.push(...await applyBiteHit(defender, attacker, entry));
+  }
+  await recordHurtTypes(defender, hurtTypes);
   // Tod durch eintausend Schnitte: every weapon hit also inflicts a light Wound (not the retaliation/manual damage).
   const lightWound = attacker?.system?.lightWoundDamage ?? 0;
   if (lightWound > 0 && !options.noSpecials && !options.noMitigation && isWeaponAttackSkill(killSkillKey)

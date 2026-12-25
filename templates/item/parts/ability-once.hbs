@@ -209,7 +209,7 @@
     <label class="resource-label">{{localize 'SKSK.ResourceUse.Rate'}}</label>
     <input type="text" name="system.abilities.{{index}}.resourceUse.rate" value="{{entry.resourceUse.rate}}" />
   </div>
-  {{#if (or (eq entry.resourceUse.kind "damage") (eq entry.resourceUse.kind "damageRoll"))}}
+  {{#if (or (eq entry.resourceUse.kind "damage") (eq entry.resourceUse.kind "damageRoll") (eq entry.resourceUse.kind "bite"))}}
   <div class="grid-span-1">
     <label class="resource-label">{{localize 'SKSK.ResourceUse.DamageType'}}</label>
     <select name="system.abilities.{{index}}.resourceUse.damageType">
@@ -252,10 +252,89 @@
       {{selectOptions resourceUseBoostTargetChoices selected=entry.resourceUse.boostTarget localize=true}}
     </select>
   </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.Vampire.ReplacedGainHint'}}">
+    <label class="resource-label">{{localize 'SKSK.Vampire.ReplacedGain'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.cures" value="{{entry.resourceUse.cures}}" />
+  </div>
   {{/if}}
   <div class="grid-span-1" title="{{localize 'SKSK.ResourceUse.NoteHint'}}">
     <label class="resource-label">{{localize 'SKSK.ResourceUse.Note'}}</label>
     <input type="text" name="system.abilities.{{index}}.resourceUse.note" value="{{entry.resourceUse.note}}" />
+  </div>
+</div>
+{{/if}}
+{{#if (eq entry.resourceUse.kind "saveEffect")}}
+<div class="grid grid-3col" title="{{localize 'SKSK.Vampire.SaveEffectHint'}}">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.SaveDc'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.dc" value="{{entry.saveEffect.dc}}" />
+    <select name="system.abilities.{{index}}.saveEffect.attribute">
+      {{selectOptions resourceUseSaveAttributeChoices selected=entry.saveEffect.attribute localize=true}}
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Spell.Roll.Damage'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.damage" value="{{entry.saveEffect.damage}}" />
+    <select name="system.abilities.{{index}}.saveEffect.damageType">
+      {{selectOptions resourceUseDamageTypeChoices selected=entry.saveEffect.damageType localize=true}}
+    </select>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.TurnAura.Status'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.status" value="{{entry.saveEffect.status}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Vampire.Stacks'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.stacks" value="{{entry.saveEffect.stacks}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Vampire.SuccessStacks'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.successStacks" value="{{entry.saveEffect.successStacks}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Vampire.Rounds'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.rounds" value="{{entry.saveEffect.rounds}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Vampire.RitualCost'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.ritualCost" value="{{entry.saveEffect.ritualCost}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Vampire.RitualResource'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.ritualResource" value="{{entry.saveEffect.ritualResource}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Vampire.RitualHours'}}</label>
+    <input type="text" name="system.abilities.{{index}}.saveEffect.ritualHours" value="{{entry.saveEffect.ritualHours}}" />
+  </div>
+</div>
+<label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.saveEffect.successHalf" {{checked entry.saveEffect.successHalf}} /> {{localize 'SKSK.Vampire.SuccessHalf'}}</label>
+{{/if}}
+{{#if (eq entry.resourceUse.kind "absorbEnergy")}}
+<div class="grid grid-3col">
+  <div class="grid-span-1" title="{{localize 'SKSK.Vampire.AbsorbDefaultHint'}}">
+    <label class="resource-label">{{localize 'SKSK.Vampire.AbsorbDefault'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.bonus" value="{{entry.resourceUse.bonus}}" />
+  </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.Vampire.DailyLimitHint'}}">
+    <label class="resource-label">{{localize 'SKSK.Vampire.DailyLimit'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.count" value="{{entry.resourceUse.count}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.ResourceUse.Note'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.note" value="{{entry.resourceUse.note}}" />
+  </div>
+</div>
+{{/if}}
+{{#if (eq entry.resourceUse.kind "doubleSkill")}}
+<div class="grid grid-2col">
+  <div class="grid-span-1" title="{{localize 'SKSK.Vampire.DoubledSkillsHint'}}">
+    <label class="resource-label">{{localize 'SKSK.Vampire.DoubledSkills'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.cures" value="{{entry.resourceUse.cures}}" />
+  </div>
+  <div class="grid-span-1" title="{{localize 'SKSK.Vampire.ImmunitySkillsHint'}}">
+    <label class="resource-label">{{localize 'SKSK.Vampire.ImmunitySkills'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.count" value="{{entry.resourceUse.count}}" />
   </div>
 </div>
 {{/if}}

@@ -57,7 +57,7 @@ import { rollBladeInfusion, computeInfusionHitBonus } from "./bladeInfusion.mjs"
  * @param {Actor} actor
  * @return {{flanking: boolean}}
  */
-function resolveAttackFlanking(actor) {
+export function resolveAttackFlanking(actor) {
   const defender = resolveAttackDefender(actor);
   return defender ? checkFlanking(actor, defender) : { flanking: false };
 }

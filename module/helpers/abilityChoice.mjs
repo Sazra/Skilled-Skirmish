@@ -19,7 +19,7 @@
 
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
-import { hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches } from './bloodlines.mjs';
+import { hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches, abilityApplies, lineTier } from './bloodlines.mjs';
 
 /** @param {{optionOf?: number}|null|undefined} entry   @return {boolean} */
 export const isOptionEntry = (entry) => (entry?.optionOf ?? -1) >= 0;
@@ -210,6 +210,8 @@ export function isAbilityAvailable(actor, item, index) {
   if (item.type === 'bloodline') {
     const ability = abilities[index];
     if (!hasBloodlineEffect(item.system.share)) return false;
+    // Only for vampires / non-vampires, a variant or some tiers.
+    if (!ability || !abilityApplies(ability, item, actor.items, lineTier(item, actor.items, actor.system.bloodlineBoost?.tier))) return false;
     return !(ability.category || ability.notCategory) || bloodlineMovementCategoryMatches(ability, new Set(actor.items.filter(i => i.type === 'species').flatMap(i => i.system.creatureCategories ?? [])));
   }
   if (item.type !== 'class') return true;
