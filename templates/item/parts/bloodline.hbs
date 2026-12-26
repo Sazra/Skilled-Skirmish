@@ -52,7 +52,7 @@
       <div class="grid grid-3col">
         {{#each pick.slots as |slot|}}
         <div class="grid-span-1">
-          <select name="system.picks.{{../pick.choice}}.{{slot.key}}">
+          <select name="system.picks.{{pick.choice}}.{{slot.key}}">
             {{selectOptions slot.choices selected=slot.selected}}
           </select>
         </div>
