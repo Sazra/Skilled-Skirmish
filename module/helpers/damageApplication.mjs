@@ -1,3 +1,4 @@
+import { offerProtection, rewardProtection, hasForeignGuardian } from './guardAlly.mjs';
 import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
@@ -476,7 +477,24 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // completely also averts the wounds and the technique effect of that hit.
   const mitigationLines = [];
   // Pff, Reaktionen: no reactions (also no Schaden blocken) against this attacker.
-  if (!options.noMitigation && !(Number(attacker?.system?.noReactionsTriggered) > 0)) {
+  const reactionsAllowed = !options.noMitigation && !(Number(attacker?.system?.noReactionsTriggered) > 0);
+  // Beschützer (helpers/guardAlly.mjs): an ally takes the damage and the Wounds of this hit instead.
+  const protectionLines = [];
+  let protection = null;
+  if (reactionsAllowed && !options.guarded) {
+    protection = await offerProtection({ defender, attacker, entries, kind: options.attackKind ?? classifyDamageKind(entries, killSkillKey) });
+  }
+  if (protection) {
+    protectionLines.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Protect.Taken', {
+      guardian: foundry.utils.escapeHTML(protection.guardian.name), ally: foundry.utils.escapeHTML(defender.name),
+      name: foundry.utils.escapeHTML(protection.ability.name), amount: protection.amount,
+    })}</strong></div>`, ...protection.paid);
+    const taken = await applyResolvedDamageEntries(protection.guardian, attacker, protection.damage, killSkillKey, null, wounds, { ...options, guarded: true });
+    protectionLines.push(...taken.lines, ...await rewardProtection(protection, defender, attacker));
+    entries = protection.rest;
+    wounds = 0;
+  }
+  if (reactionsAllowed && !protection) {
     const mitigated = await offerDamageMitigation({
       defender, attacker, entries, kind: options.attackKind ?? classifyDamageKind(entries, killSkillKey),
     });
@@ -518,7 +536,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let healTotal = 0;
   let drained = 0;
   let lifeDamage = 0;
-  const lines = [...hitDiceLines, ...burnLines, ...mitigationLines];
+  const lines = [...protectionLines, ...hitDiceLines, ...burnLines, ...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.
@@ -1073,7 +1091,10 @@ export async function applyDamageFromChat(button) {
   // is someone else's Character (another player's), or the server rejects
   // that write with "lacks permission".
   const attackerNotOwned = !!attacker && !attacker.isOwner;
-  if (!defender.isOwner || attackerNotOwned) {
+  // A guardian of someone else (Beschützer) is asked by the GM.
+  const askGm = !game.user.isGM && !!game.users.activeGM
+    && hasForeignGuardian(defender, attacker, classifyDamageKind(entries, killSkillKey), entries);
+  if (!defender.isOwner || attackerNotOwned || askGm) {
     if (requestGmAction('applyDamage', {
       defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, entries, killSkillKey, techniqueItemUuid, noteHTML, wounds, critical,
     })) return;

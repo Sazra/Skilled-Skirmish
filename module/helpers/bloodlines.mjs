@@ -158,6 +158,7 @@ export function allocateChoice(entry, picks = {}) {
   const keys = splitGroups(entry.keys);
   const bonus = Number(entry.bonus) || 0;
   if (!bonus || !keys.length) return [];
+  if (entry.each) return allocateEach(entry, keys, bonus, picks);
   if (keys.length === 1) return [{ key: keys[0], points: bonus }];
   const chosen = picks?.[entry.choice] ?? {};
   if ((entry.targets ?? 0) <= 1) return keys.includes(chosen.selected) ? [{ key: chosen.selected, points: bonus }] : [];
@@ -174,21 +175,86 @@ export function allocateChoice(entry, picks = {}) {
 }
 
 /**
+ * "each" entries (Göttliche Suche): the owner picks up to `targets` different skills (picks[choice].p1, p2, ...) and
+ * each of them gets the whole bonus. Keys "learnable"/"known" allow every skill (the sheet only offers the fitting
+ * ones at the time of the choice; a stored pick stays).
+ */
+function allocateEach(entry, keys, bonus, picks) {
+  const chosen = picks?.[entry.choice] ?? {};
+  const open = keys.some(key => OPEN_CHOICE_KEYS.includes(key));
+  const result = [];
+  for (let slot = 1; slot <= Math.max(1, entry.targets ?? 1); slot++) {
+    const key = chosen[`p${slot}`];
+    if (!key || (!open && !keys.includes(key)) || result.some(row => row.key === key)) continue;
+    result.push({ key, points: bonus });
+  }
+  return result;
+}
+
+/** Keys of an "each" entry that stand for a set of skills instead of one. */
+export const OPEN_CHOICE_KEYS = Object.freeze(['learnable', 'known']);
+
+/** Bonus types of a rank bonus that add to the Fertigkeitspunkte gain instead of a level. */
+export const FP_BONUS_TYPES = Object.freeze(['fpExtra', 'fpPercent']);
+
+/**
+ * How far the blood of an actor is strengthened: 0 not at all, 1 Starkes Blut, 2 Geerbte Macht, 3 Meister der
+ * Blutlinien ("@bloodGrade" in formulas, minGrade/maxGrade of a rank bonus).
+ * @param {number} [extraCharges]   system.bloodlineExtraCharges (Starkes Blut).
+ * @param {{chargeFactor?: number}} [boost]   system.bloodlineBoost (Hexer/Hexenmeister).
+ * @return {0|1|2|3}
+ */
+export function bloodGrade(extraCharges = 0, boost = null) {
+  const factor = Number(boost?.chargeFactor) || 1;
+  if (factor >= 5) return 3;
+  if (factor >= 3) return 2;
+  return Number(extraCharges) > 0 ? 1 : 0;
+}
+
+/**
+ * The skills an actor of this level cannot newly learn (table "Alternative Formen für Stats"): from level 1 up to
+ * `upTo` the listed skills, and up to level 3 every skill with only 5 levels.
+ */
+const NOT_LEARNABLE = Object.freeze([
+  { upTo: 3, keys: ['space', 'time', 'blood', 'divination', 'dark', 'bardic', 'magicControl', 'summoning', 'sourceBound', 'etherBound', 'healer'], fiveStep: true },
+  { upTo: 5, keys: ['space', 'time', 'blood', 'dark', 'divination', 'enchanting', 'sourceBound', 'etherBound', 'ritualism', 'luck'] },
+  { upTo: 8, keys: ['space', 'time', 'blood', 'dark', 'divination', 'sourceBound', 'etherBound'] },
+  { upTo: 11, keys: ['space', 'time', 'blood', 'sourceBound', 'etherBound'] },
+  { upTo: Infinity, keys: ['sourceBound', 'etherBound'] },
+]);
+
+/**
+ * Whether a creature of this level can newly learn the skill.
+ * @param {string} key
+ * @param {number} maxLevel   The skill's highest level.
+ * @param {number} level      The creature's level.
+ * @return {boolean}
+ */
+export function isLearnableAtLevel(key, maxLevel, level) {
+  const row = NOT_LEARNABLE.find(entry => (Number(level) || 0) <= entry.upTo);
+  return !row.keys.includes(key) && !(row.fiveStep && maxLevel === 5);
+}
+
+/**
  * The rank and variant bonuses (system.rankBonuses) of one line that count for this owner. An entry without a rank
  * counts like the normal bonus lists. An entry of a rank counts from 20% share: for a vampire only the one of its own
- * rank, in full; for anyone else only the "general" skill entries, by the share.
+ * rank, in full; for anyone else only the "general" skill entries, by the share. An entry with minGrade/maxGrade only
+ * counts while the owner's blood grade is in that range; the Fertigkeitspunkte types count in full from 20% share.
  * @param {{type: string, system: object}} item
  * @param {Iterable<{type: string, system: object}>} items   All items of the owner (the species gives the rank).
- * @return {Array<{type: "attribute"|"skill", key: string, bonus: number, share: number}>}
+ * @return {Array<{type: "attribute"|"skill"|"fpExtra"|"fpPercent", key: string, bonus: number, share: number}>}
  */
 export function lineRankBonuses(item, items) {
   const share = normalizeShare(item.system?.share);
   const entries = item.system?.rankBonuses ?? [];
   if (share < BLOODLINE_BONUS_SHARE || !entries.length) return [];
   const vampire = !!speciesVampireRank(items);
+  const grade = bloodGrade(item.actor?.system?.bloodlineExtraCharges, item.actor?.system?.bloodlineBoost);
   const result = [];
   for (const entry of entries) {
     if (entry.variant && entry.variant !== item.system.variant) continue;
+    if (grade < (entry.minGrade ?? 0) || grade > (entry.maxGrade ?? 3)) continue;
+    if (FP_BONUS_TYPES.includes(entry.type) && !hasEffect(share)) continue;
     let counted = share;
     let rank = '';
     if (entry.rank) {
@@ -212,17 +278,16 @@ export function lineRankBonuses(item, items) {
  * @return {Object<string, number>}
  */
 export function computeBloodlineSkillTotals(items) {
+  const list = [...items];
   const keys = new Set();
-  for (const item of items) {
+  for (const item of list) {
     if (item.type !== 'bloodline') continue;
     for (const entry of item.system?.skillBonuses ?? []) if (entry.skill) keys.add(entry.skill);
-    for (const entry of item.system?.rankBonuses ?? []) {
-      if (entry.type === 'skill') for (const key of splitGroups(entry.keys)) keys.add(key);
-    }
+    for (const row of lineRankBonuses(item, list)) if (row.type === 'skill') keys.add(row.key);
   }
   const totals = {};
   for (const key of keys) {
-    const bonus = computeBloodlineBonus(items, 'skillBonuses', 'skill', key);
+    const bonus = computeBloodlineBonus(list, 'skillBonuses', 'skill', key);
     if (bonus) totals[key] = bonus;
   }
   return totals;

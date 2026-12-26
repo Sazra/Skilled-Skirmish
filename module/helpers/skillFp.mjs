@@ -3,6 +3,7 @@ import {
 } from './skills.mjs';
 import { getExtraFaithList, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { grantHeroPointOnCritical } from './heroPoints.mjs';
+import { lineRankBonuses, FP_BONUS_TYPES } from './bloodlines.mjs';
 
 /**
  * The training limit for new FP (helpers/skills.mjs#getSkillTrainingLimit - Resistances: 3 levels above the permanent
@@ -56,6 +57,14 @@ function collectSkillFpGainBonusEntries(actor, skillKey) {
       if (entry.skill === skillKey) entries.push(entry);
     }
   }
+  // Blutlinien with a chosen skill (Für Großes bestimmt): extra or percent FP by the blood grade.
+  for (const item of actor.items) {
+    if (item.type !== 'bloodline') continue;
+    for (const row of lineRankBonuses(item, actor.items)) {
+      if (row.key !== skillKey || !FP_BONUS_TYPES.includes(row.type)) continue;
+      entries.push({ skill: skillKey, bonusType: row.type === 'fpExtra' ? 'positive' : 'multiplicative', amount: row.bonus, allowZero: false });
+    }
+  }
   // Priester (Stimme des Glaubens): more FP in the skills the Patron favors.
   const patronPercent = Number(actor.system?.patronSkillFpPercent) || 0;
   if (patronPercent > 0) {
@@ -67,7 +76,29 @@ function collectSkillFpGainBonusEntries(actor, skillKey) {
       entries.push({ skill: skillKey, bonusType: 'multiplicative', amount: Math.floor(patronPercent / 2), allowZero: false });
     }
   }
-  return entries;
+  return evaluateFpAmounts(actor, entries);
+}
+
+/**
+ * An amount may be a formula ("1 + min(@bloodGrade, 1)", Wachstum of a Blutlinie): it is worked out now, and an entry
+ * that comes to 0 is dropped (a 0 percent entry would still raise the floor of the multiplicative step).
+ * @param {Actor} actor
+ * @param {object[]} entries
+ * @return {object[]}
+ */
+function evaluateFpAmounts(actor, entries) {
+  let data = null;
+  return entries.flatMap((entry) => {
+    if (typeof entry.amount !== 'string' || Number.isFinite(Number(entry.amount))) return [entry];
+    let amount = 0;
+    try {
+      data ??= actor.getRollData();
+      amount = new Roll(entry.amount, data).evaluateSync({ strict: false }).total;
+    } catch (error) {
+      console.warn(`SKSK | Bad FP bonus formula "${entry.amount}"`, error);
+    }
+    return Number.isFinite(amount) && amount !== 0 ? [{ ...entry, amount }] : [];
+  });
 }
 
 /**

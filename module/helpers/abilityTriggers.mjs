@@ -11,7 +11,8 @@
  * - trigger "afterResisted": a button on the card of a spell attack that failed against the owner's Magieresistenz - effect "reflect"
  *   (the resisted damage goes back to the caster, Reflektieren);
  * - trigger "whenHit": asked before the damage of an attack that hit the owner
- *   is applied - effect "mitigate" (helpers/damageMitigation.mjs).
+ *   is applied - effect "mitigate" (helpers/damageMitigation.mjs);
+ * - trigger "allyDamaged": asked before an ally takes damage - effect "protect" (helpers/guardAlly.mjs).
  *
  * The ability's own cost (AP/RP/Mana), charges and cooldown apply as for any
  * "once" ability. A button's click is handled by
@@ -48,7 +49,7 @@ export function reactionMatchesKind(reaction, kind) {
  * The abilities of the actor with the given trigger that fit the attack kind
  * and are ready (off cooldown, a charge left if they have charges).
  * @param {Actor|null} actor
- * @param {"afterAttack"|"afterMiss"|"afterCrit"|"whenHit"|"afterEvaded"|"afterResisted"} trigger
+ * @param {"afterAttack"|"afterMiss"|"afterCrit"|"whenHit"|"afterEvaded"|"afterResisted"|"allyDamaged"} trigger
  * @param {string} kind   One of ATTACK_KINDS.
  * @param {object|null} [attackContext]   What the attack checks of the abilities'
  *   conditions look at (helpers/conditions.mjs#buildAttackContext).

@@ -42,13 +42,19 @@ export default class SKSKBloodline extends SKSKItemBase {
     // variant: only for that variant of the line.
     schema.rankBonuses = new fields.ArrayField(new fields.SchemaField({
       rank: new fields.StringField({ required: true, blank: true, initial: "general", choices: ["", "general", "baron", "count", "ruler", "pure"] }),
-      type: new fields.StringField({ required: true, blank: false, initial: "attribute", choices: ["attribute", "skill"] }),
+      // "fpExtra": extra Fertigkeitspunkte on each gain of the skill, "fpPercent": the gain in percent on top (100 = double).
+      type: new fields.StringField({ required: true, blank: false, initial: "attribute", choices: ["attribute", "skill", "fpExtra", "fpPercent"] }),
       keys: new fields.StringField({ required: true, blank: true, initial: "" }),
       bonus: new fields.NumberField({ ...requiredInteger, initial: 1 }),
       max: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       targets: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       choice: new fields.StringField({ required: true, blank: true, initial: "" }),
       variant: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // The owner picks up to `targets` skills and each gets the whole bonus; keys may be "learnable" or "known".
+      each: new fields.BooleanField({ initial: false }),
+      // Only while the owner's blood grade (0 none, 1 Starkes Blut, 2 Geerbte Macht, 3 Meister) is in this range.
+      minGrade: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 3 }),
+      maxGrade: new fields.NumberField({ ...requiredInteger, initial: 3, min: 0, max: 3 }),
     }));
     // Variants of a line (Mischblut: its Herkunft); "variant" and "picks" are set on the actor's copy.
     schema.variants = new fields.ArrayField(new fields.SchemaField({

@@ -570,7 +570,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         ? game.i18n.format('SKSK.Bloodline.TierCurrent', { tier: context.bloodlineTier })
         : game.i18n.localize('SKSK.Bloodline.NoEffect');
       context.bloodlineMaxShare = item.actor ? maxShareFor(item.actor.items, item.id) : 100;
-      context.rankBonusTypeChoices = { attribute: 'SKSK.General.Attribute', skill: 'SKSK.General.Skill' };
+      context.rankBonusTypeChoices = { attribute: 'SKSK.General.Attribute', skill: 'SKSK.General.Skill', fpExtra: 'SKSK.Bloodline.FpExtra', fpPercent: 'SKSK.Bloodline.FpPercent' };
       context.audienceChoices = { '': 'SKSK.Vampire.Everyone', vampire: 'SKSK.Vampire.OnlyVampires', nonVampire: 'SKSK.Vampire.OnlyOthers' };
       context.variantChoices = { '': '—', ...Object.fromEntries((item.system.variants ?? []).map(variant => [variant.key, variant.label || variant.key])) };
       context.bloodlinePicks = item.actor ? bloodlinePicks(item, item.actor.items) : [];
@@ -690,6 +690,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         consumeAll: 'SKSK.ResourceUse.Kind.consumeAll',
         healFromUndead: 'SKSK.ResourceUse.Kind.healFromUndead',
         commandUndead: 'SKSK.ResourceUse.Kind.commandUndead',
+        groupRally: 'SKSK.ResourceUse.Kind.groupRally',
       };
       context.resourceUseBoostTargetChoices = {
         '': 'SKSK.ResourceUse.NoBoost',
@@ -712,6 +713,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           whenHit: 'SKSK.Ability.Reaction.Trigger.whenHit',
           afterEvaded: 'SKSK.Ability.Reaction.Trigger.afterEvaded',
           afterResisted: 'SKSK.Ability.Reaction.Trigger.afterResisted',
+          allyDamaged: 'SKSK.Ability.Reaction.Trigger.allyDamaged',
         },
         effect: {
           none: 'SKSK.Ability.Reaction.Effect.none',
@@ -722,6 +724,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
           counterAttack: 'SKSK.Ability.Reaction.Effect.counterAttack',
           reflect: 'SKSK.Ability.Reaction.Effect.reflect',
           castSpell: 'SKSK.Ability.Reaction.Effect.castSpell',
+          protect: 'SKSK.Ability.Reaction.Effect.protect',
         },
         // The setting of "mitigate" (data/mitigation.mjs, templates/item/parts/mitigation.hbs).
         mitigation: {

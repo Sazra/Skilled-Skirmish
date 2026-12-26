@@ -1,5 +1,22 @@
 {
   "SKSK": {
+        "GroupRally": {
+            "Hint": "Allies within the radius (\"value\" = metres) lose the statuses and get Barrier for the rounds; then the Barrier goes and the statuses return.",
+            "Barrier": "Barrier (formula)",
+            "Rounds": "Rounds (formula)",
+            "Result": "{name}: lifted {removed}.",
+            "Sent": "The Game Master client applies it: {names}.",
+            "Summary": "{amount} Barrier for {rounds} rounds; then the lifted conditions return."
+        },
+        "Protect": {
+            "Hint": "The user can take over the damage of an ally.",
+            "Barrier": "The ally gets Barrier as high as the damage (1 round)",
+            "HitBonusFormula": "Hit bonus against the attacker (formula)",
+            "Question": "Shall {guardian} use {name}{cost} to take the {amount} damage of {ally}?",
+            "Taken": "{guardian} takes the {amount} damage of {ally} with {name}.",
+            "HitBonusName": "{name}: +{bonus} against {target}",
+            "HitBonus": "{guardian} has +{bonus} to hit on the next attack against {target}."
+        },
         "Shape": {
             "Title": "Shapeshifting",
             "EffectName": "Form: {form}",
@@ -426,6 +443,15 @@
       "TrueSight": "True sight (own eyes only)"
     },
     "Bloodline": {
+      "Each": "Per skill",
+      "EachHint": "The owner picks up to \"targets\" skills and each gets the whole bonus. Keys \"learnable\" = learnable at the level, \"known\" = already learned skills.",
+      "MinGrade": "Blood from",
+      "MaxGrade": "Blood to",
+      "GradeHint": "Blood grade: 0 none, 1 Strong Blood, 2 Inherited Power, 3 Master of Bloodlines.",
+      "FpExtra": "Extra FP per gain",
+      "FpPercent": "FP gain in %",
+      "PickEach": "Pick skills ({count}), each {bonus}",
+      "PickFp": "FP bonus {bonus}: pick skills ({count})",
       "NotForYou": "{name}: this ability is not yours to use.",
       "Share": "Share",
       "ShareHint": "How much of this actor's 100% bloodline capacity this line fills. The sum of all lines may not exceed 100%; the rest stays free and has no effect.",
@@ -2789,6 +2815,14 @@
         "NoDamage": "{name}: No damage per Mana is set."
     },
     "WeaponAttack": {
+        "Sprint": "Charge",
+        "SprintHint": "The user enters the distance moved. It adds damage and sets the difficulty of the target's saving throw (\"@distance\").",
+        "SprintFactor": "Longest distance (× walking speed)",
+        "SprintDamage": "Extra damage",
+        "SprintStatus": "Status (id)",
+        "SprintDistance": "Distance moved in metres (at most {max})",
+        "SprintLine": "Charge: {distance} m, +{bonus} damage.",
+        "SprintSave": "{name}: {attribute} saving throw DC {dc} (also on a miss), else {status} ({stacks}).",
         "FpOnce": "Skill points only once",
         "FpOnceHint": "The whole use gives the points for attacking and killing only once.",
         "Title": "Weapon attack",
@@ -2999,6 +3033,7 @@
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
+            "groupRally": "Rally allies (lift conditions, Barrier)",
             "bite": "Bite (own Martial Arts attack)",
             "drainWounds": "Activate torn wounds",
             "saveEffect": "Save with effect",
@@ -3420,6 +3455,7 @@
           "Hint": "The ability offers its effect at a fixed moment of combat (a button on the card). Cost, charges and cooldown come from the ability.",
           "TriggerLabel": "Trigger",
           "Trigger": {
+              "allyDamaged": "An ally takes damage",
               "none": "None (manual only)",
               "afterAttack": "After my own attack",
               "afterMiss": "After my own miss",
@@ -3430,6 +3466,7 @@
           },
           "EffectLabel": "Effect",
           "Effect": {
+              "protect": "Take over the damage",
               "none": "None",
               "followUp": "Follow-up attacks",
               "forceHit": "Force a hit",

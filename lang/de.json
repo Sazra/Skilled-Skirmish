@@ -1,5 +1,22 @@
 {
     "SKSK": {
+        "GroupRally": {
+            "Hint": "Verbündete im Radius (\"Wert\" = Meter) verlieren die Status und erhalten für die Runden Barriere; danach ist die Barriere weg und die Status kehren zurück.",
+            "Barrier": "Barriere (Formel)",
+            "Rounds": "Runden (Formel)",
+            "Result": "{name}: aufgehoben {removed}.",
+            "Sent": "Der Spielleiter-Client wendet es an: {names}.",
+            "Summary": "{amount} Barriere für {rounds} Runden; danach kehren die aufgehobenen Zustände zurück."
+        },
+        "Protect": {
+            "Hint": "Der Nutzer kann den Schaden eines Verbündeten übernehmen.",
+            "Barrier": "Verbündeter erhält Barriere in Höhe des Schadens (1 Runde)",
+            "HitBonusFormula": "Trefferbonus gegen den Angreifer (Formel)",
+            "Question": "Soll {guardian} mit {name}{cost} die {amount} Schaden von {ally} übernehmen?",
+            "Taken": "{guardian} übernimmt mit {name} die {amount} Schaden von {ally}.",
+            "HitBonusName": "{name}: +{bonus} gegen {target}",
+            "HitBonus": "{guardian} hat beim nächsten Angriff auf {target} +{bonus} auf den Treffer."
+        },
         "Shape": {
             "Title": "Gestaltwandel",
             "EffectName": "Gestalt: {form}",
@@ -426,6 +443,15 @@
             "TrueSight": "Wahre Sicht (nur eigene Augen)"
         },
         "Bloodline": {
+            "Each": "Je Fertigkeit",
+            "EachHint": "Der Besitzer wählt bis zu \"Ziele\" Fertigkeiten, jede bekommt den ganzen Bonus. Schlüssel \"learnable\" = auf der Stufe erlernbare, \"known\" = bereits erlernte Fertigkeiten.",
+            "MinGrade": "Blut ab",
+            "MaxGrade": "Blut bis",
+            "GradeHint": "Blutgrad: 0 ohne, 1 Starkes Blut, 2 Geerbte Macht, 3 Meister der Blutlinien.",
+            "FpExtra": "Zusätzliche FP je Zuwachs",
+            "FpPercent": "FP-Zuwachs in %",
+            "PickEach": "Fertigkeiten wählen ({count}), je {bonus}",
+            "PickFp": "FP-Bonus {bonus}: Fertigkeiten wählen ({count})",
             "NotForYou": "{name}: Diese Fähigkeit gilt für dich nicht.",
             "Share": "Anteil",
             "ShareHint": "Wie viel der 100 % Blutlinienkapazität dieser Actor mit dieser Linie füllt. Die Summe aller Linien darf 100 % nicht übersteigen; der Rest bleibt frei und ohne Wirkung.",
@@ -2789,6 +2815,14 @@
             "NoDamage": "{name}: Es ist kein Schaden pro Mana festgelegt."
         },
         "WeaponAttack": {
+            "Sprint": "Sturmangriff",
+            "SprintHint": "Der Nutzer gibt die zurückgelegte Strecke an. Sie erhöht den Schaden und setzt die Schwierigkeit des Rettungswurfs des Ziels (\"@distance\").",
+            "SprintFactor": "Höchste Strecke (× Laufgeschwindigkeit)",
+            "SprintDamage": "Zusatzschaden",
+            "SprintStatus": "Status (ID)",
+            "SprintDistance": "Zurückgelegte Strecke in Metern (höchstens {max})",
+            "SprintLine": "Sturmangriff: {distance} m, +{bonus} Schaden.",
+            "SprintSave": "{name}: {attribute}-Rettungswurf DC {dc} (auch bei einem Fehlschlag), sonst {status} ({stacks}).",
             "FpOnce": "Fertigkeitspunkte nur einmal",
             "FpOnceHint": "Der ganze Einsatz gibt die Punkte für Angriff und Tötung nur einmal.",
             "Title": "Waffenangriff",
@@ -2999,6 +3033,7 @@
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
+                "groupRally": "Verbündete stärken (Zustände aufheben, Barriere)",
                 "bite": "Biss (eigener Kampfkunstangriff)",
                 "drainWounds": "Gerissene Wunden aktivieren",
                 "saveEffect": "Rettungswurf mit Wirkung",
@@ -3420,6 +3455,7 @@
                 "Hint": "Die Fähigkeit bietet ihre Wirkung zu einem festen Zeitpunkt des Kampfes an (Knopf auf der Karte). Kosten, Ladungen und Abklingzeit kommen von der Fähigkeit.",
                 "TriggerLabel": "Auslöser",
                 "Trigger": {
+                    "allyDamaged": "Ein Verbündeter nimmt Schaden",
                     "none": "Keiner (nur manuell)",
                     "afterAttack": "Nach eigenem Angriff",
                     "afterMiss": "Nach eigenem Fehlschlag",
@@ -3430,6 +3466,7 @@
                 },
                 "EffectLabel": "Wirkung",
                 "Effect": {
+                    "protect": "Den Schaden übernehmen",
                     "none": "Keine",
                     "followUp": "Folgeangriffe",
                     "forceHit": "Treffer erzwingen",

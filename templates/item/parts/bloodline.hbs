@@ -47,7 +47,18 @@
     <label class="resource-label">{{localize 'SKSK.Vampire.Picks'}}</label>
     {{#each bloodlinePicks as |pick|}}
     <div class="resource">
-      {{#if pick.single}}
+      {{#if pick.each}}
+      <label class="resource-label">{{pick.label}}</label>
+      <div class="grid grid-3col">
+        {{#each pick.slots as |slot|}}
+        <div class="grid-span-1">
+          <select name="system.picks.{{../pick.choice}}.{{slot.key}}">
+            {{selectOptions slot.choices selected=slot.selected}}
+          </select>
+        </div>
+        {{/each}}
+      </div>
+      {{else if pick.single}}
       <label class="resource-label">{{pick.label}}</label>
       <select name="system.picks.{{pick.choice}}.selected">
         {{selectOptions pick.choices selected=pick.selected}}
@@ -168,6 +179,18 @@
           <div class="grid-span-1">
             <label class="resource-label">{{localize 'SKSK.Vampire.Variant'}}</label>
             <input type="text" name="system.rankBonuses.{{index}}.variant" value="{{entry.variant}}" />
+          </div>
+          <div class="grid-span-1" title="{{localize 'SKSK.Bloodline.EachHint'}}">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.Each'}}</label>
+            <input type="checkbox" name="system.rankBonuses.{{index}}.each" {{checked entry.each}} />
+          </div>
+          <div class="grid-span-1" title="{{localize 'SKSK.Bloodline.GradeHint'}}">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.MinGrade'}}</label>
+            <input type="text" name="system.rankBonuses.{{index}}.minGrade" value="{{entry.minGrade}}" data-dtype="Number" />
+          </div>
+          <div class="grid-span-1" title="{{localize 'SKSK.Bloodline.GradeHint'}}">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.MaxGrade'}}</label>
+            <input type="text" name="system.rankBonuses.{{index}}.maxGrade" value="{{entry.maxGrade}}" data-dtype="Number" />
           </div>
         </div>
       </li>

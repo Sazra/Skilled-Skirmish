@@ -188,6 +188,33 @@
 {{#if entry.weaponAttack.save.enabled}}
 <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.weaponAttack.save.failKills" {{checked entry.weaponAttack.save.failKills}} /> {{localize 'SKSK.WeaponAttack.SaveFailKills'}}</label>
 {{/if}}
+<div class="grid grid-3col" title="{{localize 'SKSK.WeaponAttack.SprintHint'}}">
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.weaponAttack.sprint.enabled" {{checked entry.weaponAttack.sprint.enabled}} /> {{localize 'SKSK.WeaponAttack.Sprint'}}</label>
+  </div>
+  {{#if entry.weaponAttack.sprint.enabled}}
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.WeaponAttack.SprintFactor'}}</label>
+    <input type="text" name="system.abilities.{{index}}.weaponAttack.sprint.speedFactor" value="{{entry.weaponAttack.sprint.speedFactor}}" data-dtype="Number" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.WeaponAttack.SprintDamage'}}</label>
+    <input type="text" name="system.abilities.{{index}}.weaponAttack.sprint.damage" value="{{entry.weaponAttack.sprint.damage}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.WeaponAttack.SprintStatus'}}</label>
+    <input type="text" name="system.abilities.{{index}}.weaponAttack.sprint.status" value="{{entry.weaponAttack.sprint.status}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.General.Attribute'}}</label>
+    <input type="text" name="system.abilities.{{index}}.weaponAttack.sprint.attribute" value="{{entry.weaponAttack.sprint.attribute}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">DC</label>
+    <input type="text" name="system.abilities.{{index}}.weaponAttack.sprint.dc" value="{{entry.weaponAttack.sprint.dc}}" />
+  </div>
+  {{/if}}
+</div>
 {{/if}}
 
 <label class="resource-label" title="{{localize 'SKSK.ResourceUse.Hint'}}">{{localize 'SKSK.ResourceUse.Title'}}</label>
@@ -337,6 +364,22 @@
   </div>
   <div class="grid-span-1" title="{{localize 'SKSK.Vampire.ImmunitySkillsHint'}}">
     <label class="resource-label">{{localize 'SKSK.Vampire.ImmunitySkills'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.count" value="{{entry.resourceUse.count}}" />
+  </div>
+</div>
+{{/if}}
+{{#if (eq entry.resourceUse.kind "groupRally")}}
+<div class="grid grid-3col" title="{{localize 'SKSK.GroupRally.Hint'}}">
+  <div class="grid-span-1" title="{{localize 'SKSK.SpecialAbility.StatusListHint'}}">
+    <label class="resource-label">{{localize 'SKSK.SpecialAbility.StatusList'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.cures" value="{{entry.resourceUse.cures}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.GroupRally.Barrier'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.bonus" value="{{entry.resourceUse.bonus}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.GroupRally.Rounds'}}</label>
     <input type="text" name="system.abilities.{{index}}.resourceUse.count" value="{{entry.resourceUse.count}}" />
   </div>
 </div>
@@ -496,6 +539,17 @@
 <div class="grid grid-3col">
   <div class="grid-span-1">
     <label class="checkbox" title="{{localize 'SKSK.Ability.Reaction.ManaFromTargetAcHint'}}"><input type="checkbox" name="system.abilities.{{index}}.reaction.manaFromTargetAc" {{checked entry.reaction.manaFromTargetAc}} /> {{localize 'SKSK.Ability.Reaction.ManaFromTargetAc'}}</label>
+  </div>
+</div>
+{{/if}}
+{{#if (eq entry.reaction.effect "protect")}}
+<div class="grid grid-2col" title="{{localize 'SKSK.Protect.Hint'}}">
+  <div class="grid-span-1">
+    <label class="checkbox"><input type="checkbox" name="system.abilities.{{index}}.reaction.protectBarrier" {{checked entry.reaction.protectBarrier}} /> {{localize 'SKSK.Protect.Barrier'}}</label>
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Protect.HitBonusFormula'}}</label>
+    <input type="text" name="system.abilities.{{index}}.reaction.protectHitBonus" value="{{entry.reaction.protectHitBonus}}" />
   </div>
 </div>
 {{/if}}

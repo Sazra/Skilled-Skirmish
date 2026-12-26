@@ -154,16 +154,17 @@ export function renderSneakSaveHTML(attacker, name, save, entries, killSkillKey)
  * @param {Actor} attacker
  * @param {{name: string, status: string, stacks: number, attribute: string, dc: number}} onHit
  * @param {string|null} [rollerUuid]   The creature that was hit; null = whoever has the token selected rolls.
+ * @param {string} [infoKey]   The explanation line.
  * @return {string}
  */
-export function renderOnHitSaveHTML(attacker, onHit, rollerUuid = null) {
+export function renderOnHitSaveHTML(attacker, onHit, rollerUuid = null, infoKey = 'SKSK.MartialArtsAttack.OnHitSave') {
   const attribute = game.i18n.localize(CONFIG.SKSK.attributes[onHit.attribute] ?? onHit.attribute);
   const payload = encodeURIComponent(JSON.stringify({
     attackerUuid: attacker?.uuid ?? null, rollerUuid, name: onHit.name, attribute: onHit.attribute, dc: onHit.dc,
     failStatus: onHit.status,
     saveEffect: { status: onHit.status, stacks: onHit.stacks, successStacks: 0, damage: 0, damageType: '', successHalf: false, rounds: 0, hours: 0 },
   }));
-  const info = game.i18n.format('SKSK.MartialArtsAttack.OnHitSave', {
+  const info = game.i18n.format(infoKey, {
     name: foundry.utils.escapeHTML(onHit.name), attribute, dc: onHit.dc,
     status: foundry.utils.escapeHTML(getStatusEffectName(onHit.status)), stacks: onHit.stacks,
   });

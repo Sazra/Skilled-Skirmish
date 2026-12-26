@@ -16,7 +16,7 @@ import { computeNaturalMaterialBonus, computeArmorClass, computeMagicResistance 
 import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
 import { buildRetaliationSchema } from '../helpers/retaliation.mjs';
 import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
-import { countActiveBloodlines, bloodlineAbilityValues } from '../helpers/bloodlines.mjs';
+import { countActiveBloodlines, bloodlineAbilityValues, bloodGrade } from '../helpers/bloodlines.mjs';
 import { collectBloodlineBoost } from '../helpers/bloodlineBoost.mjs';
 import { SKILL_VARIANT_KEYS } from '../helpers/rogueRules.mjs';
 import {
@@ -2164,6 +2164,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     data.bloodlineExtraCharges = this.bloodlineExtraCharges ?? 0;
     data.bloodlineResourceFactor = this.bloodlineBoost?.resourceFactor ?? 1;
     data.bloodlineChargeFactor = this.bloodlineBoost?.chargeFactor ?? 1;
+    // 0 none, 1 Starkes Blut, 2 Geerbte Macht, 3 Meister der Blutlinien.
+    data.bloodGrade = bloodGrade(this.bloodlineExtraCharges, this.bloodlineBoost);
     data.bloodlines = countActiveBloodlines(ownedItems)
       + [...ownedItems].filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length;
 

@@ -47,12 +47,30 @@ function applicableEntries(actor, attackContext) {
  * @return {number}
  */
 export function computeConditionalHitBonus(actor, attackContext) {
-  let total = 0;
+  let total = targetHitBonusEffects(actor, attackContext?.defender)
+    .reduce((sum, effect) => sum + (Number(effect.getFlag('sksk', 'targetHitBonus').amount) || 0), 0);
   for (const { data } of applicableEntries(actor, attackContext)) {
     const formula = String(data.hit ?? '').trim();
     if (formula) total += evaluateChargeFormula(formula, actor);
   }
   return total;
+}
+
+/** The one-time hit bonuses of the actor against this creature (Beschützer, helpers/guardAlly.mjs). */
+function targetHitBonusEffects(actor, defender) {
+  if (!defender) return [];
+  return [...(actor?.effects ?? [])].filter(effect => !effect.disabled && effect.getFlag('sksk', 'targetHitBonus')?.targetUuid === defender.uuid);
+}
+
+/**
+ * Remove those bonuses once an attack was rolled with them.
+ * @param {Actor|null} actor
+ * @param {object|null} attackContext
+ * @return {Promise<void>}
+ */
+export async function consumeTargetHitBonus(actor, attackContext) {
+  const ids = targetHitBonusEffects(actor, attackContext?.defender).map(effect => effect.id);
+  if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
 }
 
 /**

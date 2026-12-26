@@ -46,7 +46,7 @@ import {
 import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects } from "./extraDamage.mjs";
 import { applyDamageFactor, applyExtraDamageDice } from "./damagePercent.mjs";
-import { computeConditionalHitBonus } from "./attackBonus.mjs";
+import { computeConditionalHitBonus, consumeTargetHitBonus } from "./attackBonus.mjs";
 import { rollBladeInfusion, computeInfusionHitBonus } from "./bladeInfusion.mjs";
 
 /**
@@ -183,10 +183,13 @@ async function rollWeaponReload(item, baseApCost, free = false) {
  * @param {boolean} [options.freeReload]   Reloading an empty weapon costs no AP (Revolverheld).
  * @param {string|null} [options.fpGroup]   Attacks of one use that give the kill points only once (weaponAttack.fpOnce).
  * @param {boolean} [options.skipUseFp]   This attack gives no points for attacking (the use already did).
+ * @param {number} [options.damageBonus]   Flat extra damage of this attack (Sturmangriff).
+ * @param {object|null} [options.targetSave]   A saving throw of the target against a status, offered on the card whether
+ *   the attack hits or not ({name, status, stacks, attribute, dc}).
  * @return {Promise<ChatMessage>}
  */
 export async function rollWeaponItem(item, options = {}) {
-  const { followUp = null, autoHit = false, damageStep = 0, savePlan = null, freeReload = false, fpGroup = null, skipUseFp = false } = options;
+  const { followUp = null, autoHit = false, damageStep = 0, savePlan = null, freeReload = false, fpGroup = null, skipUseFp = false, damageBonus = 0, targetSave = null } = options;
   let noCrit = options.noCrit ?? false;
   const actor = item.actor;
   const reloadEntry = (item.system.effectiveProperties ?? []).find(e => e.property === 'reload');
@@ -259,6 +262,7 @@ export async function rollWeaponItem(item, options = {}) {
     } else {
       rolls = await rollAttackPair(attackBonus, actor);
       await resourceUse?.afterRoll?.();
+      await consumeTargetHitBonus(actor, conditionalContext);
       parts.push(await renderAttackPairHTML(rolls, 'armorClass', actor, {
         damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
         bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),
@@ -303,7 +307,7 @@ export async function rollWeaponItem(item, options = {}) {
     // weapon damage the same as spell damage (see helpers/spells.mjs#
     // computeDamageBonus).
     const fireChargeBonus = actor ? getElementalFireDamageBonus(actor) : 0;
-    const totalDamageBonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
+    const totalDamageBonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0) + damageBonus;
     const damageFormulaBase = (totalDamageBonus ? `${item.system.formula} + ${totalDamageBonus}` : item.system.formula)
       + (resourceUse?.extraDice ? ` + ${resourceUse.extraDice}` : '');
     const damageFormula = applyTwoHandedExtraDie(applyExtraDamageDice(applyTechniqueDiceIncrease(damageFormulaBase, technique), actor, damageType), actor, !!weaponFlags.dice.twoHanded);
@@ -359,6 +363,11 @@ export async function rollWeaponItem(item, options = {}) {
     applyButtonIndex = parts.length;
     parts.push(renderApplyDamageButton(actor, [], item.system.weaponType, techniqueEffect, null, woundCount));
     parts.push(renderTechniqueSavingThrowHTML(technique));
+  }
+
+  if (targetSave) {
+    const targets = [...(game.user.targets ?? [])].map(token => token.actor).filter(target => target && target !== actor);
+    parts.push(renderOnHitSaveHTML(actor, targetSave, targets.length === 1 ? targets[0].uuid : null, 'SKSK.WeaponAttack.SprintSave'));
   }
 
   // Convenience: if the user has one or more OTHER tokens targeted, resolve
@@ -568,6 +577,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0);
   const rolls = await rollAttackPair(attackBonus, actor);
   await resourceUse?.afterRoll?.();
+  await consumeTargetHitBonus(actor, conditionalContext);
   let attackHTML = `${(resourceUse?.lines ?? []).join('')}${await renderAttackPairHTML(rolls, 'armorClass', actor, {
     damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
     bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),

@@ -52,7 +52,7 @@ import { wrapRerollIcons } from './luck.mjs';
 import { getDamageFactor, applyExtraDamageDice } from './damagePercent.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { buildAttackContext } from './conditions.mjs';
-import { computeConditionalHitBonus } from './attackBonus.mjs';
+import { computeConditionalHitBonus, consumeTargetHitBonus } from './attackBonus.mjs';
 import { isAreaSpell, hasLineOrProjectile } from './reactions.mjs';
 import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attributeFloor.mjs';
 import {
@@ -925,6 +925,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (!damageDice.length) damageDice.push({ damageType: '', dieSizes: [], meta: true, school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}) });
     const attackBonus = actor ? computeSpellAttackBonus(system, actor) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
       + computeConditionalHitBonus(actor, conditionalContext(attackDamages.map(damage => damage.damageType))) : 0;
+    if (actor && !system.metaAutoHit) await consumeTargetHitBonus(actor, conditionalContext());
     for (let i = 1; i <= attackCount; i++) {
       // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll, the spell hits.
       if (system.metaAutoHit) {

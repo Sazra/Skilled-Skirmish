@@ -94,8 +94,9 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       // When the button/question appears: "afterAttack" (own attack), "afterMiss"
       // (own attack missed), "afterCrit" (own weapon attack hit critically - Sternenklinge: extra attacks),
       // "whenHit" (an attack hit the owner), "afterEvaded" (a melee attack against the owner missed - Konter),
-      // "afterResisted" (a spell attack against the owner failed against its Magieresistenz - Reflektieren).
-      trigger: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "afterAttack", "afterMiss", "afterCrit", "whenHit", "afterEvaded", "afterResisted"] }),
+      // "afterResisted" (a spell attack against the owner failed against its Magieresistenz - Reflektieren),
+      // "allyDamaged" (an ally is about to take damage - Beschützer, helpers/guardAlly.mjs).
+      trigger: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "afterAttack", "afterMiss", "afterCrit", "whenHit", "afterEvaded", "afterResisted", "allyDamaged"] }),
       // For which kinds of attack; none checked = every kind.
       kinds: new fields.SchemaField({
         martialArts: new fields.BooleanField({ initial: false }),
@@ -107,8 +108,13 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       // missed attack hits after all and cannot be averted (Zielsicher);
       // "mitigate": the damage of the hit is reduced; "counterAttack": the owner attacks the attacker back with its melee weapon
       // (Konter); "reflect": the resisted damage of the spell is thrown back at the caster (Reflektieren);
-      // "castSpell" (after a weapon attack): cast a spell of at most 2 AP without AP (Resonante Magie).
-      effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry", "counterAttack", "reflect", "castSpell"] }),
+      // "castSpell" (after a weapon attack): cast a spell of at most 2 AP without AP (Resonante Magie),
+      // "protect" (allyDamaged): take the ally's damage instead (Beschützer).
+      effect: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "followUp", "forceHit", "mitigate", "parry", "counterAttack", "reflect", "castSpell", "protect"] }),
+      // protect: the ally gets Barrier as high as the damage taken over; a formula for the bonus on the next attack
+      // against the attacker.
+      protectBarrier: new fields.BooleanField({ initial: true }),
+      protectHitBonus: new fields.StringField({ required: true, blank: true, initial: "" }),
       // parry: any equipped weapon will do (no refined/masterful weapon needed - Duellstil) and a guaranteed-hit counterattack follows the
       // parry if the owner has the Talent Parieren. forceHit: the Mana price is the armor class of the target (Adlerauge).
       parryAnyWeapon: new fields.BooleanField({ initial: false }),
@@ -130,7 +136,7 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
 export const REACTION_DEFAULTS = Object.freeze({
   trigger: "none",
   kinds: Object.freeze({ martialArts: false, meleeWeapon: false, rangedWeapon: false, spell: false }),
-  effect: "none", parryAnyWeapon: false, parryCounter: false, manaFromTargetAc: false, followUpCount: 1, followUpCountFormula: "", followUpFree: true, followUpNoCrit: false,
+  effect: "none", parryAnyWeapon: false, parryCounter: false, manaFromTargetAc: false, followUpCount: 1, followUpCountFormula: "", followUpFree: true, followUpNoCrit: false, protectBarrier: true, protectHitBonus: "",
   mitigation: MITIGATION_DEFAULTS,
 });
 

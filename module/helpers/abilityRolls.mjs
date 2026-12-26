@@ -1,3 +1,5 @@
+import { useGroupRallyAbility } from './groupRally.mjs';
+import { promptSprint } from './sprintAttack.mjs';
 import { isAbilityChosen, isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { getMartialArtsAttacks, getShape } from './shapeRules.mjs';
 import { useShapeshiftAbility, requestEndShapeshift } from './shapeshift.mjs';
@@ -618,6 +620,13 @@ async function useWeaponAttackAbility(actor, item, ability) {
   if (wa.perTarget && !originalTargets.length) return ui.notifications.warn(game.i18n.format('SKSK.WeaponAttack.NoTargets', { name }));
   const attacks = wa.perTarget ? originalTargets.length : Math.max(1, evaluateChargeFormula(wa.attacksFormula, actor));
 
+  // Sturmangriff (Breche die Linie): how far the user moved, asked before anything is paid.
+  let sprint = null;
+  if (wa.sprint?.enabled) {
+    sprint = await promptSprint(actor, wa.sprint, name);
+    if (!sprint) return;
+  }
+
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
   const charges = getChargeState(actor, ability);
@@ -644,9 +653,14 @@ async function useWeaponAttackAbility(actor, item, ability) {
   const descriptionHTML = ability.description
     ? `<div class="sksk-roll-description">${await foundry.applications.ux.TextEditor.implementation.enrichHTML(ability.description, { relativeTo: item })}</div>`
     : '';
-  await postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + attackLine + chargeLine + descriptionHTML);
+  const sprintLine = sprint
+    ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.SprintLine', { distance: sprint.distance, bonus: sprint.damageBonus })}</div>`
+    : '';
+  await postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0, costLines.join('') + attackLine + sprintLine + chargeLine + descriptionHTML);
 
   const options = {
+    damageBonus: sprint?.damageBonus ?? 0,
+    targetSave: sprint?.save ?? null,
     followUp: name,
     autoHit: wa.autoHit,
     damageStep: wa.damageStep,
@@ -815,6 +829,7 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'drawTalisman') return useDrawTalismanAbility(actor, item, ability);
   if (use.kind === 'selfStatus') return useSelfStatusAbility(actor, item, ability);
   if (use.kind === 'removeStatus') return useRemoveStatusAbility(actor, item, ability);
+  if (use.kind === 'groupRally') return useGroupRallyAbility(actor, item, ability);
   if (use.kind === 'turnAura') return useTurnAuraAbility(actor, item, ability);
   if (use.kind === 'bite') return useBiteAbility(actor, item, ability);
   if (use.kind === 'drainWounds') return useDrainWoundsAbility(actor, item, ability);
