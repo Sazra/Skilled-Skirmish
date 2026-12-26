@@ -101,6 +101,8 @@ export function computeMovementSpeeds(actor) {
   const mainSpecies = getMainSpeciesItem(actor);
   if (mainSpecies) Object.assign(speeds, computeSpeciesBaseMovement(mainSpecies, actor));
 
+  const bloodlineEntries = collectBloodlineMovement(actor);
+
   const bonusEntries = [];
   const unlockedTypes = new Set();
 
@@ -128,6 +130,18 @@ export function computeMovementSpeeds(actor) {
     }
   }
 
+  // A line that replaces the base speed (mode "base"): Feet instead of Fins.
+  const replaced = new Set();
+  for (const rule of bloodlineEntries.rules) {
+    if (rule.mode !== 'base') continue;
+    for (const key of rule.movementType === 'all' ? Object.keys(speeds) : [rule.movementType]) {
+      if (!(key in speeds)) continue;
+      speeds[key] = rule.bonus ?? 0;
+      replaced.add(key);
+    }
+  }
+  for (const key of replaced) unlockedTypes.delete(key);
+
   // Ausdauer's % speed bonus counts against the base speed only (what's
   // been established above: innate/Species base, replaced by any override),
   // never against the flat bonuses added next.
@@ -149,7 +163,6 @@ export function computeMovementSpeeds(actor) {
   }
 
   // The fixed speeds of the Blutlinien, scaled by their share (helpers/bloodlines.mjs).
-  const bloodlineEntries = collectBloodlineMovement(actor);
   if (bloodlineEntries.scaled.length) {
     const allBonus = computeBloodlineMovementBonus(bloodlineEntries.scaled, 'all');
     for (const key of Object.keys(speeds)) speeds[key] += allBonus + computeBloodlineMovementBonus(bloodlineEntries.scaled, key);
@@ -160,11 +173,13 @@ export function computeMovementSpeeds(actor) {
   const allBonus = actor.system.movementBonusAll ?? 0;
   for (const key of Object.keys(speeds)) {
     speeds[key] += allBonus + (actor.system.movementBonus?.[key] ?? 0);
+    // What the Species' effects add to a speed that was replaced (crawling on land) does not count.
+    if (replaced.has(key)) speeds[key] -= speciesEffectBonus(actor, key);
   }
 
   // The speeds of the Blutlinien that depend on another speed (a flying speed equal to the walking speed, ...) or set a
   // value; they count in full from 20% share. Entries that set a value come last.
-  applyBloodlineMovementRules(speeds, bloodlineEntries.rules, getActorSizeSteps(actor));
+  applyBloodlineMovementRules(speeds, bloodlineEntries.rules.filter(rule => rule.mode !== 'base'), getActorSizeSteps(actor));
 
   // Wings (Leerenplünderer Mutation, Active Effect key system.flightFromWalking): flying is at least as fast as walking.
   if ((actor.system.flightFromWalking ?? 0) > 0) speeds.flying = Math.max(speeds.flying, speeds.walking);
@@ -186,6 +201,33 @@ export function computeMovementSpeeds(actor) {
   // Dazed reduces every type but Hovering, floored at half of what's
   // already been computed above - see helpers/statusEffects.mjs.
   return applyDazedMovementReduction(actor, speeds);
+}
+
+/**
+ * What the Active Effects of the actor's Species items add to system.movementBonus.<key>.
+ * @param {Actor} actor
+ * @param {string} key
+ * @return {number}
+ */
+function speciesEffectBonus(actor, key) {
+  let total = 0;
+  const rollData = actor.getRollData();
+  for (const item of actor.items) {
+    if (item.type !== 'species') continue;
+    for (const effect of item.effects) {
+      if (effect.disabled) continue;
+      for (const change of effect.system?.changes ?? effect.changes ?? []) {
+        if (change.key !== `system.movementBonus.${key}`) continue;
+        try {
+          const value = new Roll(String(change.value), rollData).evaluateSync({ strict: false }).total;
+          if (Number.isFinite(value)) total += value;
+        } catch (error) {
+          console.warn(`SKSK | Bad movement formula "${change.value}"`, error);
+        }
+      }
+    }
+  }
+  return total;
 }
 
 /**
@@ -213,14 +255,19 @@ function collectBloodlineMovement(actor) {
   for (const item of actor.items) {
     if (item.type !== 'bloodline') continue;
     const entries = (item.system.movementBonuses ?? []).filter(entry => bloodlineMovementCategoryMatches(entry, categories) && movementEntryActive(entry, item));
-    const fixed = entries.filter(entry => (entry.mode ?? 'add') === 'add' && (entry.source ?? 'fixed') === 'fixed');
+    const fixed = entries.filter(entry => (entry.mode ?? 'add') === 'add' && (entry.source ?? 'fixed') === 'fixed' && !entry.byShare);
     if (fixed.length) {
       scaled.push({
         type: 'bloodline', name: item.name,
         system: { share: item.system.share, movementBonuses: fixed.map(entry => ({ ...entry, bonus: (entry.bonus ?? 0) + (entry.perSize ?? 0) * steps })) },
       });
     }
-    if (hasBloodlineEffect(item.system.share)) rules.push(...entries.filter(entry => !fixed.includes(entry)));
+    // "byShare" rules count with any share (rounded like the bonuses), the others in full from 20%.
+    for (const entry of entries) {
+      if (fixed.includes(entry)) continue;
+      if (entry.byShare) rules.push({ ...(entry.toObject?.() ?? entry), share: item.system.share });
+      else if (hasBloodlineEffect(item.system.share)) rules.push(entry);
+    }
   }
   return { scaled, rules };
 }

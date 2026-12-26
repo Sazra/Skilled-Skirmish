@@ -538,6 +538,22 @@ function resolveMartialArtsAttributeBonus(actor, attributes, attributeUsage) {
 }
 
 /**
+ * The flat damage bonus every Martial Arts attack of this damage type gets, on top of its attribute bonus.
+ * @param {Actor} actor
+ * @param {string} damageType
+ * @return {number}
+ */
+export function computeMartialArtsDamageBonus(actor, damageType) {
+  return computeLehrenTargetBonus(actor, 'damageBonus', { skillKey: 'martialArts', kind: 'weapon' })
+    + (actor.system.damageBonus?.[damageType] ?? 0)
+    + (actor.system.damageBonusAll ?? 0) + (actor.system.weaponDamageBonus?.martialArts ?? 0)
+    + computePatronDamageBonus(actor, { skillKey: 'martialArts', damageType })
+    // The Elementarist ability's own Feuer-Ladungen bonus - see the identical
+    // comment above rollWeaponItem's own totalDamageBonus.
+    + getElementalFireDamageBonus(actor);
+}
+
+/**
  * Roll one of the actor's GM-defined Martial Arts Attacks (see
  * data/actor-base.mjs#martialArtsAttacks): its Angriffswurf (attack roll -
  * two d20s plus computeMartialArtsAttackBonus, see helpers/attackRolls.mjs)
@@ -554,7 +570,8 @@ function resolveMartialArtsAttributeBonus(actor, attributes, attributeUsage) {
  * @return {Promise<ChatMessage|void>}
  */
 export async function rollMartialArtsAttack(actor, index, options = {}) {
-  const { followUp = null, free = false } = options;
+  // hitBonus/onOutcome: a series of attacks whose bonus grows with every hit (Kratz-Fu).
+  const { followUp = null, free = false, hitBonus = 0, onOutcome = null } = options;
   let noCrit = options.noCrit ?? false;
   const attack = getMartialArtsAttacks(actor)[index];
   if (!attack) return;
@@ -587,7 +604,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType],
   });
   const attackBonus = computeMartialArtsAttackBonus(actor, attack) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
-    + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0);
+    + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0) + hitBonus;
   const rolls = await rollAttackPair(attackBonus, actor);
   await resourceUse?.afterRoll?.();
   await consumeTargetHitBonus(actor, conditionalContext);
@@ -598,14 +615,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   })}${formatFlankingBonusLine(flank, flankBonus)}`;
 
   const attributeBonus = resolveMartialArtsAttributeBonus(actor, attack.attributes, attack.attributeUsage);
-  const lehrenDamageBonus = computeLehrenTargetBonus(actor, 'damageBonus', { skillKey: 'martialArts', kind: 'weapon' });
-  const damageTypeBonus = actor.system.damageBonus?.[attack.damageType] ?? 0;
-  const allWeaponsDamageBonus = (actor.system.damageBonusAll ?? 0) + (actor.system.weaponDamageBonus?.martialArts ?? 0);
-  const patronDamageBonus = computePatronDamageBonus(actor, { skillKey: 'martialArts', damageType: attack.damageType });
-  // The Elementarist ability's own Feuer-Ladungen bonus - see the identical
-  // comment above rollWeaponItem's own totalDamageBonus.
-  const fireChargeBonus = getElementalFireDamageBonus(actor);
-  const bonus = attributeBonus + lehrenDamageBonus + damageTypeBonus + patronDamageBonus + allWeaponsDamageBonus + fireChargeBonus + (resourceUse?.damageBonus ?? 0);
+  const bonus = attributeBonus + computeMartialArtsDamageBonus(actor, attack.damageType) + (resourceUse?.damageBonus ?? 0);
   const formulaBase = (bonus ? `${unarmedFormula} + ${bonus}` : unarmedFormula)
     + (resourceUse?.extraDice ? ` + ${resourceUse.extraDice}` : '');
   const formula = applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, attack.damageType);
@@ -646,7 +656,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // either way, just visually dimmed once this actually did something.
   const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
     damageEntries, damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
-    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit,
+    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit, onOutcome,
   });
   // Without targets the save button sits on this card; a resolved hit brings its own for the target.
   const onHitHTML = onHit && !autoResolveHTML ? renderOnHitSaveHTML(actor, onHit) : '';

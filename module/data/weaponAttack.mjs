@@ -16,6 +16,8 @@
  * - attacksFormula: how many attacks, a formula like the charges formula ("1", "@attributes.dex.mod").
  *   With several equipped weapons the attacks alternate between them.
  * - payWeaponAp: the AP of the weapon (its own "use" cost) are paid on top of the ability's AP, once per attack.
+ * - hitBonusStep (martialArts only, Kratz-Fu): every hit raises the attack bonus of the following attacks by this
+ *   much; needs exactly one target.
  * - damageStep: the damage of every further targeted creature is lower by this much per creature before it,
  *   the creatures sorted by their distance (Durchschuss: 1). 0 = off.
  * - save: a saving throw of the target after a hit - the attack is then not applied automatically but
@@ -43,6 +45,7 @@ export function buildWeaponAttackField(fields) {
     payWeaponAp: new fields.BooleanField({ initial: false }),
     attacksFormula: new fields.StringField({ required: true, blank: true, initial: "1" }),
     damageStep: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
+    hitBonusStep: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
     save: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
       attribute: new fields.StringField({ required: true, blank: false, initial: "con" }),
@@ -63,7 +66,7 @@ export function buildWeaponAttackField(fields) {
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
 export const WEAPON_ATTACK_DEFAULTS = Object.freeze({
-  enabled: false, weaponKind: "ranged", autoHit: false, noCrit: false, fpOnce: false, perTarget: false, payWeaponAp: false, attacksFormula: "1", damageStep: 0,
+  enabled: false, weaponKind: "ranged", autoHit: false, noCrit: false, fpOnce: false, perTarget: false, payWeaponAp: false, attacksFormula: "1", damageStep: 0, hitBonusStep: 0,
   save: Object.freeze({ enabled: false, attribute: "con", dc: 16, failKills: true, successMultiplier: 3 }),
   sprint: Object.freeze({ enabled: false, speedFactor: 2, damage: "@distance", status: "prone", attribute: "str", dc: "@distance" }),
 });

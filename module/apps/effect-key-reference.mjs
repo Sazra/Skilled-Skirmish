@@ -386,6 +386,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
             ];
           }),
           { label: 'Unbewaffnete Angriffe: Schadenswürfel um so viele Stufen höher (d4 -> d6 ..., höchstens d12)', key: 'system.unarmedDieSteps' },
+          { label: 'Unbewaffnete Angriffe: mindestens diese Schadenswürfel (z.B. 1d8, Modus Überschreiben)', key: 'system.unarmedBaseDie' },
+          { label: 'Unbewaffnete Angriffe: Schadensart (z.B. sharp, Modus Überschreiben)', key: 'system.unarmedDamageType' },
           { label: 'Unbewaffneter Schaden gegen Festgehaltene: Prozent mehr (automatische Trefferauswertung)', key: 'system.unarmedDamagePercentVsRestrained' },
           { label: 'Techniken: Abklingzeit um so viele Runden kürzer (mindestens 1, solange sie eine hat)', key: 'system.techniqueCooldownReduction' },
           { label: 'Alle Waffenfertigkeiten zählen mindestens auf dieser Stufe (nur solange die natürliche Stufe niedriger ist)', key: 'system.weaponSkillLevelMin' },

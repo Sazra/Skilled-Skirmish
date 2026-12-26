@@ -2,6 +2,8 @@ import { useGroupRallyAbility } from './groupRally.mjs';
 import { useAreaStatusAbility } from './areaStatus.mjs';
 import { usePrimeAttackAbility } from './primedAttack.mjs';
 import { useStealAbility } from './steal.mjs';
+import { useDiveAttackAbility } from './diveAttack.mjs';
+import { useToggleAbility } from './toggleAbility.mjs';
 import { promptSprint } from './sprintAttack.mjs';
 import { isAbilityChosen, isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { getMartialArtsAttacks, getShape } from './shapeRules.mjs';
@@ -624,6 +626,11 @@ async function useWeaponAttackAbility(actor, item, ability) {
   const originalTargets = Array.from(game.user.targets ?? []);
   if (wa.perTarget && !originalTargets.length) return ui.notifications.warn(game.i18n.format('SKSK.WeaponAttack.NoTargets', { name }));
   const attacks = wa.perTarget ? originalTargets.length : Math.max(1, evaluateChargeFormula(wa.attacksFormula, actor));
+  // Kratz-Fu: +hitBonusStep on the following attacks after every hit - the hits are only known against a target.
+  const hitBonusStep = martialArts ? Math.max(0, Number(wa.hitBonusStep) || 0) : 0;
+  if (hitBonusStep && originalTargets.filter(token => token.actor !== actor).length !== 1) {
+    return ui.notifications.warn(game.i18n.localize('SKSK.SpecialAbility.OneTarget'));
+  }
 
   // Sturmangriff (Breche die Linie): how far the user moved, asked before anything is paid.
   let sprint = null;
@@ -675,11 +682,13 @@ async function useWeaponAttackAbility(actor, item, ability) {
     // Pfeil des Windsängers: skill points once for the whole use.
     fpGroup: wa.fpOnce ? foundry.utils.randomID() : null,
   };
+  let hitBonus = 0;
+  const onOutcome = hitBonusStep ? (defender, hit) => { if (hit) hitBonus += hitBonusStep; } : null;
   try {
     for (let index = 0; index < attacks; index++) {
       if (wa.perTarget) originalTargets[index].setTarget(true, { releaseOthers: true });
       // Unarmed attacks are paid by the ability (free: no AP of their own).
-      if (martialArts) await rollMartialArtsAttack(actor, martialIndex, { followUp: name, free: true, noCrit: !!wa.noCrit });
+      if (martialArts) await rollMartialArtsAttack(actor, martialIndex, { followUp: name, free: true, noCrit: !!wa.noCrit, hitBonus, onOutcome });
       else await rollWeaponItem(chosen[index % chosen.length], { ...options, skipUseFp: !!wa.fpOnce && index > 0 });
     }
   } finally {
@@ -838,6 +847,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'areaStatus') return useAreaStatusAbility(actor, item, ability);
   if (use.kind === 'primeAttack') return usePrimeAttackAbility(actor, item, ability);
   if (use.kind === 'steal') return useStealAbility(actor, item, ability);
+  if (use.kind === 'diveAttack') return useDiveAttackAbility(actor, item, ability);
+  if (use.kind === 'toggleAbility') return useToggleAbility(actor, item, ability);
   if (use.kind === 'turnAura') return useTurnAuraAbility(actor, item, ability);
   if (use.kind === 'bite') return useBiteAbility(actor, item, ability);
   if (use.kind === 'drainWounds') return useDrainWoundsAbility(actor, item, ability);

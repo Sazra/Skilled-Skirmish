@@ -68,18 +68,23 @@ export default class SKSKBloodline extends SKSKItemBase {
     schema.gmNotes = new fields.StringField({ required: true, blank: true });
 
     // Attribute/skill bonuses AT 100% - scaled by the share (helpers/bloodlines.mjs). Same lists as a Talent.
+    // "classes" (comma separated Class names): the entry only counts for an owner with one of them ("Hexer erhoehen
+    // Wassermagie stattdessen um 10" = a second entry of +5 for the Hexer classes); blank = for everyone.
     schema.attributeBonuses = new fields.ArrayField(new fields.SchemaField({
       attribute: new fields.StringField({ required: true, blank: false, initial: "str" }),
-      bonus: new fields.NumberField({ ...requiredInteger, initial: 1 })
+      bonus: new fields.NumberField({ ...requiredInteger, initial: 1 }),
+      classes: new fields.StringField({ required: true, blank: true, initial: "" })
     }));
     schema.skillBonuses = new fields.ArrayField(new fields.SchemaField({
       skill: new fields.StringField({ required: true, blank: false, initial: "axe" }),
-      bonus: new fields.NumberField({ ...requiredInteger, initial: 1 })
+      bonus: new fields.NumberField({ ...requiredInteger, initial: 1 }),
+      classes: new fields.StringField({ required: true, blank: true, initial: "" })
     }));
 
     // Movement speeds the line gives (helpers/movement.mjs). A FIXED value ("20m Schwimmgeschwindigkeit", "add") scales with the
     // share like the other bonuses; every other kind (a speed equal to the walking speed, "set", "atLeast") counts in full from
-    // 20% share. source: "fixed" = bonus (+ perSize for every size category above Mittel), "walking" = walking speed * factor,
+    // 20% share, unless "byShare" scales it too (+200% Fluggeschwindigkeit: "self", factor 2, byShare). mode "base" replaces
+    // the base speed before any other bonus, also what the Species' effects add to it (Fuesse statt Flossen). source: "fixed" = bonus (+ perSize for every size category above Mittel), "walking" = walking speed * factor,
     // "self" = the speed itself * factor. mode: "add" to the speed, "atLeast" (at least that value), "set" (exactly that value).
     // category/notCategory: only for creatures with / without that creature category (Drachen/Dracos = "drake" but not "humanoid").
     schema.movementBonuses = new fields.ArrayField(new fields.SchemaField({
@@ -93,11 +98,16 @@ export default class SKSKBloodline extends SKSKItemBase {
       // For source "other": the speed type whose current value counts (walking = digging speed).
       sourceType: new fields.StringField({ required: true, blank: true, initial: "" }),
       factor: new fields.NumberField({ required: true, nullable: false, initial: 1 }),
-      mode: new fields.StringField({ required: true, blank: false, initial: "add", choices: ["add", "atLeast", "set"] }),
+      mode: new fields.StringField({ required: true, blank: false, initial: "add", choices: ["add", "atLeast", "set", "base"] }),
       category: new fields.StringField({ required: true, blank: true, initial: "" }),
       notCategory: new fields.StringField({ required: true, blank: true, initial: "" }),
-      // Only while the active ability with this value key is switched on (Nebelform); blank = always.
+      // Only while the ability with this value key is switched on (Nebelform), "!key": while it is off; blank = always.
       abilityKey: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // The value scales with the share instead of counting in full.
+      byShare: new fields.BooleanField({ initial: false }),
+      // Only while the owner's blood grade (0 none, 1 Starkes Blut, 2 Geerbte Macht, 3 Meister) is in this range.
+      minGrade: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 3 }),
+      maxGrade: new fields.NumberField({ ...requiredInteger, initial: 3, min: 0, max: 3 }),
     }));
 
     // Access to a combined magic school (Sturmmagie ...) up to a level, from 20% share - same fields as the Class/Species/Talent

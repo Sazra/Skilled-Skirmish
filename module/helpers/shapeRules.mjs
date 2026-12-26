@@ -1,11 +1,12 @@
 /**
- * The pure rules of the shapeshifting system (helpers/shapeshift.mjs): no imports, so the derived data of an actor
+ * The pure rules of the shapeshifting system (helpers/shapeshift.mjs): only pure imports, so the derived data of an actor
  * (attributes, skills, movement, size) can ask for the current shape without an import cycle.
  *
  * A shape is an ActiveEffect on the actor (flags.sksk.shape) holding the options of the transformation and a
  * snapshot of the values of the NPC whose form was taken. Nothing of the actor's own data is overwritten; deleting
  * the effect ends the shape.
  */
+import { applyUnarmedBase } from './unarmedDice.mjs';
 
 /** Which attributes a shape takes over. */
 export const SHAPE_ATTRIBUTE_GROUPS = Object.freeze({
@@ -106,5 +107,9 @@ export function parseAttributeBonus(text) {
  * @return {object[]}
  */
 export function getMartialArtsAttacks(actor) {
-  return getShape(actor)?.values?.attacks ?? actor.system.martialArtsAttacks ?? [];
+  const shape = getShape(actor)?.values?.attacks;
+  if (shape) return shape;
+  // system.unarmedBaseDie / unarmedDamageType (Langkrallen): the actor's own unarmed attacks get another base.
+  const { unarmedBaseDie, unarmedDamageType } = actor.system;
+  return (actor.system.martialArtsAttacks ?? []).map(attack => applyUnarmedBase(attack, unarmedBaseDie, unarmedDamageType));
 }

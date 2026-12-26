@@ -1157,6 +1157,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.initiativeAdvantage = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.concealmentKeptOnRangedMiss = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.unarmedDieSteps = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Another base for the own unarmed attacks (helpers/unarmedDice.mjs#applyUnarmedBase): at least these dice ("1d8")
+    // and this damage type ("sharp"); blank = as entered.
+    schema.unarmedBaseDie = new fields.StringField({ required: true, blank: true, initial: "" });
+    schema.unarmedDamageType = new fields.StringField({ required: true, blank: true, initial: "" });
     schema.unarmedDamagePercentVsRestrained = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.techniqueCooldownReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Talent package 8: weaponSkillLevelMin (every weapon skill counts at least at that level - Waffenmeister: unknown weapons count as

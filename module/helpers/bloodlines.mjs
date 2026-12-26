@@ -118,6 +118,17 @@ export function computeBloodlineBonus(items, listName, keyName, key) {
 }
 
 /**
+ * Whether the owner has one of these Classes ("classes" of a bonus entry, comma separated names); blank = yes.
+ * @param {Array<{type: string, name?: string}>} items   All items of the owner.
+ * @param {string} [classes]
+ * @return {boolean}
+ */
+export function ownerHasClass(items, classes) {
+  const names = String(classes ?? '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+  return !names.length || items.some(item => item.type === 'class' && names.includes(String(item.name ?? '').trim().toLowerCase()));
+}
+
+/**
  * Every line's contribution to a target, for the sum and for tooltips.
  * @param {Iterable<{type: string, name?: string, system: object}>} items
  * @param {"attributeBonuses"|"skillBonuses"} listName
@@ -135,7 +146,7 @@ export function bloodlineContributions(items, listName, keyName, key) {
     const share = normalizeShare(item.system?.share);
     if (share < BLOODLINE_BONUS_SHARE) continue;
     for (const entry of item.system?.[listName] ?? []) {
-      if (entry[keyName] !== key || !entry.bonus) continue;
+      if (entry[keyName] !== key || !entry.bonus || !ownerHasClass(list, entry.classes)) continue;
       add(item, share, entry.bonus);
     }
     if (!rankType) continue;
@@ -533,7 +544,13 @@ export function bloodlineAbilityValues(items, tierBonus = 0) {
  * @return {boolean}
  */
 export function movementEntryActive(entry, item) {
-  return !entry.abilityKey || (item.system?.abilities ?? []).some(ability => ability.key === entry.abilityKey && ability.active);
+  const grade = bloodGrade(item.actor?.system?.bloodlineExtraCharges, item.actor?.system?.bloodlineBoost);
+  if (grade < (entry.minGrade ?? 0) || grade > (entry.maxGrade ?? 3)) return false;
+  if (!entry.abilityKey) return true;
+  const off = entry.abilityKey.startsWith('!');
+  const key = off ? entry.abilityKey.slice(1) : entry.abilityKey;
+  const on = (item.system?.abilities ?? []).some(ability => ability.key === key && ability.active);
+  return off ? !on : on;
 }
 
 /**
@@ -586,12 +603,16 @@ export function bloodlineMovementCategoryMatches(entry, categories) {
  */
 export function applyBloodlineMovementRules(speeds, rules, sizeSteps = 0) {
   const walking = speeds.walking ?? 0;
-  const valueOf = (rule, key) => {
-    if (rule.source === 'walking') return Math.round(walking * (rule.factor ?? 1));
-    if (rule.source === 'self') return Math.round((speeds[key] ?? 0) * (rule.factor ?? 1));
-    if (rule.source === 'other') return Math.round((speeds[rule.sourceType] ?? 0) * (rule.factor ?? 1));
+  const fullValue = (rule, key) => {
+    if (rule.source === 'walking') return walking * (rule.factor ?? 1);
+    if (rule.source === 'self') return (speeds[key] ?? 0) * (rule.factor ?? 1);
+    if (rule.source === 'other') return (speeds[rule.sourceType] ?? 0) * (rule.factor ?? 1);
     return (rule.bonus ?? 0) + (rule.perSize ?? 0) * sizeSteps;
   };
+  // "byShare": the share's part of the value, rounded like the other bonuses of a line.
+  const valueOf = (rule, key) => (rule.byShare
+    ? sumScaledBonus([{ share: rule.share, bonus: fullValue(rule, key) }])
+    : Math.round(fullValue(rule, key)));
   const apply = (rule) => {
     const keys = rule.movementType === 'all' ? Object.keys(speeds) : [rule.movementType];
     for (const key of keys) {

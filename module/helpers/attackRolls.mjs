@@ -1308,7 +1308,7 @@ export function greyOutManualEvalButtons(html) {
  * @return {Promise<string>}
  */
 export async function autoResolveAttackForTargets(rolls, comparisonType, attacker, options = {}) {
-  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null } = options;
+  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null, onOutcome = null } = options;
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
   // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
@@ -1338,6 +1338,8 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   for (const [position, defender] of defenders.entries()) {
     const defenderEntries = damageStep && position ? reduceDamageEntries(damageEntries, damageStep * position) : damageEntries;
     if (!defender.isOwner) {
+      // The GM resolves it; whether it hit is only estimated here (no reactions of the defender).
+      onOutcome?.(defender, autoHit || estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType));
       relayedCount += requestGmAction('autoResolveHit', {
         defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, mode,
         rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB,
@@ -1349,6 +1351,7 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
       mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0, onHit,
     };
     const result = await resolveAndApplyOneAttack(defender, attacker, resolveArgs);
+    onOutcome?.(defender, !!result.hit);
     blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs) + renderCritFollowUp(attacker, result, resolveArgs) + renderDefenderReactions(attacker, result, resolveArgs));
   }
 
@@ -1366,6 +1369,13 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
     ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.AutoResolveRelayed')}</div>`
     : '';
   return `<div class="sksk-auto-resolved">${relayNote}${blocks.join('')}</div>`;
+}
+
+/** Whether an attack pair beats a defender's AC or MR, without any of its side effects. */
+function estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType) {
+  const pickB = mode !== 'neutral' && (mode === 'advantage' ? rollB.total > rollA.total : rollB.total < rollA.total);
+  const stat = comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass;
+  return resolveCheckSuccess((pickB ? rollB : rollA).total, (stat ?? 0) + 1, pickB ? critB : critA);
 }
 
 /**

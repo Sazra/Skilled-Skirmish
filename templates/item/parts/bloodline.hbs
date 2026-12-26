@@ -85,6 +85,7 @@
       <li class="item flexrow items-header">
         <div class="item-name">{{localize 'SKSK.General.Attribute'}}</div>
         <div class="item-name">{{localize 'SKSK.Bloodline.BonusAt100'}}</div>
+        <div class="item-name">{{localize 'SKSK.Bloodline.Classes'}}</div>
         <div class="item-controls">
           <a class="item-control item-create" data-action="addAttributeBonus" title="Add attribute bonus">
             <i class="fas fa-plus"></i>
@@ -100,6 +101,9 @@
         </div>
         <div class="item-name">
           <input type="text" name="system.attributeBonuses.{{index}}.bonus" value="{{entry.bonus}}" data-dtype="Number" />
+        </div>
+        <div class="item-name">
+          <input type="text" name="system.attributeBonuses.{{index}}.classes" value="{{entry.classes}}" placeholder="{{localize 'SKSK.Bloodline.Classes'}}" title="{{localize 'SKSK.Bloodline.Classes'}}" />
         </div>
         <div class="item-controls">
           <a class="item-control item-delete" data-action="removeArrayEntry" data-field="attributeBonuses"
@@ -118,6 +122,7 @@
       <li class="item flexrow items-header">
         <div class="item-name">{{localize 'SKSK.General.Skill'}}</div>
         <div class="item-name">{{localize 'SKSK.Bloodline.BonusAt100'}}</div>
+        <div class="item-name">{{localize 'SKSK.Bloodline.Classes'}}</div>
         <div class="item-controls">
           <a class="item-control item-create" data-action="addSkillBonus" title="Add skill bonus">
             <i class="fas fa-plus"></i>
@@ -133,6 +138,9 @@
         </div>
         <div class="item-name">
           <input type="text" name="system.skillBonuses.{{index}}.bonus" value="{{entry.bonus}}" data-dtype="Number" />
+        </div>
+        <div class="item-name">
+          <input type="text" name="system.skillBonuses.{{index}}.classes" value="{{entry.classes}}" placeholder="{{localize 'SKSK.Bloodline.Classes'}}" title="{{localize 'SKSK.Bloodline.Classes'}}" />
         </div>
         <div class="item-controls">
           <a class="item-control item-delete" data-action="removeArrayEntry" data-field="skillBonuses"
@@ -283,6 +291,14 @@
           <div class="grid-span-1" title="{{localize 'SKSK.Vampire.MovementAbilityHint'}}">
             <label class="resource-label">{{localize 'SKSK.Vampire.MovementAbility'}}</label>
             <input type="text" name="system.movementBonuses.{{index}}.abilityKey" value="{{entry.abilityKey}}" />
+          </div>
+          <div class="grid-span-1">
+            <label class="checkbox"><input type="checkbox" name="system.movementBonuses.{{index}}.byShare" {{checked entry.byShare}} /> {{localize 'SKSK.Bloodline.ByShare'}}</label>
+          </div>
+          <div class="grid-span-1">
+            <label class="resource-label">{{localize 'SKSK.Bloodline.Grades'}}</label>
+            <input type="text" name="system.movementBonuses.{{index}}.minGrade" value="{{entry.minGrade}}" data-dtype="Number" />
+            <input type="text" name="system.movementBonuses.{{index}}.maxGrade" value="{{entry.maxGrade}}" data-dtype="Number" />
           </div>
         </div>
       </li>

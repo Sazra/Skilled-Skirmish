@@ -546,7 +546,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         days: 'SKSK.Ability.Charges.UnitChoice.days',
       };
       context.movementTypeChoices = { all: 'SKSK.Movement.All', ...CONFIG.SKSK.movementTypes };
-      context.movementModeChoices = { add: 'SKSK.Bloodline.MovementMode.add', atLeast: 'SKSK.Bloodline.MovementMode.atLeast', set: 'SKSK.Bloodline.MovementMode.set' };
+      context.movementModeChoices = { add: 'SKSK.Bloodline.MovementMode.add', atLeast: 'SKSK.Bloodline.MovementMode.atLeast', set: 'SKSK.Bloodline.MovementMode.set', base: 'SKSK.Bloodline.MovementMode.base' };
       context.movementSourceChoices = { fixed: 'SKSK.Bloodline.MovementSource.fixed', walking: 'SKSK.Bloodline.MovementSource.walking', self: 'SKSK.Bloodline.MovementSource.self', other: 'SKSK.Bloodline.MovementSource.other' };
       context.movementSourceTypeChoices = { '': '—', ...CONFIG.SKSK.movementTypes };
       context.creatureCategoryChoices = { '': '—', ...CONFIG.SKSK.creatureCategories };
@@ -694,6 +694,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         areaStatus: 'SKSK.ResourceUse.Kind.areaStatus',
         primeAttack: 'SKSK.ResourceUse.Kind.primeAttack',
         steal: 'SKSK.ResourceUse.Kind.steal',
+        diveAttack: 'SKSK.ResourceUse.Kind.diveAttack',
+        toggleAbility: 'SKSK.ResourceUse.Kind.toggleAbility',
       };
       context.resourceUseBoostTargetChoices = {
         '': 'SKSK.ResourceUse.NoBoost',
