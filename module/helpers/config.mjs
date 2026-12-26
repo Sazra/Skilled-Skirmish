@@ -194,6 +194,11 @@ SKSK.predefinedStatusEffects = [
     id: 'madnessPermanent', img: 'icons/svg/mystery-man.svg',
     nameKey: 'SKSK.StatusEffect.MadnessPermanent.Name', descriptionKey: 'SKSK.StatusEffect.MadnessPermanent.Description',
   },
+  // Melodie des Friedens: no attacks and no damage to anyone while it lasts (helpers/statusEffects.mjs#isAttackForbidden).
+  {
+    id: 'pacified', img: 'icons/svg/sound.svg', blocksAllAttacks: true,
+    nameKey: 'SKSK.StatusEffect.Pacified.Name', descriptionKey: 'SKSK.StatusEffect.Pacified.Description',
+  },
   {
     id: 'concentration', img: 'icons/svg/aura.svg',
     nameKey: 'SKSK.StatusEffect.Concentration.Name', descriptionKey: 'SKSK.StatusEffect.Concentration.Description',

@@ -1,10 +1,13 @@
 import { useGroupRallyAbility } from './groupRally.mjs';
+import { useAreaStatusAbility } from './areaStatus.mjs';
+import { usePrimeAttackAbility } from './primedAttack.mjs';
+import { useStealAbility } from './steal.mjs';
 import { promptSprint } from './sprintAttack.mjs';
 import { isAbilityChosen, isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { getMartialArtsAttacks, getShape } from './shapeRules.mjs';
 import { useShapeshiftAbility, requestEndShapeshift } from './shapeshift.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
-import { isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
+import { isAttackForbidden, isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
 import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant } from './selfEffect.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
@@ -599,6 +602,8 @@ async function placeInspirationEffect(actor, item, name, label, changes, duratio
 async function useWeaponAttackAbility(actor, item, ability) {
   const wa = ability.weaponAttack;
   const name = ability.name;
+  // Melodie des Friedens: no attack, and nothing is paid for it.
+  if (isAttackForbidden(actor)) return;
   // "martialArts" (Leerenschläger Mutation): the actor's own unarmed attacks instead of weapons.
   const martialArts = wa.weaponKind === 'martialArts';
   let martialIndex = 0;
@@ -830,6 +835,9 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'selfStatus') return useSelfStatusAbility(actor, item, ability);
   if (use.kind === 'removeStatus') return useRemoveStatusAbility(actor, item, ability);
   if (use.kind === 'groupRally') return useGroupRallyAbility(actor, item, ability);
+  if (use.kind === 'areaStatus') return useAreaStatusAbility(actor, item, ability);
+  if (use.kind === 'primeAttack') return usePrimeAttackAbility(actor, item, ability);
+  if (use.kind === 'steal') return useStealAbility(actor, item, ability);
   if (use.kind === 'turnAura') return useTurnAuraAbility(actor, item, ability);
   if (use.kind === 'bite') return useBiteAbility(actor, item, ability);
   if (use.kind === 'drainWounds') return useDrainWoundsAbility(actor, item, ability);

@@ -11,6 +11,7 @@ import { getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffect
 import { grantBarrier } from './barrier.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
+import { registerTimedMarker, markerDuration, KEEP_MARKER } from './timedMarkers.mjs';
 import { payPlainAbility } from './abilityRolls.mjs';
 import { postActionChatCard } from './actions.mjs';
 
@@ -37,7 +38,7 @@ function rallyCandidates(actor, radius) {
   return [...new Set([actor, ...others].filter(Boolean))];
 }
 
-async function promptRallyTargets(name, candidates) {
+export async function promptRallyTargets(name, candidates) {
   const rows = candidates.map(target => `<div class="form-group"><label><input type="checkbox" name="target" value="${target.uuid}" checked />
     ${foundry.utils.escapeHTML(target.name)}</label></div>`).join('');
   return foundry.applications.api.DialogV2.wait({
@@ -72,12 +73,12 @@ async function applyRally({ targets, statuses, amount, rounds, name, img, origin
     // A second call while the first still runs keeps what that one holds.
     const old = target.effects.filter(effect => effect.getFlag('sksk', FLAG)?.originUuid === originUuid);
     const held = old.reduce((sum, effect) => mergeRemoved(sum, effect.getFlag('sksk', FLAG).removed), {});
-    if (old.length) await target.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id), { skskKeepRally: true });
+    if (old.length) await target.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id), KEEP_MARKER);
     await target.createEmbeddedDocuments('ActiveEffect', [{
       name,
       img: img || 'icons/svg/aura.svg',
       origin: originUuid,
-      duration: { value: rounds, units: 'rounds', expiry: 'turnStart' },
+      duration: markerDuration(rounds),
       flags: { sksk: { [FLAG]: { originUuid, removed: mergeRemoved(held, removed) } } },
     }]);
 
@@ -137,40 +138,4 @@ async function endRally(effect) {
   for (const [status, stacks] of Object.entries(data.removed ?? {})) await increaseStatusStacks(actor, status, stacks);
 }
 
-/** Whether a rally marker's time is up (also outside of combat, where only the world time tells). */
-function isRallyExpired(effect) {
-  if (effect.duration?.expired) return true;
-  const start = effect.start?.time;
-  const seconds = effect.duration?.seconds;
-  return Number.isFinite(start) && Number.isFinite(seconds) && seconds > 0 && game.time.worldTime >= start + seconds;
-}
-
-/** Delete the rally markers (the "deleteActiveEffect" hook then gives back) of these actors. */
-async function removeRallies(actors, only = () => true) {
-  for (const actor of actors) {
-    const ids = actor.effects.filter(effect => effect.getFlag('sksk', FLAG) && only(effect)).map(effect => effect.id);
-    if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
-  }
-}
-
-function sceneActors() {
-  const actors = new Set(game.actors.contents);
-  for (const token of canvas.scene?.tokens ?? []) if (token.actor) actors.add(token.actor);
-  return actors;
-}
-
-export function registerGroupRallyHooks() {
-  const isActiveGm = () => game.user === game.users.activeGM;
-  Hooks.on('deleteActiveEffect', (effect, options) => {
-    if (isActiveGm() && !options.skskKeepRally && effect.getFlag('sksk', FLAG)) endRally(effect);
-  });
-  Hooks.on('combatTurnChange', () => {
-    if (isActiveGm()) removeRallies(sceneActors(), isRallyExpired);
-  });
-  Hooks.on('updateWorldTime', () => {
-    if (isActiveGm()) removeRallies(sceneActors(), isRallyExpired);
-  });
-  Hooks.on('deleteCombat', (combat) => {
-    if (isActiveGm()) removeRallies(new Set([...combat.combatants].map(combatant => combatant.actor).filter(Boolean)));
-  });
-}
+registerTimedMarker(FLAG, endRally);

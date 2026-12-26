@@ -13,7 +13,8 @@ import { buildAttackContext, isDualWielding, isSecondWeapon } from './conditions
 import { damageAttributeBonus, secondWeaponCost } from './weaponStyleRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from "./abilities.mjs";
 import { computeMovementSpeeds } from "./movement.mjs";
-import { canUseWeaponAttack, canMove, applyAdrenalinDamage, isActorsOwnTurn, isCombatActive } from "./statusEffects.mjs";
+import { canUseWeaponAttack, canMove, applyAdrenalinDamage, isActorsOwnTurn, isCombatActive, isAttackForbidden } from "./statusEffects.mjs";
+import { consumePrimedAttack } from "./primedAttack.mjs";
 import {
   computeWeaponAttackBonus, computeWeaponAttributeBonus, computeMartialArtsAttackBonus, rollAttackPair, renderAttackPairHTML,
   getDamageDieSizes, getWeaponDamageType, autoResolveAttackForTargets, greyOutManualEvalButtons, stripRerollButton,
@@ -189,7 +190,8 @@ async function rollWeaponReload(item, baseApCost, free = false) {
  * @return {Promise<ChatMessage>}
  */
 export async function rollWeaponItem(item, options = {}) {
-  const { followUp = null, autoHit = false, damageStep = 0, savePlan = null, freeReload = false, fpGroup = null, skipUseFp = false, damageBonus = 0, targetSave = null } = options;
+  let { autoHit = false } = options;
+  const { followUp = null, damageStep = 0, savePlan = null, freeReload = false, fpGroup = null, skipUseFp = false, damageBonus = 0, targetSave = null } = options;
   let noCrit = options.noCrit ?? false;
   const actor = item.actor;
   const reloadEntry = (item.system.effectiveProperties ?? []).find(e => e.property === 'reload');
@@ -199,6 +201,8 @@ export async function rollWeaponItem(item, options = {}) {
     ammoRemaining = item.getFlag('sksk', 'ammoRemaining') ?? magazineSize;
     if (ammoRemaining <= 0) return rollWeaponReload(item, reloadEntry.value ?? 0, freeReload);
   }
+
+  if (actor && isAttackForbidden(actor)) return;
 
   // Fernkampf (Ranged): such a weapon can't attack a target at 2m or less.
   if (actor && hasEffectiveProperty(item.system, 'ranged') && isRangedAttackBlocked(actor)) {
@@ -214,6 +218,14 @@ export async function rollWeaponItem(item, options = {}) {
   if (resourceUse?.noCrit) noCrit = resourceUse.noCrit;
   const parts = [formatRollCardHeading(followUp ? `${item.name} (${followUp})` : item.name)];
   if (resourceUse?.lines.length) parts.push(...resourceUse.lines);
+  // Adlerauge: the next ranged attack hits by itself and deals the most its dice can.
+  const ranged = hasEffectiveProperty(item.system, 'ranged') || RANGED_WEAPON_TYPES.includes(item.system.weaponType);
+  const primed = actor ? await consumePrimedAttack(actor, ranged ? 'ranged' : 'melee') : null;
+  if (primed) {
+    autoHit ||= primed.autoHit;
+    parts.push(primed.line);
+  }
+  const maximize = !!primed?.maximize;
   const damageType = getWeaponDamageType(item.system);
   // A Weapon with its own "ignores Barrier" switch tags every damage entry it
   // produces, so helpers/damageApplication.mjs#applyResolvedDamageEntries
@@ -312,8 +324,8 @@ export async function rollWeaponItem(item, options = {}) {
       + (resourceUse?.extraDice ? ` + ${resourceUse.extraDice}` : '');
     const damageFormula = applyTwoHandedExtraDie(applyExtraDamageDice(applyTechniqueDiceIncrease(damageFormulaBase, technique), actor, damageType), actor, !!weaponFlags.dice.twoHanded);
     const rollTwice = actor ? hasRollTwiceWeapon(actor) : false;
-    const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(damageFormula, item.getRollData(), rollTwice);
-    const { total: techniqueTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData());
+    const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(damageFormula, item.getRollData(), rollTwice, { maximize });
+    const { total: techniqueTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData(), { maximize });
     // Percent modifiers (Elementarstärkung) on the main damage.
     const percentResult = applyDamageFactor(actor, damageType, techniqueTotal, 'weapon');
     // Schwert-/Axt-/Lanzenstrahl: a target beyond the weapon's original reach takes half the damage.
@@ -337,12 +349,12 @@ export async function rollWeaponItem(item, options = {}) {
     rerollSpec = { entry: mainEntry, damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
     // Zusatzschaden from Active Effects (helpers/extraDamage.mjs) - its own
     // roll and entries, so defenses treat it separately.
-    const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion'), ranged: distant || RANGED_WEAPON_TYPES.includes(item.system.weaponType) }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects, attackContext: conditionalContext });
+    const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion'), ranged: distant || RANGED_WEAPON_TYPES.includes(item.system.weaponType) }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects, attackContext: conditionalContext, maximize });
     parts.push(extraDamage.html);
     if (reachHalving) for (const entry of extraDamage.entries) entry.amount = Math.floor(entry.amount / 2);
     damageEntries.push(...extraDamage.entries);
     // Klingentänzer: the elemental infusion of this weapon.
-    const infusion = actor ? await rollBladeInfusion(actor, item, { ...barrierFlag, ...weaponFlags.entry }) : null;
+    const infusion = actor ? await rollBladeInfusion(actor, item, { ...barrierFlag, ...weaponFlags.entry }, { maximize }) : null;
     if (infusion) {
       parts.push(infusion.html);
       if (reachHalving) for (const entry of infusion.entries) entry.amount = Math.floor(entry.amount / 2);
@@ -550,6 +562,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   if (!canUseWeaponAttack(actor)) {
     return ui.notifications.warn(game.i18n.localize('SKSK.StatusEffect.AttackBlocked'));
   }
+  if (isAttackForbidden(actor)) return;
   // Outside the actor's own turn, this attack is paid from RP instead of
   // AP - mirroring the attack's own apCost 1:1 (Martial Arts Attacks have
   // no separate RP-cost field, unlike Techniques/Items/Spells). Martial
@@ -1029,6 +1042,8 @@ export async function useItem(actor, item) {
   if (item.type === 'weapon' && !canUseWeaponAttack(actor)) {
     return ui.notifications.warn(game.i18n.localize('SKSK.StatusEffect.AttackBlocked'));
   }
+  // Checked here too: the AP are spent below whether or not the roll went through.
+  if (item.type === 'weapon' && isAttackForbidden(actor)) return;
 
   // Outside the actor's own turn, this attack is paid from RP instead of
   // AP - mirroring the weapon's own useApCost 1:1 (weapons have no

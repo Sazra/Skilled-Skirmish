@@ -24,7 +24,7 @@ import {
 import { renderApplyDamageButton } from './damageApplication.mjs';
 import { applyWounds, applyLightWound } from './wounds.mjs';
 import {
-  canUseWeaponAttack, getStatusInstancesTotal, getStatusEffectName, increaseStatusStacks, isStatusImmune, isCombatActive,
+  canUseWeaponAttack, isAttackForbidden, getStatusInstancesTotal, getStatusEffectName, increaseStatusStacks, isStatusImmune, isCombatActive,
   applyLifeChange,
 } from './statusEffects.mjs';
 import { getActorSkillLevel } from './skills.mjs';
@@ -79,6 +79,7 @@ export async function useBiteAbility(actor, item, ability) {
   const use = entryOf(item, ability).resourceUse;
   if (!use) return;
   if (!canUseWeaponAttack(actor)) return ui.notifications.warn(L('SKSK.StatusEffect.AttackBlocked'));
+  if (isAttackForbidden(actor)) return;
   const apCost = Math.max(0, ability.apCost - (actor.system.bite?.apReduction ?? 0));
   const costLines = await payAndSpend(actor, ability, apCost);
   if (costLines === null) return;

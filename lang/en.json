@@ -1,5 +1,34 @@
 {
   "SKSK": {
+        "Steal": {
+            "Hint": "Takes from the targeted creature for the rounds: \"rate\" points of an attribute or levels of a skill, or Life or Mana by the formula.",
+            "Choices": "Choices (attribute, skill, life, mana)",
+            "Pool": "Life/Mana (formula)",
+            "Life": "Life",
+            "Mana": "Mana",
+            "What": "What is taken from {name}?",
+            "Nothing": "There is nothing to take from {name} ({thing}).",
+            "NothingToTake": "There is nothing to steal from {name}.",
+            "Taken": "{name} loses: {thing} {amount}.",
+            "Summary": "After {rounds} rounds everything goes back."
+        },
+        "PrimedAttack": {
+            "Hint": "Marks the next attack. Kinds: ranged, spell, melee. Traits: autoHit, maximize.",
+            "Kinds": "Attack kinds",
+            "Traits": "Traits",
+            "AutoHit": "hits automatically",
+            "Maximize": "maximum damage",
+            "Ready": "The next attack is primed.",
+            "Already": "{name} is already primed.",
+            "SpellHits": "Attack {number}: hits automatically."
+        },
+        "AreaStatus": {
+            "Hint": "Every creature within the radius (\"rate\" = metres), the user included, gets the statuses for the rounds.",
+            "Gained": "{name}: {statuses}.",
+            "Immune": "{name} is immune.",
+            "Summary": "For {rounds} rounds.",
+            "NoDamage": "{name} is {status} and harms nobody."
+        },
         "GroupRally": {
             "Hint": "Allies within the radius (\"value\" = metres) lose the statuses and get Barrier for the rounds; then the Barrier goes and the statuses return.",
             "Barrier": "Barrier (formula)",
@@ -9,6 +38,10 @@
             "Summary": "{amount} Barrier for {rounds} rounds; then the lifted conditions return."
         },
         "Protect": {
+            "BarrierFormula": "Barrier (formula, blank = damage)",
+            "Rounds": "Rounds (blank = 1)",
+            "Range": "Range in m (@walking)",
+            "Refresh": "Renew at turn end within m",
             "Hint": "The user can take over the damage of an ally.",
             "Barrier": "The ally gets Barrier as high as the damage (1 round)",
             "HitBonusFormula": "Hit bonus against the attacker (formula)",
@@ -3034,6 +3067,9 @@
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
             "groupRally": "Rally allies (lift conditions, Barrier)",
+                "areaStatus": "Status in an area",
+                "primeAttack": "Prime the next attack",
+                "steal": "Steal (for a time)",
             "bite": "Bite (own Martial Arts attack)",
             "drainWounds": "Activate torn wounds",
             "saveEffect": "Save with effect",
@@ -4247,6 +4283,7 @@
       "NeedsMovementSpeed": "{actor} has no \"{type}\" speed - the status cannot be set.",
       "ElementalChargeManaGen": "Mana +{amount} from Elemental Charges (Nature Magic)",
       "MovementSpellBlocked": "Can't cast a Movement spell while Prone or Restrained.",
+      "AttackForbidden": "{name} is {status} and can't attack.",
       "AttackBlocked": "Can't attack while Prone or Restrained.",
       "MoveBlocked": "Can't move while Restrained.",
       "Exhaustion": {
@@ -4335,6 +4372,10 @@
       "MadnessPermanent": {
           "Name": "Permanent Madness",
           "Description": "This creature suffers forms of permanent madness."
+      },
+      "Pacified": {
+          "Name": "Pacified",
+          "Description": "This creature cannot attack and cannot inflict damage or negative effects on anyone."
       },
       "Petrified": {
         "Name": "Petrified",

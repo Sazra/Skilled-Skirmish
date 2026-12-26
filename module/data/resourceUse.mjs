@@ -109,6 +109,12 @@
  * - "groupRally" (Ruf der Herde): the user picks allies within `rate` metres (itself included); they lose the statuses of
  *   `cures` and get `bonus` Barrier for `count` rounds, after which the Barrier goes and the statuses return
  *   (helpers/groupRally.mjs).
+ * - "areaStatus" (Melodie des Friedens): every creature within `rate` metres, the user included, gets the statuses of
+ *   `cures` for `count` rounds (helpers/areaStatus.mjs).
+ * - "primeAttack" (Adlerauge): the next attack of the kinds `cures` ("ranged, spell") has the traits of `bonus`
+ *   ("autoHit, maximize") (helpers/primedAttack.mjs).
+ * - "steal" (Raub): takes from the targeted creature for `count` rounds `rate` points of an attribute, up to `rate`
+ *   levels of a skill, or `bonus` Life or Mana; `cures` may limit the choice (helpers/steal.mjs).
  * - "forgeBloodline" (Hexenmeister): opens the window that merges Blutlinien into a new one (apps/bloodline-forge.mjs).
  * - "swapPlaces" (no resource; Marionettenspieler): the user's token and the targeted one swap their places.
  * - "markSubordinates" (no resource; Meisterstück, Horde): the targeted creatures get an effect with the changes of `cures`
@@ -140,7 +146,7 @@
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 import { SHAPE_ATTRIBUTE_GROUPS, SHAPE_ATTRIBUTE_MODES, SHAPE_SKILL_MODES, SHAPE_LIFE_MODES, SHAPE_DEFAULTS } from "../helpers/shapeRules.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "doubleSkill", "shapeshift", "groupRally"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "doubleSkill", "shapeshift", "groupRally", "areaStatus", "primeAttack", "steal"]);
 
 /**
  * @param {object} fields   foundry.data.fields

@@ -1,5 +1,34 @@
 {
     "SKSK": {
+        "Steal": {
+            "Hint": "Stiehlt vom anvisierten Ziel für die Runden: \"Wert\" Punkte eines Charakterwerts oder Stufen einer Fertigkeit, oder Leben bzw. Mana in Höhe der Formel.",
+            "Choices": "Auswahl (attribute, skill, life, mana)",
+            "Pool": "Leben/Mana (Formel)",
+            "Life": "Leben",
+            "Mana": "Mana",
+            "What": "Was wird {name} gestohlen?",
+            "Nothing": "Bei {name} ist nichts zu holen ({thing}).",
+            "NothingToTake": "Bei {name} gibt es nichts zu stehlen.",
+            "Taken": "{name} verliert: {thing} {amount}.",
+            "Summary": "Nach {rounds} Runden geht alles zurück."
+        },
+        "PrimedAttack": {
+            "Hint": "Vormerkung für den nächsten Angriff. Arten: ranged, spell, melee. Merkmale: autoHit, maximize.",
+            "Kinds": "Angriffsarten",
+            "Traits": "Merkmale",
+            "AutoHit": "trifft automatisch",
+            "Maximize": "maximaler Schaden",
+            "Ready": "Der nächste Angriff ist vorgemerkt.",
+            "Already": "{name} ist bereits vorgemerkt.",
+            "SpellHits": "Angriff {number}: trifft automatisch."
+        },
+        "AreaStatus": {
+            "Hint": "Alle Kreaturen im Radius (\"Wert\" = Meter), auch der Nutzer, erhalten die Status für die Runden.",
+            "Gained": "{name}: {statuses}.",
+            "Immune": "{name} ist immun.",
+            "Summary": "Für {rounds} Runden.",
+            "NoDamage": "{name} ist {status} und fügt niemandem Schaden zu."
+        },
         "GroupRally": {
             "Hint": "Verbündete im Radius (\"Wert\" = Meter) verlieren die Status und erhalten für die Runden Barriere; danach ist die Barriere weg und die Status kehren zurück.",
             "Barrier": "Barriere (Formel)",
@@ -9,6 +38,10 @@
             "Summary": "{amount} Barriere für {rounds} Runden; danach kehren die aufgehobenen Zustände zurück."
         },
         "Protect": {
+            "BarrierFormula": "Barriere (Formel, leer = Schaden)",
+            "Rounds": "Runden (leer = 1)",
+            "Range": "Reichweite in m (@walking)",
+            "Refresh": "Am Zugende erneuern innerhalb m",
             "Hint": "Der Nutzer kann den Schaden eines Verbündeten übernehmen.",
             "Barrier": "Verbündeter erhält Barriere in Höhe des Schadens (1 Runde)",
             "HitBonusFormula": "Trefferbonus gegen den Angreifer (Formel)",
@@ -3034,6 +3067,9 @@
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
                 "groupRally": "Verbündete stärken (Zustände aufheben, Barriere)",
+                "areaStatus": "Status im Umkreis",
+                "primeAttack": "Nächsten Angriff vormerken",
+                "steal": "Stehlen (auf Zeit)",
                 "bite": "Biss (eigener Kampfkunstangriff)",
                 "drainWounds": "Gerissene Wunden aktivieren",
                 "saveEffect": "Rettungswurf mit Wirkung",
@@ -4247,6 +4283,7 @@
             "NeedsMovementSpeed": "{actor} hat keine Geschwindigkeit für „{type}“ – der Status kann nicht gesetzt werden.",
             "ElementalChargeManaGen": "Mana +{amount} durch Elementarladungen (Naturmagie)",
             "MovementSpellBlocked": "Kann keinen Zauber mit der Wirkweise Bewegung wirken, während umgeworfen oder festgehalten.",
+            "AttackForbidden": "{name} ist {status} und kann nicht angreifen.",
             "AttackBlocked": "Kann nicht angreifen, während umgeworfen oder festgehalten.",
             "MoveBlocked": "Kann sich nicht bewegen, während festgehalten.",
             "Exhaustion": {
@@ -4335,6 +4372,10 @@
             "MadnessPermanent": {
                 "Name": "Dauerhafter Wahnsinn",
                 "Description": "Diese Kreatur leidet unter Formen von dauerhaftem Wahnsinn."
+            },
+            "Pacified": {
+                "Name": "Friedlich",
+                "Description": "Diese Kreatur kann nicht angreifen und niemandem Schaden oder negative Effekte zufügen."
             },
             "Petrified": {
                 "Name": "Versteinert",

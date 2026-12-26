@@ -1,9 +1,9 @@
-import { offerProtection, rewardProtection, hasForeignGuardian } from './guardAlly.mjs';
+import { offerProtection, rewardProtection, hasForeignGuardian, splitGuardable } from './guardAlly.mjs';
 import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
   applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
-  checkConcentration, damageDealtFrom, getStatusInstancesTotal,
+  checkConcentration, damageDealtFrom, getStatusInstancesTotal, getAttackBlockingStatus, getStatusEffectName,
 } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import {
@@ -460,6 +460,19 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
     entries = resolved;
   }
+  // Melodie des Friedens: who is under it harms nobody (itself aside), whatever the damage comes from.
+  const pacifiedLines = [];
+  if (attacker && attacker !== defender && getAttackBlockingStatus(attacker)) {
+    const { damage, rest } = splitGuardable(entries);
+    if (damage.length || wounds) {
+      entries = rest;
+      wounds = 0;
+      techniqueItemUuid = null;
+      pacifiedLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.AreaStatus.NoDamage', {
+        name: foundry.utils.escapeHTML(attacker.name), status: getStatusEffectName(getAttackBlockingStatus(attacker)),
+      })}</div>`);
+    }
+  }
   // Mana burn (Magiebrecher): a weapon / Martial Arts hit burns Mana of the target and adds that much Aether damage.
   const burnLines = [];
   if (!options.noSpecials && attacker && attacker !== defender && killSkillKey && (attacker.system.manaBurnLevelDivisor ?? 0) > 0
@@ -536,7 +549,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let healTotal = 0;
   let drained = 0;
   let lifeDamage = 0;
-  const lines = [...protectionLines, ...hitDiceLines, ...burnLines, ...mitigationLines];
+  const lines = [...pacifiedLines, ...protectionLines, ...hitDiceLines, ...burnLines, ...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.

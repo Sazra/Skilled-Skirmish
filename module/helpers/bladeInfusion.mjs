@@ -137,14 +137,14 @@ export function computeInfusionHitBonus(actor, weapon) {
  * @param {object} [entryFlags]   Flags for the damage entry (the weapon's own).
  * @return {Promise<{html: string, entries: Array<{damageType: string, amount: number}>}|null>}
  */
-export async function rollBladeInfusion(actor, weapon, entryFlags = {}) {
+export async function rollBladeInfusion(actor, weapon, entryFlags = {}, { maximize = false } = {}) {
   const element = getWeaponInfusion(weapon);
   if (!element) return null;
   const def = INFUSION_ELEMENTS[element];
   const level = getActorSkillLevel(actor, def.school);
   const willMod = actor.system.attributes?.wil?.mod ?? 0;
   const label = game.i18n.localize(`SKSK.BladeInfusion.Element.${element}`);
-  const roll = await new Roll(`1d${def.die} + ${level} + ${willMod}`).evaluate();
+  const roll = await new Roll(`1d${def.die} + ${level} + ${willMod}`).evaluate({ maximize });
   const amount = Math.max(0, roll.total);
   const entries = [];
   let html = `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${game.i18n.format('SKSK.BladeInfusion.Damage', { element: label })}</strong></div>${await roll.render()}`;

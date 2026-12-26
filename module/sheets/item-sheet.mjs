@@ -691,6 +691,9 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         healFromUndead: 'SKSK.ResourceUse.Kind.healFromUndead',
         commandUndead: 'SKSK.ResourceUse.Kind.commandUndead',
         groupRally: 'SKSK.ResourceUse.Kind.groupRally',
+        areaStatus: 'SKSK.ResourceUse.Kind.areaStatus',
+        primeAttack: 'SKSK.ResourceUse.Kind.primeAttack',
+        steal: 'SKSK.ResourceUse.Kind.steal',
       };
       context.resourceUseBoostTargetChoices = {
         '': 'SKSK.ResourceUse.NoBoost',

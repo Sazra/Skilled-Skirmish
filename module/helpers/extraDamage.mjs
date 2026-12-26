@@ -131,10 +131,10 @@ function resolveFlavorType(flavor) {
  * @return {Promise<{roll: Roll, amounts: Map<string, number>}|null>}   null
  *   if the formula is not a valid roll.
  */
-export async function evaluateExtraFormula(formula, rollData, defaultType) {
+export async function evaluateExtraFormula(formula, rollData, defaultType, { maximize = false } = {}) {
   let roll;
   try {
-    roll = await new Roll(String(formula), rollData).evaluate();
+    roll = await new Roll(String(formula), rollData).evaluate({ maximize });
   } catch (error) {
     console.warn(`SKSK | Invalid extra damage formula "${formula}"`, error);
     return null;
@@ -177,7 +177,7 @@ export async function evaluateExtraFormula(formula, rollData, defaultType) {
  *   an attackBonus whose conditions hold for it add their Zusatzschaden (helpers/attackBonus.mjs).
  * @return {Promise<{html: string, entries: Array<{damageType: string, amount: number}>}>}
  */
-export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null, attackContext = null } = {}) {
+export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null, attackContext = null, maximize = false } = {}) {
   const result = { html: '', entries: [] };
   if (!actor) return result;
 
@@ -191,7 +191,7 @@ export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null
       const formula = String(change.value ?? '').trim();
       if (!match || !formula) continue;
 
-      const evaluated = await evaluateExtraFormula(formula, rollData, ctx.damageType);
+      const evaluated = await evaluateExtraFormula(formula, rollData, ctx.damageType, { maximize });
       if (!evaluated) continue;
       used?.add(effect.id);
 
@@ -219,7 +219,7 @@ export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null
   // Abilities with an attackBonus whose conditions hold for this very attack (Zeichen des Fanatikers).
   if (attackContext) {
     for (const { name, formula } of await collectConditionalDamage(actor, attackContext)) {
-      const evaluated = await evaluateExtraFormula(formula, rollData, ctx.damageType);
+      const evaluated = await evaluateExtraFormula(formula, rollData, ctx.damageType, { maximize });
       if (!evaluated) continue;
       const lines = [];
       for (const [damageType, total] of evaluated.amounts) {

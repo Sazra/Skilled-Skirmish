@@ -161,9 +161,9 @@ export function getRerollRules(actor, damageType, attackContext = null) {
  *   for renderDamageRerollOnesIcon's own natural-1 count, so Elementexperte
  *   correctly counts 1s on the roll that's actually being used.
  */
-export async function rollPossiblyDoubledDamage(formula, rollData, shouldDouble) {
-  const rollA = await new Roll(formula, rollData).evaluate();
-  if (!shouldDouble) return { total: rollA.total, html: await rollA.render(), rolls: [rollA], pickedRoll: rollA };
+export async function rollPossiblyDoubledDamage(formula, rollData, shouldDouble, { maximize = false } = {}) {
+  const rollA = await new Roll(formula, rollData).evaluate({ maximize });
+  if (!shouldDouble || maximize) return { total: rollA.total, html: await rollA.render(), rolls: [rollA], pickedRoll: rollA };
 
   const rollB = await new Roll(formula, rollData).evaluate();
   const pickedB = rollB.total > rollA.total;

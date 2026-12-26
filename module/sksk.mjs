@@ -58,7 +58,8 @@ import { registerAbilityChargeHooks } from './helpers/abilityCharges.mjs';
 import { registerCompanionHooks } from './helpers/companions.mjs';
 import { handleSpellResourceAction } from './helpers/spellResourceActions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
-import { registerGroupRallyHooks } from './helpers/groupRally.mjs';
+import { registerTimedMarkerHooks } from './helpers/timedMarkers.mjs';
+import { registerGuardHooks } from './helpers/guardAlly.mjs';
 import { handleChargeReturnFromChat } from './helpers/chargeReturn.mjs';
 import { handleStartConcealedFromChat } from './helpers/rogueAbilities.mjs';
 import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
@@ -224,7 +225,8 @@ Hooks.once('ready', async function () {
   // "once" abilities use - see helpers/abilityCharges.mjs/abilitySpell.mjs.
   registerAbilityChargeHooks();
   registerManaBoostHooks();
-  registerGroupRallyHooks();
+  registerTimedMarkerHooks();
+  registerGuardHooks();
   registerResourceHooks();
   registerDeathTriggerHooks();
   registerAbilitySpellHooks();

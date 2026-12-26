@@ -115,6 +115,13 @@ export function buildOnceAbilityFields(fields, requiredInteger) {
       // against the attacker.
       protectBarrier: new fields.BooleanField({ initial: true }),
       protectHitBonus: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // protect, formulas (blank = as Beschützer): the Barrier instead of the damage taken over, its rounds instead
+      // of one, how far in metres the ally may be ("@walking" = the guardian's walking speed), and within which
+      // distance at the end of the guardian's turns the Barrier is granted again while it lasts (Schildwächter).
+      protectBarrierFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      protectRounds: new fields.StringField({ required: true, blank: true, initial: "" }),
+      protectRange: new fields.StringField({ required: true, blank: true, initial: "" }),
+      protectRefresh: new fields.StringField({ required: true, blank: true, initial: "" }),
       // parry: any equipped weapon will do (no refined/masterful weapon needed - Duellstil) and a guaranteed-hit counterattack follows the
       // parry if the owner has the Talent Parieren. forceHit: the Mana price is the armor class of the target (Adlerauge).
       parryAnyWeapon: new fields.BooleanField({ initial: false }),
@@ -137,6 +144,7 @@ export const REACTION_DEFAULTS = Object.freeze({
   trigger: "none",
   kinds: Object.freeze({ martialArts: false, meleeWeapon: false, rangedWeapon: false, spell: false }),
   effect: "none", parryAnyWeapon: false, parryCounter: false, manaFromTargetAc: false, followUpCount: 1, followUpCountFormula: "", followUpFree: true, followUpNoCrit: false, protectBarrier: true, protectHitBonus: "",
+  protectBarrierFormula: "", protectRounds: "", protectRange: "", protectRefresh: "",
   mitigation: MITIGATION_DEFAULTS,
 });
 

@@ -649,7 +649,7 @@ export function applyTechniqueDiceIncrease(formula, technique) {
  * @param {object} [rollData]   For evaluating a "formula" mode's own roll.
  * @return {Promise<{total: number, line: string}>}
  */
-export async function applyTechniqueBonusDamage(total, technique, rollData = {}) {
+export async function applyTechniqueBonusDamage(total, technique, rollData = {}, { maximize = false } = {}) {
   if (!technique || technique.item.system.category !== 'attackBonus') return { total, line: '' };
 
   let adjusted = total;
@@ -658,7 +658,7 @@ export async function applyTechniqueBonusDamage(total, technique, rollData = {})
   } else if (technique.bonusDamageMode === 'flat') {
     adjusted += technique.bonusDamageAmount;
   } else if (technique.bonusDamageMode === 'formula' && technique.bonusDamageFormula) {
-    const bonusRoll = await new Roll(technique.bonusDamageFormula, rollData).evaluate();
+    const bonusRoll = await new Roll(technique.bonusDamageFormula, rollData).evaluate({ maximize });
     adjusted += bonusRoll.total;
   }
   adjusted += technique.styleDamageBonus ?? 0;

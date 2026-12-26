@@ -892,6 +892,22 @@ function computeFrostbiteDamage(actor) {
 }
 
 /**
+ * The id of a status that keeps the actor from attacking at all and from harming anyone (Friedlich), or null.
+ * @param {Actor|null} actor
+ * @return {string|null}
+ */
+export function getAttackBlockingStatus(actor) {
+  return CONFIG.SKSK.predefinedStatusEffects.find(def => def.blocksAllAttacks && actor?.statuses?.has(def.id))?.id ?? null;
+}
+
+/** getAttackBlockingStatus with the warning every attack shows before anything is paid. */
+export function isAttackForbidden(actor) {
+  const status = getAttackBlockingStatus(actor);
+  if (status) ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.AttackForbidden', { name: actor.name, status: getStatusEffectName(status) }));
+  return !!status;
+}
+
+/**
  * Whether the actor may currently use a weapon attack (incl. Martial Arts
  * Attacks) - blocked while Prone or Restrained.
  * @param {Actor} actor

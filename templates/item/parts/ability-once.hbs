@@ -384,6 +384,46 @@
   </div>
 </div>
 {{/if}}
+{{#if (eq entry.resourceUse.kind "areaStatus")}}
+<div class="grid grid-2col" title="{{localize 'SKSK.AreaStatus.Hint'}}">
+  <div class="grid-span-1" title="{{localize 'SKSK.SpecialAbility.StatusListHint'}}">
+    <label class="resource-label">{{localize 'SKSK.SpecialAbility.StatusList'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.cures" value="{{entry.resourceUse.cures}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.GroupRally.Rounds'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.count" value="{{entry.resourceUse.count}}" />
+  </div>
+</div>
+{{/if}}
+{{#if (eq entry.resourceUse.kind "primeAttack")}}
+<div class="grid grid-2col" title="{{localize 'SKSK.PrimedAttack.Hint'}}">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.PrimedAttack.Kinds'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.cures" value="{{entry.resourceUse.cures}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.PrimedAttack.Traits'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.bonus" value="{{entry.resourceUse.bonus}}" />
+  </div>
+</div>
+{{/if}}
+{{#if (eq entry.resourceUse.kind "steal")}}
+<div class="grid grid-3col" title="{{localize 'SKSK.Steal.Hint'}}">
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Steal.Choices'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.cures" value="{{entry.resourceUse.cures}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Steal.Pool'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.bonus" value="{{entry.resourceUse.bonus}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.GroupRally.Rounds'}}</label>
+    <input type="text" name="system.abilities.{{index}}.resourceUse.count" value="{{entry.resourceUse.count}}" />
+  </div>
+</div>
+{{/if}}
 {{#if (eq entry.resourceUse.kind "removeStatus")}}
 <div class="grid grid-2col">
   <div class="grid-span-1" title="{{localize 'SKSK.SpecialAbility.StatusListHint'}}">
@@ -550,6 +590,22 @@
   <div class="grid-span-1">
     <label class="resource-label">{{localize 'SKSK.Protect.HitBonusFormula'}}</label>
     <input type="text" name="system.abilities.{{index}}.reaction.protectHitBonus" value="{{entry.reaction.protectHitBonus}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Protect.BarrierFormula'}}</label>
+    <input type="text" name="system.abilities.{{index}}.reaction.protectBarrierFormula" value="{{entry.reaction.protectBarrierFormula}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Protect.Rounds'}}</label>
+    <input type="text" name="system.abilities.{{index}}.reaction.protectRounds" value="{{entry.reaction.protectRounds}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Protect.Range'}}</label>
+    <input type="text" name="system.abilities.{{index}}.reaction.protectRange" value="{{entry.reaction.protectRange}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label">{{localize 'SKSK.Protect.Refresh'}}</label>
+    <input type="text" name="system.abilities.{{index}}.reaction.protectRefresh" value="{{entry.reaction.protectRefresh}}" />
   </div>
 </div>
 {{/if}}

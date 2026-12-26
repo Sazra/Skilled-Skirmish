@@ -11,6 +11,7 @@ import {
 import { renderSpellResourceActionButtons } from './spellResourceActions.mjs';
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
+import { consumePrimedAttack } from './primedAttack.mjs';
 import { changeResource } from './resourceUse.mjs';
 import { findFreeOvercharge, freeOverchargeChoices, payFreeOvercharge } from './freeOvercharge.mjs';
 import { promptMetamagicChoice, placeMetamagicMarker, scaleDurationText, encodeMetamagic } from './metamagic.mjs';
@@ -21,7 +22,7 @@ import {
 } from './spellVariants.mjs';
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import {
-  applyD20Malus, canCastMovementSpell, getStatusStacks, setStatusStacks, payManaCost, applyLifeChange, negativeLifeOverflowHTML,
+  applyD20Malus, canCastMovementSpell, getStatusStacks, setStatusStacks, payManaCost, applyLifeChange, negativeLifeOverflowHTML, isAttackForbidden,
   isActorsOwnTurn, isCombatActive,
 } from './statusEffects.mjs';
 import { applyHolyAura } from './holyAura.mjs';
@@ -549,6 +550,16 @@ export async function setSpellSustaining(item, sustaining = !item.system.sustain
   return true;
 }
 
+/** Whether a damage entry of a spell harms (no healing, Barrier or Mana restore). */
+function isHarmfulDamage(damage) {
+  return !['life', SPELL_BARRIER, SPELL_MANA_RESTORE].includes(damage.damageType);
+}
+
+/** Whether casting a spell is an attack on someone: attack rolls, saving throws or damage. */
+function isOffensiveSpell(system) {
+  return !!system.attackRoll?.enabled || !!system.savingThrows?.length || (system.damages ?? []).some(isHarmfulDamage);
+}
+
 /**
  * Roll one damage entry (its formula plus any attribute/skill scaling) and
  * render it as a chat-card line - also returns its own {damageType,
@@ -582,7 +593,7 @@ export async function setSpellSustaining(item, sustaining = !item.system.sustain
  * than threading that late adjustment back through this function too.
  * @return {Promise<{html: string, entry: {damageType: string, amount: number}}>}
  */
-async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem = null, technique = null, source = null, ocSettings = null) {
+async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem = null, technique = null, source = null, ocSettings = null, maximize = false) {
   const isBarrier = damage.damageType === SPELL_BARRIER;
   const isRestore = damage.damageType === SPELL_MANA_RESTORE;
   const bonus = computeDamageBonus(damage, actor, spellSystem);
@@ -600,7 +611,8 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   }
   // Perfektionierte Heilung: the dice of a healing spell show their maximum.
   let rollResult;
-  if (damage.damageType === 'life' && (Number(actor?.system?.healingMaximized) || 0) > 0) {
+  // (Adlerauge: a primed attack shows the maximum of its damage dice.)
+  if ((damage.damageType === 'life' && (Number(actor?.system?.healingMaximized) || 0) > 0) || (maximize && isHarmfulDamage(damage))) {
     const maxRoll = await new Roll(formula, rollData).evaluate({ maximize: true });
     rollResult = { total: maxRoll.total, html: await maxRoll.render(), pickedRoll: maxRoll };
   } else {
@@ -807,6 +819,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const attackCount = baseAttackCount + overchargeAttackCount;
   const attacksEnabled = attackCount > 0;
   const technique = actor ? await consumePrimedTechnique(actor, 'spell') : null;
+  // Adlerauge: the next spell that attacks or harms hits by itself and deals the most its dice can.
+  const primed = actor && (attacksEnabled || damages.some(isHarmfulDamage)) ? await consumePrimedAttack(actor, 'spell') : null;
+  const maximize = !!primed?.maximize;
+  if (primed) parts.push(primed.line);
   // An "effect" Technique's own saving-throw-gated apply button (if
   // configured) - independent of damage entirely, so rendered once here
   // regardless of which effect branch below actually fires.
@@ -855,12 +871,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       return { html: restoreRoll.html, entry: restoreRoll.entry, extras: [] };
     }
     const applyTech = technique && !techniqueDamageApplied;
-    const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc);
+    const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc, maximize);
     // Grüntalisman: part of the damage comes back to the caster.
     Object.assign(entry, reflectFlag, schoolFlag, system.drainPercent ? { drainPercent: system.drainPercent } : {});
     let fullHTML = html;
     if (applyTech) {
-      const adjusted = await applyTechniqueBonusDamage(entry.amount, technique, actor?.getRollData());
+      const adjusted = await applyTechniqueBonusDamage(entry.amount, technique, actor?.getRollData(), { maximize });
       entry.amount = adjusted.total;
       techniqueDamageApplied = true;
       fullHTML = html + adjusted.line;
@@ -869,7 +885,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     dealtTypes.add(entry.damageType);
     const extra = await rollExtraDamage(actor, { kind: 'spell', damageType: entry.damageType, school: extraSchool }, {
       entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag }, used: usedEffects,
-      attackContext: conditionalContext([entry.damageType]),
+      attackContext: conditionalContext([entry.damageType]), maximize,
     });
     return { html: fullHTML + extra.html, entry, extras: extra.entries, reroll };
   };
@@ -925,11 +941,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (!damageDice.length) damageDice.push({ damageType: '', dieSizes: [], meta: true, school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}) });
     const attackBonus = actor ? computeSpellAttackBonus(system, actor) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
       + computeConditionalHitBonus(actor, conditionalContext(attackDamages.map(damage => damage.damageType))) : 0;
-    if (actor && !system.metaAutoHit) await consumeTargetHitBonus(actor, conditionalContext());
+    if (actor && !system.metaAutoHit && !primed?.autoHit) await consumeTargetHitBonus(actor, conditionalContext());
     for (let i = 1; i <= attackCount; i++) {
       // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll, the spell hits.
-      if (system.metaAutoHit) {
-        parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Metamagic.Hateful.AutoHit', { number: i })}</strong></div>`);
+      if (system.metaAutoHit || primed?.autoHit) {
+        parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format(system.metaAutoHit ? 'SKSK.Metamagic.Hateful.AutoHit' : 'SKSK.PrimedAttack.SpellHits', { number: i })}</strong></div>`);
         const autoEntries = [];
         const autoRerolls = [];
         for (const damage of attackDamages) {
@@ -988,7 +1004,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         parts.push(html);
         damageEntries.push(entry, ...extras);
       }
-      const strikeDamage = strike ? await rollFaithStrikeDamage(strike, damageEntries) : null;
+      const strikeDamage = strike ? await rollFaithStrikeDamage(strike, damageEntries, { maximize }) : null;
       if (strikeDamage) {
         parts.push(strikeDamage.html);
         damageEntries.push(strikeDamage.entry);
@@ -1188,6 +1204,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 
   // Blutbestie: no magic while it lasts.
   if ((actor?.system.spellcastingBlocked ?? 0) > 0) return ui.notifications.warn(game.i18n.localize('SKSK.Vampire.NoMagic'));
+  // Melodie des Friedens: nothing that attacks or harms; healing and protection still work.
+  if (actor && isOffensiveSpell(system) && isAttackForbidden(actor)) return;
 
   // Prone/Restrained block any spell whose casting method is Movement -
   // see helpers/statusEffects.mjs#canCastMovementSpell.

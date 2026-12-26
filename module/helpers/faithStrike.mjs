@@ -35,11 +35,11 @@ const SPELL_FLAG = 'faithStrike';
  * @param {Array<{damageType: string, amount: number}>} entries   The damage of the attack.
  * @return {Promise<{entry: object, html: string}|null>}
  */
-export async function rollFaithStrikeDamage(strike, entries) {
+export async function rollFaithStrikeDamage(strike, entries, { maximize = false } = {}) {
   const base = entries.find(entry => !NO_DAMAGE_TYPES.includes(entry.damageType));
   const formula = [strike.damageBonus || '', strike.extraDice].filter(Boolean).join(' + ');
   if (!base || !formula) return null;
-  const roll = await new Roll(formula).evaluate();
+  const roll = await new Roll(formula).evaluate({ maximize });
   const html = `<div class="sksk-roll-damage"><strong>${game.i18n.localize('SKSK.FaithStrike.Title')}</strong></div>${await roll.render()}`;
   return { entry: { ...base, amount: roll.total }, html };
 }
