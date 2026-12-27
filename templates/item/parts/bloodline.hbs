@@ -407,13 +407,13 @@
         <div class="grid-span-1">
           <label class="resource-label">{{localize 'SKSK.Bloodline.ElementValues'}}</label>
           <div class="flexrow">
-            {{#each entry.elementBonus.values as |value vi|}}<input type="text" name="system.abilities.{{../index}}.elementBonus.values.{{vi}}" value="{{value}}" data-dtype="Number" />{{/each}}
+            {{#each entry.elementBonus.values as |value vi|}}<input type="text" name="system.abilities.{{index}}.elementBonus.values.{{vi}}" value="{{value}}" data-dtype="Number" />{{/each}}
           </div>
         </div>
         <div class="grid-span-1">
           <label class="resource-label">{{localize 'SKSK.Bloodline.ElementSingle'}}</label>
           <div class="flexrow">
-            {{#each entry.elementBonus.single as |value vi|}}<input type="text" name="system.abilities.{{../index}}.elementBonus.single.{{vi}}" value="{{value}}" data-dtype="Number" />{{/each}}
+            {{#each entry.elementBonus.single as |value vi|}}<input type="text" name="system.abilities.{{index}}.elementBonus.single.{{vi}}" value="{{value}}" data-dtype="Number" />{{/each}}
           </div>
         </div>
       </div>
