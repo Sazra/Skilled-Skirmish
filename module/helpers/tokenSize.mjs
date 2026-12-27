@@ -30,11 +30,36 @@ async function syncTokenSize(actor) {
       const width = grows ? Math.max(look.width, squares) : Math.min(look.width, squares);
       const height = grows ? Math.max(look.height, squares) : Math.min(look.height, squares);
       if (own && token.width === width && token.height === height) continue;
-      await token.update({ width, height, 'flags.sksk.sizeLook': look });
+      await resizeToken(token, width, height, look, false);
     } else if (own) {
-      await token.update({ width: own.width, height: own.height, 'flags.sksk.sizeLook': null });
+      await resizeToken(token, own.width, own.height, own, true);
     }
   }
+}
+
+/**
+ * Give a token a new width and height around its middle, on the grid (where the middle cannot be kept exactly, it is
+ * the nearest place on it). `look` keeps the token's own size and how far it was shifted for the other one (dx/dy),
+ * so that it gets back to its place. It is displaced there: no walls, no movement cost.
+ */
+async function resizeToken(token, width, height, look, restore) {
+  const source = token._source;
+  const { elevation, shape } = source;
+  // Where the token would stand with its own size.
+  const home = { x: source.x - (look.dx ?? 0), y: source.y - (look.dy ?? 0) };
+  let target = home;
+  if (!restore) {
+    const center = token.getCenterPoint({ ...home, elevation, width: look.width, height: look.height, shape });
+    const pivot = token.getCenterPoint({ x: 0, y: 0, elevation: 0, width, height, shape });
+    target = { x: center.x - pivot.x, y: center.y - pivot.y };
+  }
+  const snapped = token.getSnappedPosition({ ...target, elevation, width, height, shape });
+  const x = Math.round(snapped.x);
+  const y = Math.round(snapped.y);
+  await token.move({
+    x, y, width, height, action: 'displace',
+    'flags.sksk.sizeLook': restore ? null : { width: look.width, height: look.height, dx: x - home.x, dy: y - home.y },
+  }, { autoRotate: false, showRuler: false, constrainOptions: { ignoreWalls: true, ignoreCost: true } });
 }
 
 const pending = new Map();
