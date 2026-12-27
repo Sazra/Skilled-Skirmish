@@ -661,6 +661,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // The damage of the light Wound every hit with a weapon also inflicts (Säbelrassler, Tod durch eintausend
     // Schnitte) - 0 = none. A fixed value added to the target's Wound value, see helpers/wounds.mjs#applyLightWound.
     schema.lightWoundDamage = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // The same for unarmed hits only (Reißzähne of the Kampfwandler).
+    schema.unarmedLightWoundDamage = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Above 0: every unarmed attack asks whether it follows a run-up of this many metres; then it rolls one more die and
+    // the target has to stay on its feet (Hörner).
+    schema.unarmedCharge = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Fechter (Säbelrassler): the Dexterity bonus of the attack roll counts double while two one-handed weapons are
     // held and the attack uses nothing but Dexterity. 0 = off; 1 = neither weapon has Schwer/Fordernd/Zehrend;
     // 2+ = those weapons are fine too (as long as their requirement is met). helpers/fencer.mjs.

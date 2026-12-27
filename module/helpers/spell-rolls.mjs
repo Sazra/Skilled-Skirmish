@@ -1,4 +1,5 @@
 import { fireTriggerActions } from './triggerActions.mjs';
+import { isChannelRunning } from './channel.mjs';
 import {
   computeDamageBonus, computeSavingThrowValue, computeSavingThrowBonusSum, computeSpellManaCost, computeSpellApCost,
   computeRitualHours, computeMaxOverchargeCount, getCastOverchargeSettings, computeOverchargedRanges, computeExtraManaCostSum,
@@ -1220,6 +1221,9 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.InfusionWeaponRequired'));
     return;
   }
+
+  // An ability cast over several turns holds the Concentration (helpers/channel.mjs).
+  if (actor && !abilityOptions && isChannelRunning(actor)) return ui.notifications.warn(game.i18n.localize('SKSK.Channel.Busy'));
 
   if (actor && !abilityOptions) {
     const hasPendingDebt = (actor.system.pendingSpell?.apCost ?? 0) > 0 || (actor.system.pendingSpell?.roundsRemaining ?? 0) > 0;

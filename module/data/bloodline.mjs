@@ -168,6 +168,16 @@ export default class SKSKBloodline extends SKSKItemBase {
       species: new fields.StringField({ required: true, blank: true, initial: "" }),
       notSpecies: new fields.StringField({ required: true, blank: true, initial: "" }),
       variant: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Out of force while the ability of this name is running (a shape it started or its self effect): Semigestalt
+      // during the Drachenwandlung.
+      notWhile: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Levels in the resistances against the elements of the owner's lines of this origin ("Dracos"): "values" per tier,
+      // "single" instead if those lines have only one element.
+      elementBonus: new fields.SchemaField({
+        from: new fields.StringField({ required: true, blank: true, initial: "" }),
+        values: new fields.ArrayField(new fields.NumberField({ required: true, nullable: false, initial: 0 }), { initial: [0, 0, 0, 0, 0] }),
+        single: new fields.ArrayField(new fields.NumberField({ required: true, nullable: false, initial: 0 }), { initial: [0, 0, 0, 0, 0] }),
+      }),
       minTier: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1, max: 5 }),
       maxTier: new fields.NumberField({ ...requiredInteger, initial: 5, min: 1, max: 5 }),
       // Active abilities: a formula for the duration instead of durationRounds; charges paid for every further round

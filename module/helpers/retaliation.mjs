@@ -6,7 +6,7 @@
  * - system.retaliation.any: a formula, rolled when anything that deals damage hit the owner (melee, ranged, spell).
  *
  * The formula is a damage formula as for the extra-damage keys (helpers/extraDamage.mjs): "(@bloodlineValues.feuerschuppen)d8[fire]"
- * - the flavor names the damage type (piercing without one), "@..." variables come from the owner. Every matching effect rolls
+ * - the flavor names the damage type (piercing without one), "@..." variables come from the owner ("@ac" = its Armor Class). Every matching effect rolls
  * on its own. The damage goes through the normal application on the attacker (its Resistance counts) but triggers nothing
  * further (helpers/damageApplication.mjs#applyHitBackDamage).
  */
@@ -51,7 +51,8 @@ export async function rollRetaliation(defender, entries) {
   const result = { hitBack: [], lines: [] };
   const keys = retaliationKeysFor(entries).map(key => `${ROOT}.${key}`);
   if (!keys.length) return result;
-  const rollData = defender.getRollData();
+  // "@ac": the defender's Armor Class (Stacheln: AC / 5).
+  const rollData = { ...defender.getRollData(), ac: defender.system.armorClass ?? 0 };
   for (const effect of defender.appliedEffects) {
     for (const change of effect.changes ?? []) {
       const formula = String(change.value ?? '').trim();

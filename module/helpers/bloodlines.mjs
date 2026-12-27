@@ -15,6 +15,7 @@
  *
  * Pure functions only (no Foundry access) so the rules can be tested directly.
  */
+import { getShape } from './shapeRules.mjs';
 
 /** The whole capacity of an actor, in percent. */
 export const BLOODLINE_CAPACITY = 100;
@@ -331,7 +332,64 @@ export function computeBloodlineSkillTotals(items) {
     const bonus = computeBloodlineBonus(list, 'skillBonuses', 'skill', key);
     if (bonus) totals[key] = bonus;
   }
+  for (const [key, bonus] of Object.entries(computeElementBonuses(list))) totals[key] = (totals[key] ?? 0) + bonus;
   return totals;
+}
+
+/** The elements a line can stand for: each has a resistance "<element>Resistance". */
+export const BLOODLINE_ELEMENTS = Object.freeze([
+  'fire', 'water', 'earth', 'air', 'light', 'dark', 'life', 'death', 'nature', 'mental', 'cold', 'heat', 'ice', 'electricity', 'poison', 'acid',
+]);
+
+/**
+ * The elements of a line, read from its skill bonuses: the magic school of an element or its resistance.
+ * @param {{system: {skillBonuses?: Array<{skill: string}>}}} item
+ * @return {string[]}
+ */
+export function lineElements(item) {
+  const found = (item.system?.skillBonuses ?? []).map(entry => String(entry.skill ?? '').replace(/Resistance$/, ''))
+    .filter(element => BLOODLINE_ELEMENTS.includes(element));
+  return [...new Set(found)];
+}
+
+/**
+ * The resistance levels the abilities with "elementBonus" give against the elements of the owner's lines of an origin.
+ * @param {Iterable<{type: string, actor?: object, system: object}>} items
+ * @return {Object<string, number>}   Skill key to levels.
+ */
+export function computeElementBonuses(items) {
+  const list = [...items];
+  const totals = {};
+  for (const item of list) {
+    if (item.type !== 'bloodline' || !hasEffect(item.system?.share)) continue;
+    const actor = item.actor;
+    for (const ability of item.system?.abilities ?? []) {
+      const rule = ability.elementBonus;
+      if (!rule?.from) continue;
+      const tier = lineTier(item, list, actor?.system?.bloodlineBoost?.tier);
+      if (!abilityApplies(ability, item, list, tier) || isAbilityRunning(actor, ability.notWhile)) continue;
+      const from = rule.from.trim().toLowerCase();
+      const elements = new Set(list.filter(other => other.type === 'bloodline' && normalizeShare(other.system?.share) >= BLOODLINE_BONUS_SHARE
+        && splitGroups(other.system.origin).some(origin => origin.toLowerCase() === from)).flatMap(lineElements));
+      const amount = Number((elements.size === 1 ? rule.single : rule.values)?.[tier - 1]) || 0;
+      if (!amount) continue;
+      for (const element of elements) totals[`${element}Resistance`] = (totals[`${element}Resistance`] ?? 0) + amount;
+    }
+  }
+  return totals;
+}
+
+/**
+ * Whether the actor's ability of this name is running: a shape it started or its self effect.
+ * @param {Actor|null|undefined} actor
+ * @param {string} [name]
+ * @return {boolean}
+ */
+export function isAbilityRunning(actor, name) {
+  if (!actor || !name) return false;
+  const [itemId, index] = String(getShape(actor)?.abilityKey ?? '').split(':');
+  if (itemId && actor.items?.get?.(itemId)?.system?.abilities?.[Number(index)]?.name === name) return true;
+  return [...(actor.effects ?? [])].some(effect => !effect.disabled && effect.flags?.sksk?.selfEffect?.origin?.endsWith(`#${name}`));
 }
 
 /**
@@ -598,6 +656,7 @@ export function isBloodlineEffectSuppressed(item, abilityIndex, getCategories = 
   const ability = item.system?.abilities?.[abilityIndex];
   const items = item.actor?.items ?? [];
   if (ability && !abilityApplies(ability, item, items, lineTier(item, items, item.actor?.system?.bloodlineBoost?.tier))) return true;
+  if (ability && isAbilityRunning(item.actor, ability.notWhile)) return true;
   if (ability && (ability.category || ability.notCategory) && getCategories && !bloodlineMovementCategoryMatches(ability, getCategories())) return true;
   return ability?.type === 'active' && !ability.active;
 }

@@ -575,6 +575,9 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   let noCrit = options.noCrit ?? false;
   const attack = getMartialArtsAttacks(actor)[index];
   if (!attack) return;
+  if (attack.noReaction && !isActorsOwnTurn(actor)) {
+    return ui.notifications.warn(game.i18n.format('SKSK.Action.NoReactionAttack', { name: attack.name }));
+  }
   const apCost = free ? 0 : attack.apCost;
   if (!canUseWeaponAttack(actor)) {
     return ui.notifications.warn(game.i18n.localize('SKSK.StatusEffect.AttackBlocked'));
@@ -588,13 +591,39 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const offTurn = !isActorsOwnTurn(actor);
   if (offTurn ? !hasEnoughReactionPoints(actor, apCost) : !hasEnoughActionPoints(actor, apCost)) return;
 
+  // Hörner (system.unarmedCharge metres): after a run-up the attack rolls one more die and may knock the target over.
+  const chargeMetres = Number(actor.system.unarmedCharge) || 0;
+  let charge = !!options.charge;
+  if (options.charge === undefined && !followUp && chargeMetres > 0) {
+    const answer = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize('SKSK.Action.Charge') },
+      content: `<p>${game.i18n.format('SKSK.Action.ChargePrompt', { metres: chargeMetres })}</p>`,
+      rejectClose: false,
+    });
+    if (answer === null || answer === undefined) return;
+    charge = answer;
+  }
+  // A granted attack that strikes several times (Schwanz): one use, paid once, one attack roll per strike.
+  const strikes = options.strike ? 1 : Math.max(1, evaluateChargeFormula(attack.strikes || '1', actor));
+  if (strikes > 1) {
+    let message;
+    for (let n = 0; n < strikes; n++) {
+      const next = await rollMartialArtsAttack(actor, index, { ...options, strike: true, extraStrike: n > 0, free: free || n > 0, charge: n === 0 && charge });
+      if (!next) break;
+      message = next;
+    }
+    return message;
+  }
+
   // Resources that strengthen the attack (Mystiker: Yin/Yang), asked for with Shift held.
   const resourceUse = !followUp && wantsAttackResources(actor) ? await chooseAttackResources(actor) : null;
   if (resourceUse?.aborted) return;
   if (resourceUse?.noCrit) noCrit = resourceUse.noCrit;
   // Tavernenschläger: unarmed dice rise by a step.
   const unarmedFormula = stepDamageDice(attack.formula, actor.system.unarmedDieSteps);
-  const damageDice = [{ damageType: attack.damageType, dieSizes: getDamageDieSizes(unarmedFormula), melee: true }];
+  const chargeSize = charge ? getDamageDieSizes(unarmedFormula)[0] : 0;
+  const chargeDie = chargeSize ? `1d${chargeSize}` : '';
+  const damageDice = [{ damageType: attack.damageType, dieSizes: [...getDamageDieSizes(unarmedFormula), ...(chargeDie ? [chargeSize] : [])], melee: true }];
   applyFaithStrike(damageDice, resourceUse, noCrit);
   const technique = followUp ? null : await consumePrimedTechnique(actor, 'martialArts');
   if (technique) damageDice[0].technique = technique.item.name;
@@ -617,6 +646,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const attributeBonus = resolveMartialArtsAttributeBonus(actor, attack.attributes, attack.attributeUsage);
   const bonus = attributeBonus + computeMartialArtsDamageBonus(actor, attack.damageType) + (resourceUse?.damageBonus ?? 0);
   const formulaBase = (bonus ? `${unarmedFormula} + ${bonus}` : unarmedFormula)
+    + (chargeDie ? ` + ${chargeDie}` : '')
     + (resourceUse?.extraDice ? ` + ${resourceUse.extraDice}` : '');
   const formula = applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, attack.damageType);
   const rollTwice = hasRollTwiceWeapon(actor);
@@ -638,8 +668,10 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const rerollOnesIcon = renderDamageRerollOnesIcon(actor, attack.damageType, pickedRoll, damageBlockId, rollPostAdjust, rerollContext);
   // What a hit with this attack also does: Wounds, and a saving throw against a status.
   const wounds = Math.max(0, Number(attack.wounds) || 0);
-  const save = getAttackOnHitSave(attack);
-  const onHit = save ? { ...save, name: attack.name || game.i18n.localize('SKSK.Action.MartialArtsAttack'), dc: evaluateChargeFormula(save.dc, actor) } : null;
+  const save = charge
+    ? { status: 'prone', stacks: 1, attribute: 'str', dc: String(10 + (actor.system.attributes?.str?.mod ?? 0)) }
+    : getAttackOnHitSave(attack);
+  const onHit = save ? { ...save, name: charge ? game.i18n.localize('SKSK.Action.Charge') : attack.name || game.i18n.localize('SKSK.Action.MartialArtsAttack'), dc: evaluateChargeFormula(save.dc, actor) } : null;
   const rerollSpec = { entry: mainEntry, damageType: attack.damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
   let renderedDamage = wrapDamageBlock(damageBlockId,
     `<div class="sksk-roll-damage"><strong>${game.i18n.localize('SKSK.Spell.Roll.Damage')}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${renderedRoll}`
@@ -680,7 +712,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // Every attack beyond the first (see the default-seeded "Main Hand"/
   // "Off Hand" entries, though a GM may add more) counts as Ambidextrous'
   // own "Zweitwaffe" (second weapon) trigger.
-  if (index >= 1) {
+  if (index >= 1 && !attack.granted) {
     fpHTML += formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'ambidextrous', 'offHandAttack'));
   }
   fpHTML += formatSkillFpGrantLine(await checkReflexActionTrigger(actor));
@@ -693,7 +725,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const baseTitle = attack.name || game.i18n.localize('SKSK.Action.MartialArtsAttack');
   const title = followUp ? `${baseTitle} (${followUp})` : baseTitle;
   // Triggered abilities (Schlaghagel: more attacks), not after a Technique or a follow-up.
-  const triggerHTML = !technique && !followUp
+  const triggerHTML = !technique && !followUp && !options.extraStrike
     ? renderTriggerButtons(actor, 'afterAttack', 'martialArts', { attack: 'martialArts', index }, buildAttackContext({
       attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: damageDice.map(die => die.damageType),
     }))

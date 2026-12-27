@@ -40,6 +40,11 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  *   enter a number X and askAttribute an attribute - "{x}" and "{attr}" in damage, changes and reminder stand for them
  *   ("system.weaponAttackBonusAll={x}", "system.damageBonusAll=-ceil({x} / 2)"). With variants a second use does not end the effect,
  *   it replaces it.
+ * - pick: a formula ("max(0, @attributes.con.mod)"): with variants the user chooses up to that many of them at once and gets one
+ *   effect with all their changes, reminders and attacks (Kampfwandlung). Using the ability again ends it, like without variants.
+ * - a variant's attack: an unarmed attack the user has while the effect lasts (Schwanz): name, formula (blank = like the first
+ *   unarmed attack), strikes (a formula, how many times one use strikes), noReaction (not outside the own turn).
+ * - a variant's attackDie: another variant's attack uses this damage die (Stacheln: the tail deals 1d8).
  * - gainResource: the abbreviation of a resource the user gets as many points of as the extra damage
  *   the effect rolls (Blutschein); blank = none. Skipped if the user has no such resource.
  */
@@ -73,6 +78,7 @@ export function buildSelfEffectField(fields) {
     size: new fields.StringField({ required: true, blank: true, initial: "" }),
     barrier: new fields.StringField({ required: true, blank: true, initial: "" }),
     barrierRegen: new fields.StringField({ required: true, blank: true, initial: "" }),
+    pick: new fields.StringField({ required: true, blank: true, initial: "" }),
     variants: new fields.ArrayField(new fields.SchemaField({
       label: new fields.StringField({ required: true, blank: true, initial: "" }),
       askAmount: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -88,9 +94,19 @@ export function buildSelfEffectField(fields) {
       damage: new fields.StringField({ required: true, blank: true, initial: "" }),
       changes: new fields.StringField({ required: true, blank: true, initial: "" }),
       reminder: new fields.StringField({ required: true, blank: true, initial: "" }),
+      attack: new fields.SchemaField({
+        name: new fields.StringField({ required: true, blank: true, initial: "" }),
+        formula: new fields.StringField({ required: true, blank: true, initial: "" }),
+        strikes: new fields.StringField({ required: true, blank: true, initial: "" }),
+        noReaction: new fields.BooleanField({ initial: false }),
+      }),
+      attackDie: new fields.SchemaField({
+        attack: new fields.StringField({ required: true, blank: true, initial: "" }),
+        formula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      }),
     })),
   });
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, endless: false, canBeEndless: false, endApCost: 0, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", size: "", barrier: "", barrierRegen: "", variants: [] });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, endless: false, canBeEndless: false, endApCost: 0, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", size: "", barrier: "", barrierRegen: "", pick: "", variants: [] });

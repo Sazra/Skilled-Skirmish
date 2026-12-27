@@ -5,6 +5,7 @@ import { lifeAfterDamage } from './lifeSaveRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { handlePendingSpellTurnStart } from './spell-rolls.mjs';
+import { handleChannelTurnStart, cancelChannel } from './channel.mjs';
 import { handleBarrierTurnStart } from './barrier.mjs';
 import { handlePathAbilityTurnStart } from './soulPathRolls.mjs';
 import { handleAbilityTurnStart } from './abilityRolls.mjs';
@@ -1259,6 +1260,7 @@ async function handleActionPointsTurnStart(actor) {
 
   const descriptionLines = await handleDazedTurnStart(actor);
   await handlePendingSpellTurnStart(actor);
+  await handleChannelTurnStart(actor);
   return descriptionLines;
 }
 
@@ -1593,7 +1595,9 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
   // cancels it too: its remaining debt is forgiven, but the Mana it
   // already cost at cast time is not refunded.
   let cancelledSpell = false;
+  let cancelledChannel = false;
   if (!success) {
+    cancelledChannel = await cancelChannel(actor);
     await setStatusStacks(actor, 'concentration', 0);
     if (actor.system.pendingSpell?.apCost || actor.system.pendingSpell?.roundsRemaining) {
       await actor.update({ 'system.pendingSpell': { itemId: '', apCost: 0, roundsRemaining: 0 } });
@@ -1623,6 +1627,7 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
   const extraHTML = `
     <div class="sksk-roll-line">${game.i18n.format('SKSK.StatusEffect.ConcentrationCheck', { dc })}: ${outcome}</div>
     ${cancelledSpell ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.SpellCancelled')}</div>` : ''}
+    ${cancelledChannel ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Channel.Cancelled')}</div>` : ''}
     ${formatSkillFpGrantLine(fpGrant)}
     ${luckHTML}
   `;

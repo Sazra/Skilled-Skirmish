@@ -165,6 +165,34 @@ export async function promptSelfEffectVariant(name, variants) {
 }
 
 /**
+ * Ask which variants to take together (checkboxes, at most `max`).
+ * @param {string} name   The ability's name.
+ * @param {Array<{label: string}>} variants
+ * @param {number} max
+ * @return {Promise<number[]|null>}   The indexes, null if closed or nothing was chosen.
+ */
+export async function promptSelfEffectPick(name, variants, max) {
+  const boxes = variants.map((variant, index) => `<label class="checkbox"><input type="checkbox" name="pick" value="${index}" /> ${foundry.utils.escapeHTML(variant.label || String(index + 1))}</label>`).join('');
+  const limit = () => ui.notifications.warn(game.i18n.format('SKSK.SelfEffect.PickLimit', { max }));
+  const picked = await foundry.applications.api.DialogV2.wait({
+    window: { title: foundry.utils.escapeHTML(name) },
+    content: `<p>${game.i18n.format('SKSK.SelfEffect.PromptPick', { max })}</p><div class="sksk-pick">${boxes}</div>`,
+    buttons: [{
+      action: 'ok', label: game.i18n.localize('SKSK.SelfEffect.Confirm'), default: true,
+      callback: (event, button) => [...button.form.querySelectorAll('input[name="pick"]:checked')].map(input => Number(input.value)),
+    }],
+    // More boxes than allowed cannot be ticked.
+    render: (event, dialog) => dialog.element.addEventListener('change', change => {
+      if (change.target.name !== 'pick' || dialog.element.querySelectorAll('input[name="pick"]:checked').length <= max) return;
+      change.target.checked = false;
+      limit();
+    }),
+    rejectClose: false,
+  });
+  return Array.isArray(picked) && picked.length ? picked.slice(0, max) : null;
+}
+
+/**
  * Ask for the number X of a variant (1 to max).
  * @param {string} name   The ability's name.
  * @param {string} label   The variant's label.
@@ -277,7 +305,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     changes,
     statuses: String(selfEffect.statuses ?? '').split(',').map(status => status.trim()).filter(Boolean),
     duration: selfEffectDuration(actor, selfEffect),
-    flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey, ...(barrier.max > 0 ? { barrier } : {}) } } },
+    flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey, ...(barrier.max > 0 ? { barrier } : {}), ...(selfEffect.attacks?.length ? { attacks: selfEffect.attacks } : {}) } } },
   }]);
 
   // The lower maximum may be below what is left: Foundry never clamps that on its own.

@@ -745,8 +745,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   }
   await recordHurtTypes(defender, hurtTypes);
   // Tod durch eintausend Schnitte: every weapon hit also inflicts a light Wound (not the retaliation/manual damage).
-  const lightWound = attacker?.system?.lightWoundDamage ?? 0;
-  if (lightWound > 0 && !options.noSpecials && !options.noMitigation && isWeaponAttackSkill(killSkillKey)
+  // Reißzähne: unarmed hits only (system.unarmedLightWoundDamage).
+  const lightWound = (isWeaponAttackSkill(killSkillKey) ? attacker?.system?.lightWoundDamage ?? 0 : 0)
+    + (killSkillKey === 'martialArts' ? attacker?.system?.unarmedLightWoundDamage ?? 0 : 0);
+  if (lightWound > 0 && !options.noSpecials && !options.noMitigation
     && entries.some(entry => entry.damageType !== 'kill' && entry.amount > 0)) {
     lines.push(await applyLightWound(defender, lightWound));
   }

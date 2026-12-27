@@ -268,6 +268,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Schadensbonus: alle Waffen (inkl. Kampfkunst)', key: 'system.damageBonusAll' },
           { label: 'Wunden pro Waffentreffer (zusätzlich)', key: 'system.weaponWounds' },
           { label: 'Leichte Wunde pro Waffentreffer: fester Wundenwert (0 = keine)', key: 'system.lightWoundDamage' },
+          { label: 'Leichte Wunde pro unbewaffnetem Treffer: fester Wundenwert (0 = keine)', key: 'system.unarmedLightWoundDamage' },
+          { label: 'Unbewaffnete Angriffe: nach so vielen Metern Anlauf (Abfrage) ein Würfel mehr, Ziel kann umfallen', key: 'system.unarmedCharge' },
           { label: 'Fechter: doppelter Geschicklichkeits-Trefferbonus mit zwei Einhandwaffen (1 = ohne Schwer/Fordernd/Zehrend, 2 oder mehr = auch mit)', key: 'system.dexHitDoubling' },
           { label: 'Trefferbonus: alle Zauber', key: 'system.spellAttackBonusAll' },
           { label: 'Schadensbonus: alle Zauber', key: 'system.spellDamageBonusAll' },

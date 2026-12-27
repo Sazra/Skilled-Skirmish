@@ -7,6 +7,7 @@
  * the effect ends the shape.
  */
 import { applyUnarmedBase } from './unarmedDice.mjs';
+import { withGrantedAttacks } from './naturalWeapons.mjs';
 
 /** Which attributes a shape takes over. */
 export const SHAPE_ATTRIBUTE_GROUPS = Object.freeze({
@@ -102,14 +103,16 @@ export function parseAttributeBonus(text) {
 }
 
 /**
- * The martial arts attacks an actor currently has: those of its shape, else its own.
+ * The martial arts attacks an actor currently has: those of its shape, else its own - and those a running self effect adds
+ * (natural weapons, naturalWeapons.mjs).
  * @param {Actor} actor
  * @return {object[]}
  */
 export function getMartialArtsAttacks(actor) {
   const shape = getShape(actor)?.values?.attacks;
-  if (shape) return shape;
+  if (shape) return withGrantedAttacks(shape, actor.effects);
   // system.unarmedBaseDie / unarmedDamageType (Langkrallen): the actor's own unarmed attacks get another base.
   const { unarmedBaseDie, unarmedDamageType } = actor.system;
-  return (actor.system.martialArtsAttacks ?? []).map(attack => applyUnarmedBase(attack, unarmedBaseDie, unarmedDamageType));
+  return withGrantedAttacks(actor.system.martialArtsAttacks ?? [], actor.effects)
+    .map(attack => applyUnarmedBase(attack, unarmedBaseDie, unarmedDamageType));
 }

@@ -4,13 +4,15 @@ import { usePrimeAttackAbility } from './primedAttack.mjs';
 import { useStealAbility } from './steal.mjs';
 import { useDiveAttackAbility } from './diveAttack.mjs';
 import { useToggleAbility } from './toggleAbility.mjs';
+import { checkChannel, withPrepaidAp, getPrepaidAp, consumePrepaidAp } from './channel.mjs';
 import { promptSprint } from './sprintAttack.mjs';
 import { isAbilityChosen, isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { getMartialArtsAttacks, getShape } from './shapeRules.mjs';
+import { mergeSelfEffectVariants } from './naturalWeapons.mjs';
 import { useShapeshiftAbility, requestEndShapeshift } from './shapeshift.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
 import { isAttackForbidden, isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
-import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant, grantSelfEffectBarrier, refillSelfEffectBarriers } from './selfEffect.mjs';
+import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectPick, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant, grantSelfEffectBarrier, refillSelfEffectBarriers } from './selfEffect.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import {
@@ -87,7 +89,10 @@ import { useTurnAuraAbility } from './turnAura.mjs';
 export async function payAbilityCost(actor, apCost, rpCost, manaCost, resourceCost = null) {
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
-  const resolvedRpCost = rpCost > 0 ? rpCost : apCost;
+  // A channelled ability (helpers/channel.mjs) has paid its AP over the last turns already.
+  const credit = getPrepaidAp(actor);
+  const resolvedRpCost = Math.max(0, (rpCost > 0 ? rpCost : apCost) - credit);
+  apCost = Math.max(0, apCost - credit);
 
   if (combatActive) {
     if (offTurn) {
@@ -135,7 +140,7 @@ export async function payAbilityCost(actor, apCost, rpCost, manaCost, resourceCo
     : { 'system.actionPoints.value': actor.system.actionPoints.value - apCost });
   await actor.update({ ...costUpdate, 'system.mana.value': actor.system.mana.value - remainingManaCost });
 
-  const lines = [];
+  const lines = await consumePrepaidAp(actor);
   for (const spend of spends) {
     await payWithManaAlternative(actor, spend.index, spend.resourcePointsSpent);
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.AltResourcePaid', {
@@ -277,7 +282,18 @@ export async function useOnceAbility(actor, item, index = null) {
   if (ability.roundsRemaining > 0) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name, rounds: ability.roundsRemaining }));
   }
+  // More AP than left: cast over several turns (helpers/channel.mjs). Not when the use only ends a running effect.
   const charges = getChargeState(actor, ability);
+  const endsEffect = ability.selfEffect?.enabled && !(!String(ability.selfEffect.pick ?? '').trim() && ability.selfEffect.variants?.length) && !!findSelfEffect(actor, item, name);
+  const payable = !charges.has || charges.current > 0 || (item.type === 'bloodline' && actor.system.bloodlineBoost?.chargeCost > 0);
+  const channel = await checkChannel(actor, item, index, ability, payable && !endsEffect);
+  if (channel.handled) return;
+  return withPrepaidAp(actor, channel.credit, () => runOnceAbility(actor, item, index, ability, charges));
+}
+
+/** The use of a "once" ability once its checks are done (see useOnceAbility). */
+async function runOnceAbility(actor, item, index, ability, charges) {
+  const name = ability.name;
   if (charges.has && !(await chooseChargeSource(actor, ability, charges))) return;
 
   // An ability that spends Inspiration charges (the Bard's schools): see useInspirationAbility.
@@ -1322,7 +1338,9 @@ async function useSelfEffectAbility(actor, item, ability) {
   const name = ability.name;
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   const running = findSelfEffect(actor, item, name);
-  const hasVariants = (effect.variants ?? []).length > 0;
+  // "pick": several variants at once (Kampfwandlung) - a second use ends it, like an ability without variants.
+  const pickFormula = String(effect.pick ?? '').trim();
+  const hasVariants = !pickFormula && (effect.variants ?? []).length > 0;
   // With variants a second use picks again (the new effect replaces the running one).
   if (running && !hasVariants) {
     let endLines = [];
@@ -1337,6 +1355,13 @@ async function useSelfEffectAbility(actor, item, ability) {
 
   // A self effect that depends on an element (Elementarmagier: Affinität): the user picks one of the chosen schools.
   let placedEffect = effect;
+  if (pickFormula) {
+    const max = Math.floor(evaluateChargeFormula(pickFormula, actor));
+    if (max < 1) return ui.notifications.warn(game.i18n.format('SKSK.SelfEffect.NothingToPick', { name }));
+    const picked = await promptSelfEffectPick(name, effect.variants, max);
+    if (!picked) return;
+    placedEffect = mergeSelfEffectVariants(effect, picked.map(index => effect.variants[index]));
+  }
   // Wilder Angreifer: the user picks one of several effects (and a number or an attribute they ask for).
   if (hasVariants) {
     const picked = await promptSelfEffectVariant(name, effect.variants);
