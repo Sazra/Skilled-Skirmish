@@ -195,6 +195,12 @@ export function isRendingTarget(defender) {
   return false;
 }
 
+/** Festungsbrecher: a construct or an object. */
+export function isSiegeTarget(defender) {
+  return defender.items.some(item => item.type === 'species'
+    && (item.system.creatureCategories ?? []).some(category => category === 'construct' || category === 'object'));
+}
+
 /**
  * Versilbert (Silvered): whether the creature is weak to silver - the
  * switch on the actor itself (GM tab) or on one of its Species.

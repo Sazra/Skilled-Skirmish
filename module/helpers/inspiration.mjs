@@ -142,7 +142,7 @@ export function getInspirationBarrier(granter) {
 }
 
 /** Give the Barrier of an Inspiration die, relayed to the GM for a creature the user does not own. */
-async function giveInspirationBarrier(target, amount, granter) {
+export async function giveInspirationBarrier(target, amount, granter) {
   if (amount <= 0) return;
   const name = game.i18n.localize('SKSK.Inspiration.Title');
   if (target.isOwner) await grantBarrier(target, { amount, name, origin: granter.uuid });

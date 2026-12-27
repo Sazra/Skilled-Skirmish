@@ -1,4 +1,7 @@
 import { activeEntries } from './attackStatus.mjs';
+import { isAbilityAvailable } from './abilityChoice.mjs';
+import { useOnceAbility } from './abilityRolls.mjs';
+import { getChargeState, readAbility } from './abilityCharges.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { rollAttributeCheck } from './reactions.mjs';
 import { lifeSaveDc, wouldReachZeroLife } from './lifeSaveRules.mjs';
@@ -18,10 +21,45 @@ const FLAG = 'lifeSave';
  * @return {{name: string, attribute: string, baseDc: number, dcStep: number}|null}
  */
 export function findLifeSave(actor) {
-  const [first] = activeEntries(actor, 'lifeSave');
+  const [first] = activeEntries(actor, 'lifeSave').filter(entry => entry.data.mode !== 'use');
   if (!first) return null;
   const formula = String(first.data.dc ?? '').trim() || '10';
   return { name: first.name, attribute: first.data.attribute || 'con', baseDc: evaluateChargeFormula(formula, actor), dcStep: first.data.dcStep ?? 0 };
+}
+
+/**
+ * Dem Tod trotzen (lifeSave mode "use"): ask whether to use the ability now; using it pays its price (in a Combat off the
+ * own turn its RP) and starts its self effect, which holds the Life at 1. No charge or RP left = no question.
+ * @param {Actor} defender
+ */
+export async function offerLifeSaveAbility(defender) {
+  if (!defender.isOwner) return;
+  for (const item of defender.items) {
+    for (const [index, entry] of (item.system.abilities ?? []).entries()) {
+      if (!entry.lifeSave?.enabled || entry.lifeSave.mode !== 'use' || !isAbilityAvailable(defender, item, index)) continue;
+      const ability = readAbility(item, index);
+      const charges = getChargeState(defender, ability);
+      if (charges.has && charges.current <= 0) continue;
+      // The price is paid in RP on the own turn too.
+      const inCombat = !!game.combat?.started;
+      if (inCombat && defender.system.reactionPoints.value < ability.rpCost) continue;
+      const ownTurn = inCombat && game.combat.combatant?.actor === defender;
+      const yes = await foundry.applications.api.DialogV2.confirm({
+        window: { title: ability.name },
+        content: `<p>${game.i18n.format('SKSK.LifeSave.Ask', {
+          actor: foundry.utils.escapeHTML(defender.name), name: foundry.utils.escapeHTML(ability.name), rp: ability.rpCost,
+          current: charges.current, max: charges.max,
+        })}</p>`,
+        rejectClose: false,
+      });
+      if (!yes) continue;
+      await useOnceAbility(defender, item, index);
+      if (ownTurn && ability.rpCost > 0) {
+        await defender.update({ 'system.reactionPoints.value': Math.max(0, defender.system.reactionPoints.value - ability.rpCost) });
+      }
+      return;
+    }
+  }
 }
 
 /**
@@ -33,6 +71,8 @@ export function findLifeSave(actor) {
  */
 export async function tryLifeSave(defender, netDelta) {
   if (!wouldReachZeroLife(defender.system.life.value, netDelta)) return [];
+  if ((defender.system.lifeFloor ?? 0) > 0) return [];
+  await offerLifeSaveAbility(defender);
   if ((defender.system.lifeFloor ?? 0) > 0) return [];
   const save = findLifeSave(defender);
   if (!save) return [];

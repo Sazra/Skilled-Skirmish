@@ -72,6 +72,7 @@ import { registerResourceHooks } from './helpers/resourceDefinitions.mjs';
 import { registerDeathTriggerHooks } from './helpers/resourceTriggers.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
 import { getActorCreatureCategories } from './helpers/weaponProperties.mjs';
+import { registerSoulPoisonHooks } from './helpers/soulPoison.mjs';
 import { clampShareToCapacity, normalizeShare, isBloodlineEffectSuppressed } from './helpers/bloodlines.mjs';
 
 Hooks.once('init', function () {
@@ -252,6 +253,7 @@ Hooks.once('ready', async function () {
   registerFateHooks();
   registerChannelHooks();
   registerGrantedItemHooks();
+  registerSoulPoisonHooks();
 
   // Aktiver Manakern (see helpers/statusEffects.mjs#activateActiveManaCore/
   // deactivateActiveManaCore/handleConcentrationEnded) - hooked on the

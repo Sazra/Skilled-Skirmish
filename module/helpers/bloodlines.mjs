@@ -514,6 +514,41 @@ export function abilityApplies(ability, item, items, tier = 0) {
 }
 
 /**
+ * The share of a pooled ability (Schicksal der Zwölf): the shares of all lines that have one of this name, added up.
+ * @param {Iterable<{type: string, system: object}>} items
+ * @param {string} name
+ * @return {number}
+ */
+export function pooledShare(items, name) {
+  let sum = 0;
+  for (const item of items) if (pooledIndex(item, name) >= 0) sum += normalizeShare(item.system.share);
+  return Math.min(BLOODLINE_CAPACITY, sum);
+}
+
+/** The line that carries the effects of a pooled ability (the one with the highest share), so they count only once. */
+export function pooledHolder(items, name) {
+  let holder = null;
+  for (const item of items) {
+    if (pooledIndex(item, name) < 0 || !normalizeShare(item.system.share)) continue;
+    if (!holder || normalizeShare(item.system.share) > normalizeShare(holder.system.share)) holder = item;
+  }
+  return holder;
+}
+
+function pooledIndex(item, name) {
+  if (item.type !== 'bloodline') return -1;
+  return (item.system.abilities ?? []).findIndex(ability => ability.pooled && ability.name === name);
+}
+
+/**
+ * The tier of one ability of a line: the line's tier, or for a pooled ability the tier of the summed shares.
+ * @return {number}   0 = the ability has no effect.
+ */
+export function abilityLineTier(item, ability, items, bonus = 0) {
+  return ability?.pooled ? abilityTier(pooledShare(items, ability.name), bonus) : lineTier(item, items, bonus);
+}
+
+/**
  * The Blutreinheit of an actor: the highest share over its vampire lines.
  * @param {Iterable<{type: string, system: object}>} items
  * @return {number}
@@ -558,14 +593,12 @@ export function meetsMinimumPurity(minPurity, share) {
  * @return {Array<{name: string, description: string, tierText: string, tier: number}>}
  */
 export function currentAbilityTexts(item, tierBonus = 0, items = []) {
-  const tier = lineTier(item, items, tierBonus);
-  if (!tier) return [];
-  return (item.system?.abilities ?? [])
-    .filter(ability => abilityApplies(ability, item, items, tier))
-    .filter(ability => ability.name || ability.description || (ability.tiers ?? []).some(Boolean))
-    .map(ability => ({
-      name: ability.name ?? '', description: ability.description ?? '', tier, tierText: ability.tiers?.[tier - 1] ?? '',
-    }));
+  return (item.system?.abilities ?? []).flatMap((ability) => {
+    const tier = abilityLineTier(item, ability, items, tierBonus);
+    if (!tier || !abilityApplies(ability, item, items, tier)) return [];
+    if (!ability.name && !ability.description && !(ability.tiers ?? []).some(Boolean)) return [];
+    return [{ name: ability.name ?? '', description: ability.description ?? '', tier, tierText: ability.tiers?.[tier - 1] ?? '' }];
+  });
 }
 
 /**
@@ -614,9 +647,9 @@ export function bloodlineAbilityValues(items, tierBonus = 0) {
   const values = {};
   for (const item of list) {
     if (item.type !== 'bloodline') continue;
-    const tier = lineTier(item, list, tierBonus);
-    if (!tier) continue;
     for (const ability of item.system?.abilities ?? []) {
+      const tier = abilityLineTier(item, ability, list, tierBonus);
+      if (!tier) continue;
       if (ability.key) values[ability.key] = Number(ability.tierValues?.[tier - 1]) || 0;
       // Further numbers of the same ability (extraValues): duration, AP, a second bonus ...
       for (const extra of ability.extraValues ?? []) {
@@ -651,11 +684,13 @@ export function movementEntryActive(entry, item) {
  * @return {boolean}
  */
 export function isBloodlineEffectSuppressed(item, abilityIndex, getCategories = null) {
-  if (!hasEffect(item.system?.share)) return true;
-  if (!Number.isInteger(abilityIndex)) return false;
-  const ability = item.system?.abilities?.[abilityIndex];
+  const ability = Number.isInteger(abilityIndex) ? item.system?.abilities?.[abilityIndex] : null;
   const items = item.actor?.items ?? [];
-  if (ability && !abilityApplies(ability, item, items, lineTier(item, items, item.actor?.system?.bloodlineBoost?.tier))) return true;
+  if (ability?.pooled) {
+    if (!hasEffect(pooledShare(items, ability.name)) || pooledHolder(items, ability.name) !== item) return true;
+  } else if (!hasEffect(item.system?.share)) return true;
+  if (!Number.isInteger(abilityIndex)) return false;
+  if (ability && !abilityApplies(ability, item, items, abilityLineTier(item, ability, items, item.actor?.system?.bloodlineBoost?.tier))) return true;
   if (ability && isAbilityRunning(item.actor, ability.notWhile)) return true;
   if (ability && (ability.category || ability.notCategory) && getCategories && !bloodlineMovementCategoryMatches(ability, getCategories())) return true;
   return ability?.type === 'active' && !ability.active;

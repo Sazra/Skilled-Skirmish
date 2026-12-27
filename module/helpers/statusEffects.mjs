@@ -1,7 +1,7 @@
 import { postActionChatCard } from './actions.mjs';
 import { effectiveCooldownRounds } from './techniqueCooldown.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
-import { lifeAfterDamage } from './lifeSaveRules.mjs';
+import { lifeAfterDamage, wouldReachZeroLife } from './lifeSaveRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { applyHolyAura } from './holyAura.mjs';
@@ -23,6 +23,9 @@ import { applyElementalDefense } from './defense.mjs';
 import { escalateStacks } from './specialRules.mjs';
 import { turnAuraSections, resetAuraBoosts } from './turnAura.mjs';
 import { handleZoneTurnStart } from './zones.mjs';
+import { offerLifeSaveAbility } from './lifeSave.mjs';
+import { computeRollAuraMalus } from './rollAura.mjs';
+import { handleInspirationAuraTurnStart } from './inspirationAura.mjs';
 import { handleDevouredTurnStart, releaseDevoured } from './devour.mjs';
 import { reviveDead } from './deathAbilities.mjs';
 import {
@@ -290,9 +293,14 @@ function clampResourceChange(value, max, delta) {
  *   absorbed into the Negative Life buffer this call, i.e. positive when
  *   Negative Life worsens.
  */
-export async function applyLifeChange(actor, delta, { cost = false } = {}) {
+export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffered = false } = {}) {
   if (!delta) return { lifeDelta: 0, negativeLifeDelta: 0 };
   if (!cost && isCycleInverted(actor)) delta = -delta;
+  // Dem Tod trotzen: whatever damage would take the Life to 0 (poison, Wounds ...) - asked once; an attack's damage was
+  // asked about already (helpers/lifeSave.mjs#tryLifeSave).
+  if (!cost && !lifeSaveOffered && !(actor.system.lifeFloor > 0) && wouldReachZeroLife(actor.system.life.value, delta)) {
+    await offerLifeSaveAbility(actor);
+  }
   const life = actor.system.life;
   let newLifeValue = clampResourceChange(life.value, life.max, delta);
   // Unsterbliche Wut: while system.lifeFloor is above 0 damage cannot take the Life below it (and so no Negative Life is drained).
@@ -1184,7 +1192,7 @@ export function computeDazedAttributeMalus(actor, attributeKey) {
 export function computeD20Malus(actor, attributeKey = null) {
   const lehrenBonus = computeLehrenTargetBonus(actor, 'allRolls');
   const allRollsBonus = actor.system.allRollsBonus ?? 0;
-  return computeExhaustionD20Malus(actor) + (attributeKey ? computeDazedAttributeMalus(actor, attributeKey) : 0) + lehrenBonus + allRollsBonus;
+  return computeExhaustionD20Malus(actor) + (attributeKey ? computeDazedAttributeMalus(actor, attributeKey) : 0) + lehrenBonus + allRollsBonus + computeRollAuraMalus(actor);
 }
 
 /**
@@ -2200,6 +2208,7 @@ export async function handleCombatTurnStart(actor, round) {
   const abilityLines = await handleAbilityTurnStart(actor);
   abilityLines.push(...await handleTurnRegeneration(actor));
   abilityLines.push(...await handleShapeTurnStart(actor));
+  abilityLines.push(...await handleInspirationAuraTurnStart(actor));
   const barrierLines = await handleBarrierTurnStart(actor);
   const manaRegenLines = [...await handleManaRegenTurnStart(actor), ...await handleLifeRegenTurnStart(actor), ...await handleRoundCostTurnStart(actor)];
 

@@ -19,7 +19,7 @@
 
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
-import { hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches, abilityApplies, lineTier } from './bloodlines.mjs';
+import { hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches, abilityApplies, abilityLineTier, pooledShare } from './bloodlines.mjs';
 
 /** @param {{optionOf?: number}|null|undefined} entry   @return {boolean} */
 export const isOptionEntry = (entry) => (entry?.optionOf ?? -1) >= 0;
@@ -209,9 +209,13 @@ export function isAbilityAvailable(actor, item, index) {
   // The abilities of a Blutlinie only count from 20% share.
   if (item.type === 'bloodline') {
     const ability = abilities[index];
-    if (!hasBloodlineEffect(item.system.share)) return false;
+    // A pooled ability counts from 20% over all the lines that have it.
+    if (!hasBloodlineEffect(ability?.pooled ? pooledShare(actor.items, ability.name) : item.system.share)) return false;
     // Only for vampires / non-vampires, a variant or some tiers.
-    if (!ability || !abilityApplies(ability, item, actor.items, lineTier(item, actor.items, actor.system.bloodlineBoost?.tier))) return false;
+    if (!ability || !abilityApplies(ability, item, actor.items, abilityLineTier(item, ability, actor.items, actor.system.bloodlineBoost?.tier))) return false;
+    // Unendliche Raserei: only for an owner who does not have the ability of this name from a Class/Species anyway.
+    if (ability.unlessAbility && actor.items.some(other => (other.type === 'class' || other.type === 'species')
+      && (other.system.abilities ?? []).some((entry, at) => entry.name === ability.unlessAbility && isAbilityAvailable(actor, other, at)))) return false;
     return !(ability.category || ability.notCategory) || bloodlineMovementCategoryMatches(ability, new Set(actor.items.filter(i => i.type === 'species').flatMap(i => i.system.creatureCategories ?? [])));
   }
   if (item.type !== 'class') return true;

@@ -281,6 +281,18 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Zyklus umkehren: Schaden heilt, Heilung schadet, Zauber füllen Mana auf; keine Wunden und Status aus Treffern (Zahl über 0 = an)', key: 'system.invertedCycle' },
           { label: 'Zauber sind nicht erkennbar (Hinweis auf der Zauberkarte; Zahl über 0 = an)', key: 'system.spellsUnrecognizable' },
           { label: 'Mindestleben: Schaden kann das Leben nicht darunter senken (Zahl; der Effekt von Unsterbliche Wut setzt 1 bis zum nächsten Zug)', key: 'system.lifeFloor' },
+          { label: 'Stärke mindestens (Zahl; Unvorstellbare Fruchtbarkeit)', key: 'system.attributeMinimum.str' },
+
+          { label: 'Geschicklichkeit mindestens (Zahl)', key: 'system.attributeMinimum.dex' },
+
+          { label: 'Konstitution mindestens (Zahl)', key: 'system.attributeMinimum.con' },
+
+          { label: 'Schaden gegen Konstrukte und Objekte: Faktor (Zahl ab 2; Festungsbrecher)', key: 'system.siegeBreaker.factor' },
+
+          { label: 'Schaden gegen Konstrukte und Objekte: Faktor mit unbewaffnetem Angriff oder Zauber der genannten Schule (Zahl)', key: 'system.siegeBreaker.boostedFactor' },
+
+          { label: 'Magieschule, die den höheren Faktor gegen Konstrukte und Objekte nutzt (Text, z. B. earth; Modus Überschreiben)', key: 'system.siegeBreaker.school' },
+
           { label: 'Selbsteffekte mit "Unbegrenzt mit Schlüssel" haben keine Dauer (Zahl über 0 = an; Andauernde Wut)', key: 'system.selfEffectEndless' },
           { label: 'Waffe ziehen/wegstecken im Kampf kostet keine AP/RP (Zahl über 0 = an; Inventarmeister)', key: 'system.weaponSwapFree' },
           { label: 'Zwei Waffen im selben Zug für einen Schritt ziehen oder wegstecken (Zahl über 0 = an; Zweiwaffenkämpfer)', key: 'system.weaponSwapPair' },

@@ -186,6 +186,11 @@ export default class SKSKBloodline extends SKSKItemBase {
       durationFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
       perRoundFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
       offApFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Pooled (Schicksal der Zwölf): all lines with an ability of this name count together - the tier follows from the
+      // summed shares and the effects apply once.
+      pooled: new fields.BooleanField({ initial: false }),
+      // Not for an owner who has a Class/Species ability of this name (Unendliche Raserei hands out Rasende Wut).
+      unlessAbility: new fields.StringField({ required: true, blank: true, initial: "" }),
       // "active" abilities are switched on/off like the abilities of Classes/Species (Actions window); their Active
       // Effects (on this item, flag sksk.abilityIndex) only work while the ability is on and the share is 20% or more.
       type: new fields.StringField({ required: true, blank: false, initial: "passive", choices: ["passive", "active", "once"] }),

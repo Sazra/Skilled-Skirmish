@@ -1493,6 +1493,17 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.lifeSaveUses = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.lifeFloor = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Andauernde Wut: a self effect with "can be endless" has no duration while this is above 0 (helpers/selfEffect.mjs).
+    // A floor for an attribute (Unvorstellbare Fruchtbarkeit: Stärke at least 16-20): lower base values are raised to it.
+    schema.attributeMinimum = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.attributes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
+    ));
+    // Festungsbrecher: damage against constructs and objects counts "factor" times, "boostedFactor" times with an unarmed
+    // attack or a spell of the school "school" (helpers/damageApplication.mjs).
+    schema.siegeBreaker = new fields.SchemaField({
+      factor: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      boostedFactor: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      school: new fields.StringField({ required: true, blank: true, initial: "" }),
+    });
     schema.selfEffectEndless = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Inventarmeister: equipping/unequipping a weapon in a combat costs no AP/RP (helpers/weaponSwap.mjs), and using an item (a potion)
     // costs no AP/RP either (helpers/actions.mjs#rollItemUsage). Zweiwaffenkämpfer: drawing or sheathing the second weapon of a pair
@@ -2007,6 +2018,12 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       attribute.totalUnclamped = attribute.rawValue + (attribute.levelPoints ?? 0) + (attribute.bonusPoints ?? 0) + dynamicBonus + baseBonus;
       attribute.distributionCap = this.parent ? computeAttributeDistributionCap(this.parent, key) : 25;
       attribute.baseValue = Math.min(attribute.totalUnclamped, attribute.max);
+      // system.attributeMinimum: raised to the floor, above the maximum too.
+      const minimum = this.attributeMinimum?.[key] ?? 0;
+      if (minimum > attribute.baseValue) {
+        attribute.baseValue = minimum;
+        attribute.max = Math.max(attribute.max, minimum);
+      }
       attribute.value = Math.min(attribute.baseValue + specialBonus, attribute.max);
       attribute.baseMod = Math.floor((attribute.baseValue - 10) / 2);
       attribute.mod = Math.floor((attribute.value - 10) / 2) + modifierBonus;

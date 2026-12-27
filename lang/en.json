@@ -1,5 +1,9 @@
 {
   "SKSK": {
+      "DistanceStrike": {"TooFar": "{name}: the target is {distance} m away, the reach is {reach} m.", "Summary": "Distance {distance} m: {dice} damage."},
+      "Escape": {"NoToken": "No token on the scene.", "NoMark": "{name}: no place is marked yet.", "Marked": "Safe place marked on \"{scene}\".", "Returned": "Teleported back to the marked place (at most {km} km away).", "OtherScene": "Teleported to the marked place on \"{scene}\" (at most {km} km away) - please place the token there."},
+      "SoulPoison": {"Drained": "{target} survived the poison of {actor} ({rounds} rounds): {rounds} points of {skill} are lost (what is missing as maximum Life damage). {actor} gains {gained} FP.", "Marked": "{name}: the poison on {target} now counts as that of {actor}.", "NotPoisoned": "{target} is not poisoned.", "GmOnly": "The GM has to assign this."},
+      "InspirationAura": {"Given": "{name}: {granter} grants an Inspiration (d{die})."},
       "Cycle": {"Inverted": "Inverted cycle: damage heals, healing harms."},
       "FpTransfer": {"Button": "Move skill points (up to {max})", "Gone": "The effect is no longer active.", "Used": "Already moved since the last rest.", "Nothing": "No points can be moved without lowering a level.", "Title": "Perspective", "From": "From (movable points)", "To": "To", "Amount": "Points (at most {max})", "Done": "{name} moves {amount} skill points from {from} to {to}."},
       "Feather": {"Prompt": "Missing feathers: {lost}. Regrowing (after a pause at the earliest): {paid} / {price} Regeneration charges.", "Lose": "Feather torn out (−1 charge)", "Regrow": "Let a feather grow back", "Lost": "{name} loses a golden feather: {ability} has one charge less until it has grown back.", "NoDice": "No Regeneration charges left.", "Grown": "{spent} Regeneration charges sacrificed: the feather has grown back.", "Growing": "{spent} Regeneration charges sacrificed ({paid} / {price})."},
@@ -3124,6 +3128,7 @@
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
+            "distanceStrike": "Strike, harder up close", "escapeMark": "Hideout (mark / return)", "markPoison": "Claim a poison",
             "zone": "Zone around the user",
             "chargeLoss": "Lose / restore a charge",
             "groupRally": "Rally allies (lift conditions, Barrier)",
@@ -3352,6 +3357,7 @@
         "StacksGiven": "{defender}: +{stacks} {status}."
     },
     "LifeSave": {
+      "Ask": "{actor} would fall to 0 Life. Use \"{name}\"? (costs {rp} RP and 1 charge, {current}/{max} left)",
       "Title": "Survive at 0 Life",
       "Hint": "Damage of an attack that would take the Life to 0 lets the creature roll a saving throw first. On a success its Life cannot fall to 0 until its next turn. Every use raises the DC of the next one until a Pause (Erholungspause or longer) resets the count.",
       "Enabled": "Saving throw at 0 Life",
@@ -4223,6 +4229,7 @@
       "EffectConsumed": "Effect used up: {name}"
     },
     "WeaponProperty": {
+      "SiegeBreaker": "Siege breaker: {factor} times the damage.",
       "AntimagicIgnoresSpellAc": "Antimagic: AC bonuses from spells ({bonus}) are ignored.",
       "CritImmuneBlocksCrit": "{defender} is still hit automatically, but the effects of critical hits do not happen.",
       "FlawlessBlocksCrit": "Flawless: {defender} is still hit automatically, but critical bonus effects are lost.",

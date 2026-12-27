@@ -13,7 +13,7 @@ import { createVariantItem } from './spellVariants.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { MAGIC_HOLD_STATUSES, applyMinimumDuration, reducedHealing } from './package11Rules.mjs';
 import {
-  ENTRY_FLAG_KEYS, pickFlags, getGiantSlayerFactor, isRendingTarget, isSilverWeak, getEquippedArmorWithProperty, getEffectiveProperty,
+  ENTRY_FLAG_KEYS, pickFlags, getGiantSlayerFactor, isRendingTarget, isSiegeTarget, isSilverWeak, getEquippedArmorWithProperty, getEffectiveProperty,
 } from './weaponProperties.mjs';
 import { applyWounds, applyLightWound } from './wounds.mjs';
 import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
@@ -24,7 +24,7 @@ import { triggerResources } from './resourceTriggers.mjs';
 import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
 import { rollRetaliation } from './retaliation.mjs';
-import { tryLifeSave } from './lifeSave.mjs';
+import { tryLifeSave, offerLifeSaveAbility } from './lifeSave.mjs';
 import { getFateBattleFactor } from './fateBattle.mjs';
 import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
@@ -556,6 +556,11 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.
   // Instant death does nothing to a creature immune to it (Untoter), except from Life magic.
+  // Dem Tod trotzen: an instant death can be answered with the ability - the creature then falls to 1 Life.
+  if (!defender.system.instantDeathImmunity && entries.some(entry => entry.damageType === 'kill')) {
+    await offerLifeSaveAbility(defender);
+    if (defender.system.instantDeathImmunity && defender.system.life.value > 1) await defender.update({ 'system.life.value': 1 });
+  }
   const instantDeathImmune = !!defender.system.instantDeathImmunity;
   const kills = entries.filter(entry => entry.damageType === 'kill' && !(instantDeathImmune && entry.school !== 'life'));
   if (instantDeathImmune && entries.some(entry => entry.damageType === 'kill' && entry.school !== 'life')) {
@@ -604,6 +609,14 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     if (entry.rending && isRendingTarget(defender)) {
       amount *= 2;
       propertyNotes.add(game.i18n.localize('SKSK.WeaponProperty.RendingDouble'));
+    }
+    // Festungsbrecher: constructs and objects; on top of Abreißend.
+    if (attacker?.system?.siegeBreaker?.factor > 0 && isSiegeTarget(defender)) {
+      const siege = attacker.system.siegeBreaker;
+      const boosted = siege.boostedFactor > 0 && (killSkillKey === 'martialArts' || (!!siege.school && entry.school === siege.school));
+      const factor = boosted ? siege.boostedFactor : siege.factor;
+      amount = Math.floor(amount * factor);
+      propertyNotes.add(game.i18n.format('SKSK.WeaponProperty.SiegeBreaker', { factor }));
     }
     // Versilbert (Silvered): +100% damage to creatures weak to silver.
     if (entry.silvered && isSilverWeak(defender)) {
@@ -762,7 +775,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Unsterbliche Wut: damage of an attack that would take the Life to 0 lets the defender roll a life save first.
   if (netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation) lines.push(...await tryLifeSave(defender, netDelta));
   const wasAlreadyDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
-  const { lifeDelta, negativeLifeDelta } = await applyLifeChange(defender, netDelta);
+  const { lifeDelta, negativeLifeDelta } = await applyLifeChange(defender, netDelta, {
+    lifeSaveOffered: netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation,
+  });
   lines.push(negativeLifeOverflowHTML(defender, negativeLifeDelta));
   if (kills.length) {
     await defender.update({ 'system.life.value': 0, 'system.negativeLife.value': 0 });

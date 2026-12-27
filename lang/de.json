@@ -1,5 +1,9 @@
 {
     "SKSK": {
+        "DistanceStrike": {"TooFar": "{name}: Das Ziel ist {distance} m entfernt, die Reichweite ist {reach} m.", "Summary": "Entfernung {distance} m: {dice} Schaden."},
+        "Escape": {"NoToken": "Kein Token auf der Szene.", "NoMark": "{name}: Es ist noch kein Gebiet markiert.", "Marked": "Sicheres Gebiet auf „{scene}“ markiert.", "Returned": "Teleportiert zurück zum markierten Gebiet (höchstens {km} km entfernt).", "OtherScene": "Teleportiert zum markierten Gebiet auf „{scene}“ (höchstens {km} km entfernt) - Token bitte dorthin setzen."},
+        "SoulPoison": {"Drained": "{target} hat das Gift von {actor} überlebt ({rounds} Runden): {rounds} Punkte {skill} gehen verloren (Fehlendes als Schaden am maximalen Leben). {actor} erhält {gained} FP.", "Marked": "{name}: Das Gift von {target} zählt nun als Gift von {actor}.", "NotPoisoned": "{target} ist nicht vergiftet.", "GmOnly": "Das muss der Spielleiter zuordnen."},
+        "InspirationAura": {"Given": "{name}: {granter} verleiht eine Inspiration (W{die})."},
         "Cycle": {"Inverted": "Zyklus umkehren: Schaden heilt, Heilung schadet."},
         "FpTransfer": {"Button": "Fertigkeitspunkte verschieben (bis {max})", "Gone": "Der Effekt ist nicht mehr aktiv.", "Used": "Seit der letzten Pause wurde schon verschoben.", "Nothing": "Keine Punkte lassen sich verschieben, ohne eine Stufe zu senken.", "Title": "Perspektive", "From": "Von (verschiebbare Punkte)", "To": "Nach", "Amount": "Punkte (höchstens {max})", "Done": "{name} verschiebt {amount} Fertigkeitspunkte von {from} nach {to}."},
         "Feather": {"Prompt": "Fehlende Federn: {lost}. Nachwachsen (nach frühestens einer Pause): {paid} / {price} Regenerationsladungen.", "Lose": "Feder ausgerissen (−1 Ladung)", "Regrow": "Feder nachwachsen lassen", "Lost": "{name} verliert eine goldene Feder: {ability} hat eine Ladung weniger, bis sie nachgewachsen ist.", "NoDice": "Keine Regenerationsladungen übrig.", "Grown": "{spent} Regenerationsladungen geopfert: Die Feder ist nachgewachsen.", "Growing": "{spent} Regenerationsladungen geopfert ({paid} / {price})."},
@@ -3124,6 +3128,7 @@
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
+                "distanceStrike": "Schlag, stärker aus der Nähe", "escapeMark": "Fluchtversteck (markieren / zurück)", "markPoison": "Eigenes Gift zuordnen",
                 "zone": "Zone um den Nutzer",
                 "chargeLoss": "Ladung verlieren / wiederherstellen",
                 "groupRally": "Verbündete stärken (Zustände aufheben, Barriere)",
@@ -3352,6 +3357,7 @@
             "StacksGiven": "{defender}: +{stacks} {status}."
         },
         "LifeSave": {
+            "Ask": "{actor} fiele auf 0 Leben. „{name}“ nutzen? (Kosten: {rp} RP und 1 Ladung, {current}/{max} übrig)",
             "Title": "Überleben bei 0 Leben",
             "Hint": "Schaden eines Angriffs, der das Leben auf 0 senken würde, lässt die Kreatur zuerst einen Rettungswurf würfeln. Gelingt er, kann ihr Leben bis zu ihrem nächsten Zug nicht auf 0 fallen. Jede Nutzung erhöht den SG der nächsten, bis eine Pause (Erholungspause oder länger) den Zähler zurücksetzt.",
             "Enabled": "Rettungswurf bei 0 Leben",
@@ -4223,6 +4229,7 @@
             "EffectConsumed": "Effekt verbraucht: {name}"
         },
         "WeaponProperty": {
+            "SiegeBreaker": "Festungsbrecher: {factor}-facher Schaden.",
             "AntimagicIgnoresSpellAc": "Magiestörend: AC-Boni durch Zauber ({bonus}) werden ignoriert.",
             "CritImmuneBlocksCrit": "{defender} wird zwar automatisch getroffen, die Effekte kritischer Treffer wirken aber nicht.",
             "FlawlessBlocksCrit": "Schwachstellenlos: {defender} wird zwar automatisch getroffen, kritische Zusatzeffekte entfallen aber.",
