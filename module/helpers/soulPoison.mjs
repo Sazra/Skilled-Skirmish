@@ -8,7 +8,7 @@
  */
 import { drainPoints, poisonRounds } from './soulPoisonRules.mjs';
 import { runningAbilities } from './runningAbilities.mjs';
-import { increaseStatusStacks } from './statusEffects.mjs';
+import { addStatusInstance } from './statusEffects.mjs';
 import { capTrainingGain } from './skillFp.mjs';
 import { getSkillLabel } from './skills.mjs';
 
@@ -57,7 +57,7 @@ async function settle(victim, data) {
   if (drained.missing < rounds) {
     await victim.update({ [`system.skills.${skill}.points`]: drained.points, [`system.skills.${skill}.gain`]: drained.gain });
   }
-  if (drained.missing > 0) await increaseStatusStacks(victim, 'maxLifeDamage', drained.missing);
+  if (drained.missing > 0) await addStatusInstance(victim, 'maxLifeDamage', drained.missing);
   const gained = capTrainingGain(source, skill, rounds);
   if (gained > 0) await source.update({ [`system.skills.${skill}.points`]: (source.system.skills?.[skill]?.points ?? 0) + gained });
   await ChatMessage.create({
