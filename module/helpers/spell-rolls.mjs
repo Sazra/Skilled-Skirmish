@@ -24,7 +24,7 @@ import {
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import {
   applyD20Malus, canCastMovementSpell, getStatusStacks, setStatusStacks, payManaCost, applyLifeChange, negativeLifeOverflowHTML, isAttackForbidden,
-  isActorsOwnTurn, isCombatActive,
+  isActorsOwnTurn, isCombatActive, isCycleInverted,
 } from './statusEffects.mjs';
 import { applyHolyAura } from './holyAura.mjs';
 import { applyFaithStrike, queueSpellFaithStrike, clearSpellFaithStrike, takeSpellFaithStrike, rollFaithStrikeDamage } from './faithStrike.mjs';

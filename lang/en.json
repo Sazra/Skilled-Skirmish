@@ -3097,6 +3097,7 @@
         "Ended": "{name} has ended.",
         "UntilTurn": "Until your next turn",
         "AppliedEndless": "{name} lasts without limit.{damageText} It only ends when used again, on a rest or on unconsciousness.",
+        "AppliedPersistent": "{name} stays.{damageText} It lasts through rests and ends when used again or on death.",
         "AppliedRounds": "{name} lasts {rounds} rounds.{damageText} Using it again ends the effect.",
         "Rounds": "Rounds",
         "RoundsHint": "Duration in rounds instead of minutes (0 = minutes). Outside a combat a round counts 6 seconds.",

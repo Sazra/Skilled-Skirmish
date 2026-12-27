@@ -3097,6 +3097,7 @@
             "Ended": "{name} ist beendet.",
             "UntilTurn": "Bis zum nächsten eigenen Zug",
             "AppliedEndless": "{name} wirkt unbegrenzt.{damageText} Der Effekt endet nur durch erneuten Einsatz, eine Pause oder Ohnmacht.",
+            "AppliedPersistent": "{name} bleibt bestehen.{damageText} Der Effekt übersteht Pausen und endet durch erneuten Einsatz oder den Tod.",
             "AppliedRounds": "{name} wirkt {rounds} Runden.{damageText} Ein weiterer Einsatz beendet den Effekt.",
             "Rounds": "Runden",
             "RoundsHint": "Dauer in Runden statt in Minuten (0 = Minuten). Außerhalb eines Kampfes zählt eine Runde 6 Sekunden.",

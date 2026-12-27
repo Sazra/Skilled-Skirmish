@@ -1,7 +1,7 @@
 import { useGroupRallyAbility } from './groupRally.mjs';
 import { useAreaStatusAbility } from './areaStatus.mjs';
 import { usePrimeAttackAbility } from './primedAttack.mjs';
-import { useZoneAbility } from './zones.mjs';
+import { useZoneAbility, findRunningZone } from './zones.mjs';
 import { useChargeLossAbility } from './deathAbilities.mjs';
 import { useStealAbility } from './steal.mjs';
 import { useDiveAttackAbility } from './diveAttack.mjs';
@@ -289,17 +289,19 @@ export async function useOnceAbility(actor, item, index = null) {
   }
   // More AP than left: cast over several turns (helpers/channel.mjs). Not when the use only ends a running effect.
   const charges = getChargeState(actor, ability);
-  const endsEffect = ability.selfEffect?.enabled && !(!String(ability.selfEffect.pick ?? '').trim() && ability.selfEffect.variants?.length) && !!findSelfEffect(actor, item, name);
+  const endsEffect = ability.selfEffect?.enabled && !(!String(ability.selfEffect.pick ?? '').trim() && ability.selfEffect.variants?.length) && !!findSelfEffect(actor, item, name)
+    || ability.resourceUse?.kind === 'zone' && !!findRunningZone(actor, item, index);
   const payable = !charges.has || charges.current > 0 || (item.type === 'bloodline' && actor.system.bloodlineBoost?.chargeCost > 0);
   const channel = await checkChannel(actor, item, index, ability, payable && !endsEffect);
   if (channel.handled) return;
-  return withPrepaidAp(actor, channel.credit, () => runOnceAbility(actor, item, index, ability, charges));
+  return withPrepaidAp(actor, channel.credit, () => runOnceAbility(actor, item, index, ability, charges, endsEffect));
 }
 
 /** The use of a "once" ability once its checks are done (see useOnceAbility). */
-async function runOnceAbility(actor, item, index, ability, charges) {
+async function runOnceAbility(actor, item, index, ability, charges, endsEffect) {
   const name = ability.name;
-  if (charges.has && !(await chooseChargeSource(actor, ability, charges))) return;
+  // Ending a running effect or zone needs no charge.
+  if (charges.has && !endsEffect && !(await chooseChargeSource(actor, ability, charges))) return;
 
   // An ability that spends Inspiration charges (the Bard's schools): see useInspirationAbility.
   const inspiration = index !== null ? item.system.abilities?.[index]?.inspirationUse : null;
@@ -1444,7 +1446,8 @@ async function useSelfEffectAbility(actor, item, ability) {
   }
   const barrierLine = await grantSelfEffectBarrier(actor, item, name, placedEffect);
   if (barrierLine) resultLines.push(barrierLine);
-  const appliedKey = isSelfEffectEndless(actor, placedEffect) ? 'SKSK.SelfEffect.AppliedEndless'
+  const appliedKey = placedEffect.persistent ? 'SKSK.SelfEffect.AppliedPersistent'
+    : isSelfEffectEndless(actor, placedEffect) ? 'SKSK.SelfEffect.AppliedEndless'
     : placedEffect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn'
     : placedEffect.untilUsed ? 'SKSK.SelfEffect.AppliedUsed'
     : placedEffect.rounds > 0 ? 'SKSK.SelfEffect.AppliedRounds' : 'SKSK.SelfEffect.Applied';

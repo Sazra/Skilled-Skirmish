@@ -4,6 +4,7 @@ import { formatRollCardHeading } from './rollCard.mjs';
 import { lifeAfterDamage } from './lifeSaveRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { getActorSkillLevel } from './skills.mjs';
+import { applyHolyAura } from './holyAura.mjs';
 import { handlePendingSpellTurnStart } from './spell-rolls.mjs';
 import { handleChannelTurnStart, cancelChannel } from './channel.mjs';
 import { handleBarrierTurnStart } from './barrier.mjs';

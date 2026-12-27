@@ -40,6 +40,9 @@ export function zonesAround(actor) {
   return result;
 }
 
+/** The running zone of this ability, if the owner has one up. */
+export const findRunningZone = (actor, item, index) => zoneEffects(actor).find(effect => effect.getFlag('sksk', FLAG).origin === `${item.uuid}#${index}`);
+
 /** Inside a zone that sets the Action Points (Zeitbruch) nothing adds any. */
 export const isActionPointsFixed = actor => zonesAround(actor).some(({ zone }) => !!String(zone.setAp ?? '').trim());
 
@@ -69,7 +72,7 @@ export async function useZoneAbility(actor, item, ability) {
   if (!config) return;
   const name = ability.name;
   const post = html => postActionChatCard(actor, L('SKSK.Ability.Used', { name }), null, 0, html);
-  const running = zoneEffects(actor).find(effect => effect.getFlag('sksk', FLAG).origin === `${item.uuid}#${ability.index}`);
+  const running = findRunningZone(actor, item, ability.index);
   if (running) {
     await running.delete();
     return post(line(L('SKSK.SelfEffect.Ended', { name })));
