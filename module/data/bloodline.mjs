@@ -81,6 +81,16 @@ export default class SKSKBloodline extends SKSKItemBase {
       classes: new fields.StringField({ required: true, blank: true, initial: "" })
     }));
 
+    // More Life through Constitution or the Health skill ("Hexer erhalten die doppelte Menge an maximalem Leben durch die
+    // Fertigkeit Gesundheit"): from 20% share that part of the maximum Life counts `factor` times, for the listed Classes
+    // (blank = everyone) and from that blood grade on.
+    schema.lifeFactors = new fields.ArrayField(new fields.SchemaField({
+      source: new fields.StringField({ required: true, blank: false, initial: "health", choices: ["con", "health"] }),
+      factor: new fields.NumberField({ required: true, nullable: false, initial: 2, min: 1 }),
+      classes: new fields.StringField({ required: true, blank: true, initial: "" }),
+      minGrade: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 3 }),
+    }));
+
     // Movement speeds the line gives (helpers/movement.mjs). A FIXED value ("20m Schwimmgeschwindigkeit", "add") scales with the
     // share like the other bonuses; every other kind (a speed equal to the walking speed, "set", "atLeast") counts in full from
     // 20% share, unless "byShare" scales it too (+200% Fluggeschwindigkeit: "self", factor 2, byShare). mode "base" replaces
@@ -154,6 +164,9 @@ export default class SKSKBloodline extends SKSKItemBase {
       })),
       // Who has the ability: everyone, only vampires, only others; only a variant of the line; only these tiers.
       audience: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "vampire", "nonVampire"] }),
+      // Only for these Species / not for them (comma separated, the start of the name counts: "Dryaden").
+      species: new fields.StringField({ required: true, blank: true, initial: "" }),
+      notSpecies: new fields.StringField({ required: true, blank: true, initial: "" }),
       variant: new fields.StringField({ required: true, blank: true, initial: "" }),
       minTier: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1, max: 5 }),
       maxTier: new fields.NumberField({ ...requiredInteger, initial: 5, min: 1, max: 5 }),

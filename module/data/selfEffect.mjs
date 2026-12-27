@@ -29,6 +29,10 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  * - untilUsed: the effect lasts until an attack uses it (its extra damage or attack bonus is "Bis Nutzung"), at most "minutes" minutes
  *   (Opportunist, Scharfer Schuss). Ignored with untilTurn.
  * - grantFp: skill points the user gets when the ability is used, one "skill=amount" ("assassination=1").
+ * - size: the user is at least of this size category while it lasts ("huge", Baumverteidiger; blank = its own).
+ * - barrier: a formula ("@lvl * 5"): this much Barrier for as long as the effect lasts.
+ * - barrierRegen: a formula: at the start of the user's turn this much of that Barrier comes back, at most up to
+ *   the amount it started with (Weltenbaumverteidiger).
  * - reminder: a text the effect carries as its description; the turn-start card of the user lists it every round
  *   (helpers/statusEffects.mjs#handleActiveEffectReminder), e.g. what a running aura still asks the user to do.
  * - variants: instead of one fixed effect the user picks one of several (Wilder Angreifer). Each variant has its own label, duration
@@ -66,6 +70,9 @@ export function buildSelfEffectField(fields) {
     // Status effects the self effect carries, comma separated ("blind", Marionettenspieler).
     statuses: new fields.StringField({ required: true, blank: true, initial: "" }),
     reminder: new fields.StringField({ required: true, blank: true, initial: "" }),
+    size: new fields.StringField({ required: true, blank: true, initial: "" }),
+    barrier: new fields.StringField({ required: true, blank: true, initial: "" }),
+    barrierRegen: new fields.StringField({ required: true, blank: true, initial: "" }),
     variants: new fields.ArrayField(new fields.SchemaField({
       label: new fields.StringField({ required: true, blank: true, initial: "" }),
       askAmount: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -86,4 +93,4 @@ export function buildSelfEffectField(fields) {
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, endless: false, canBeEndless: false, endApCost: 0, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", variants: [] });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, endless: false, canBeEndless: false, endApCost: 0, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", size: "", barrier: "", barrierRegen: "", variants: [] });

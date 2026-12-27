@@ -478,6 +478,12 @@
             "TrueSight": "Wahre Sicht (nur eigene Augen)"
         },
         "Bloodline": {
+            "LifeFactors": "Vervielfachtes Leben (ab 20 %)",
+            "LifeFactorsHint": "Das Leben durch Gesundheit oder Konstitution zählt so oft: nur für die genannten Klassen (leer = alle) und ab diesem Blutgrad (0-3).",
+            "Factor": "Faktor",
+            "AbilitySpecies": "Nur für Spezies",
+            "AbilityNotSpecies": "Nicht für Spezies",
+            "SpeciesHint": "Namensanfang der Spezies, mehrere mit Komma (z.B. Dryaden).",
             "Each": "Je Fertigkeit",
             "EachHint": "Der Besitzer wählt bis zu \"Ziele\" Fertigkeiten, jede bekommt den ganzen Bonus. Schlüssel \"learnable\" = auf der Stufe erlernbare, \"known\" = bereits erlernte Fertigkeiten.",
             "MinGrade": "Blut ab",
@@ -2302,6 +2308,7 @@
             "RecommendedShort": "empfohlen"
         },
         "AttackRoll": {
+            "ConeHits": "Der Kegel erfasst außerdem: {names}",
             "Attack": "Angriff",
             "RollA": "Wurf A",
             "RollB": "Wurf B",
@@ -3003,6 +3010,13 @@
             "EffectApplied": "{name}: Stapel {stacks} für {minutes} Minuten."
         },
         "SelfEffect": {
+            "Size": "Größe (mindestens)",
+            "SizeHint": "Größenkategorie, solange der Effekt läuft: tiny, small, medium, large, huge (Riesig), gigantic (Gigantisch), titanic. Leer = eigene Größe. Das Token wächst mit.",
+            "Barrier": "Barriere (Formel)",
+            "BarrierHint": "So viel Barriere für die Dauer des Effekts, z.B. @lvl * 5. Sie verschwindet mit dem Effekt.",
+            "BarrierRegen": "Barriere je Runde",
+            "BarrierRegenHint": "So viel dieser Barriere kommt zu Beginn des eigenen Zuges zurück, höchstens bis zum Anfangswert.",
+            "BarrierBack": "{name}: {amount} Barriere kehrt zurück (jetzt {total}).",
             "Statuses": "Statuseffekte",
             "StatusesHint": "Statuseffekte, die der Effekt trägt, mit Komma getrennt (z. B. blind).",
             "EndApCost": "AP zum Beenden",

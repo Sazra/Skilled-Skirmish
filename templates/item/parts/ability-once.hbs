@@ -130,6 +130,20 @@
 <input type="text" name="system.abilities.{{index}}.selfEffect.statuses" value="{{entry.selfEffect.statuses}}" title="{{localize 'SKSK.SelfEffect.StatusesHint'}}" />
 <label class="resource-label" title="{{localize 'SKSK.SelfEffect.ReminderHint'}}">{{localize 'SKSK.SelfEffect.Reminder'}}</label>
 <textarea name="system.abilities.{{index}}.selfEffect.reminder" rows="2" title="{{localize 'SKSK.SelfEffect.ReminderHint'}}">{{entry.selfEffect.reminder}}</textarea>
+<div class="grid grid-3col">
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.SelfEffect.SizeHint'}}">{{localize 'SKSK.SelfEffect.Size'}}</label>
+    <input type="text" name="system.abilities.{{index}}.selfEffect.size" value="{{entry.selfEffect.size}}" title="{{localize 'SKSK.SelfEffect.SizeHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.SelfEffect.BarrierHint'}}">{{localize 'SKSK.SelfEffect.Barrier'}}</label>
+    <input type="text" name="system.abilities.{{index}}.selfEffect.barrier" value="{{entry.selfEffect.barrier}}" title="{{localize 'SKSK.SelfEffect.BarrierHint'}}" />
+  </div>
+  <div class="grid-span-1">
+    <label class="resource-label" title="{{localize 'SKSK.SelfEffect.BarrierRegenHint'}}">{{localize 'SKSK.SelfEffect.BarrierRegen'}}</label>
+    <input type="text" name="system.abilities.{{index}}.selfEffect.barrierRegen" value="{{entry.selfEffect.barrierRegen}}" title="{{localize 'SKSK.SelfEffect.BarrierRegenHint'}}" />
+  </div>
+</div>
 <label class="resource-label" title="{{localize 'SKSK.SelfEffect.GainResourceHint'}}">{{localize 'SKSK.SelfEffect.GainResource'}}</label>
 <input type="text" name="system.abilities.{{index}}.selfEffect.gainResource" value="{{entry.selfEffect.gainResource}}" title="{{localize 'SKSK.SelfEffect.GainResourceHint'}}" />
 {{/if}}

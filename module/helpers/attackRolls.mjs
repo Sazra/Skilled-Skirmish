@@ -8,6 +8,7 @@ import { applyD20Malus, getStatusStacks, setStatusStacks, increaseStatusStacks, 
 import { rollHolyAuraBonus } from './holyAura.mjs';
 import { scaleMissEntries, faithStrikeMissPercent, renderFaithStrikeSaveHTML } from './faithStrike.mjs';
 import { getAttackCriticalType, getNaturalD20, resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline } from './criticalRolls.mjs';
+import { coneDefenders } from './coneAttack.mjs';
 import { offerDefenderReactions } from './reactions.mjs';
 import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attributeFloor.mjs';
 import { offerParry } from './parry.mjs';
@@ -1308,13 +1309,16 @@ export function greyOutManualEvalButtons(html) {
  * @return {Promise<string>}
  */
 export async function autoResolveAttackForTargets(rolls, comparisonType, attacker, options = {}) {
-  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null, onOutcome = null } = options;
+  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null, onOutcome = null, coneAttack = false } = options;
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
   // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
   const targeted = getOtherTargetedActors(attacker);
   let defenders = damageStep ? sortActorsByDistance(attacker, targeted) : targeted;
   if (!defenders.length) return '';
+  // Baumverteidiger: a weapon or unarmed attack also hits everyone in a cone towards the target.
+  const caught = coneAttack ? coneDefenders(attacker, targeted) : [];
+  defenders = [...defenders, ...caught];
   // Dominante Aura: a failed Willenskraft save keeps the attack away from that creature.
   defenders = await passAttackWards(attacker, defenders);
   // Nothing left: the card keeps its buttons, so the attack can be turned on another creature.
@@ -1334,12 +1338,17 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   const attackBonus = autoHit ? 0 : rollA.total - (getNaturalD20(rollA) ?? 0);
 
   const blocks = [];
+  if (caught.length) {
+    blocks.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.ConeHits', { names: caught.map(actor => foundry.utils.escapeHTML(actor.name)).join(', ') })}</div>`);
+  }
+  // Only the chosen targets count for a series of attacks (Kratz-Fu).
+  const report = (defender, hit) => { if (!caught.includes(defender)) onOutcome?.(defender, hit); };
   let relayedCount = 0;
   for (const [position, defender] of defenders.entries()) {
     const defenderEntries = damageStep && position ? reduceDamageEntries(damageEntries, damageStep * position) : damageEntries;
     if (!defender.isOwner) {
       // The GM resolves it; whether it hit is only estimated here (no reactions of the defender).
-      onOutcome?.(defender, autoHit || estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType));
+      report(defender, autoHit || estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType));
       relayedCount += requestGmAction('autoResolveHit', {
         defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, mode,
         rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB,
@@ -1351,7 +1360,7 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
       mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0, onHit,
     };
     const result = await resolveAndApplyOneAttack(defender, attacker, resolveArgs);
-    onOutcome?.(defender, !!result.hit);
+    report(defender, !!result.hit);
     blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs) + renderCritFollowUp(attacker, result, resolveArgs) + renderDefenderReactions(attacker, result, resolveArgs));
   }
 

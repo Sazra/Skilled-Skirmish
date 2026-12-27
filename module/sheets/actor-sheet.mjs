@@ -1007,7 +1007,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         // Not unlocked yet at the actor's current level.
         if (actorLevel < requiredLevel) return;
         // Replaced by another ability (Überwältigende Überlegenheit replaces Überlegenheit).
-        if (isAbilitySuperseded(this.actor, ability.name || source.name)) return;
+        if (isAbilitySuperseded(this.actor, ability.name || source.name, source)) return;
         // Glaubensklasse (faith class) - dynamically append the effective
         // Patron's own numbered ability (see data/class.mjs#
         // isFaithClass/faithPatronId/abilities.patronAbilityIndex and

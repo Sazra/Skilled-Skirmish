@@ -854,6 +854,15 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // that many steps (Bestie's Spitze der Nahrungskette) - at most Gigantisch
     // when growing; the stored sizeCategory above stays the base value.
     schema.sizeCategoryStep = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // At least this size category ("huge", Baumverteidiger); blank = none. helpers/tokenSize.mjs lets the tokens follow.
+    schema.sizeCategoryMin = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Weapon and unarmed attacks hit everyone in a cone of this many metres towards the target (helpers/coneAttack.mjs).
+    schema.weaponConeLength = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // The Constitution / Health part of the maximum Life counts this many times more (1 = twice).
+    schema.extraLifeFactor = new fields.SchemaField({
+      con: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      health: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
     // Physical damage is reduced by this many percent per size category the actor is larger than the attacker (helpers/percentReduction.mjs).
     schema.sizeDamageReductionPercent = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 100 });
 

@@ -5,6 +5,7 @@ import { computeLehrenTargetBonus } from './lehren.mjs';
 import { getEffectiveClassLife } from './religion.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
 import { isShapeItem } from './shapeRules.mjs';
+import { bloodlineLifeFactors, bloodGrade } from './bloodlines.mjs';
 
 /**
  * The shared building blocks behind computeMaxLife, computeMaxNegativeLife
@@ -91,10 +92,17 @@ function computeLifeComponents(actor) {
   // While shapeshifted this stays the actor's own Life (attributes.<key>.own, the form's Life is a snapshot).
   const con = actor.system.attributes?.con;
   const conMod = con?.own?.baseMod ?? con?.baseMod ?? 0;
-  rows.push({ key: 'con', label: game.i18n.localize('SKSK.Attribute.Con.long'), perLevel: conMod, value: conMod * level });
+  // These two parts can count several times (lines of Blutlinien "lifeFactors", keys system.extraLifeFactor); a
+  // penalty is never multiplied.
+  const factors = bloodlineLifeFactors(actor.items, bloodGrade(actor.system.bloodlineExtraCharges, actor.system.bloodlineBoost));
+  const factorOf = key => Math.max(factors[key], 1 + (Number(actor.system.extraLifeFactor?.[key]) || 0));
+  const lifeRow = (key, label, perLevel) => {
+    const factor = perLevel > 0 ? factorOf(key) : 1;
+    rows.push({ key, label: factor > 1 ? `${label} ×${factor}` : label, perLevel: perLevel * factor, value: perLevel * factor * level });
+  };
+  lifeRow('con', game.i18n.localize('SKSK.Attribute.Con.long'), conMod);
 
-  const healthLevel = getActorSkillLevel(actor, 'health', { own: true });
-  rows.push({ key: 'health', label: game.i18n.localize('SKSK.Skill.Fighter.Health'), perLevel: healthLevel, value: healthLevel * level });
+  lifeRow('health', game.i18n.localize('SKSK.Skill.Fighter.Health'), getActorSkillLevel(actor, 'health', { own: true }));
 
   if (hasAdvancedClass && level >= 13) {
     rows.push({ label: game.i18n.localize('SKSK.Breakdown.AdvancedClassBonus'), perLevel: 20, value: 20 * level });

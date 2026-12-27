@@ -129,6 +129,36 @@ export function ownerHasClass(items, classes) {
 }
 
 /**
+ * Whether the owner has a Species whose name starts with one of these (comma separated; "Dryaden" also "Dryaden (Fey)").
+ * @param {Iterable<{type: string, name?: string}>} items
+ * @param {string} species
+ * @return {boolean}
+ */
+export function ownerHasSpecies(items, species) {
+  const names = String(species ?? '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+  return [...items].some(item => item.type === 'species' && names.some(name => String(item.name ?? '').toLowerCase().startsWith(name)));
+}
+
+/**
+ * How many times the Constitution and Health parts of the maximum Life count through the lines ("lifeFactors").
+ * @param {Array<{type: string, name?: string, system: object}>} items   All items of the owner.
+ * @param {number} grade   The owner's blood grade.
+ * @return {{con: number, health: number}}
+ */
+export function bloodlineLifeFactors(items, grade) {
+  const list = [...items];
+  const factors = { con: 1, health: 1 };
+  for (const item of list) {
+    if (item.type !== 'bloodline' || !hasEffect(item.system.share)) continue;
+    for (const entry of item.system.lifeFactors ?? []) {
+      if (!(entry.source in factors) || grade < (entry.minGrade ?? 0) || !ownerHasClass(list, entry.classes)) continue;
+      factors[entry.source] = Math.max(factors[entry.source], Number(entry.factor) || 1);
+    }
+  }
+  return factors;
+}
+
+/**
  * Every line's contribution to a target, for the sum and for tooltips.
  * @param {Iterable<{type: string, name?: string, system: object}>} items
  * @param {"attributeBonuses"|"skillBonuses"} listName
@@ -418,6 +448,8 @@ export function lineTier(item, items = [], bonus = 0) {
 export function abilityApplies(ability, item, items, tier = 0) {
   if (ability.audience === 'vampire' && !speciesVampireRank(items)) return false;
   if (ability.audience === 'nonVampire' && speciesVampireRank(items)) return false;
+  if (ability.species && !ownerHasSpecies(items, ability.species)) return false;
+  if (ability.notSpecies && ownerHasSpecies(items, ability.notSpecies)) return false;
   if (ability.variant && ability.variant !== item.system?.variant) return false;
   if (tier && ((ability.minTier || 1) > tier || (ability.maxTier || BLOODLINE_TIERS) < tier)) return false;
   return true;

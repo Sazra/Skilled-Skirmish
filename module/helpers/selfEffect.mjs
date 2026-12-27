@@ -1,6 +1,7 @@
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { findResource, parseCures } from './resourceUse.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
+import { grantBarrier } from './barrier.mjs';
 
 /**
  * Selbsteffekt (data/selfEffect.mjs): an ability of the type "once" whose use puts a timed Active
@@ -251,6 +252,12 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     if (match) changes.push({ key: match[1], mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: match[2].trim(), ...(match[2].includes('@attributes') ? { phase: 'final' } : {}) });
   }
   if (lifeReduction > 0) changes.push({ key: 'system.life.bonus', mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: String(-lifeReduction) });
+  const size = String(selfEffect.size ?? '').trim();
+  if (size) changes.push({ key: 'system.sizeCategoryMin', mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE, value: size });
+
+  // The Barrier of the effect: how much, and how much of it comes back every turn.
+  const amountOf = formula => (String(formula ?? '').trim() ? Math.floor(evaluateChargeFormula(formula, actor)) : 0);
+  const barrier = { max: amountOf(selfEffect.barrier), regen: amountOf(selfEffect.barrierRegen), source: `${item.id}:${name}` };
 
   let label = '';
   if (formula) {
@@ -270,7 +277,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     changes,
     statuses: String(selfEffect.statuses ?? '').split(',').map(status => status.trim()).filter(Boolean),
     duration: selfEffectDuration(actor, selfEffect),
-    flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey } } },
+    flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey, ...(barrier.max > 0 ? { barrier } : {}) } } },
   }]);
 
   // The lower maximum may be below what is left: Foundry never clamps that on its own.
@@ -279,6 +286,61 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
   if (actor.system.negativeLife.value > actor.system.negativeLife.max) clamp['system.negativeLife.value'] = actor.system.negativeLife.max;
   if (Object.keys(clamp).length) await actor.update(clamp);
   return label;
+}
+
+/**
+ * Give the Barrier of a just placed self effect.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {string} name   The ability's name.
+ * @param {object} selfEffect
+ * @return {Promise<string>}   The chat line ("" = no Barrier).
+ */
+export async function grantSelfEffectBarrier(actor, item, name, selfEffect) {
+  const barrier = findSelfEffect(actor, item, name)?.getFlag('sksk', SELF_EFFECT_FLAG)?.barrier;
+  if (!barrier) return '';
+  const { line } = await grantBarrier(actor, { amount: barrier.max, duration: selfEffectDuration(actor, selfEffect), name, source: barrier.source });
+  return line;
+}
+
+/**
+ * The start of the owner's turn: lost Barrier of a running self effect comes back, up to what it started with.
+ * @param {Actor} actor
+ * @return {Promise<string[]>}   Chat lines.
+ */
+export async function refillSelfEffectBarriers(actor) {
+  const lines = [];
+  for (const effect of actor.effects) {
+    const barrier = effect.getFlag('sksk', SELF_EFFECT_FLAG)?.barrier;
+    if (!barrier?.regen || effect.disabled || effect.duration?.expired) continue;
+    const layer = actor.effects.find(other => other.getFlag('sksk', 'barrier')?.source === barrier.source);
+    const current = layer?.getFlag('sksk', 'barrier').amount ?? 0;
+    const amount = Math.min(barrier.max, current + barrier.regen);
+    if (amount <= current) continue;
+    const name = effect.name;
+    if (layer) await layer.update({ name: layer.name.replace(/\(\d+\)\s*$/, `(${amount})`), 'flags.sksk.barrier.amount': amount });
+    else {
+      // The layer was used up: a new one that ends with the effect.
+      const rounds = Math.ceil(effect.duration?.remaining ?? 1);
+      const { outcome } = await grantBarrier(actor, { amount, duration: { value: Math.max(1, rounds), units: 'rounds' }, name, source: barrier.source });
+      // A stronger Barrier of another source stays.
+      if (outcome === 'rejected') continue;
+    }
+    lines.push(game.i18n.format('SKSK.SelfEffect.BarrierBack', { name: foundry.utils.escapeHTML(name), amount: amount - current, total: amount }));
+  }
+  return lines;
+}
+
+/** A self effect takes its Barrier with it when it goes. */
+export function registerSelfEffectHooks() {
+  Hooks.on('deleteActiveEffect', async (effect) => {
+    if (game.user !== game.users.activeGM) return;
+    const barrier = effect.getFlag('sksk', SELF_EFFECT_FLAG)?.barrier;
+    const actor = effect.parent;
+    if (!barrier || !actor?.effects) return;
+    const ids = actor.effects.filter(other => other.getFlag('sksk', 'barrier')?.source === barrier.source).map(other => other.id);
+    if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
+  });
 }
 
 /**

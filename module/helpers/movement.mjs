@@ -303,7 +303,23 @@ export function getMainSpeciesItem(actor) {
  * @return {string}
  */
 export function getActorSizeCategory(actor) {
-  const base = getShape(actor)?.values?.sizeCategory || actor.system.sizeCategory || 'medium';
+  const base = getActorBaseSizeCategory(actor);
+  const stepped = steppedSizeCategory(actor, base);
+  const order = Object.keys(CONFIG.SKSK.sizeCategories);
+  const min = actor.system.sizeCategoryMin;
+  return min && order.indexOf(min) > order.indexOf(stepped) ? min : stepped;
+}
+
+/**
+ * The size category without any effect on it (of the shape, if there is one).
+ * @param {Actor} actor
+ * @return {string}
+ */
+export function getActorBaseSizeCategory(actor) {
+  return getShape(actor)?.values?.sizeCategory || actor.system.sizeCategory || 'medium';
+}
+
+function steppedSizeCategory(actor, base) {
   const step = actor.system.sizeCategoryStep ?? 0;
   if (!step) return base;
   const order = Object.keys(CONFIG.SKSK.sizeCategories);

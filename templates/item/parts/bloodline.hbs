@@ -222,6 +222,25 @@
   </div>
 
   <div class="resource">
+    <label class="resource-label" title="{{localize 'SKSK.Bloodline.LifeFactorsHint'}}">{{localize 'SKSK.Bloodline.LifeFactors'}}
+      <a class="item-control item-create" data-action="addLifeFactor" title="{{localize 'SKSK.Bloodline.LifeFactors'}}"><i class="fas fa-plus"></i></a>
+    </label>
+    <ol class="items-list items-list-compact">
+      {{#each system.lifeFactors as |entry index|}}
+      <li class="item flexrow">
+        <select name="system.lifeFactors.{{index}}.source">
+          {{selectOptions ../lifeFactorSourceChoices selected=entry.source localize=true}}
+        </select>
+        <input type="text" name="system.lifeFactors.{{index}}.factor" value="{{entry.factor}}" data-dtype="Number" title="{{localize 'SKSK.Bloodline.Factor'}}" />
+        <input type="text" name="system.lifeFactors.{{index}}.classes" value="{{entry.classes}}" placeholder="{{localize 'SKSK.Bloodline.Classes'}}" title="{{localize 'SKSK.Bloodline.ClassesHint'}}" />
+        <input type="text" name="system.lifeFactors.{{index}}.minGrade" value="{{entry.minGrade}}" data-dtype="Number" title="{{localize 'SKSK.Bloodline.GradeHint'}}" />
+        <a class="item-control item-delete" data-action="removeArrayEntry" data-field="lifeFactors" data-index="{{index}}"><i class="fas fa-trash"></i></a>
+      </li>
+      {{/each}}
+    </ol>
+  </div>
+
+  <div class="resource">
     <label class="resource-label" title="{{localize 'SKSK.Bloodline.MovementHint'}}">{{localize 'SKSK.Bloodline.MovementBonuses'}}</label>
     <ol class="items-list items-list-compact">
       <li class="item flexrow items-header">
@@ -366,6 +385,14 @@
         <div class="grid-span-1">
           <label class="resource-label">{{localize 'SKSK.Vampire.MaxTier'}}</label>
           <input type="text" name="system.abilities.{{index}}.maxTier" value="{{entry.maxTier}}" data-dtype="Number" />
+        </div>
+        <div class="grid-span-1" title="{{localize 'SKSK.Bloodline.SpeciesHint'}}">
+          <label class="resource-label">{{localize 'SKSK.Bloodline.AbilitySpecies'}}</label>
+          <input type="text" name="system.abilities.{{index}}.species" value="{{entry.species}}" />
+        </div>
+        <div class="grid-span-1" title="{{localize 'SKSK.Bloodline.SpeciesHint'}}">
+          <label class="resource-label">{{localize 'SKSK.Bloodline.AbilityNotSpecies'}}</label>
+          <input type="text" name="system.abilities.{{index}}.notSpecies" value="{{entry.notSpecies}}" />
         </div>
       </div>
       {{#if (eq entry.type "active")}}

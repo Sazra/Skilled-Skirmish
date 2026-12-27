@@ -149,7 +149,7 @@ export function renderBarrierTooltip(actor) {
  * @param {string|null} origin
  * @return {Promise<void>}
  */
-async function createLayer(actor, amount, stackable, duration, name, origin) {
+async function createLayer(actor, amount, stackable, duration, name, origin, source = '') {
   const effectDuration = duration?.value
     ? { value: duration.value, units: duration.units, ...(duration.units === 'rounds' ? { expiry: 'turnStart' } : {}) }
     : {};
@@ -158,7 +158,7 @@ async function createLayer(actor, amount, stackable, duration, name, origin) {
     img: 'icons/svg/shield.svg',
     origin: origin ?? actor.uuid,
     duration: effectDuration,
-    flags: { sksk: { [FLAG]: { amount, stackable } } },
+    flags: { sksk: { [FLAG]: { amount, stackable, ...(source ? { source } : {}) } } },
   }]);
 }
 
@@ -185,7 +185,7 @@ async function pruneBarrierLayers(actor) {
  * @param {string|null} [grant.origin]   The source item's uuid.
  * @return {Promise<{outcome: "added"|"stacked"|"replaced"|"rejected", line: string}>}
  */
-export async function grantBarrier(actor, { amount, stackable = false, duration = null, name = '', origin = null }) {
+export async function grantBarrier(actor, { amount, stackable = false, duration = null, name = '', origin = null, source = '' }) {
   amount = Math.max(0, Math.floor(Number(amount) || 0));
   const isNpc = actor.type === 'npc';
   const kind = game.i18n.localize(stackable ? 'SKSK.Barrier.Stackable' : 'SKSK.Barrier.NotStackable');
@@ -197,11 +197,11 @@ export async function grantBarrier(actor, { amount, stackable = false, duration 
   const layers = getBarrierLayers(actor);
   const params = { target: actor.name, amount, kind, duration: durationLabel };
   if (!layers.length) {
-    await createLayer(actor, amount, stackable, duration, name, origin);
+    await createLayer(actor, amount, stackable, duration, name, origin, source);
     return { outcome: 'added', line: wrap(game.i18n.format(isNpc ? 'SKSK.Barrier.GrantedNpc' : 'SKSK.Barrier.Granted', params)) };
   }
   if (stackable && layers.every(layer => layer.stackable)) {
-    await createLayer(actor, amount, true, duration, name, origin);
+    await createLayer(actor, amount, true, duration, name, origin, source);
     return { outcome: 'stacked', line: wrap(game.i18n.format(isNpc ? 'SKSK.Barrier.StackedNpc' : 'SKSK.Barrier.Stacked', { ...params, total: layers.reduce((s, l) => s + l.amount, amount) })) };
   }
 
@@ -215,7 +215,7 @@ export async function grantBarrier(actor, { amount, stackable = false, duration 
     return { outcome: 'rejected', line: wrap(game.i18n.format(isNpc ? 'SKSK.Barrier.RejectedNpc' : 'SKSK.Barrier.Rejected', { ...params, existing: existingAmount })) };
   }
   await actor.deleteEmbeddedDocuments('ActiveEffect', layers.map(layer => layer.effect.id));
-  await createLayer(actor, amount, stackable, duration, name, origin);
+  await createLayer(actor, amount, stackable, duration, name, origin, source);
   return { outcome: 'replaced', line: wrap(game.i18n.format(isNpc ? 'SKSK.Barrier.ReplacedNpc' : 'SKSK.Barrier.Replaced', { ...params, existing: existingAmount })) };
 }
 

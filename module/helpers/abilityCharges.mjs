@@ -65,14 +65,17 @@ export function hasAbilityNamed(actor, name) {
 }
 
 /**
- * Whether another ability of the actor replaces the abilities of that name (supersedes).
+ * Whether another ability of the actor replaces the abilities of that name (supersedes). One of the same name only
+ * replaces those of other items (a Blutlinie's Baumverteidiger replaces the Species').
  * @param {Actor} actor
  * @param {string} name
+ * @param {Item|null} [owner]   The item of the ability in question.
  * @return {boolean}
  */
-export function isAbilitySuperseded(actor, name) {
+export function isAbilitySuperseded(actor, name, owner = null) {
   return actor.items.some(item => holdsAbilityList(item)
-    && (item.system.abilities ?? []).some((entry, index) => entry.supersedes?.ability === name && (entry.name || item.name) !== name && isAbilityAvailable(actor, item, index)));
+    && (item.system.abilities ?? []).some((entry, index) => entry.supersedes?.ability === name
+      && ((entry.name || item.name) !== name || (!!owner && item.id !== owner.id)) && isAbilityAvailable(actor, item, index)));
 }
 
 /**
@@ -245,7 +248,7 @@ export function listOnceAbilities(actor) {
       for (const index of (item.system.abilities ?? []).keys()) {
         const ability = readAbility(item, index);
         if (ability?.type !== 'once') continue;
-        if (!isAbilityUnlocked(actor, item, index) || isAbilitySuperseded(actor, ability.name)) continue;
+        if (!isAbilityUnlocked(actor, item, index) || isAbilitySuperseded(actor, ability.name, item)) continue;
         result.push(ability);
       }
     }

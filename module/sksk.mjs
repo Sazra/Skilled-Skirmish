@@ -59,6 +59,8 @@ import { registerCompanionHooks } from './helpers/companions.mjs';
 import { handleSpellResourceAction } from './helpers/spellResourceActions.mjs';
 import { registerManaBoostHooks } from './helpers/manaBoost.mjs';
 import { registerTimedMarkerHooks } from './helpers/timedMarkers.mjs';
+import { registerTokenSizeHooks } from './helpers/tokenSize.mjs';
+import { registerSelfEffectHooks } from './helpers/selfEffect.mjs';
 import { registerGuardHooks } from './helpers/guardAlly.mjs';
 import { handleChargeReturnFromChat } from './helpers/chargeReturn.mjs';
 import { handleStartConcealedFromChat } from './helpers/rogueAbilities.mjs';
@@ -226,6 +228,8 @@ Hooks.once('ready', async function () {
   registerAbilityChargeHooks();
   registerManaBoostHooks();
   registerTimedMarkerHooks();
+  registerTokenSizeHooks();
+  registerSelfEffectHooks();
   registerGuardHooks();
   registerResourceHooks();
   registerDeathTriggerHooks();

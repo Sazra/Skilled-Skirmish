@@ -10,7 +10,7 @@ import { getMartialArtsAttacks, getShape } from './shapeRules.mjs';
 import { useShapeshiftAbility, requestEndShapeshift } from './shapeshift.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
 import { isAttackForbidden, isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
-import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant } from './selfEffect.mjs';
+import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant, grantSelfEffectBarrier, refillSelfEffectBarriers } from './selfEffect.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
 import {
@@ -1403,6 +1403,8 @@ async function useSelfEffectAbility(actor, item, ability) {
     resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
   }
   const damage = await placeSelfEffect(actor, item, name, placedEffect, lifeReduction);
+  const barrierLine = await grantSelfEffectBarrier(actor, item, name, placedEffect);
+  if (barrierLine) resultLines.push(barrierLine);
   const appliedKey = isSelfEffectEndless(actor, placedEffect) ? 'SKSK.SelfEffect.AppliedEndless'
     : placedEffect.untilTurn ? 'SKSK.SelfEffect.AppliedTurn'
     : placedEffect.untilUsed ? 'SKSK.SelfEffect.AppliedUsed'
@@ -1815,6 +1817,7 @@ export async function handleAbilityTurnStart(actor) {
   lines.push(...await dodgeTurnStartLines(actor));
   // Lebende Rüstung: the Barrier comes back at the start of the turn after it was used up.
   lines.push(...await refillBarrierAtTurnStart(actor));
+  lines.push(...await refillSelfEffectBarriers(actor));
 
   return lines;
 }

@@ -129,6 +129,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       addBloodlineAbility: SKSKItemSheet.#addBloodlineAbility,
       addRankBonus: SKSKItemSheet.#addRankBonus,
       addLineVariant: SKSKItemSheet.#addLineVariant,
+      addLifeFactor: SKSKItemSheet.#addLifeFactor,
       addExtraValues: SKSKItemSheet.#addExtraValues,
     }
   };
@@ -573,6 +574,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.rankBonusTypeChoices = { attribute: 'SKSK.General.Attribute', skill: 'SKSK.General.Skill', fpExtra: 'SKSK.Bloodline.FpExtra', fpPercent: 'SKSK.Bloodline.FpPercent' };
       context.audienceChoices = { '': 'SKSK.Vampire.Everyone', vampire: 'SKSK.Vampire.OnlyVampires', nonVampire: 'SKSK.Vampire.OnlyOthers' };
       context.variantChoices = { '': '—', ...Object.fromEntries((item.system.variants ?? []).map(variant => [variant.key, variant.label || variant.key])) };
+      context.lifeFactorSourceChoices = { health: 'SKSK.Skill.Fighter.Health', con: 'SKSK.Attribute.Con.long' };
       context.bloodlinePicks = item.actor ? bloodlinePicks(item, item.actor.items) : [];
     }
 
@@ -1340,6 +1342,10 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
 
   static async #addRankBonus(event, target) {
     await this.#addArrayEntry('rankBonuses', { rank: 'general', type: 'attribute', keys: 'str', bonus: 1 });
+  }
+
+  static async #addLifeFactor(event, target) {
+    await this.#addArrayEntry('lifeFactors', { source: 'health', factor: 2, classes: '', minGrade: 0 });
   }
 
   static async #addLineVariant(event, target) {

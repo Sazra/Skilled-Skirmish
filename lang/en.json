@@ -478,6 +478,12 @@
       "TrueSight": "True sight (own eyes only)"
     },
     "Bloodline": {
+      "LifeFactors": "Multiplied Life (from 20%)",
+      "LifeFactorsHint": "The Life through Health or Constitution counts this many times: only for the listed Classes (blank = all) and from this blood grade (0-3).",
+      "Factor": "Factor",
+      "AbilitySpecies": "Only for species",
+      "AbilityNotSpecies": "Not for species",
+      "SpeciesHint": "Start of the species name, several separated by commas (e.g. Dryaden).",
       "Each": "Per skill",
       "EachHint": "The owner picks up to \"targets\" skills and each gets the whole bonus. Keys \"learnable\" = learnable at the level, \"known\" = already learned skills.",
       "MinGrade": "Blood from",
@@ -2302,6 +2308,7 @@
       "RecommendedShort": "recommended"
     },
     "AttackRoll": {
+      "ConeHits": "The cone also catches: {names}",
       "Attack": "Attack",
       "RollA": "Roll A",
       "RollB": "Roll B",
@@ -3003,6 +3010,13 @@
       "EffectApplied": "{name}: stack {stacks} for {minutes} minutes."
     },
     "SelfEffect": {
+            "Size": "Size (at least)",
+            "SizeHint": "Size category while the effect lasts: tiny, small, medium, large, huge, gigantic, titanic. Blank = own size. The token grows with it.",
+            "Barrier": "Barrier (formula)",
+            "BarrierHint": "This much Barrier for as long as the effect lasts, e.g. @lvl * 5. It goes with the effect.",
+            "BarrierRegen": "Barrier per round",
+            "BarrierRegenHint": "This much of that Barrier comes back at the start of your own turn, at most up to the starting amount.",
+            "BarrierBack": "{name}: {amount} Barrier returns (now {total}).",
             "Statuses": "Status effects",
             "StatusesHint": "Status effects the effect carries, comma separated (e.g. blind).",
         "EndApCost": "AP to end",

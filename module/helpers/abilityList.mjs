@@ -1,7 +1,7 @@
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { isAbilityChosen, getAbilityUnlockLevel, isAbilityAvailable } from './abilityChoice.mjs';
 import { getAbilityStatusLabel, getAbilityActionLabel } from './abilityRolls.mjs';
-import { readAbility, getChargeState } from './abilityCharges.mjs';
+import { readAbility, getChargeState, isAbilitySuperseded } from './abilityCharges.mjs';
 import { hasEffect } from './bloodlines.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
 
@@ -53,6 +53,7 @@ export function getActivatableAbilities(actor) {
     if (item.type === 'species') {
       (item.system.abilities ?? []).forEach((ability, index) => {
         if ((!ability.name && !ability.description) || !isActivatable(ability.type) || !isAbilityChosen(ability)) return;
+        if (isAbilitySuperseded(actor, ability.name || item.name, item)) return;
         add(0, 0, {
           kind: 'classSpecies', itemId: item.id, index, name: ability.name || item.name, source: item.name, img: item.img,
           type: ability.type, active: !!ability.active, state: abilityState(ability),
@@ -63,6 +64,7 @@ export function getActivatableAbilities(actor) {
       const levels = getClassAbilityLevels(item.system.classType, hasAdvancedClass);
       (item.system.abilities ?? []).forEach((ability, index) => {
         if ((!ability.name && !ability.description) || !isActivatable(ability.type) || !isAbilityChosen(ability)) return;
+        if (isAbilitySuperseded(actor, ability.name || item.name, item)) return;
         const requiredLevel = getAbilityUnlockLevel(levels, item.system.abilities, index);
         if (actorLevel < requiredLevel) return;
         add(1, requiredLevel, {
@@ -76,6 +78,7 @@ export function getActivatableAbilities(actor) {
       if (!hasEffect(item.system.share)) continue;
       (item.system.abilities ?? []).forEach((ability, index) => {
         if ((!ability.name && !ability.description) || !isActivatable(ability.type) || !isAbilityAvailable(actor, item, index)) return;
+        if (isAbilitySuperseded(actor, ability.name || item.name, item)) return;
         add(3, 0, {
           kind: 'classSpecies', itemId: item.id, index, name: ability.name || item.name, source: item.name, img: item.img,
           type: ability.type, active: !!ability.active, state: abilityState(ability),

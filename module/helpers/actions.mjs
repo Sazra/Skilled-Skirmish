@@ -391,7 +391,7 @@ export async function rollWeaponItem(item, options = {}) {
     const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
       damageEntries, damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
       techniqueItemUuid: techniqueEffect?.itemUuid ?? null, wounds: woundCount, noCrit, rerolls: rerollSpec ? [rerollSpec] : [],
-      autoHit, damageStep,
+      autoHit, damageStep, coneAttack: true,
     });
     if (autoResolveHTML) {
       if (attackBlockIndex >= 0) parts[attackBlockIndex] = stripRerollButton(greyOutManualEvalButtons(parts[attackBlockIndex]));
@@ -656,7 +656,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // either way, just visually dimmed once this actually did something.
   const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
     damageEntries, damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
-    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit, onOutcome,
+    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit, onOutcome, coneAttack: true,
   });
   // Without targets the save button sits on this card; a resolved hit brings its own for the target.
   const onHitHTML = onHit && !autoResolveHTML ? renderOnHitSaveHTML(actor, onHit) : '';
