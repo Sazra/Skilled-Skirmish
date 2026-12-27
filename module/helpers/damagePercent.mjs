@@ -46,8 +46,17 @@ export function applyDamageFactor(actor, damageType, amount, kind) {
  * @return {string}
  */
 export function applyExtraDamageDice(formula, actor, damageType) {
-  const extra = Math.floor(Number(actor?.system?.extraDamageDice?.[damageType]) || 0);
-  if (extra <= 0 || !formula) return formula;
+  return addDamageDice(formula, Math.floor(Number(actor?.system?.extraDamageDice?.[damageType]) || 0));
+}
+
+/**
+ * The first dice term of the formula with `extra` more dice of the same size.
+ * @param {string} formula
+ * @param {number} extra
+ * @return {string}
+ */
+export function addDamageDice(formula, extra) {
+  if (!(extra > 0) || !formula) return formula;
   let roll;
   try {
     roll = new Roll(String(formula));

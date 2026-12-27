@@ -540,6 +540,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         day: 'SKSK.Ability.Charges.Mode.day',
         rest: 'SKSK.Ability.Charges.Mode.rest',
         time: 'SKSK.Ability.Charges.Mode.time',
+        genesung: 'SKSK.Ability.Charges.Mode.genesung',
       };
       context.abilityRecoveryUnitChoices = {
         minutes: 'SKSK.Ability.Charges.UnitChoice.minutes',
@@ -594,6 +595,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         day: 'SKSK.Ability.Charges.Mode.day',
         rest: 'SKSK.Ability.Charges.Mode.rest',
         time: 'SKSK.Ability.Charges.Mode.time',
+        genesung: 'SKSK.Ability.Charges.Mode.genesung',
       };
       // The conditions of an ability (helpers/conditions.mjs).
       context.conditionChoices = getConditionChoices();
@@ -698,6 +700,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         steal: 'SKSK.ResourceUse.Kind.steal',
         diveAttack: 'SKSK.ResourceUse.Kind.diveAttack',
         toggleAbility: 'SKSK.ResourceUse.Kind.toggleAbility',
+        zone: 'SKSK.ResourceUse.Kind.zone',
+        chargeLoss: 'SKSK.ResourceUse.Kind.chargeLoss',
       };
       context.resourceUseBoostTargetChoices = {
         '': 'SKSK.ResourceUse.NoBoost',

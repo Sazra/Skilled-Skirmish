@@ -1,6 +1,8 @@
 import { useGroupRallyAbility } from './groupRally.mjs';
 import { useAreaStatusAbility } from './areaStatus.mjs';
 import { usePrimeAttackAbility } from './primedAttack.mjs';
+import { useZoneAbility } from './zones.mjs';
+import { useChargeLossAbility } from './deathAbilities.mjs';
 import { useStealAbility } from './steal.mjs';
 import { useDiveAttackAbility } from './diveAttack.mjs';
 import { useToggleAbility } from './toggleAbility.mjs';
@@ -11,7 +13,8 @@ import { getMartialArtsAttacks, getShape } from './shapeRules.mjs';
 import { mergeSelfEffectVariants } from './naturalWeapons.mjs';
 import { useShapeshiftAbility, requestEndShapeshift } from './shapeshift.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
-import { isAttackForbidden, isCombatActive, isActorsOwnTurn, applyLifeChange } from './statusEffects.mjs';
+import { isAttackForbidden, isCombatActive, isActorsOwnTurn, applyLifeChange, increaseStatusStacks, isStatusImmune } from './statusEffects.mjs';
+import { rollAttributeCheck } from './reactions.mjs';
 import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectPick, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant, grantSelfEffectBarrier, refillSelfEffectBarriers } from './selfEffect.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative } from './customResources.mjs';
@@ -272,6 +275,8 @@ export async function useOnceAbility(actor, item, index = null) {
     return ui.notifications.warn(game.i18n.format(hasBloodlineEffect(item.system.share) ? 'SKSK.Bloodline.NotForYou' : 'SKSK.Bloodline.TooLow', { name }));
   }
   if (!conditionsMetOrWarn(actor, name, ability.conditions)) return;
+  // Perfekte Wiedergeburt acts by itself when its owner dies.
+  if (item.system.abilities?.[index]?.onDeath?.mode === 'perfect') return ui.notifications.info(game.i18n.format('SKSK.Death.Automatic', { name }));
   // Gestaltwandel: the ability of the running shape ends it again (no charge is needed for that).
   if (ability.resourceUse?.kind === 'shapeshift' && getShape(actor)?.abilityKey === `${item.id}:${index ?? ''}`) return requestEndShapeshift(actor);
   // The spell comes from the Patron (Paladin) - without a Patron weapon spell there is nothing to cast.
@@ -862,6 +867,8 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'groupRally') return useGroupRallyAbility(actor, item, ability);
   if (use.kind === 'areaStatus') return useAreaStatusAbility(actor, item, ability);
   if (use.kind === 'primeAttack') return usePrimeAttackAbility(actor, item, ability);
+  if (use.kind === 'zone') return useZoneAbility(actor, item, ability);
+  if (use.kind === 'chargeLoss') return useChargeLossAbility(actor, item, ability);
   if (use.kind === 'steal') return useStealAbility(actor, item, ability);
   if (use.kind === 'diveAttack') return useDiveAttackAbility(actor, item, ability);
   if (use.kind === 'toggleAbility') return useToggleAbility(actor, item, ability);
@@ -1419,7 +1426,7 @@ async function useSelfEffectAbility(actor, item, ability) {
   let lifeReduction = 0;
   if (paidWith === 'life') {
     // Paid like damage: what Life cannot pay comes off the Negative Life.
-    await applyLifeChange(actor, -lifeCost);
+    await applyLifeChange(actor, -lifeCost, { cost: true });
     lifeReduction = lifeCost;
     resultLines.push(line(game.i18n.format('SKSK.SelfEffect.LifePaid', { amount: lifeCost })));
   } else if (paidWith?.startsWith('alt:')) {
@@ -1428,6 +1435,13 @@ async function useSelfEffectAbility(actor, item, ability) {
     resultLines.push(line(game.i18n.format('SKSK.ResourceUse.CostPaid', { amount: alt.cost, resource: foundry.utils.escapeHTML(alt.name), from: change?.from ?? 0, to: change?.to ?? 0 })));
   }
   const damage = await placeSelfEffect(actor, item, name, placedEffect, lifeReduction);
+  // A saving throw of the user's own (Das schwarze Buch): a failure adds the status, the effect counts all the same.
+  const save = effect.save;
+  if (save?.attribute && save.status) {
+    const check = await rollAttributeCheck(actor, save.attribute, Math.floor(evaluateAbilityFormula(save.dc || '10', actor)));
+    resultLines.push(check.html);
+    if (!check.success && !isStatusImmune(actor, save.status)) await increaseStatusStacks(actor, save.status, 1);
+  }
   const barrierLine = await grantSelfEffectBarrier(actor, item, name, placedEffect);
   if (barrierLine) resultLines.push(barrierLine);
   const appliedKey = isSelfEffectEndless(actor, placedEffect) ? 'SKSK.SelfEffect.AppliedEndless'

@@ -113,6 +113,11 @@
         {{#if (eq rule.mode "segments")}}
         <input type="number" name="definitions.{{index}}.recovery.{{ruleIndex}}.interval" value="{{rule.interval}}"
           min="1" step="1" title="{{localize 'SKSK.Resource.Definition.IntervalHint'}}" />
+        {{else if (eq rule.mode "time")}}
+        <input type="number" name="definitions.{{index}}.recovery.{{ruleIndex}}.interval" value="{{rule.interval}}"
+          min="1" step="1" title="{{localize 'SKSK.Resource.Definition.MinutesHint'}}" />
+        <input type="text" name="definitions.{{index}}.recovery.{{ruleIndex}}.requires" value="{{rule.requires}}"
+          title="{{localize 'SKSK.Resource.Definition.RequiresHint'}}" placeholder="{{localize 'SKSK.Resource.Definition.Requires'}}" />
         {{else}}
         <input type="hidden" name="definitions.{{index}}.recovery.{{ruleIndex}}.interval" value="{{rule.interval}}" />
         {{/if}}

@@ -23,8 +23,12 @@ export function buildChargeFields(fields, requiredInteger) {
       // "day": at the change of day (Calendaria; without it after an
       //   Anpassungspause).
       // "rest": after an Anpassungspause or better, with or without Calendaria.
+      // "genesung": after a Genesungspause only.
       // "time": per interval minutes/hours/days of passing world time.
-      mode: new fields.StringField({ required: true, blank: false, initial: "turnStart", choices: ["turnStart", "segments", "day", "rest", "time"] }),
+      mode: new fields.StringField({ required: true, blank: false, initial: "turnStart", choices: ["turnStart", "segments", "day", "rest", "genesung", "time"] }),
+      // Only while the owner's blood grade (0 none, 1 Starkes Blut, 2 Geerbte Macht, 3 Meister) is in this range.
+      minGrade: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 3 }),
+      maxGrade: new fields.NumberField({ ...requiredInteger, initial: 3, min: 0, max: 3 }),
       // Only for "segments" (that many Abschnitte) and "time" (that many units).
       interval: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
       unit: new fields.StringField({ required: true, blank: false, initial: "hours", choices: ["minutes", "hours", "days"] }),

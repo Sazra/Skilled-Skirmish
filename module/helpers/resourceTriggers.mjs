@@ -4,6 +4,8 @@
  * (and may heal the owner). Called from helpers/damageApplication.mjs#applyResolvedDamageEntries.
  */
 
+import { onActorDied } from './deathAbilities.mjs';
+import { releaseDevoured } from './devour.mjs';
 import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
@@ -252,11 +254,17 @@ async function runDeathNearbyTriggers(dead) {
 export function registerDeathTriggerHooks() {
   const touchesLife = changes => ['system.life.value', 'system.negativeLife.value'].some(path => foundry.utils.hasProperty(changes, path));
   Hooks.on('preUpdateActor', (actor, changes, options) => {
-    if (touchesLife(changes)) options.skskWasDead = isDeadCreature(actor.system);
+    if (!touchesLife(changes)) return;
+    options.skskWasDead = isDeadCreature(actor.system);
+    options.skskWasDown = actor.system.life?.value === 0;
   });
   Hooks.on('updateActor', (actor, changes, options) => {
     if (game.user.id !== game.users.activeGM?.id || !touchesLife(changes)) return;
-    if (options.skskWasDead !== false || !isDeadCreature(actor.system)) return;
+    const died = options.skskWasDead === false && isDeadCreature(actor.system);
+    // Whoever loses consciousness lets go of the creatures it swallowed (a death does so too).
+    if (!died && options.skskWasDown === false && actor.system.life.value === 0) releaseDevoured(actor);
+    if (!died) return;
     runDeathNearbyTriggers(actor);
+    onActorDied(actor);
   });
 }

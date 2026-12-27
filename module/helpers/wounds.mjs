@@ -1,6 +1,6 @@
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
 import { getEffectiveClassLife } from './religion.mjs';
-import { addWoundValue, getStatusInstancesTotal, getStatusEffectDefinitions } from './statusEffects.mjs';
+import { addWoundValue, getStatusInstancesTotal, getStatusEffectDefinitions, isCycleInverted } from './statusEffects.mjs';
 
 /**
  * Wounds (Wunden): every time a creature suffers a Wound, its damage is
@@ -58,6 +58,8 @@ export async function rollWoundDamage(actor) {
  * @return {Promise<string>}   Chat HTML (the rolls and a summary line).
  */
 export async function applyWounds(actor, count = 1) {
+  // Zyklus umkehren: nothing wounds.
+  if (isCycleInverted(actor)) return '';
   const times = Math.max(1, Math.floor(Number(count) || 1));
   const rolled = [];
   let html = '';
@@ -85,7 +87,7 @@ export async function applyWounds(actor, count = 1) {
  */
 export async function applyLightWound(actor, damage) {
   const value = Math.max(0, Math.floor(Number(damage) || 0));
-  if (!value) return '';
+  if (!value || isCycleInverted(actor)) return '';
   await addWoundValue(actor, value);
   return `<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.Wound.LightApplied', {
     target: actor.name, gained: value, total: getStatusInstancesTotal(actor, 'wound'),

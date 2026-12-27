@@ -1,5 +1,11 @@
 {
     "SKSK": {
+        "Cycle": {"Inverted": "Zyklus umkehren: Schaden heilt, Heilung schadet."},
+        "FpTransfer": {"Button": "Fertigkeitspunkte verschieben (bis {max})", "Gone": "Der Effekt ist nicht mehr aktiv.", "Used": "Seit der letzten Pause wurde schon verschoben.", "Nothing": "Keine Punkte lassen sich verschieben, ohne eine Stufe zu senken.", "Title": "Perspektive", "From": "Von (verschiebbare Punkte)", "To": "Nach", "Amount": "Punkte (höchstens {max})", "Done": "{name} verschiebt {amount} Fertigkeitspunkte von {from} nach {to}."},
+        "Feather": {"Prompt": "Fehlende Federn: {lost}. Nachwachsen (nach frühestens einer Pause): {paid} / {price} Regenerationsladungen.", "Lose": "Feder ausgerissen (−1 Ladung)", "Regrow": "Feder nachwachsen lassen", "Lost": "{name} verliert eine goldene Feder: {ability} hat eine Ladung weniger, bis sie nachgewachsen ist.", "NoDice": "Keine Regenerationsladungen übrig.", "Grown": "{spent} Regenerationsladungen geopfert: Die Feder ist nachgewachsen.", "Growing": "{spent} Regenerationsladungen geopfert ({paid} / {price})."},
+        "Death": {"Perfect": "{name} stirbt und wird durch {ability} sofort vollständig wiederhergestellt.", "PerfectManual": "Von Hand: Gliedmaßen wachsen nach, verbrauchte Aurastabilität ist regeneriert, alle Aura-Modifikationen und Prothesen gehen verloren.", "FatigueWeek": "{name} ist eine Woche lang nach jeder Anpassungs- oder Genesungspause um eine Stufe erschöpft.", "Emergency": "{name}: Wiederbelebung ohne Ladung – das Ladungsmaximum ist für {days} Tage um 1 gesenkt.", "Revived": "{name} wird durch {ability} wiederbelebt (1 LP, 1 negativer LP).", "WillRevive": "{name} wird zu Beginn des nächsten Zuges durch {ability} wiederbelebt.", "ReviveNow": "Jetzt wiederbeleben", "NotPossible": "{name} kann gerade nicht wiederbelebt werden.", "Automatic": "{name} wirkt von selbst, sobald du stirbst.", "FatigueRest": "{name}: eine Stufe Erschöpfung (Nachwirkung der Wiedergeburt)."},
+        "Devour": {"Effect": "Verschlungen von {name}", "Swallowed": "{name} wird von {source} verschlungen.", "Freed": "{name} kommt frei und liegt am Boden.", "Drained": "{name} verliert Leben{amount}.", "Escape": "Befreien: {attribute} gegen {dc} ({ap} AP)", "NotSwallowed": "Diese Kreatur ist nicht (mehr) verschlungen.", "NotYours": "Das kann nur, wer die Kreatur besitzt, oder die Spielleitung."},
+        "Zone": {"Drawn": "{name}: Wurf {roll} (W{die}):", "Up": "Die Zone steht: {radius} m Radius für {rounds} Runden. Sie bewegt sich mit dir.", "ActionPoints": "{name}: {ap} AP für diesen Zug ({formula}).", "Mana": "{name}: {amount} Mana regeneriert.", "ExtraDice": "Zone: +{count} Schadenswürfel.", "NoExtraAp": "Im Zeitbruch haben zusätzliche AP keine Wirkung."},
         "Dive": {"Height": "Höhe über dem Ziel (m)", "TooLow": "{name}: Dafür braucht es mindestens {metres} m Höhe.", "Summary": "Sturz aus {height} m (Angriffsbonus +{bonus})", "SelfHit": "Eigener Aufprallschaden", "SelfMiss": "Verfehlt - eigener Aufprallschaden", "SelfOpen": "Eigener Schaden: {hit} bei Treffer, {miss} bei Fehlschlag (ohne Ziel selbst anwenden)."},
         "Toggle": {"On": "an", "Off": "aus", "Now": "Jetzt: {state}", "Pending": "{name}: Die Verwandlung läuft bereits.", "Marker": "{name} (Verwandlung läuft)", "After": "Die Verwandlung ist nach {rounds} Runden abgeschlossen."},
         "Steal": {
@@ -15,7 +21,8 @@
             "Summary": "Nach {rounds} Runden geht alles zurück."
         },
         "PrimedAttack": {
-            "Hint": "Vormerkung für den nächsten Angriff. Arten: ranged, spell, melee. Merkmale: autoHit, maximize.",
+            "Free": "freie Aktion",
+            "Hint": "Vormerkung für den nächsten Angriff. Arten: ranged, spell, melee. Merkmale: autoHit, maximize, free (freie Aktion, gilt eine Runde), light (nur Waffen mit Leicht).",
             "Kinds": "Angriffsarten",
             "Traits": "Merkmale",
             "AutoHit": "trifft automatisch",
@@ -1066,6 +1073,9 @@
         },
         "Resource": {
             "Definition": {
+                "MinutesHint": "Minuten je Intervall (Weltzeit)",
+                "Requires": "Nur mit Effekt",
+                "RequiresHint": "Name eines Effekts: Die Regel gilt nur, solange er läuft. „@manaRegen“ im Betrag ist die passive Manaregeneration.",
                 "PerPoint": "Effekte pro Punkt",
                 "AddPerPoint": "Effekt hinzufügen",
                 "RemovePerPoint": "Effekt entfernen",
@@ -1125,6 +1135,7 @@
                 "None": "Noch keine Ressourcen definiert.",
                 "FormulaHint": "Formeln: L = Charakterlevel, @attributes.<Attribut>.mod/.value, @skills.<Fertigkeit>, @<Kürzel> (andere Ressourcen), + - * / ( ), floor(), ceil(), min(), max().",
                 "Mode": {
+                    "time": "Alle X Minuten (Weltzeit)",
                     "turnStart": "Zugbeginn (Kampf)",
                     "turnEnd": "Zugende (Kampf)",
                     "genesung": "Genesungspause",
@@ -3112,6 +3123,8 @@
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
+                "zone": "Zone um den Nutzer",
+                "chargeLoss": "Ladung verlieren / wiederherstellen",
                 "groupRally": "Verbündete stärken (Zustände aufheben, Barriere)",
                 "areaStatus": "Status im Umkreis",
                 "primeAttack": "Nächsten Angriff vormerken",
@@ -3580,6 +3593,8 @@
                 "FollowUpNoCrit": "Keine kritischen Treffer"
             },
             "Charges": {
+                "DescribeGenesung": "Nach einer Genesungspause: +{amount}",
+                "GradeHint": "Gilt nur für Blutgrad von … bis … (0 ohne, 1 Starkes Blut, 2 Geerbte Macht, 3 Meister der Blutlinien)",
                 "Formula": "Ladungen (Maximum, Formel)",
                 "FormulaHint": "Leer = keine Ladungen. In der Formel: L = Level, @attributes.str.mod bzw. @attributes.str.value = Attributsmodifikator/-wert, @skills.adrenalin = Fertigkeitsstufe; dazu + - * / ( ) und floor(), ceil(), round(), min(), max(). Bei Blutlinien zusätzlich @tier = Stufe der Linie (1-5), z. B. ceil(@tier / 2). Beispiele: L / 2 - @attributes.str.mod * L - @skills.adrenalin * @attributes.con.mod. Das Ergebnis wird abgerundet.",
                 "FormulaPlaceholder": "z.B. L / 2",
@@ -3594,6 +3609,7 @@
                 "Spend": "Ladung verbrauchen",
                 "Restore": "Ladung wiederherstellen",
                 "Mode": {
+                    "genesung": "Nach Genesungspause",
                     "turnStart": "Am Anfang des Zuges",
                     "segments": "Nach X Abschnitten Pause",
                     "day": "Zum Tageswechsel",
@@ -4085,6 +4101,8 @@
                 "Numbered": "Extra-Kosten {number}"
             },
             "Roll": {
+                "InvertedMana": "Zyklus umkehren: Der Zauber füllt {amount} Mana auf.",
+                "Unrecognizable": "Geheimnis: Der Zauber ist nicht erkennbar und kann nicht gekontert werden.",
                 "Quick": "Schnell wirken ({ap} AP)",
                 "QuickRounds": "Schnell wirken ({ap} AP, Dauer {rounds} Runde(n))",
                 "ChantlessSurcharge": "Spruchlos wirken (1 AP, +{percent} % Mana)",

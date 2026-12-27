@@ -24,7 +24,8 @@
  * - recovery: when and how the value changes by itself. mode "turnStart" (the
  *   owner's Combat turn), "turnEnd" (when the owner's Combat turn ends), "segments" (every `interval` Abschnitte of a
  *   Pause), "day" (change of day - Calendaria; without it after an
- *   Anpassungspause). direction "increase"/"decrease" by the amount, or "set"
+ *   Anpassungspause), "time" (every `interval` minutes of world time, only while an effect named `requires` is on the
+ *   actor, if given; "@manaRegen" in the amount is the passive Mana regeneration - Sturm der See). direction "increase"/"decrease" by the amount, or "set"
  *   the value to it. Mode "genesung": once after a Genesungspause (Heldenhaftigkeit).
  *
  * - perPoint: effects every point of the resource has, [{key, type, phase,
@@ -40,7 +41,7 @@
 
 import { isAbilityAvailable } from './abilityChoice.mjs';
 
-export const RESOURCE_RECOVERY_MODES = ['turnStart', 'turnEnd', 'segments', 'day', 'genesung'];
+export const RESOURCE_RECOVERY_MODES = ['turnStart', 'turnEnd', 'segments', 'day', 'genesung', 'time'];
 export const RESOURCE_RECOVERY_DIRECTIONS = ['increase', 'decrease', 'set'];
 export const RESOURCE_EFFECT_TYPES = ['add', 'multiply', 'override', 'upgrade', 'downgrade', 'custom'];
 export const RESOURCE_EFFECT_PHASES = ['initial', 'final'];
@@ -87,12 +88,13 @@ export function resourceRollKey(abbreviation) {
  * @param {Actor} actor
  * @return {number}   0 for a blank/invalid formula.
  */
-export function evaluateResourceFormula(formula, actor) {
+export function evaluateResourceFormula(formula, actor, extra = null) {
   const text = String(formula ?? '').trim();
   if (!text) return 0;
   try {
     const expression = text.replace(/\bL\b/g, '@lvl').replace(/\^/g, '**');
-    const total = new Roll(expression, actor.getRollData()).evaluateSync({ strict: false }).total;
+    const data = extra ? { ...actor.getRollData(), ...extra } : actor.getRollData();
+    const total = new Roll(expression, data).evaluateSync({ strict: false }).total;
     return Number.isFinite(total) ? Math.floor(total) : 0;
   } catch (error) {
     return 0;
@@ -409,7 +411,7 @@ export async function recoverResources(actor, event) {
 
     const apply = (rule, times) => {
       if (times <= 0) return;
-      const amount = evaluateResourceFormula(rule.amountFormula, actor);
+      const amount = evaluateResourceFormula(rule.amountFormula, actor, event.rollData);
       if (rule.direction === 'set') value = amount;
       else value += (rule.direction === 'decrease' ? -1 : 1) * amount * times;
     };
@@ -417,6 +419,14 @@ export async function recoverResources(actor, event) {
     def.recovery.forEach((rule, ruleIndex) => {
       if (event.mode === 'turnStart' && rule.mode === 'turnStart') apply(rule, 1);
       else if (event.mode === 'turnEnd' && rule.mode === 'turnEnd') apply(rule, 1);
+      else if (event.mode === 'time' && rule.mode === 'time') {
+        if (rule.requires && !hasNamedEffect(actor, rule.requires)) return;
+        const interval = Math.max(1, rule.interval ?? 1) * 60;
+        const total = (carry[ruleIndex] ?? 0) + (event.seconds ?? 0);
+        const times = Math.floor(total / interval);
+        carry[ruleIndex] = total - times * interval;
+        apply(rule, times);
+      }
       else if (event.mode === 'day' && rule.mode === 'day') apply(rule, rule.direction === 'set' ? 1 : (event.days ?? 1));
       else if (event.mode === 'rest') {
         if (rule.mode === 'segments' && event.isBreak) {
@@ -446,6 +456,28 @@ export async function recoverResources(actor, event) {
 
   if (changed) await actor.update({ 'system.customResources': resources });
   return lines;
+}
+
+const hasNamedEffect = (actor, name) => [...(actor.allApplicableEffects?.() ?? actor.effects)].some(effect => !effect.disabled && effect.name === name);
+
+/** World time passed: the "time" recoveries of every actor (the ones of unlinked tokens of the open scene too). */
+async function recoverTimeResources(seconds) {
+  const { computePassiveManaRegenPerSegment } = await import('./rest.mjs');
+  const actors = [...game.actors];
+  for (const token of canvas?.scene?.tokens ?? []) if (!token.actorLink && token.actor) actors.push(token.actor);
+  for (const actor of actors) {
+    const due = (actor.system?.customResources ?? []).some(entry => entry.definitionId
+      && getResourceDefinition(entry.definitionId)?.recovery?.some(rule => rule.mode === 'time'));
+    if (!due) continue;
+    const rollData = { manaRegen: Math.max(0, computePassiveManaRegenPerSegment(actor)) };
+    const lines = await recoverResources(actor, { mode: 'time', seconds, rollData });
+    if (lines.length) {
+      await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor }), whisper: ChatMessage.getWhisperRecipients('GM'),
+        content: `<div class="sksk-chat-card sksk-action-card">${lines.map(line => `<div class="sksk-roll-line">${line}</div>`).join('')}</div>`,
+      });
+    }
+  }
 }
 
 /**
@@ -480,6 +512,7 @@ export function registerResourceHooks() {
     if (game.user.id !== game.users.activeGM?.id) return;
     removeDecayedResources();
     decayHalfLifeResources(dt);
+    if (dt > 0) recoverTimeResources(dt);
   });
 
   // Called from the 'ready' hook, so the world is open already.

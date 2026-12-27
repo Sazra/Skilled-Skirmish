@@ -21,6 +21,9 @@ import { recommendRollMode, recommendationFromScore } from './rollRecommendation
 import { applyElementalDefense } from './defense.mjs';
 import { escalateStacks } from './specialRules.mjs';
 import { turnAuraSections, resetAuraBoosts } from './turnAura.mjs';
+import { handleZoneTurnStart } from './zones.mjs';
+import { handleDevouredTurnStart, releaseDevoured } from './devour.mjs';
+import { reviveDead } from './deathAbilities.mjs';
 import {
   getElementalLightStatusRollBonus, getElementalLifeChargeHeal, getElementalNatureManaGen,
 } from './elementalChargeEffects.mjs';
@@ -274,16 +277,21 @@ function clampResourceChange(value, max, delta) {
  * the only place that ever refills it. Healing never interacts with
  * Negative Life here (Rest already handles healing it directly, on its own
  * tiers).
+ * With system.invertedCycle (Zyklus umkehren) damage heals and healing harms - except for a `cost`: Life paid as a price
+ * is paid all the same.
+ *
  * @param {Actor} actor
  * @param {number} delta   Positive to heal, negative to damage.
+ * @param {{cost?: boolean}} [options]
  * @return {Promise<{lifeDelta: number, negativeLifeDelta: number}>} The
  *   amounts actually applied to each (may differ from delta once clamped);
  *   negativeLifeDelta is the (always non-negative) magnitude of NEW damage
  *   absorbed into the Negative Life buffer this call, i.e. positive when
  *   Negative Life worsens.
  */
-export async function applyLifeChange(actor, delta) {
+export async function applyLifeChange(actor, delta, { cost = false } = {}) {
   if (!delta) return { lifeDelta: 0, negativeLifeDelta: 0 };
+  if (!cost && isCycleInverted(actor)) delta = -delta;
   const life = actor.system.life;
   let newLifeValue = clampResourceChange(life.value, life.max, delta);
   // Unsterbliche Wut: while system.lifeFloor is above 0 damage cannot take the Life below it (and so no Negative Life is drained).
@@ -314,6 +322,11 @@ export async function applyLifeChange(actor, delta) {
   return { lifeDelta, negativeLifeDelta };
 }
 
+/** Zyklus umkehren: damage heals, healing harms, spells give Mana. */
+export function isCycleInverted(actor) {
+  return (Number(actor?.system?.invertedCycle) || 0) > 0;
+}
+
 /**
  * Pay a Mana cost (e.g. casting a spell) - drains system.mana.value first;
  * whatever the cost exceeds that by is deducted from Life instead (and
@@ -333,7 +346,7 @@ export async function payManaCost(actor, cost) {
 
   const deficit = amount - manaPaid;
   const { lifeDelta, negativeLifeDelta } = deficit > 0
-    ? await applyLifeChange(actor, -deficit)
+    ? await applyLifeChange(actor, -deficit, { cost: true })
     : { lifeDelta: 0, negativeLifeDelta: 0 };
 
   return { manaPaid, lifeDelta, negativeLifeDelta };
@@ -1244,7 +1257,7 @@ async function handleDazedTurnStart(actor) {
  * handleCombatTurnStart) already zeroes that debt itself if it occurs, so
  * paying it down first here doesn't conflict with that.
  * @param {Actor} actor
- * @return {Promise<string[]>} descriptionLines (Dazed's own, if any)
+ * @return {Promise<{descriptionLines: string[], sections: string[]}>} Zone and Dazed lines, save buttons of zones
  */
 async function handleActionPointsTurnStart(actor) {
   const ap = actor.system.actionPoints;
@@ -1258,10 +1271,12 @@ async function handleActionPointsTurnStart(actor) {
   if (actor.system.reflexActionGranted) updates['system.reflexActionGranted'] = false;
   if (Object.keys(updates).length) await actor.update(updates);
 
-  const descriptionLines = await handleDazedTurnStart(actor);
+  // Zones (Zeitbruch may set the Action Points anew) before Dazed and owed AP take their part.
+  const zones = await handleZoneTurnStart(actor);
+  const descriptionLines = [...zones.lines, ...await handleDazedTurnStart(actor)];
   await handlePendingSpellTurnStart(actor);
   await handleChannelTurnStart(actor);
-  return descriptionLines;
+  return { descriptionLines, sections: zones.sections };
 }
 
 /**
@@ -1863,7 +1878,7 @@ async function handleRoundCostTurnStart(actor) {
   }
   // Life is paid like damage: what it cannot pay comes off the Negative Life.
   if (lifeCost > 0) {
-    await applyLifeChange(actor, -lifeCost);
+    await applyLifeChange(actor, -lifeCost, { cost: true });
     lines.push(game.i18n.format('SKSK.StatusEffect.TurnStartLifeCost', { amount: lifeCost }));
   }
   return lines;
@@ -2165,7 +2180,10 @@ export function handleActiveEffectReminder(actor) {
 export async function handleCombatTurnStart(actor, round) {
   // Momentum (Kinetiker): the distance moved is counted anew every turn.
   if ((actor.system.momentum ?? 0) > 0) await actor.update({ 'system.momentum': 0 });
-  const dazedLines = await handleActionPointsTurnStart(actor);
+  // Wiedergeburt des Phönix: a dead one comes back before its turn goes on.
+  await reviveDead(actor);
+  const { descriptionLines: dazedLines, sections: zoneSections } = await handleActionPointsTurnStart(actor);
+  const devoured = await handleDevouredTurnStart(actor);
   const unstableSections = await handleUnstableTurnStart(actor);
 
   const poison = await handlePoisonTurnStart(actor, round);
@@ -2189,10 +2207,11 @@ export async function handleCombatTurnStart(actor, round) {
     ...dazedLines,
     ...poison.descriptionLines, ...frostbite.descriptionLines, ...wound.descriptionLines, ...custom.descriptionLines,
     ...totemLines, ...techniqueLines, ...spellUpkeepLines, ...elementalChargeLines, ...pathAbilityLines, ...abilityLines, ...barrierLines, ...manaRegenLines,
+    ...devoured.lines,
   ];
   const extraSections = [
     ...poison.extraSections, ...frostbite.extraSections, ...wound.extraSections, ...custom.extraSections,
-    ...restrainedSections, ...unstableSections,
+    ...restrainedSections, ...unstableSections, ...zoneSections, ...devoured.sections,
   ];
   const reminder = handleActiveEffectReminder(actor);
   if (reminder) extraSections.push(reminder);

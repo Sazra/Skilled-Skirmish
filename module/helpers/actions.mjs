@@ -15,6 +15,7 @@ import { getClassAbilityLevels, actorHasAdvancedClass } from "./abilities.mjs";
 import { computeMovementSpeeds } from "./movement.mjs";
 import { canUseWeaponAttack, canMove, applyAdrenalinDamage, isActorsOwnTurn, isCombatActive, isAttackForbidden } from "./statusEffects.mjs";
 import { consumePrimedAttack } from "./primedAttack.mjs";
+import { isActionPointsFixed } from "./zones.mjs";
 import {
   computeWeaponAttackBonus, computeWeaponAttributeBonus, computeMartialArtsAttackBonus, rollAttackPair, renderAttackPairHTML,
   getDamageDieSizes, getWeaponDamageType, autoResolveAttackForTargets, greyOutManualEvalButtons, stripRerollButton,
@@ -220,7 +221,7 @@ export async function rollWeaponItem(item, options = {}) {
   if (resourceUse?.lines.length) parts.push(...resourceUse.lines);
   // Adlerauge: the next ranged attack hits by itself and deals the most its dice can.
   const ranged = hasEffectiveProperty(item.system, 'ranged') || RANGED_WEAPON_TYPES.includes(item.system.weaponType);
-  const primed = actor ? await consumePrimedAttack(actor, ranged ? 'ranged' : 'melee') : null;
+  const primed = actor ? await consumePrimedAttack(actor, ranged ? 'ranged' : 'melee', hasEffectiveProperty(item.system, 'light')) : null;
   if (primed) {
     autoHit ||= primed.autoHit;
     parts.push(primed.line);
@@ -978,6 +979,8 @@ export async function rollAdrenalin(actor) {
   if (charges <= 0) {
     return ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughAdrenalin'));
   }
+
+  if (isActionPointsFixed(actor)) return ui.notifications.warn(game.i18n.localize('SKSK.Zone.NoExtraAp'));
 
   const usedCount = (actor.system.adrenalinUsedCount ?? 0) + 1;
   const diceCount = usedCount - 1;

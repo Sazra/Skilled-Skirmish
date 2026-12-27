@@ -1786,6 +1786,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       }), { initial: [] }),
       maxSlots: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
     });
+    // Zyklus umkehren: damage heals, healing harms, spells give Mana (helpers/statusEffects.mjs#isCycleInverted).
+    schema.invertedCycle = new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 });
+    // Das schwarze Buch, Geheimnis: nobody recognizes the spells of this actor, so they can not be countered.
+    schema.spellsUnrecognizable = new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 });
     // Aurastabilität: the stability of the actor's Aura (the Species' own values add up, data/species.mjs). Items can
     // lower it for a while or for good (the Active Effect key system.auraStability.bonus, negative); where
     // "canBlock" is on (Runenaura), the owner may block part of the free stability (system.auraStability.blocked)

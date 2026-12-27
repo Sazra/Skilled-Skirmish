@@ -31,6 +31,8 @@ import { getActorSkillLevel } from './skills.mjs';
 import { speciesVampireRank } from './bloodlines.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { coneDefenders } from './coneAttack.mjs';
+import { devourCreature } from './devour.mjs';
 
 const TORN_FLAG = 'tornWounds';
 const HURT_FLAG = 'hurtSinceTurn';
@@ -308,6 +310,8 @@ export async function useSaveEffectAbility(actor, item, ability) {
   if (!config) return;
   const targets = [...game.user.targets].map(token => token.actor).filter(target => target && target !== actor);
   if (!targets.length) return ui.notifications.warn(L('SKSK.Vampire.NoTargets', { name: ability.name }));
+  // A cone (Hunger der Leere): everyone in it, aimed at the first target.
+  if (config.cone > 0) targets.push(...coneDefenders(actor, targets, config.cone));
 
   let ritual = false;
   if (config.ritualCost) {
@@ -352,13 +356,18 @@ export async function useSaveEffectAbility(actor, item, ability) {
     rounds: !ritual && config.rounds ? value(config.rounds, actor) : 0,
     hours: ritual && config.ritualHours ? value(config.ritualHours, actor) : 0,
   };
-  const label = L(CONFIG.SKSK.attributes[config.attribute] ?? config.attribute);
+  // The target may pick between two attributes (Stärke or Geschicklichkeit).
+  const attributes = [config.attribute, config.attribute2].filter(Boolean);
+  if (config.devour) effect.devour = { attributes, dc };
   const sections = targets.map(target => {
-    const payload = encodeURIComponent(JSON.stringify({
-      attackerUuid: actor.uuid, rollerUuid: target.uuid, name: ability.name, attribute: config.attribute, dc, saveEffect: effect,
-    }));
-    return `${line(esc(target.name))}<button type="button" class="sksk-roll-save" data-action="rollWeaponSave" data-payload="${payload}">
-      ${L('SKSK.WeaponAttack.SaveButton', { attribute: label, dc })}</button>`;
+    const buttons = attributes.map(attribute => {
+      const payload = encodeURIComponent(JSON.stringify({
+        attackerUuid: actor.uuid, rollerUuid: target.uuid, name: ability.name, attribute, dc, saveEffect: effect,
+      }));
+      return `<button type="button" class="sksk-roll-save" data-action="rollWeaponSave" data-payload="${payload}">
+        ${L('SKSK.WeaponAttack.SaveButton', { attribute: L(CONFIG.SKSK.attributes[attribute] ?? attribute), dc })}</button>`;
+    });
+    return line(esc(target.name)) + buttons.join('');
   });
   const info = ritual ? line(effect.hours ? L('SKSK.Vampire.RitualLasts', { hours: effect.hours }) : L('SKSK.Vampire.RitualPermanent')) : '';
   return postUse(actor, ability, costLines.join('') + info + sections.join(''));
@@ -385,6 +394,7 @@ export async function resolveSaveEffect(roller, attacker, effect, success) {
   }
   const amount = success ? (effect.successHalf ? Math.ceil(effect.damage / 2) : 0) : effect.damage;
   if (amount > 0) lines.push(renderApplyDamageButton(attacker, [{ damageType: effect.damageType, amount, magical: true }]));
+  if (effect.devour && !success) lines.push(await devourCreature(roller, attacker, effect.devour));
   return lines.join('');
 }
 

@@ -8,10 +8,11 @@ import { inCone, tokenPoints } from './coneRules.mjs';
  * The further creatures the cone catches, none without the key, a target or the tokens on the current scene.
  * @param {Actor} attacker
  * @param {Actor[]} targeted   The creatures already attacked.
+ * @param {number} [coneMetres]   Metres of the cone; without it the attacker's weapon cone.
  * @return {Actor[]}
  */
-export function coneDefenders(attacker, targeted) {
-  const metres = Number(attacker?.system?.weaponConeLength) || 0;
+export function coneDefenders(attacker, targeted, coneMetres = 0) {
+  const metres = Number(coneMetres) || Number(attacker?.system?.weaponConeLength) || 0;
   if (!(metres > 0) || !targeted.length || !canvas?.ready) return [];
   const own = attacker.getActiveTokens?.()[0];
   const aimed = [...(game.user.targets ?? [])].find(token => token.actor === targeted[0]);

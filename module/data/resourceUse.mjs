@@ -125,6 +125,9 @@
  *   line) and it is cast for the ability's own cost.
  * - "drawTalisman" (Talismankrieger): the user picks a talisman of the list `cures`
  *   ("Name | spell UUID, spell or summon | skill=level | curse", helpers/talismans.mjs) and draws it for one item `rate`.
+ * - "zone" (Verzerrter Raum, Zeitbruch): puts up the area of the field zone (data/abilityResources.mjs); used again it ends.
+ * - "chargeLoss" (Goldene Feder): one charge of the ability named in `cures` is lost until the owner has given `count`
+ *   Regeneration charges for it to grow back (helpers/deathAbilities.mjs).
  * - offerConcealment: for "targetStatus": the user may state to be outside the target's perception and then counts as
  *   concealed towards that target only (Schemen, helpers/rogueAbilities.mjs#isConcealedFrom).
  * - enemyDouble / noEnemyGain: for "damage": the damage counts twice against Patronsfeinde / does not count for the
@@ -146,7 +149,7 @@
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 import { SHAPE_ATTRIBUTE_GROUPS, SHAPE_ATTRIBUTE_MODES, SHAPE_SKILL_MODES, SHAPE_LIFE_MODES, SHAPE_DEFAULTS } from "../helpers/shapeRules.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "doubleSkill", "shapeshift", "groupRally", "areaStatus", "primeAttack", "steal", "diveAttack", "toggleAbility"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "doubleSkill", "shapeshift", "groupRally", "areaStatus", "primeAttack", "steal", "diveAttack", "toggleAbility", "zone", "chargeLoss"]);
 
 /**
  * @param {object} fields   foundry.data.fields

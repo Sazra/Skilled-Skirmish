@@ -278,6 +278,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Angriffe auf dieses Ziel haben keinen Vorteil (Zahl über 0 = an)', key: 'system.attackedNoAdvantage' },
           { label: 'Immun gegen mentale Statuseffekte: Bezaubert, Angst (Schalter)', key: 'system.mentalImmunity' },
           { label: 'Immun gegen Soforttod (Schalter; Lebensmagie wirkt trotzdem)', key: 'system.instantDeathImmunity' },
+          { label: 'Zyklus umkehren: Schaden heilt, Heilung schadet, Zauber füllen Mana auf; keine Wunden und Status aus Treffern (Zahl über 0 = an)', key: 'system.invertedCycle' },
+          { label: 'Zauber sind nicht erkennbar (Hinweis auf der Zauberkarte; Zahl über 0 = an)', key: 'system.spellsUnrecognizable' },
           { label: 'Mindestleben: Schaden kann das Leben nicht darunter senken (Zahl; der Effekt von Unsterbliche Wut setzt 1 bis zum nächsten Zug)', key: 'system.lifeFloor' },
           { label: 'Selbsteffekte mit "Unbegrenzt mit Schlüssel" haben keine Dauer (Zahl über 0 = an; Andauernde Wut)', key: 'system.selfEffectEndless' },
           { label: 'Waffe ziehen/wegstecken im Kampf kostet keine AP/RP (Zahl über 0 = an; Inventarmeister)', key: 'system.weaponSwapFree' },

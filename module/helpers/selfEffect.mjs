@@ -2,6 +2,7 @@ import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { findResource, parseCures } from './resourceUse.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { grantBarrier } from './barrier.mjs';
+import { parseFpGain, parseSpellPrice } from './variantRules.mjs';
 
 /**
  * Selbsteffekt (data/selfEffect.mjs): an ability of the type "once" whose use puts a timed Active
@@ -246,6 +247,7 @@ export function expandSelfEffectVariant(effect, variant, amount, attribute) {
     untilTurn: !!variant.untilTurn, untilUsed: !!variant.untilUsed, minutes: variant.minutes || 1, minutesFormula: variant.minutesFormula || '',
     target: variant.target || effect.target, damage: fill(variant.damage), changes: fill(variant.changes), reminder: fill(variant.reminder),
     variantKey: variant.stackable ? fill(variant.label) : '',
+    fpGain: variant.fpGain ?? '', spellPrice: variant.spellPrice ?? '', fpTransfer: variant.fpTransfer ?? 0,
     nameSuffix: [fill(variant.label), variant.askAmount?.trim() ? String(amount) : ''].filter(Boolean).join(' '),
   };
 }
@@ -305,7 +307,16 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
     changes,
     statuses: String(selfEffect.statuses ?? '').split(',').map(status => status.trim()).filter(Boolean),
     duration: selfEffectDuration(actor, selfEffect),
-    flags: { sksk: { [SELF_EFFECT_FLAG]: { origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey, ...(barrier.max > 0 ? { barrier } : {}), ...(selfEffect.attacks?.length ? { attacks: selfEffect.attacks } : {}) } } },
+    flags: {
+      sksk: {
+        [SELF_EFFECT_FLAG]: {
+          origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey,
+          ...(selfEffect.persistent ? { persistent: true } : {}),
+          ...(barrier.max > 0 ? { barrier } : {}), ...(selfEffect.attacks?.length ? { attacks: selfEffect.attacks } : {}),
+        },
+        ...variantFlags(selfEffect),
+      },
+    },
   }]);
 
   // The lower maximum may be below what is left: Foundry never clamps that on its own.
@@ -314,6 +325,17 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
   if (actor.system.negativeLife.value > actor.system.negativeLife.max) clamp['system.negativeLife.value'] = actor.system.negativeLife.max;
   if (Object.keys(clamp).length) await actor.update(clamp);
   return label;
+}
+
+/** The further flags of a variant: more Fertigkeitspunkte, spell prices, moving Fertigkeitspunkte (Das schwarze Buch). */
+function variantFlags(selfEffect) {
+  const flags = {};
+  const gains = parseFpGain(selfEffect.fpGain);
+  if (gains.length) flags.fpGainBonuses = gains;
+  const prices = parseSpellPrice(selfEffect.spellPrice);
+  if (prices.length) flags.spellPrice = prices;
+  if (selfEffect.fpTransfer > 0) flags.fpTransfer = { max: selfEffect.fpTransfer, used: false };
+  return flags;
 }
 
 /**
@@ -378,6 +400,7 @@ export function registerSelfEffectHooks() {
  */
 export async function removeSelfEffects(actor) {
   if (!actor) return;
-  const ids = actor.effects.filter(effect => effect.getFlag('sksk', SELF_EFFECT_FLAG)).map(effect => effect.id);
+  // A persistent one (Das schwarze Buch) stays through a rest; it ends with its owner's death.
+  const ids = actor.effects.filter(effect => effect.getFlag('sksk', SELF_EFFECT_FLAG) && !effect.getFlag('sksk', SELF_EFFECT_FLAG).persistent).map(effect => effect.id);
   if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
 }

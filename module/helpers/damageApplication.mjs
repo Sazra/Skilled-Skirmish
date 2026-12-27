@@ -3,7 +3,7 @@ import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageR
 import { isDurabilityEnabled } from './materials.mjs';
 import {
   applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
-  checkConcentration, damageDealtFrom, getStatusInstancesTotal, getAttackBlockingStatus, getStatusEffectName,
+  checkConcentration, damageDealtFrom, getStatusInstancesTotal, getAttackBlockingStatus, getStatusEffectName, isCycleInverted,
 } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import {
@@ -543,7 +543,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const barrierFactorFor = (damageType) => 1 + Math.max(0, (attacker?.system.barrierDamageBonus ?? 0) + (attacker?.system.barrierDamageBonusByType?.[damageType] ?? 0)) / 100;
   // Schlacht des Schicksals: a critical hit between the two parties of it counts this many times, after everything else.
   const fateFactor = options.critical ? getFateBattleFactor(attacker, defender) : 1;
-  const barrierStart = getBarrierTotal(defender);
+  // Zyklus umkehren: damage heals and healing harms - no Barrier in the way, no statuses or Wounds from the hit.
+  const inverted = isCycleInverted(defender);
+  const barrierStart = inverted ? 0 : getBarrierTotal(defender);
   let barrierValue = barrierStart;
   let barrierAbsorbed = 0;
   let healTotal = 0;
@@ -635,7 +637,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     const { healing, outcome } = defended;
     const adjusted = healing ? defended.amount : defended.amount * fateFactor;
     if (!healing && entry.drainPercent > 0) drained += Math.floor(adjusted * entry.drainPercent / 100);
-    if (entry.reflectable && !healing && adjusted > 0) reflectEntries.push({ damageType, amount: adjusted });
+    if (entry.reflectable && !healing && adjusted > 0 && !inverted) reflectEntries.push({ damageType, amount: adjusted });
     if (!killSkillKey && (entry.reflectable || entry.school) && !healing && adjusted > 0) spellDamageTypes.add(damageType);
     if (!healing && adjusted > 0) {
       hurtTypes.add(damageType);
@@ -671,7 +673,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       const outcomeKey = healing ? 'SKSK.AttackRoll.DamageAbsorbedIntoHealing' : 'SKSK.AttackRoll.DamageApplied';
       lines.push(`<div class="sksk-roll-line">${game.i18n.format(outcomeKey, { type: typeLabel, amount: adjusted })}</div>`);
     }
-    if (!healing && adjusted > 0) {
+    if (!healing && adjusted > 0 && !inverted) {
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(defender, `${damageType}Resistance`, 'damageTaken', adjusted)));
     } else if (healing && adjusted > 0 && attacker) {
       // Healer's own "healedCreature" FP trigger: the defender's Absorption
@@ -691,6 +693,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
   }
 
+  if (inverted) lines.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Cycle.Inverted')}</div>`);
   if (fateFactor > 1) lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Fate.BattleDamage', { factor: fateFactor })}</div>`);
   for (const note of propertyNotes) lines.push(`<div class="sksk-roll-line">${note}</div>`);
   // Not for NPC defenders: the lines would reveal their weaknesses.
@@ -725,12 +728,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaRestore.Applied', { name: defender.name, amount: restored })}</div>`);
   }
 
-  if (techniqueItemUuid) {
+  if (techniqueItemUuid && !inverted) {
     lines.push(await applyTechniqueEffectBundle(techniqueItemUuid, defender));
   }
 
   // Erschütterungen and the like: a spell's damage gives the target stacks of a status.
-  if (spellDamageTypes.size && attacker && attacker !== defender && !options.noSpecials && !options.noMitigation) {
+  if (spellDamageTypes.size && !inverted && attacker && attacker !== defender && !options.noSpecials && !options.noMitigation) {
     const statusResult = await rollAttackStatuses(attacker, defender, 'spellDamage', { damageTypes: [...spellDamageTypes] });
     lines.push(...statusResult.lines);
     for (const { status, stacks } of statusResult.applications) await increaseStatusStacks(defender, status, stacks);
@@ -738,9 +741,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   }
 
   // A weapon with the "Verwundend" property: the hit inflicts Wounds too.
-  if (wounds > 0) lines.push(await applyWounds(defender, wounds));
+  if (wounds > 0 && !inverted) lines.push(await applyWounds(defender, wounds));
   // A bite: the attacker's gain and the Wounds it tears.
-  if (attacker && attacker !== defender) {
+  if (attacker && attacker !== defender && !inverted) {
     for (const entry of entries.filter(entry => entry.bite && entry.amount > 0)) lines.push(...await applyBiteHit(defender, attacker, entry));
   }
   await recordHurtTypes(defender, hurtTypes);
@@ -748,7 +751,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Reißzähne: unarmed hits only (system.unarmedLightWoundDamage).
   const lightWound = (isWeaponAttackSkill(killSkillKey) ? attacker?.system?.lightWoundDamage ?? 0 : 0)
     + (killSkillKey === 'martialArts' ? attacker?.system?.unarmedLightWoundDamage ?? 0 : 0);
-  if (lightWound > 0 && !options.noSpecials && !options.noMitigation
+  if (lightWound > 0 && !inverted && !options.noSpecials && !options.noMitigation
     && entries.some(entry => entry.damageType !== 'kill' && entry.amount > 0)) {
     lines.push(await applyLightWound(defender, lightWound));
   }
@@ -757,7 +760,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   healTotal = reducedHealing(healTotal, defender.system.healingReceivedReduction);
   const netDelta = healTotal - lifeDamage;
   // Unsterbliche Wut: damage of an attack that would take the Life to 0 lets the defender roll a life save first.
-  if (netDelta < 0 && !options.noSpecials && !options.noMitigation) lines.push(...await tryLifeSave(defender, netDelta));
+  if (netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation) lines.push(...await tryLifeSave(defender, netDelta));
   const wasAlreadyDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
   const { lifeDelta, negativeLifeDelta } = await applyLifeChange(defender, netDelta);
   lines.push(negativeLifeOverflowHTML(defender, negativeLifeDelta));

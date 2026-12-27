@@ -488,6 +488,10 @@
             <input type="text" name="system.abilities.{{index}}.chargeRecovery.{{ri}}.amountFormula" value="{{rec.amountFormula}}"
               title="{{localize 'SKSK.Ability.Charges.AmountHint'}}" placeholder="1" />
           </div>
+          <div class="item-name" title="{{localize 'SKSK.Ability.Charges.GradeHint'}}">
+            <input type="number" name="system.abilities.{{index}}.chargeRecovery.{{ri}}.minGrade" value="{{rec.minGrade}}" min="0" max="3" step="1" />
+            <input type="number" name="system.abilities.{{index}}.chargeRecovery.{{ri}}.maxGrade" value="{{rec.maxGrade}}" min="0" max="3" step="1" />
+          </div>
           <div class="item-controls">
             <a class="item-control item-delete" data-action="removeNestedArrayEntry" data-parent-field="abilities"
               data-parent-index="{{index}}" data-field="chargeRecovery" data-index="{{ri}}"><i class="fas fa-trash"></i></a>

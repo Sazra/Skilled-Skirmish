@@ -1,3 +1,4 @@
+import { findSpellPrice } from './variantRules.mjs';
 import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, isActorSkillUnlocked, resolveBonusSkill } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
 import { evaluateCondition } from './conditions.mjs';
@@ -979,6 +980,14 @@ function computePatronSchoolManaReduction(actor, spellSystem) {
   return 0;
 }
 
+/** Das schwarze Buch, Flüstern: an effect lets some spells cost no Mana and a fixed number of AP (flag sksk.spellPrice). */
+function effectSpellPrice(actor, spellSystem) {
+  const name = spellSystem?.parent?.name ?? spellSystem?.spellName;
+  if (!name || !actor?.effects) return null;
+  const prices = [...actor.effects].filter(effect => !effect.disabled).flatMap(effect => effect.getFlag?.('sksk', 'spellPrice') ?? []);
+  return findSpellPrice(prices, name);
+}
+
 /**
  * Compute the actual mana cost an actor pays to cast a spell, factoring in:
  * - Its base manaCost, plus any "Es kann mehr Mana gezahlt werden" extra
@@ -1027,6 +1036,7 @@ function computePatronSchoolManaReduction(actor, spellSystem) {
  *   the UI uses it to flag the cost in red.
  */
 export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, ritualCast = false) {
+  if (effectSpellPrice(actor, spellSystem)) return { cost: 0, increased: false };
   const baseCost = spellSystem.manaCostVariable
     ? Math.max(0, Number(variableMana ?? spellSystem.variableManaPaid ?? 0) || 0)
     : (spellSystem.manaCost ?? 0);
@@ -1124,6 +1134,10 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
  * @return {number}
  */
 export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, variableAp = null, ritualCast = false) {
+  const price = effectSpellPrice(actor, spellSystem);
+  if (price && (spellSystem.apCostUnit ?? 'ap') === 'ap') {
+    return price.ap + getOverchargeSurcharges(spellSystem, actor).apCost * Math.max(0, overchargeCount);
+  }
   let apCost = spellSystem.apCost ?? 1;
   if (spellSystem.apCostVariable && (spellSystem.apCostUnit ?? 'ap') === 'ap') {
     apCost = Math.max(spellSystem.apCostMin ?? 0, Number(variableAp ?? spellSystem.variableApPaid ?? 0) || 0);

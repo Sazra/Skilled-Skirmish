@@ -14,7 +14,7 @@ import { attackKindMatches, attackStatusApplies } from './attackStatusRules.mjs'
 import { isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
-import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange } from './statusEffects.mjs';
+import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange, isCycleInverted } from './statusEffects.mjs';
 
 export { attackKindMatches, attackStatusApplies };
 
@@ -75,7 +75,7 @@ export function statusLabel(id) {
 export async function rollAttackStatuses(attacker, defender, attackKind, context = {}) {
   const applications = [];
   const lines = [];
-  if (!attacker || !defender) return { applications, lines };
+  if (!attacker || !defender || isCycleInverted(defender)) return { applications, lines };
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   for (const { name, data } of activeEntries(attacker, 'attackStatus')) {
     if (!attackStatusApplies(data, attackKind, context)) continue;

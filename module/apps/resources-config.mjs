@@ -98,6 +98,7 @@ export class SKSKResourcesConfig extends HandlebarsApplicationMixin(ApplicationV
         interval: Math.max(1, Math.floor(Number(rule.interval) || 1)),
         direction: RESOURCE_RECOVERY_DIRECTIONS.includes(rule.direction) ? rule.direction : 'increase',
         amountFormula: String(rule.amountFormula ?? '').trim(),
+        requires: String(rule.requires ?? '').trim(),
       })),
       perPoint: Object.values(def.perPoint ?? {}).map(rule => ({
         key: String(rule.key ?? '').trim(),

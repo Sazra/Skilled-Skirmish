@@ -200,6 +200,11 @@ export function buildAbilityResourceFields(fields) {
     // failure the damage and the status (with stacks, for `rounds`), on a success half the damage (successHalf) and
     // successStacks. ritualCost / ritualHours: the same as a ritual outside combat ("@target.level").
     saveEffect: new fields.SchemaField({
+      // A cone of that many metres towards the first target catches further creatures; attribute2: the creature may roll
+      // that attribute instead; devour: a failure swallows it (helpers/devour.mjs).
+      cone: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 0 }),
+      attribute2: new fields.StringField({ required: true, blank: true, initial: "" }),
+      devour: new fields.BooleanField({ initial: false }),
       dc: new fields.StringField({ required: true, blank: true, initial: "" }),
       attribute: new fields.StringField({ required: true, blank: false, initial: "wil" }),
       damage: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -212,6 +217,33 @@ export function buildAbilityResourceFields(fields) {
       ritualCost: new fields.StringField({ required: true, blank: true, initial: "" }),
       ritualResource: new fields.StringField({ required: true, blank: true, initial: "" }),
       ritualHours: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
+    // Kind "zone" (helpers/zones.mjs; Verzerrter Raum, Zeitbruch): an area of `radius` m around the owner for `rounds`
+    // rounds. At the start of a turn inside it: `setAp` (dice) replaces the Action Points; `diceSchool`/`diceType`/`dice`:
+    // spells of that school and damage type roll that many more damage dice; `table`: at the start of the owner's turn
+    // one entry is drawn for the whole round (a save of `saveAttribute` against `dc` or get `status`, or passive Mana
+    // regeneration).
+    zone: new fields.SchemaField({
+      radius: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 10 }),
+      rounds: new fields.StringField({ required: true, blank: true, initial: "10" }),
+      setAp: new fields.StringField({ required: true, blank: true, initial: "" }),
+      diceSchool: new fields.StringField({ required: true, blank: true, initial: "" }),
+      diceType: new fields.StringField({ required: true, blank: true, initial: "" }),
+      dice: new fields.StringField({ required: true, blank: true, initial: "" }),
+      table: new fields.ArrayField(new fields.SchemaField({
+        text: new fields.StringField({ required: true, blank: true, initial: "" }),
+        saveAttribute: new fields.StringField({ required: true, blank: true, initial: "" }),
+        dc: new fields.StringField({ required: true, blank: true, initial: "" }),
+        status: new fields.StringField({ required: true, blank: true, initial: "" }),
+        manaRegen: new fields.BooleanField({ initial: false }),
+      })),
+    }),
+    // What happens when the owner dies (helpers/deathAbilities.mjs). "nextTurn" (Phönix): revived at its next turn for a
+    // charge; without one left it is revived too and the maximum is one lower for `cutDays` days. "perfect" (Perfekte
+    // Wiedergeburt): at once, completely restored, for a charge (charge factors of the blood do not count).
+    onDeath: new fields.SchemaField({
+      mode: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "nextTurn", "perfect"] }),
+      cutDays: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 6 }),
     }),
     inspirationUse: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
@@ -248,7 +280,7 @@ export function buildAbilityResourceFields(fields) {
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), turnAura: Object.freeze({ radius: 6, attribute: "wil", dc: "", status: "madnessShort", boosts: "", boostApCost: 1, freeSuppressFactor: 0 }), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1", cost: "" }), turnRegeneration: Object.freeze({ heal: "", resource: "", cost: "", blockedTypes: "" }), saveEffect: Object.freeze({ dc: "", attribute: "wil", damage: "", damageType: "", status: "", stacks: "1", successStacks: "", successHalf: false, rounds: "", ritualCost: "", ritualResource: "", ritualHours: "" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0, resourceFactor: 1 }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), turnAura: Object.freeze({ radius: 6, attribute: "wil", dc: "", status: "madnessShort", boosts: "", boostApCost: 1, freeSuppressFactor: 0 }), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", dcStep: 0 }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1", cost: "" }), turnRegeneration: Object.freeze({ heal: "", resource: "", cost: "", blockedTypes: "" }), zone: Object.freeze({ radius: 10, rounds: "10", setAp: "", diceSchool: "", diceType: "", dice: "", table: Object.freeze([]) }), onDeath: Object.freeze({ mode: "", cutDays: 6 }), saveEffect: Object.freeze({ cone: 0, attribute2: "", devour: false, dc: "", attribute: "wil", damage: "", damageType: "", status: "", stacks: "1", successStacks: "", successHalf: false, rounds: "", ritualCost: "", ritualResource: "", ritualHours: "" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0, resourceFactor: 1 }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false, targetPatronEnemy: false, status: "", radius: 0, note: "" });

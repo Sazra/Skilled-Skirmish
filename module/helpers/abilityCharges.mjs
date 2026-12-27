@@ -5,8 +5,9 @@ import { RESOURCE_USE_DEFAULTS, RESOURCE_COST_DEFAULTS } from '../data/resourceU
 import { WEAPON_ATTACK_DEFAULTS } from '../data/weaponAttack.mjs';
 import { SELF_EFFECT_DEFAULTS } from '../data/selfEffect.mjs';
 import { getEffectiveClassPatron } from './religion.mjs';
-import { hasEffect as hasBloodlineEffect, lineTier } from './bloodlines.mjs';
+import { hasEffect as hasBloodlineEffect, lineTier, bloodGrade } from './bloodlines.mjs';
 import { getReplacedTalentIds } from './talentReplacement.mjs';
+import { activeCuts, chargeMaximum, recoveryCounts } from './chargeRules.mjs';
 import { changeResource } from './resourceUse.mjs';
 
 /**
@@ -286,7 +287,15 @@ export function getChargeState(actor, ability) {
   // Geerbte Macht / Meister der Blutlinien: a factor on the charges and on those extra uses (system.bloodlineBoost).
   const boost = ability.item?.type === 'bloodline' ? actor.system.bloodlineBoost : null;
   const extra = ability.item?.type === 'bloodline' ? (actor.system.bloodlineExtraCharges ?? 0) * (boost?.extraScale ?? 1) : 0;
-  const max = (evaluateChargeFormula(ability.chargesFormula, actor, ability.name, ability.item) * (boost?.chargeFactor ?? 1) + extra) * (isChargeDoubled(actor, ability.name) ? 2 : 1);
+  const max = chargeMaximum({
+    base: evaluateChargeFormula(ability.chargesFormula, actor, ability.name, ability.item),
+    factor: boost?.chargeFactor ?? 1,
+    extra,
+    doubled: isChargeDoubled(actor, ability.name),
+    // Perfekte Wiedergeburt: once is once, however strong the blood is.
+    fixed: ability.item?.system?.abilities?.[ability.index]?.onDeath?.mode === 'perfect',
+    cuts: activeCuts(ability.item?.flags?.sksk?.chargeCuts?.[ability.index], game.time.worldTime).length,
+  });
   const used = Math.max(0, Math.min(ability.chargesUsed ?? 0, max));
   return { has: true, max, used, current: max - used };
 }
@@ -340,6 +349,7 @@ export function describeRecovery(entry) {
     segments: 'SKSK.Ability.Charges.DescribeSegments',
     day: 'SKSK.Ability.Charges.DescribeDay',
     rest: 'SKSK.Ability.Charges.DescribeRest',
+    genesung: 'SKSK.Ability.Charges.DescribeGenesung',
     time: 'SKSK.Ability.Charges.DescribeTime',
   }[entry.mode];
   return game.i18n.format(key, { amount, interval: entry.interval, unit });
@@ -373,6 +383,11 @@ async function restoreAndDescribe(actor, ability, amount) {
   return restored > 0 ? restoredLine(ability, restored, before) : '';
 }
 
+const bloodGradeOf = actor => bloodGrade(actor.system.bloodlineExtraCharges, actor.system.bloodlineBoost);
+
+/** The recovery rules of an ability that count for the owner's blood grade. */
+const gradedRecovery = (actor, ability) => ability.chargeRecovery.filter(entry => recoveryCounts(entry, bloodGradeOf(actor)));
+
 /**
  * Turn start of the ability owner's Combat turn: "turnStart" recoveries.
  * @param {Actor} actor
@@ -382,7 +397,7 @@ export async function recoverChargesOnTurnStart(actor) {
   const lines = [];
   for (const ability of listChargeAbilities(actor)) {
     if (getChargeState(actor, ability).used <= 0) continue;
-    const amount = ability.chargeRecovery
+    const amount = gradedRecovery(actor, ability)
       .filter(entry => entry.mode === 'turnStart')
       .reduce((sum, entry) => sum + evaluateChargeFormula(entry.amountFormula, actor), 0);
     const line = await restoreAndDescribe(actor, ability, amount);
@@ -404,7 +419,10 @@ export async function recoverChargesOnRest(actor, { segments, isBreak, tier, cal
     if (getChargeState(actor, ability).used <= 0) continue;
     let amount = 0;
     let carryChanged = false;
+    const grade = bloodGradeOf(actor);
     const chargeRecovery = ability.chargeRecovery.map(entry => {
+      if (!recoveryCounts(entry, grade)) return entry;
+      if (entry.mode === 'genesung' && tier === 'genesung') amount += evaluateChargeFormula(entry.amountFormula, actor);
       if (entry.mode === 'segments' && isBreak) {
         const total = (entry.carry ?? 0) + segments;
         const times = Math.floor(total / entry.interval);
@@ -438,7 +456,7 @@ export async function recoverChargesOnDayChange(actor, days) {
   const lines = [];
   for (const ability of listChargeAbilities(actor)) {
     if (getChargeState(actor, ability).used <= 0) continue;
-    const amount = ability.chargeRecovery
+    const amount = gradedRecovery(actor, ability)
       .filter(entry => entry.mode === 'day')
       .reduce((sum, entry) => sum + days * evaluateChargeFormula(entry.amountFormula, actor), 0);
     const line = await restoreAndDescribe(actor, ability, amount);
@@ -464,8 +482,9 @@ export async function tickChargeTimers(actor) {
 
     let amount = 0;
     let changed = false;
+    const grade = bloodGradeOf(actor);
     const chargeRecovery = ability.chargeRecovery.map(entry => {
-      if (entry.mode !== 'time') return entry;
+      if (entry.mode !== 'time' || !recoveryCounts(entry, grade)) return entry;
       const period = entry.interval * (UNIT_SECONDS[entry.unit] ?? 3600);
       // Never started (or the clock was turned back): start counting now.
       if (!(entry.clock > 0) || entry.clock > now) {

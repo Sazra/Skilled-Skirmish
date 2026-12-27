@@ -33,6 +33,12 @@ import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
  * - barrier: a formula ("@lvl * 5"): this much Barrier for as long as the effect lasts.
  * - barrierRegen: a formula: at the start of the user's turn this much of that Barrier comes back, at most up to
  *   the amount it started with (Weltenbaumverteidiger).
+ * - persistent: the effect survives a rest and ends when its owner dies (Das schwarze Buch).
+ * - save: a saving throw of the user's own on every use ({attribute, dc formula, status}); a failure adds the status, the
+ *   effect counts all the same.
+ * - a variant's fpGain ("precision, faith=100"): percent more Fertigkeitspunkte of those skills while it lasts;
+ *   spellPrice ("Senden, Nachricht=1"): those spells cost no Mana and that many AP; fpTransfer: after an Anpassungs- or
+ *   Genesungspause that many Fertigkeitspunkte may be moved from one skill to another (helpers/fpTransfer.mjs).
  * - reminder: a text the effect carries as its description; the turn-start card of the user lists it every round
  *   (helpers/statusEffects.mjs#handleActiveEffectReminder), e.g. what a running aura still asks the user to do.
  * - variants: instead of one fixed effect the user picks one of several (Wilder Angreifer). Each variant has its own label, duration
@@ -79,6 +85,12 @@ export function buildSelfEffectField(fields) {
     barrier: new fields.StringField({ required: true, blank: true, initial: "" }),
     barrierRegen: new fields.StringField({ required: true, blank: true, initial: "" }),
     pick: new fields.StringField({ required: true, blank: true, initial: "" }),
+    persistent: new fields.BooleanField({ initial: false }),
+    save: new fields.SchemaField({
+      attribute: new fields.StringField({ required: true, blank: true, initial: "" }),
+      dc: new fields.StringField({ required: true, blank: true, initial: "" }),
+      status: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
     variants: new fields.ArrayField(new fields.SchemaField({
       label: new fields.StringField({ required: true, blank: true, initial: "" }),
       askAmount: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -94,6 +106,9 @@ export function buildSelfEffectField(fields) {
       damage: new fields.StringField({ required: true, blank: true, initial: "" }),
       changes: new fields.StringField({ required: true, blank: true, initial: "" }),
       reminder: new fields.StringField({ required: true, blank: true, initial: "" }),
+      fpGain: new fields.StringField({ required: true, blank: true, initial: "" }),
+      spellPrice: new fields.StringField({ required: true, blank: true, initial: "" }),
+      fpTransfer: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
       attack: new fields.SchemaField({
         name: new fields.StringField({ required: true, blank: true, initial: "" }),
         formula: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -109,4 +124,4 @@ export function buildSelfEffectField(fields) {
 }
 
 /** The blank values of the field (a Class's spelled-out default entries need them). */
-export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, endless: false, canBeEndless: false, endApCost: 0, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", size: "", barrier: "", barrierRegen: "", pick: "", variants: [] });
+export const SELF_EFFECT_DEFAULTS = Object.freeze({ enabled: false, minutes: 5, minutesFormula: "", rounds: 0, endless: false, canBeEndless: false, endApCost: 0, untilTurn: false, untilUsed: false, grantFp: "", target: "martialArtsAndWeapons", damage: "", lifeCost: "", altCosts: "", gainResource: "", changes: "", reminder: "", size: "", barrier: "", barrierRegen: "", pick: "", persistent: false, save: Object.freeze({ attribute: "", dc: "", status: "" }), variants: [] });

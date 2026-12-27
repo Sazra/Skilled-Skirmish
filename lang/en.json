@@ -1,5 +1,11 @@
 {
   "SKSK": {
+      "Cycle": {"Inverted": "Inverted cycle: damage heals, healing harms."},
+      "FpTransfer": {"Button": "Move skill points (up to {max})", "Gone": "The effect is no longer active.", "Used": "Already moved since the last rest.", "Nothing": "No points can be moved without lowering a level.", "Title": "Perspective", "From": "From (movable points)", "To": "To", "Amount": "Points (at most {max})", "Done": "{name} moves {amount} skill points from {from} to {to}."},
+      "Feather": {"Prompt": "Missing feathers: {lost}. Regrowing (after a pause at the earliest): {paid} / {price} Regeneration charges.", "Lose": "Feather torn out (−1 charge)", "Regrow": "Let a feather grow back", "Lost": "{name} loses a golden feather: {ability} has one charge less until it has grown back.", "NoDice": "No Regeneration charges left.", "Grown": "{spent} Regeneration charges sacrificed: the feather has grown back.", "Growing": "{spent} Regeneration charges sacrificed ({paid} / {price})."},
+      "Death": {"Perfect": "{name} dies and is completely restored at once by {ability}.", "PerfectManual": "By hand: limbs grow back, used Aura stability is regenerated, all Aura modifications and prostheses are lost.", "FatigueWeek": "For a week {name} gets one level of Exhaustion after every Anpassungs- or Genesungspause.", "Emergency": "{name}: revival without a charge - the maximum of charges is 1 lower for {days} days.", "Revived": "{name} is revived by {ability} (1 Life, 1 Negative Life).", "WillRevive": "{name} is revived by {ability} at the start of the next turn.", "ReviveNow": "Revive now", "NotPossible": "{name} cannot be revived right now.", "Automatic": "{name} acts by itself when you die.", "FatigueRest": "{name}: one level of Exhaustion (aftermath of the rebirth)."},
+      "Devour": {"Effect": "Swallowed by {name}", "Swallowed": "{name} is swallowed by {source}.", "Freed": "{name} gets free and lies prone.", "Drained": "{name} loses Life{amount}.", "Escape": "Break free: {attribute} against {dc} ({ap} AP)", "NotSwallowed": "This creature is not swallowed (any more).", "NotYours": "Only the creature's owner or the GM can do that."},
+      "Zone": {"Drawn": "{name}: roll {roll} (d{die}):", "Up": "The zone is up: {radius} m radius for {rounds} rounds. It moves with you.", "ActionPoints": "{name}: {ap} AP for this turn ({formula}).", "Mana": "{name}: {amount} Mana regenerated.", "ExtraDice": "Zone: +{count} damage dice.", "NoExtraAp": "Additional AP have no effect inside the time fracture."},
         "Dive": {"Height": "Height above the target (m)", "TooLow": "{name}: this needs a height of at least {metres} m.", "Summary": "Dive from {height} m (attack bonus +{bonus})", "SelfHit": "Own impact damage", "SelfMiss": "Missed - own impact damage", "SelfOpen": "Own damage: {hit} on a hit, {miss} on a miss (apply it yourself without a target)."},
         "Toggle": {"On": "on", "Off": "off", "Now": "Now: {state}", "Pending": "{name}: the change is already under way.", "Marker": "{name} (changing)", "After": "The change is complete after {rounds} rounds."},
         "Steal": {
@@ -15,6 +21,7 @@
             "Summary": "After {rounds} rounds everything goes back."
         },
         "PrimedAttack": {
+            "Free": "free action",
             "Hint": "Marks the next attack. Kinds: ranged, spell, melee. Traits: autoHit, maximize.",
             "Kinds": "Attack kinds",
             "Traits": "Traits",
@@ -1066,6 +1073,9 @@
     },
     "Resource": {
         "Definition": {
+            "MinutesHint": "Minutes per interval (world time)",
+            "Requires": "Only with effect",
+            "RequiresHint": "Name of an effect: the rule only applies while it runs. \"@manaRegen\" in the amount is the passive Mana regeneration.",
             "PerPoint": "Effects per point",
             "AddPerPoint": "Add effect",
             "RemovePerPoint": "Remove effect",
@@ -1125,6 +1135,7 @@
             "None": "No resources defined yet.",
             "FormulaHint": "Formulas: L = character level, @attributes.<attribute>.mod/.value, @skills.<skill>, @<abbreviation> (other resources), + - * / ( ), floor(), ceil(), min(), max().",
             "Mode": {
+                "time": "Every X minutes (world time)",
                 "turnStart": "Turn start (Combat)",
                 "turnEnd": "Turn end (Combat)",
                 "genesung": "Genesungspause",
@@ -3112,6 +3123,8 @@
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
+            "zone": "Zone around the user",
+            "chargeLoss": "Lose / restore a charge",
             "groupRally": "Rally allies (lift conditions, Barrier)",
                 "areaStatus": "Status in an area",
                 "primeAttack": "Prime the next attack",
@@ -3580,6 +3593,8 @@
           "FollowUpNoCrit": "No critical hits"
       },
       "Charges": {
+          "DescribeGenesung": "After a Genesungspause: +{amount}",
+          "GradeHint": "Only for blood grades from … to … (0 none, 1 Strong Blood, 2 Inherited Power, 3 Master of Bloodlines)",
         "Formula": "Charges (maximum, formula)",
         "FormulaHint": "Blank = no charges. In the formula: L = level, @attributes.str.mod / @attributes.str.value = attribute modifier/value, @skills.adrenalin = skill level; plus + - * / ( ) and floor(), ceil(), round(), min(), max(). On a Blutlinie also @tier = the tier of the line (1-5), e.g. ceil(@tier / 2). Examples: L / 2 - @attributes.str.mod * L - @skills.adrenalin * @attributes.con.mod. The result is rounded down.",
         "FormulaPlaceholder": "e.g. L / 2",
@@ -3594,6 +3609,7 @@
         "Spend": "Spend a charge",
         "Restore": "Restore a charge",
         "Mode": {
+            "genesung": "After Genesungspause",
           "turnStart": "At the start of the turn",
           "segments": "After X Abschnitte of a Pause",
           "day": "At the change of day",
@@ -4085,6 +4101,8 @@
         "Numbered": "Extra Cost {number}"
       },
       "Roll": {
+          "InvertedMana": "Inverted cycle: the spell restores {amount} Mana.",
+          "Unrecognizable": "Secret: the spell cannot be recognized or countered.",
         "Quick": "Quick cast ({ap} AP)",
         "QuickRounds": "Quick cast ({ap} AP, lasts {rounds} round(s))",
         "ChantlessSurcharge": "Cast chantless (1 AP, +{percent}% Mana)",

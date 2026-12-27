@@ -1,7 +1,8 @@
 /**
  * The resource use kind "primeAttack" (Adlerauge): the ability marks the NEXT attack of the user - the kinds of
- * `cures` ("ranged, spell"; also "melee") - with the traits of `bonus`: "autoHit" (no attack roll, it hits) and
- * "maximize" (every damage die shows its highest face). The mark stays until such an attack uses it up.
+ * `cures` ("ranged, spell"; also "melee") - with the traits of `bonus`: "autoHit" (no attack roll, it hits),
+ * "maximize" (every damage die shows its highest face) and "free" (a free action, noted on the card; the mark lasts
+ * one round). With "light" only a weapon with the property Leicht counts. The mark stays until such an attack uses it up.
  */
 import { payPlainAbility } from './abilityRolls.mjs';
 import { postActionChatCard } from './actions.mjs';
@@ -20,15 +21,17 @@ export function findPrimedAttack(actor, kind) {
  * Use up the mark for an attack that is made now.
  * @param {Actor|null} actor
  * @param {string} kind
+ * @param {boolean} [light]   The weapon used has the property Leicht.
  * @return {Promise<{autoHit: boolean, maximize: boolean, line: string}|null>}
  */
-export async function consumePrimedAttack(actor, kind) {
+export async function consumePrimedAttack(actor, kind, light = false) {
   const effect = findPrimedAttack(actor, kind);
   if (!effect) return null;
-  const { autoHit, maximize } = effect.getFlag('sksk', FLAG);
+  const { autoHit, maximize, free, lightOnly } = effect.getFlag('sksk', FLAG);
+  if (lightOnly && !light) return null;
   const name = effect.name;
   await effect.delete();
-  const traits = [autoHit && 'SKSK.PrimedAttack.AutoHit', maximize && 'SKSK.PrimedAttack.Maximize']
+  const traits = [free && 'SKSK.PrimedAttack.Free', autoHit && 'SKSK.PrimedAttack.AutoHit', maximize && 'SKSK.PrimedAttack.Maximize']
     .filter(Boolean).map(key => game.i18n.localize(key)).join(', ');
   return { autoHit: !!autoHit, maximize: !!maximize, line: line(`<strong>${esc(name)}: ${traits}</strong>`) };
 }
@@ -53,7 +56,16 @@ export async function usePrimeAttackAbility(actor, item, ability) {
     name,
     img: item.img || 'icons/svg/target.svg',
     origin: item.uuid,
-    flags: { sksk: { [FLAG]: { originUuid: item.uuid, kinds: words(use.cures, 'ranged, spell'), autoHit: traits.includes('autoHit'), maximize: traits.includes('maximize') } } },
+    // A free attack belongs to the turn of the ability.
+    ...(traits.includes('free') ? { duration: { value: 1, units: 'rounds' } } : {}),
+    flags: {
+      sksk: {
+        [FLAG]: {
+          originUuid: item.uuid, kinds: words(use.cures, 'ranged, spell'), autoHit: traits.includes('autoHit'),
+          maximize: traits.includes('maximize'), free: traits.includes('free'), lightOnly: traits.includes('light'),
+        },
+      },
+    },
   }]);
   return postActionChatCard(actor, game.i18n.format('SKSK.Ability.Used', { name }), null, 0,
     costLines.join('') + line(game.i18n.localize('SKSK.PrimedAttack.Ready')));

@@ -51,7 +51,8 @@ import { formatRollCardHeading } from './rollCard.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
 import { wrapRerollIcons } from './luck.mjs';
-import { getDamageFactor, applyExtraDamageDice } from './damagePercent.mjs';
+import { getDamageFactor, applyExtraDamageDice, addDamageDice } from './damagePercent.mjs';
+import { zoneBonusDice } from './zones.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { buildAttackContext } from './conditions.mjs';
 import { computeConditionalHitBonus, consumeTargetHitBonus } from './attackBonus.mjs';
@@ -214,7 +215,7 @@ export async function chooseSpellCastOptions(actor, item) {
     chantlessFieldHTML = `<div class="form-group"><label title="${game.i18n.localize('SKSK.Spell.Roll.ChantlessHint')}">${game.i18n.format(`SKSK.Spell.Roll.Chantless${key}`, { percent: chantlessOption.percent })}</label><input type="checkbox" name="chantless" /></div><p class="sksk-chantless-preview" style="display:none"></p>`;
   }
   const chantlessSystem = chantlessOption?.percent
-    ? { ...item.system.toObject(), manaSurchargePercent: chantlessOption.percent }
+    ? { ...item.system.toObject(), manaSurchargePercent: chantlessOption.percent, spellName: item.name }
     : null;
   // Seher: an ability casts some spells quickly (fixed AP, shorter duration).
   const quickOption = getQuickCastOption(actor, item.name);
@@ -599,7 +600,9 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   const isRestore = damage.damageType === SPELL_MANA_RESTORE;
   const bonus = computeDamageBonus(damage, actor, spellSystem);
   const formulaBase = bonus ? `${damage.formula} + ${bonus}` : damage.formula;
-  const formula = applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, damage.damageType);
+  // Zeitbruch and the like: a spell cast inside a zone may roll more damage dice.
+  const zoneDice = spellSystem && !isBarrier && !isRestore ? await zoneBonusDice(actor, getSpellSchool(spellSystem), damage.damageType) : 0;
+  const formula = addDamageDice(applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, damage.damageType), zoneDice);
   // rollData exposes the actor's custom resources (see actor-base.mjs#
   // getRollData) as "@<abbreviation>", usable directly in the formula.
   const rollTwice = hasRollTwiceSpell(actor);
@@ -641,6 +644,7 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
       overchargeHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.DamagePercent.Line', { percent: `${percent > 0 ? '+' : ''}${percent}`, amount })}</div>`;
     }
   }
+  if (zoneDice) overchargeHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Zone.ExtraDice', { count: zoneDice })}</div>`;
   const postAdjust = overchargeMultiplier ? { type: 'multiplier', value: overchargeMultiplier } : { type: 'delta', value: 0 };
   const blockId = foundry.utils.randomID();
   const rerollContext = actor && !isBarrier && !isRestore ? buildAttackContext({
@@ -1595,12 +1599,26 @@ async function paySpellCast(item, ctx) {
     const costClass = increased ? 'sksk-roll-mana-cost-increased' : '';
     parts.push(`<div class="sksk-roll-mana-cost"><strong>${game.i18n.localize('SKSK.Spell.ManaCost')}:</strong> <span class="${costClass}">${manaCost}</span></div>`);
 
+    // Das schwarze Buch, Geheimnis: nobody knows what was cast.
+    if ((Number(actor.system.spellsUnrecognizable) || 0) > 0) {
+      parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.Unrecognizable')}</div>`);
+    }
+
+    // Zyklus umkehren: the spell fills the Mana up instead of using it.
+    const inverted = isCycleInverted(actor);
+    if (inverted && manaCost > 0) {
+      const mana = actor.system.mana;
+      const restored = Math.max(0, Math.min(mana.max, mana.value + manaCost) - mana.value);
+      if (restored) await actor.update({ 'system.mana.value': mana.value + restored });
+      parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.InvertedMana', { amount: restored })}</div>`);
+    }
+
     // Manakapazität's own FP accumulator (see helpers/rest.mjs#applyRest,
     // which turns this into FP on the next Anpassungs-/Genesungspause) -
     // the real mana cost above (after mali/boni), regardless of whether it
     // actually got paid from Mana, a custom resource, or overflowed into
     // Life/Negative Life.
-    if (manaCost > 0) {
+    if (manaCost > 0 && !inverted) {
       await actor.update({ 'system.manaCapacityAccumulator': (actor.system.manaCapacityAccumulator ?? 0) + manaCost });
     }
 
@@ -1609,8 +1627,8 @@ async function paySpellCast(item, ctx) {
     // Überladen/extra-cost tier/discounts), unlike the dialog's own preview
     // which only ever showed the base cost. Whatever it doesn't cover falls
     // back to the normal Mana payment below.
-    let manaCostAfterAltResource = manaCost;
-    const altEntry = altResourceIndex >= 0 ? actor.system.customResources?.[altResourceIndex] : null;
+    let manaCostAfterAltResource = inverted ? 0 : manaCost;
+    const altEntry = altResourceIndex >= 0 && !inverted ? actor.system.customResources?.[altResourceIndex] : null;
     const altResource = altEntry ? effectiveManaAlternative(altEntry, 'spells', item, actor) : null;
     if (altResource?.isManaAlternative) {
       const { resourcePointsSpent, manaCovered } = computeManaAlternativeCoverage(altResource, manaCost, system.spellLevel);
@@ -1632,7 +1650,7 @@ async function paySpellCast(item, ctx) {
     // Hasserfüllte Macht (helpers/metamagic.mjs): the chosen hatreds cost Life.
     const hatefulLife = Math.max(0, Math.floor(system.hatefulLifeCost ?? 0));
     if (hatefulLife > 0) {
-      const paidLife = await applyLifeChange(actor, -hatefulLife);
+      const paidLife = await applyLifeChange(actor, -hatefulLife, { cost: true });
       parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Metamagic.Hateful.LifePaid', { amount: hatefulLife })}</strong></div>`);
       parts.push(negativeLifeOverflowHTML(actor, paidLife?.negativeLifeDelta ?? 0));
     }

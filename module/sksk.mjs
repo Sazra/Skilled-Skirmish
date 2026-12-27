@@ -6,6 +6,9 @@ import { preloadHandlebarsTemplates } from './helpers/templates.mjs';
 import { SKSK } from './helpers/config.mjs';
 import { registerSettings } from './helpers/settings.mjs';
 import { rollWeaponSaveFromChat } from './helpers/weaponAttack.mjs';
+import { devourEscapeFromChat } from './helpers/devour.mjs';
+import { reviveDeadFromChat } from './helpers/deathAbilities.mjs';
+import { fpTransferFromChat } from './helpers/fpTransfer.mjs';
 import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat } from './helpers/spell-rolls.mjs';
 
 /** "1,2,1" (a chat button's data-extra-counts) -> [1, 2, 1]. */
@@ -365,6 +368,15 @@ Hooks.once('ready', async function () {
     if (!button) return;
     event.preventDefault();
     rollWeaponSaveFromChat(button);
+  });
+
+  // Turn-start and rest cards: break out of a creature (Hunger der Leere), revive (Phönix), move Fertigkeitspunkte.
+  const cardActions = { devourEscape: devourEscapeFromChat, reviveDead: reviveDeadFromChat, fpTransfer: fpTransferFromChat };
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="devourEscape"], [data-action="reviveDead"], [data-action="fpTransfer"]');
+    if (!button) return;
+    event.preventDefault();
+    cardActions[button.dataset.action](button);
   });
 
   // Angriffswurf (attack roll) chat cards' "Evaluate" button - see
