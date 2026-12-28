@@ -50,8 +50,9 @@ export class SKSKTrainingMethodsConfig extends HandlebarsApplicationMixin(Applic
   /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    context.methods = game.settings.get('sksk', 'trainingMethods') ?? [];
+    context.methods = (game.settings.get('sksk', 'trainingMethods') ?? []).map(method => ({ ...method, category: method.category || 'mixed' }));
     context.skillChoices = getSkillBonusChoices();
+    context.categoryChoices = CONFIG.SKSK.trainingCategories;
     return context;
   }
 
@@ -68,6 +69,7 @@ export class SKSKTrainingMethodsConfig extends HandlebarsApplicationMixin(Applic
     const methods = Object.entries(expanded.methods ?? {}).map(([index, m]) => ({
       id: existing[index]?.id ?? foundry.utils.randomID(),
       name: m.name ?? '',
+      category: m.category || 'mixed',
       mainSkill: m.mainSkill ?? '',
       mainRate: Number(m.mainRate) || 0,
       secondarySkills: Object.values(m.secondarySkills ?? {}).map(s => ({
@@ -81,7 +83,7 @@ export class SKSKTrainingMethodsConfig extends HandlebarsApplicationMixin(Applic
   /** @private */
   static async #addMethod(event, target) {
     const methods = foundry.utils.deepClone(game.settings.get('sksk', 'trainingMethods') ?? []);
-    methods.push({ id: foundry.utils.randomID(), name: '', mainSkill: '', mainRate: 0, secondarySkills: [] });
+    methods.push({ id: foundry.utils.randomID(), name: '', category: 'mixed', mainSkill: '', mainRate: 0, secondarySkills: [] });
     await game.settings.set('sksk', 'trainingMethods', methods);
     await this.render();
     this.element?.querySelector(`details[data-sync="training-method-entry-${methods.length - 1}"]`)?.setAttribute('open', '');

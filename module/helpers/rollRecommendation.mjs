@@ -56,7 +56,7 @@ export function zeroLifeScore(actor) {
  *   skillKey: the skill the roll is a check of.
  * @return {number}
  */
-export function getRollScore(actor, { attributes = [], skillKey = null, variant = null } = {}) {
+export function getRollScore(actor, { attributes = [], skillKey = null, variant = null, extra = 0 } = {}) {
   const system = actor?.system;
   if (!system) return 0;
   return sum(
@@ -66,6 +66,7 @@ export function getRollScore(actor, { attributes = [], skillKey = null, variant 
     ...attributes.map(key => system.attributeRollAdvantage?.[key]),
     skillKey ? system.skillRollAdvantage?.[skillKey] : 0,
     variant ? system.skillVariantAdvantage?.[variant] : 0,
+    extra,
   );
 }
 
@@ -90,7 +91,7 @@ export function recommendRollMode(actor, options = {}) {
  *   testAttributes: {attributeKey: boolean}; getSkillLevel resolves a skill's level; fromSpell: the save is caused by a spell.
  * @return {"advantage"|"disadvantage"|null}
  */
-export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [] } = {}) {
+export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [], spellName = '' } = {}) {
   let best = null;
   for (const [attributeKey, enabled] of Object.entries(testAttributes ?? {})) {
     if (!enabled) continue;
@@ -107,7 +108,18 @@ export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [],
   const spellSkillScore = fromSpell && best?.skillKey ? sum(actor?.system?.spellSkillSaveAdvantage?.[best.skillKey]) : 0;
   // Saves against the effects of a status (Körperkontrolle: Umgeworfen, Festgehalten, ...): system.statusSaveAdvantage.<status>.
   const statusScore = sum(...[...new Set(statuses ?? [])].map(id => actor?.system?.statusSaveAdvantage?.[id]));
-  return recommendationFromScore(getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore);
+  // Perfektes Gedächtnis: a spell saved against before.
+  const memoryScore = fromSpell && remembersSpell(actor, spellName) ? 1 : 0;
+  return recommendationFromScore(getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore);
+}
+
+/**
+ * Whether an actor with system.spellMemory already made a saving throw against the spell of this name.
+ * @param {Actor} actor
+ * @param {string} spellName
+ */
+export function remembersSpell(actor, spellName) {
+  return (actor?.system?.spellMemory ?? 0) > 0 && !!spellName && (actor.flags?.sksk?.spellsSeen ?? []).includes(spellName);
 }
 
 /**

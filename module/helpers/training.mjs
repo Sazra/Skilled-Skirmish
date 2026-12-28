@@ -63,7 +63,9 @@ export function computeTrainingPreview(method, hours, actor = null) {
   return getMethodEntries(method).map(({ skill, rate }) => {
     const label = game.i18n.localize(getSkillLabel(skill));
     if (!actor) return { skill, label, rate, gain: Math.floor(h * rate), soulPower: false };
-    const { amount, soulPower } = resolveTrainingFpDestination(actor, skill, applyTrainingFpGainBonus(actor, skill, h, rate));
+    // Assamnok-Sitzer: a bonus for one category of training ("mental").
+    const percent = Number(actor.system.trainingFpPercent?.[method?.category || 'mixed']) || 0;
+    const { amount, soulPower } = resolveTrainingFpDestination(actor, skill, applyTrainingFpGainBonus(actor, skill, h, rate, percent));
     return { skill, label: soulPower ? game.i18n.localize('SKSK.Resource.SoulPower') : label, rate, gain: amount, soulPower };
   });
 }

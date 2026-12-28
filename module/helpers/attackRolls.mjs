@@ -34,7 +34,7 @@ import { renderAttributeRerollButton } from './attributeReroll.mjs';
 import { hasRollTwiceWeapon, hasRollTwiceSpell, rollPossiblyDoubledDamage, autoRerollDamage } from './damageReroll.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { consumeDodgeCharge } from './dodge.mjs';
-import { sortActorsByDistance, getActorToken } from './tokenDistance.mjs';
+import { sortActorsByDistance, getActorToken, isHerdWarded } from './tokenDistance.mjs';
 import { resistedDamageEntries } from './resistedDamage.mjs';
 import { renderTriggerButtons, spendTriggerAbility, classifyAttack, triggerManaCost } from './abilityTriggers.mjs';
 import { buildAttackContext, isDualWielding } from './conditions.mjs';
@@ -491,7 +491,8 @@ export async function rollCriticalBonusDamage(actor, damageDice, kind) {
   // Kritische Waffen: critExtraDiceWeapon more dice of every size.
   // Zweihandkämpfer: a critical hit with a weapon held in both hands adds more of those dice.
   const twoHandedCrit = kind === 'weapon' && damageDice.some(die => die.twoHanded) ? (actor?.system.twoHandedCritExtraDice ?? 0) : 0;
-  const diceCount = 1 + (actor ? getActorSkillLevel(actor, 'brutality') : 0) + (kind === 'weapon' ? (actor?.system.critExtraDiceWeapon ?? 0) : 0) + twoHandedCrit;
+  const brutality = actor ? getActorSkillLevel(actor, 'brutality') : 0;
+  const diceCount = 1 + brutality * (1 + (actor?.system.brutalityDiceFactor ?? 0)) + (kind === 'weapon' ? (actor?.system.critExtraDiceWeapon ?? 0) : 0) + twoHandedCrit;
   const shouldDouble = kind === 'spell' ? hasRollTwiceSpell(actor) : hasRollTwiceWeapon(actor);
   const results = [];
   for (const { damageType, dieSizes } of damageDice) {
@@ -904,7 +905,10 @@ async function evaluateHitAgainstDefender({
   // weapon skill's "weaponAttack" already granted unconditionally at roll
   // time - see helpers/actions.mjs.
   const concealedFromDefender = isConcealedFrom(attacker, defender);
-  if (hit && damageDice.some(die => !die.meta) && attacker && (getStatusStacks(attacker, 'concealed') > 0 || concealedFromDefender)) {
+  const fromHiding = hit && damageDice.some(die => !die.meta) && attacker && (getStatusStacks(attacker, 'concealed') > 0 || concealedFromDefender);
+  if (fromHiding && isHerdWarded(defender)) {
+    extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.HerdWard.Warded', { defender: foundry.utils.escapeHTML(defender.name) })}</div>`;
+  } else if (fromHiding) {
     assassinated = true;
     const assassinationType = damageDice[0].damageType;
     const assassinationRoll = await rollAssassinationBonusDamage(attacker);
@@ -955,6 +959,13 @@ async function evaluateHitAgainstDefender({
     });
     statusApplications = statusResult.applications;
     extraHTML += statusResult.lines.join('');
+    extraHTML += statusResult.saves.map(save => renderOnHitSaveHTML(attacker, save, defender.uuid)).join('');
+  }
+  // Statuses the attack itself brings on a hit (a granted attack with a rider: Lähmendes Gift).
+  if (hit && defender && comparisonType === 'armorClass') {
+    for (const status of damageDice.flatMap(die => die.hitStatuses ?? [])) {
+      statusApplications = [...statusApplications, { status, stacks: 1 }];
+    }
   }
 
   if (hit) {

@@ -11,7 +11,7 @@
  */
 
 import { attackKindMatches, attackStatusApplies } from './attackStatusRules.mjs';
-import { isAbilityAvailable } from './abilityChoice.mjs';
+import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange, isCycleInverted } from './statusEffects.mjs';
@@ -19,7 +19,7 @@ import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange, isCycleIn
 export { attackKindMatches, attackStatusApplies };
 
 /**
- * The ability entries of the actor (Class/Species) that count now and have the field enabled.
+ * The ability entries of the actor (Class/Species/Blutlinie) that count now and have the field enabled.
  * @param {Actor|null} actor
  * @param {"attackStatus"|"sneakSave"|"statusGain"|"lifeSave"} field
  * @return {Array<{name: string, data: object}>}
@@ -28,9 +28,10 @@ export function activeEntries(actor, field) {
   const found = [];
   if (!actor) return found;
   for (const item of actor.items) {
-    if (item.type !== 'class' && item.type !== 'species') continue;
+    if (!holdsAbilityList(item)) continue;
     (item.system.abilities ?? []).forEach((entry, index) => {
       if (!entry[field]?.enabled || !isAbilityAvailable(actor, item, index)) return;
+      if (item.type === 'bloodline' && entry.type === 'active' && !entry.active) return;
       if (!evaluateConditions(actor, entry.conditions)) return;
       found.push({ name: entry.name || item.name, data: entry[field] });
     });
@@ -70,15 +71,25 @@ export function statusLabel(id) {
  * @param {string} attackKind
  * @param {{weaponType?: string|null, critical?: boolean, technique?: string|null}} [context]   The weapon skill of the attack, whether it
  *   hit critically (with effects) and the name of the Technique it used up.
- * @return {Promise<{applications: Array<{status: string, stacks: number}>, lines: string[]}>}
+ * @return {Promise<{applications: Array<{status: string, stacks: number}>, lines: string[],
+ *   saves: Array<{name: string, status: string, stacks: number, attribute: string, dc: number, rounds: number}>}>}
+ *   saves: rules with a DC - the target rolls, so the caller renders the button.
  */
 export async function rollAttackStatuses(attacker, defender, attackKind, context = {}) {
   const applications = [];
   const lines = [];
-  if (!attacker || !defender || isCycleInverted(defender)) return { applications, lines };
+  const saves = [];
+  if (!attacker || !defender || isCycleInverted(defender)) return { applications, lines, saves };
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   for (const { name, data } of activeEntries(attacker, 'attackStatus')) {
     if (!attackStatusApplies(data, attackKind, context)) continue;
+    if (String(data.saveDc ?? '').trim()) {
+      saves.push({
+        name, status: data.status, stacks: Math.max(1, data.stacks), attribute: data.saveAttribute || 'con',
+        dc: Math.floor(evaluateChargeFormula(data.saveDc, attacker)), rounds: data.saveRounds ?? 0,
+      });
+      continue;
+    }
     const status = statusLabel(data.status);
     const values = { name: foundry.utils.escapeHTML(name), defender: foundry.utils.escapeHTML(defender.name), status };
     if (getStatusStacks(defender, data.status) > 0) {
@@ -104,7 +115,7 @@ export async function rollAttackStatuses(attacker, defender, attackKind, context
       lines.push(line(game.i18n.format('SKSK.AttackStatus.RollFailure', { ...values, roll: roll.total, limit })));
     }
   }
-  return { applications, lines };
+  return { applications, lines, saves };
 }
 
 /**

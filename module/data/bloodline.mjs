@@ -191,6 +191,8 @@ export default class SKSKBloodline extends SKSKItemBase {
       pooled: new fields.BooleanField({ initial: false }),
       // Not for an owner who has a Class/Species ability of this name (Unendliche Raserei hands out Rasende Wut).
       unlessAbility: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Only while one of these abilities (comma separated) is running: Bärserkerrausch during Rasende Wut.
+      whileAbility: new fields.StringField({ required: true, blank: true, initial: "" }),
       // "active" abilities are switched on/off like the abilities of Classes/Species (Actions window); their Active
       // Effects (on this item, flag sksk.abilityIndex) only work while the ability is on and the share is 20% or more.
       type: new fields.StringField({ required: true, blank: false, initial: "passive", choices: ["passive", "active", "once"] }),

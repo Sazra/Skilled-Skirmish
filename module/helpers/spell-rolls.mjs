@@ -13,6 +13,7 @@ import { renderSpellResourceActionButtons } from './spellResourceActions.mjs';
 import { rollExtraDamage, consumeUsedEffects } from './extraDamage.mjs';
 import { isAbilitySpellCopy } from './abilitySpell.mjs';
 import { consumePrimedAttack } from './primedAttack.mjs';
+import { rescueFailedSave } from './saveRescue.mjs';
 import { changeResource } from './resourceUse.mjs';
 import { findFreeOvercharge, freeOverchargeChoices, payFreeOvercharge } from './freeOvercharge.mjs';
 import { promptMetamagicChoice, placeMetamagicMarker, scaleDurationText, encodeMetamagic } from './metamagic.mjs';
@@ -1993,7 +1994,8 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   // Meisterhafte Fähigkeiten: the save counts at least as much as the value of the attribute it uses.
   const saveFloor = getAttributeRollFloor(rollingActor, best.attributeKey ? [best.attributeKey] : []);
   const saveRaised = raiseRollToFloor(roll, criticalType, saveFloor);
-  const success = resolveCheckSuccess(roll.total, dc, criticalType);
+  const success = resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(rollingActor, criticalType);
+  await memorizeSpell(rollingActor, casterItem);
   const saveLabel = save.label || game.i18n.format('SKSK.Spell.SavingThrow.Numbered', { number: saveIndex + 1 });
   const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
     : criticalType === 'failure' ? 'SKSK.Spell.Roll.CriticalFailure'
@@ -2012,6 +2014,18 @@ async function resolveAndRollSavingThrow(rollingActor, casterItem, save, saveInd
   if (failureIgnored) luckHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.CritFailureIgnoredSave')}</div>`;
 
   return { dc, roll, criticalType, success, saveLabel, outcome, luckHTML, best, result, isContest: contestTotal != null };
+}
+
+/**
+ * Perfektes Gedächtnis (system.spellMemory): keep the names of the spells saved against, so the next save against one of
+ * them recommends Advantage (helpers/rollRecommendation.mjs).
+ * @param {Actor} actor   The one who rolled.
+ * @param {Item} item   The spell.
+ */
+async function memorizeSpell(actor, item) {
+  if (item?.type !== 'spell' || getSpellSchool(item.system) === 'special' || (actor?.system?.spellMemory ?? 0) <= 0) return;
+  const seen = actor.getFlag('sksk', 'spellsSeen') ?? [];
+  if (!seen.includes(item.name)) await actor.setFlag('sksk', 'spellsSeen', [...seen, item.name]);
 }
 
 /**
@@ -2074,7 +2088,7 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
     testAttributes: save.testAttributes, testSkills: save.testSkills,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
-    fromSpell: getSpellSchool(item.system) !== 'special',
+    fromSpell: getSpellSchool(item.system) !== 'special', spellName: item.name,
   }));
   if (!mode) return;
 
@@ -2164,7 +2178,7 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
     testAttributes: save.testAttributes, testSkills: save.testSkills,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
-    fromSpell: getSpellSchool(item.system) !== 'special',
+    fromSpell: getSpellSchool(item.system) !== 'special', spellName: item.name,
     statuses: (item.system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && (entry.savingThrowIndex ?? 0) === saveIndex).map(entry => entry.statusId),
   }));
   if (!mode) return;

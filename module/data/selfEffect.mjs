@@ -80,6 +80,9 @@ export function buildSelfEffectField(fields) {
     changes: new fields.StringField({ required: true, blank: true, initial: "" }),
     // Status effects the self effect carries, comma separated ("blind", Marionettenspieler).
     statuses: new fields.StringField({ required: true, blank: true, initial: "" }),
+    // Given once the effect ends: that many stacks (a formula, worked out when the effect starts) of this status.
+    endStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
+    endStacks: new fields.StringField({ required: true, blank: true, initial: "" }),
     reminder: new fields.StringField({ required: true, blank: true, initial: "" }),
     size: new fields.StringField({ required: true, blank: true, initial: "" }),
     barrier: new fields.StringField({ required: true, blank: true, initial: "" }),

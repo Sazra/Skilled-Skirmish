@@ -52,6 +52,9 @@ import {
 } from './bloodAbilities.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryResistanceAbility } from './talentAbilities.mjs';
+import { usePlagueManaAbility, usePlagueDrainAbility } from './pestilence.mjs';
+import { useMarkStatusAbility } from './holdDamage.mjs';
+import { useHuntCallAbility, useDragAbility, useMarkTargetAbility, useShareSightAbility } from './beastAbilities.mjs';
 import { useFateBattleAbility } from './fateBattle.mjs';
 import { useGiveLuckAbility } from './fateRolls.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
@@ -882,6 +885,13 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'toggleAbility') return useToggleAbility(actor, item, ability);
   if (use.kind === 'turnAura') return useTurnAuraAbility(actor, item, ability);
   if (use.kind === 'bite') return useBiteAbility(actor, item, ability);
+  if (use.kind === 'huntCall') return useHuntCallAbility(actor, item, ability);
+  if (use.kind === 'markStatus') return useMarkStatusAbility(actor, item, ability);
+  if (use.kind === 'plagueMana') return usePlagueManaAbility(actor, item, ability);
+  if (use.kind === 'plagueDrain') return usePlagueDrainAbility(actor, item, ability);
+  if (use.kind === 'drag') return useDragAbility(actor, item, ability);
+  if (use.kind === 'markTarget') return useMarkTargetAbility(actor, item, ability);
+  if (use.kind === 'shareSight') return useShareSightAbility(actor, item, ability);
   if (use.kind === 'drainWounds') return useDrainWoundsAbility(actor, item, ability);
   if (use.kind === 'saveEffect') return useSaveEffectAbility(actor, item, ability);
   if (use.kind === 'resourceBoost') return useResourceBoostAbility(actor, item, ability);

@@ -388,6 +388,8 @@ export async function resolveSaveEffect(roller, attacker, effect, success) {
     const duration = effect.rounds > 0 ? roundsDuration(effect.rounds)
       : effect.hours > 0 ? { value: effect.hours, units: 'hours' } : null;
     if (duration) await roller.effects.find(entry => entry.statuses.has(effect.status))?.update({ duration });
+    // Lähmendes Gift: every damage of this poison gives that status too (helpers/statusEffects.mjs).
+    if (effect.tickStatus) await roller.effects.find(entry => entry.statuses.has(effect.status))?.setFlag('sksk', 'tickStatus', effect.tickStatus);
     lines.push(line(L('SKSK.TurnAura.Failed', { name: esc(roller.name), status: esc(getStatusEffectName(effect.status)) })));
   } else if (success) {
     lines.push(line(L('SKSK.TurnAura.Resisted')));

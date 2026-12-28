@@ -46,9 +46,11 @@ import {
   hasRollTwiceWeapon, rollPossiblyDoubledDamage, renderDamageRerollOnesIcon, wrapDamageBlock, applyAutoRerollToBlock,
 } from "./damageReroll.mjs";
 import { wrapRerollIcons } from "./luck.mjs";
-import { rollExtraDamage, consumeUsedEffects } from "./extraDamage.mjs";
+import { rollExtraDamage, consumeUsedEffects, evaluateExtraFormula } from "./extraDamage.mjs";
 import { applyDamageFactor, applyExtraDamageDice } from "./damagePercent.mjs";
 import { computeConditionalHitBonus, consumeTargetHitBonus } from "./attackBonus.mjs";
+import { noteStackAttack } from "./attackStack.mjs";
+import { sufferNaturalHealing } from "./pestilence.mjs";
 import { rollBladeInfusion, computeInfusionHitBonus } from "./bladeInfusion.mjs";
 
 /**
@@ -192,7 +194,8 @@ async function rollWeaponReload(item, baseApCost, free = false) {
  */
 export async function rollWeaponItem(item, options = {}) {
   let { autoHit = false } = options;
-  const { followUp = null, damageStep = 0, savePlan = null, freeReload = false, fpGroup = null, skipUseFp = false, damageBonus = 0, targetSave = null } = options;
+  const { followUp = null, damageStep = 0, savePlan = null, freeReload = false, fpGroup = null, skipUseFp = false, targetSave = null } = options;
+  let { damageBonus = 0 } = options;
   let noCrit = options.noCrit ?? false;
   const actor = item.actor;
   const reloadEntry = (item.system.effectiveProperties ?? []).find(e => e.property === 'reload');
@@ -224,6 +227,7 @@ export async function rollWeaponItem(item, options = {}) {
   const primed = actor ? await consumePrimedAttack(actor, ranged ? 'ranged' : 'melee', hasEffectiveProperty(item.system, 'light')) : null;
   if (primed) {
     autoHit ||= primed.autoHit;
+    damageBonus += primed.damageBonus;
     parts.push(primed.line);
   }
   const maximize = !!primed?.maximize;
@@ -271,6 +275,7 @@ export async function rollWeaponItem(item, options = {}) {
     if (autoHit) {
       // Durchschuss: no attack roll, the attack always hits.
       await resourceUse?.afterRoll?.();
+      await noteStackAttack(actor, conditionalContext.kind);
       parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.WeaponAttack.AutoHitLine')}</strong></div>`);
     } else {
       rolls = await rollAttackPair(attackBonus, actor);
@@ -625,6 +630,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const chargeSize = charge ? getDamageDieSizes(unarmedFormula)[0] : 0;
   const chargeDie = chargeSize ? `1d${chargeSize}` : '';
   const damageDice = [{ damageType: attack.damageType, dieSizes: [...getDamageDieSizes(unarmedFormula), ...(chargeDie ? [chargeSize] : [])], melee: true }];
+  if (attack.hitStatuses?.length) damageDice[0].hitStatuses = attack.hitStatuses;
   applyFaithStrike(damageDice, resourceUse, noCrit);
   const technique = followUp ? null : await consumePrimedTechnique(actor, 'martialArts');
   if (technique) damageDice[0].technique = technique.item.name;
@@ -635,17 +641,24 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   });
   const attackBonus = computeMartialArtsAttackBonus(actor, attack) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
     + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0) + hitBonus;
-  const rolls = await rollAttackPair(attackBonus, actor);
+  // Schallender Schlag: a primed unarmed attack hits without a roll and deals more damage.
+  const primed = followUp || options.extraStrike ? null : await consumePrimedAttack(actor, 'unarmed');
+  const autoHit = !!primed?.autoHit;
+  const rolls = autoHit ? null : await rollAttackPair(attackBonus, actor);
   await resourceUse?.afterRoll?.();
-  await consumeTargetHitBonus(actor, conditionalContext);
-  let attackHTML = `${(resourceUse?.lines ?? []).join('')}${await renderAttackPairHTML(rolls, 'armorClass', actor, {
-    damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
-    bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),
-    attributeKeys: getMartialArtsAttributeKeys(attack), noCrit,
-  })}${formatFlankingBonusLine(flank, flankBonus)}`;
+  if (autoHit) await noteStackAttack(actor, conditionalContext.kind);
+  else await consumeTargetHitBonus(actor, conditionalContext);
+  const rollHTML = autoHit
+    ? `<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.WeaponAttack.AutoHitLine')}</strong></div>`
+    : await renderAttackPairHTML(rolls, 'armorClass', actor, {
+      damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
+      bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),
+      attributeKeys: getMartialArtsAttributeKeys(attack), noCrit,
+    });
+  let attackHTML = `${(resourceUse?.lines ?? []).join('')}${primed?.line ?? ''}${rollHTML}${formatFlankingBonusLine(flank, flankBonus)}`;
 
   const attributeBonus = resolveMartialArtsAttributeBonus(actor, attack.attributes, attack.attributeUsage);
-  const bonus = attributeBonus + computeMartialArtsDamageBonus(actor, attack.damageType) + (resourceUse?.damageBonus ?? 0);
+  const bonus = attributeBonus + computeMartialArtsDamageBonus(actor, attack.damageType) + (resourceUse?.damageBonus ?? 0) + (primed?.damageBonus ?? 0);
   const formulaBase = (bonus ? `${unarmedFormula} + ${bonus}` : unarmedFormula)
     + (chargeDie ? ` + ${chargeDie}` : '')
     + (resourceUse?.extraDice ? ` + ${resourceUse.extraDice}` : '');
@@ -663,6 +676,16 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const usedEffects = new Set();
   const extraDamage = await rollExtraDamage(actor, { kind: 'martialArts', damageType: attack.damageType }, { entryFlags: { melee: true }, used: usedEffects, attackContext: conditionalContext });
   damageEntries.push(...extraDamage.entries);
+  // The further damage of a granted attack (Giftbiss: poison).
+  const ownExtra = attack.extraFormula ? await evaluateExtraFormula(attack.extraFormula, actor.getRollData(), attack.damageType) : null;
+  if (ownExtra) {
+    const lines = [];
+    for (const [damageType, amount] of ownExtra.amounts) {
+      damageEntries.push({ damageType, amount: Math.max(0, amount), melee: true });
+      lines.push(`<div class="sksk-roll-line">${game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType)}: <strong>${Math.max(0, amount)}</strong></div>`);
+    }
+    extraDamage.html += `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${foundry.utils.escapeHTML(attack.name)}</strong></div>${await ownExtra.roll.render()}${lines.join('')}`;
+  }
   const damageBlockId = foundry.utils.randomID();
   const rerollContext = buildAttackContext({ attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType] });
   const rollPostAdjust = { type: 'delta', value: damageTotal - rollTotal };
@@ -672,7 +695,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const save = charge
     ? { status: 'prone', stacks: 1, attribute: 'str', dc: String(10 + (actor.system.attributes?.str?.mod ?? 0)) }
     : getAttackOnHitSave(attack);
-  const onHit = save ? { ...save, name: charge ? game.i18n.localize('SKSK.Action.Charge') : attack.name || game.i18n.localize('SKSK.Action.MartialArtsAttack'), dc: evaluateChargeFormula(save.dc, actor) } : null;
+  const onHit = save ? { ...save, tickStatus: charge ? '' : attack.tickStatus ?? '', name: charge ? game.i18n.localize('SKSK.Action.Charge') : attack.name || game.i18n.localize('SKSK.Action.MartialArtsAttack'), dc: evaluateChargeFormula(save.dc, actor) } : null;
   const rerollSpec = { entry: mainEntry, damageType: attack.damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
   let renderedDamage = wrapDamageBlock(damageBlockId,
     `<div class="sksk-roll-damage"><strong>${game.i18n.localize('SKSK.Spell.Roll.Damage')}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${renderedRoll}`
@@ -689,7 +712,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // either way, just visually dimmed once this actually did something.
   const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
     damageEntries, damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
-    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit, onOutcome, coneAttack: true,
+    techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit, onOutcome, coneAttack: true, autoHit,
   });
   // Without targets the save button sits on this card; a resolved hit brings its own for the target.
   const onHitHTML = onHit && !autoResolveHTML ? renderOnHitSaveHTML(actor, onHit) : '';
@@ -816,7 +839,10 @@ export async function rollRegeneration(actor, { count = 1, noCharges = false, ap
   });
   const fpGrant = await grantSkillUsageFp(actor, 'health', 'regenerationUsed', count);
   const descriptionHTML = `<div class="sksk-roll-description">${game.i18n.format('SKSK.Action.RegenerateLifeDescription', { name: actor.name })}</div>`;
-  const extraHTML = descriptionHTML + formatSkillFpGrantLine(fpGrant) + formatSkillFpGrantLine(await checkReflexActionTrigger(actor));
+  // Pestilenz: natural healing costs damage.
+  const sickness = await sufferNaturalHealing(actor);
+  const extraHTML = descriptionHTML + formatSkillFpGrantLine(fpGrant) + formatSkillFpGrantLine(await checkReflexActionTrigger(actor))
+    + (sickness ? `<div class="sksk-roll-line">${sickness}</div>` : '');
   return postMultiRollCard(actor, game.i18n.localize('SKSK.Action.Regeneration'), rolls, totalAp, extraHTML, 'SKSK.Action.MultiRoll.TotalLife');
 }
 

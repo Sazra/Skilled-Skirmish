@@ -1243,6 +1243,7 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.legendaryProtection = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.concentrationDisadvantageOnHit = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.spellSaveAdvantageNearCaster = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.spellMemory = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.spellRangeMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
     schema.spellMagicResistanceIgnore = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.spellDamageSaveMalus = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
@@ -1523,6 +1524,12 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.initiativeFirst = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.noReactionsTriggered = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.retaliationImmune = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Bestien: assassinationWard (metres, above 0: no Attentat damage against this creature while another with the key is
+    // that close - wachsame Herde), brutalityDiceFactor (critical hits add the Brutalität level that many more times -
+    // Bärserker), visionFactor (times the sight ranges of the token - scharfe Augen).
+    schema.assassinationWard = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.brutalityDiceFactor = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.visionFactor = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     schema.trackedCategories = new fields.SchemaField(Object.fromEntries(
       Object.keys(CONFIG.SKSK.creatureCategories).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
     ));
@@ -1561,6 +1568,15 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       Object.keys(CONFIG.SKSK.attributes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
     ));
     schema.manaAlternativeHalfPrice = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Seuchenfluch: a carrier of Pestilenz (above 0) and its Seuchenmacht per inflicted stage (helpers/pestilence.mjs).
+    schema.pestilenceCarrier = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.pestilenceGain = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Assamnok-Sitzer: percent more Fertigkeitspunkte from training of a category.
+    schema.trainingFpPercent = new fields.SchemaField(Object.fromEntries(['physical', 'mental', 'mixed']
+      .map(key => [key, new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 })])));
+    // Himmelsboten: skillModDoubled.<skill> = attributes ("cha") whose modifier counts twice in rolls of that skill.
+    schema.skillModDoubled = new fields.SchemaField(Object.fromEntries(Object.values(CONFIG.SKSK.skills).flatMap(Object.keys)
+      .map(key => [key, new fields.StringField({ required: true, blank: true, initial: "" })])));
     // Package 11. Nachhallende Stimme: the effects of spells of a school last at least this many rounds.
     schema.spellMinDurationRounds = bySchool();
     // Horde: metres within which an ally gives this creature the Vorteil recommendation for weapon attacks (0 = never).

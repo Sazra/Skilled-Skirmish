@@ -641,6 +641,24 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         rows: [
           { label: 'Vergeltung: Nahkampfangriff (Waffe oder Kampfkunst) hat getroffen (Formel)', key: 'system.retaliation.melee' },
           { label: 'Vergeltung: jeder Treffer, der Schaden verursacht (Formel)', key: 'system.retaliation.any' },
+          { label: 'Vergeltung: Nahkampfangreifer würfelt Rettungswurf ("Attribut DC Status Runden", z. B. "con 15 poisonMild 10")', key: 'system.retaliation.save' },
+          { label: 'Vergeltung: Treffer mit Wunden wirft den Schaden doppelt zurück (Zahl über 0 = an)', key: 'system.retaliation.woundRepeat' },
+        ],
+      },
+      {
+        title: 'Blutlinien der Bestien und Werbestien',
+        rows: [
+          { label: 'Perfektes Gedächtnis: Vorteil auf Rettungswürfe gegen Zauber, gegen die schon einmal gewürfelt wurde (Zahl über 0 = an)', key: 'system.spellMemory' },
+          { label: 'Wachsame Herde: kein Attentat, solange ein weiterer Träger in diesem Umkreis ist (Meter)', key: 'system.assassinationWard' },
+          { label: 'Kritische Treffer addieren die Stufe von Brutal so oft zusätzlich (1 = Brutal verdoppelt)', key: 'system.brutalityDiceFactor' },
+          { label: 'Sichtweiten der Token vervielfachen (Überschreiben, 2 = doppelt)', key: 'system.visionFactor' },
+          { label: 'Gunstwürfe: diese Attributsmodifikatoren zählen doppelt (z. B. "cha"; andere Fertigkeiten entsprechend)', key: 'system.skillModDoubled.faith' },
+          { label: 'Prozent mehr FP aus körperlichem Training', key: 'system.trainingFpPercent.physical' },
+          { label: 'Prozent mehr FP aus geistigem Training', key: 'system.trainingFpPercent.mental' },
+          { label: 'Prozent mehr FP aus gemischtem Training', key: 'system.trainingFpPercent.mixed' },
+          { label: 'Träger der Pestilenz: unheilbar, ohne Schaden, steckt mit Gift-/Säureschaden an (Zahl über 0 = an)', key: 'system.pestilenceCarrier' },
+          { label: 'Seuchenmacht (Ressource SM) je verursachter Symptomstufe', key: 'system.pestilenceGain' },
+          { label: 'Immun gegen Pestilenz (Zahl über 0 = an)', key: 'system.statusImmunity.pestilence' },
         ],
       },
       {

@@ -23,7 +23,9 @@ import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mj
 import { triggerResources } from './resourceTriggers.mjs';
 import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
-import { rollRetaliation } from './retaliation.mjs';
+import { rollRetaliation, retaliationSaves } from './retaliation.mjs';
+import { renderOnHitSaveHTML } from './weaponAttack.mjs';
+import { spreadPestilence } from './pestilence.mjs';
 import { tryLifeSave, offerLifeSaveAbility } from './lifeSave.mjs';
 import { getFateBattleFactor } from './fateBattle.mjs';
 import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
@@ -435,6 +437,7 @@ export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = 
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
   // Whether the defender already suffered Wounds before this hit (the Blutvortex burst asks).
   const woundedBefore = getStatusInstancesTotal(defender, 'wound') > 0;
+  const woundingHit = wounds > 0;
   // A "hitDice" entry (a heal of hit dice, e.g. Seelenenergie): the defender's own Regeneration dice are rolled.
   const hitDiceLines = [];
   if (entries.some(entry => entry.damageType === 'hitDice' || entry.damageType === 'negativeLife')) {
@@ -847,7 +850,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   }
 
   if (attacker && !options.noSpecials) {
-    lines.push(...await applyHitBackDamage(defender, attacker, entries, reflectEntries));
+    // Seuchenfluch: poison or acid damage may carry Pestilenz.
+    if (damageDealt > 0) lines.push(...await spreadPestilence(attacker, defender, entries));
+    lines.push(...await applyHitBackDamage(defender, attacker, entries, reflectEntries, { wounded: woundingHit }));
   }
 
   return { lines };
@@ -871,7 +876,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
  *   damage of their reflectable entries after the wearer's defenses.
  * @return {Promise<string[]>}   Chat lines.
  */
-async function applyHitBackDamage(defender, attacker, entries, reflectEntries) {
+async function applyHitBackDamage(defender, attacker, entries, reflectEntries, { wounded = false } = {}) {
   const chatLines = [];
   const hitBack = [];
   // Pff, Reaktionen: the attacker takes no damage from hit-back effects.
@@ -893,9 +898,12 @@ async function applyHitBackDamage(defender, attacker, entries, reflectEntries) {
 
   // Retaliation effects (Active Effect keys system.retaliation.*): the attacker suffers damage when it hits the owner.
   if (attacker !== defender) {
-    const retaliation = await rollRetaliation(defender, entries);
+    const retaliation = await rollRetaliation(defender, entries, { wounded });
     hitBack.push(...retaliation.hitBack);
     chatLines.push(...retaliation.lines);
+    // Gifthaut: the attacker also rolls against the status.
+    chatLines.push(...retaliationSaves(defender, entries)
+      .map(save => renderOnHitSaveHTML(defender, save, attacker.uuid, 'SKSK.Retaliation.Save')));
   }
 
   if (reflectEntries.length) {

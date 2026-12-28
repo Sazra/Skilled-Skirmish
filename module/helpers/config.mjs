@@ -74,6 +74,13 @@ SKSK.movementTypes = {
 // the bonus applies to every movement type at once rather than just one.
 SKSK.movementBonusAll = 'all';
 
+// The category of a Training method (apps/training-methods-config.mjs, system.trainingFpPercent).
+SKSK.trainingCategories = {
+  physical: 'SKSK.TrainingMethod.CategoryPhysical',
+  mental: 'SKSK.TrainingMethod.CategoryMental',
+  mixed: 'SKSK.TrainingMethod.CategoryMixed',
+};
+
 // A Species' movementBonuses entry's mode field - see
 // helpers/movement.mjs#computeMovementSpeeds.
 SKSK.movementBonusModes = {
@@ -128,6 +135,10 @@ SKSK.predefinedStatusEffects = [
   {
     id: 'poisonDeadly', img: 'icons/svg/poison.svg',
     nameKey: 'SKSK.StatusEffect.PoisonDeadly.Name', descriptionKey: 'SKSK.StatusEffect.PoisonDeadly.Description',
+  },
+  {
+    id: 'pestilence', img: 'icons/svg/biohazard.svg',
+    nameKey: 'SKSK.StatusEffect.Pestilence.Name', descriptionKey: 'SKSK.StatusEffect.Pestilence.Description',
   },
   {
     id: 'prone', img: 'icons/svg/falling.svg',

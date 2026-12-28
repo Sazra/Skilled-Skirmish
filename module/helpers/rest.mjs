@@ -9,6 +9,7 @@ import { computeExtraFaithIntegration } from './religion.mjs';
 import { countActiveSummons } from './summoning.mjs';
 import { isCalendariaDailySettlementEnabled, isCalendariaActive } from './calendarIntegration.mjs';
 import { recoverChargesOnRest } from './abilityCharges.mjs';
+import { sufferNaturalHealing, checkPestilenceDays } from './pestilence.mjs';
 import { restSpellStorage } from './specialAbilities.mjs';
 import { removeBoostEffects } from './manaBoost.mjs';
 import { removeSelfEffects } from './selfEffect.mjs';
@@ -544,6 +545,9 @@ export async function applyRest(actor, options) {
   updates['system.meditationCharges.value'] = meditationCharges;
   updates['system.manaRegenerationAccumulator'] = manaRegenerationAccumulator;
   await actor.update(updates);
+  // Pestilenz: the healing of the dice costs damage; without Calendaria the daily save comes with a long rest.
+  if (healingRoll) lines.push(await sufferNaturalHealing(actor) ?? '');
+  if (!isCalendariaActive() && (tier === 'anpassung' || tier === 'genesung')) await checkPestilenceDays(actor, 1);
   // Resources with a half-life (Blutpool) decay twice as fast during a Pause, unless the creature is immune (Vampire).
   if (tier && !actor.system.noPauseDecayAcceleration) await applyHalfLifeDecay(actor, segments * SEGMENT_MINUTES * 60);
 

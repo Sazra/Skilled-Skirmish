@@ -9,6 +9,8 @@
  *     more: points the player puts into one of those attributes.
  *   - mode "replace": formula = the number of points at level L instead of the usual floor(L / 2)
  *     (the highest of several wins).
+ * In a Blutlinie "@tier" in the formula is the line's tier.
+ *
  * - kind "perPoint": a bonus for EVERY attribute point distributed (Archetyp: "+1 Stärke per
  *   Attributspunkt"). formula = the amount (may be negative). Not "choose": every checked attribute
  *   gets it. "choose": after each point the player puts the amount into ONE of the checked attributes.

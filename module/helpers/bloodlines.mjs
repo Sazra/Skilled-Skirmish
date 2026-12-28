@@ -389,6 +389,8 @@ export function isAbilityRunning(actor, name) {
   if (!actor || !name) return false;
   const [itemId, index] = String(getShape(actor)?.abilityKey ?? '').split(':');
   if (itemId && actor.items?.get?.(itemId)?.system?.abilities?.[Number(index)]?.name === name) return true;
+  // An ability that is switched on (Rasende Wut).
+  if ([...(actor.items ?? [])].some(item => (item.system?.abilities ?? []).some(entry => entry.name === name && entry.type === 'active' && entry.active))) return true;
   return [...(actor.effects ?? [])].some(effect => !effect.disabled && effect.flags?.sksk?.selfEffect?.origin?.endsWith(`#${name}`));
 }
 
@@ -692,6 +694,7 @@ export function isBloodlineEffectSuppressed(item, abilityIndex, getCategories = 
   if (!Number.isInteger(abilityIndex)) return false;
   if (ability && !abilityApplies(ability, item, items, abilityLineTier(item, ability, items, item.actor?.system?.bloodlineBoost?.tier))) return true;
   if (ability && isAbilityRunning(item.actor, ability.notWhile)) return true;
+  if (ability?.whileAbility && !ability.whileAbility.split(',').some(name => isAbilityRunning(item.actor, name.trim()))) return true;
   if (ability && (ability.category || ability.notCategory) && getCategories && !bloodlineMovementCategoryMatches(ability, getCategories())) return true;
   return ability?.type === 'active' && !ability.active;
 }

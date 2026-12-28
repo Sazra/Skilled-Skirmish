@@ -26,6 +26,10 @@ import { handleZoneTurnStart } from './zones.mjs';
 import { offerLifeSaveAbility } from './lifeSave.mjs';
 import { computeRollAuraMalus } from './rollAura.mjs';
 import { handleInspirationAuraTurnStart } from './inspirationAura.mjs';
+import { handleHuntCallTurnStart } from './beastAbilities.mjs';
+import { handleAttackStackTurnStart } from './attackStack.mjs';
+import { handleHoldDamageTurnStart } from './holdDamage.mjs';
+import { rescueFailedSave } from './saveRescue.mjs';
 import { handleDevouredTurnStart, releaseDevoured } from './devour.mjs';
 import { reviveDead } from './deathAbilities.mjs';
 import {
@@ -563,6 +567,8 @@ export function getStatusStacks(actor, id) {
 export async function setStatusStacks(actor, id, stacks) {
   let clamped = Math.max(0, Math.round(stacks));
   if (id === 'exhaustion') clamped = Math.min(clamped, 10);
+  // Pestilenz: the symptom stage goes up to 20 (helpers/pestilence.mjs).
+  if (id === 'pestilence') clamped = Math.min(clamped, 20);
   // A status definition may cap its stacks (Fluch der Starrheit: 5) and give them a lifetime (Flüche: 1 minute).
   const limits = getStatusEffectDefinitions().find(d => d.id === id);
   const maxStacks = Math.max(0, Math.floor(Number(limits?.maxStacks) || 0));
@@ -1081,7 +1087,7 @@ async function resolveRestrainedEscapeCheck(actor, mode = null, forceIgnoreSpeci
   const formula = applyHolyAura(applyD20Malus(`1d20 + ${strMod + getElementalLightStatusRollBonus(actor)}`, actor, 'str'), actor);
   const result = await evaluateD20WithMode(formula, actor.getRollData(), resolvedMode);
   const { roll, criticalType, doubleCritical } = result;
-  const success = resolveCheckSuccess(roll.total, dc, criticalType);
+  const success = resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(actor, criticalType);
 
   if (success) await setStatusStacks(actor, 'restrained', 0);
 
@@ -1336,6 +1342,11 @@ async function handlePoisonTurnStart(actor, round) {
       descriptionLines.push(formatTurnStartLifeLine(actor, adjustedAmount, healing, statusName, damageOutcome));
       if (negativeLifeDelta) descriptionLines.push(formatNegativeLifeOverflowLine(actor, negativeLifeDelta));
       if (!healing) await grantSkillUsageFp(actor, 'poisonResistance', 'damageTaken', adjustedAmount);
+      const tickStatus = effect.getFlag('sksk', 'tickStatus');
+      if (tickStatus && !healing && !isStatusImmune(actor, tickStatus)) {
+        await increaseStatusStacks(actor, tickStatus, 1);
+        descriptionLines.push(game.i18n.format('SKSK.PoisonTick.Status', { status: getStatusEffectName(tickStatus), poison: statusName }));
+      }
     }
 
     const nextCheckRound = effect.getFlag('sksk', 'nextCheckRound') ?? round;
@@ -1355,7 +1366,7 @@ async function handlePoisonTurnStart(actor, round) {
     // dialog, see helpers/criticalRolls.mjs#evaluateD20WithMode.
     const checkResult = await evaluateD20WithMode(checkFormula, actor.getRollData(), actor.system.genericCriticalRollMode);
     const { roll: checkRoll, criticalType, doubleCritical } = checkResult;
-    const success = resolveCheckSuccess(checkRoll.total, def.dc, criticalType);
+    const success = resolveCheckSuccess(checkRoll.total, def.dc, criticalType) || await rescueFailedSave(actor, criticalType);
 
     if (success) {
       await setStatusStacks(actor, severityId, 0);
@@ -1611,7 +1622,7 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
   if (!disadvantage && recommended) checkMode = await chooseConcentrationMode(actor, recommended) ?? presetMode;
   const result = await evaluateD20WithMode(formula, actor.getRollData(), checkMode);
   const { roll, criticalType, doubleCritical } = result;
-  const success = resolveCheckSuccess(roll.total, dc, criticalType);
+  const success = resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(actor, criticalType);
 
   // A failed check breaks Concentration outright - if a spell (see
   // helpers/spell-rolls.mjs#rollSpellItem) was still being paid off, in AP
@@ -2209,6 +2220,9 @@ export async function handleCombatTurnStart(actor, round) {
   abilityLines.push(...await handleTurnRegeneration(actor));
   abilityLines.push(...await handleShapeTurnStart(actor));
   abilityLines.push(...await handleInspirationAuraTurnStart(actor));
+  abilityLines.push(...await handleHuntCallTurnStart(actor));
+  await handleAttackStackTurnStart(actor);
+  abilityLines.push(...await handleHoldDamageTurnStart(actor));
   const barrierLines = await handleBarrierTurnStart(actor);
   const manaRegenLines = [...await handleManaRegenTurnStart(actor), ...await handleLifeRegenTurnStart(actor), ...await handleRoundCostTurnStart(actor)];
 

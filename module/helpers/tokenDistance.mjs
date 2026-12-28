@@ -99,3 +99,16 @@ export function getNearestTargetDistance(attacker) {
   const distances = getTargetDistances(attacker);
   return distances.length ? Math.min(...distances) : null;
 }
+
+/**
+ * Wachsame Herde (system.assassinationWard = metres): the creature has the key and another one with it is that close.
+ * @param {Actor|null} defender
+ * @return {boolean}
+ */
+export function isHerdWarded(defender) {
+  const radius = defender?.system?.assassinationWard ?? 0;
+  const own = radius > 0 ? getActorToken(defender) : null;
+  if (!own) return false;
+  return (canvas.tokens?.placeables ?? []).some(token => token !== own && token.actor && token.actor !== defender
+    && (token.actor.system.assassinationWard ?? 0) > 0 && measureTokenDistance(own, token) <= radius);
+}

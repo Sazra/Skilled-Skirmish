@@ -297,6 +297,9 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
       label = formula;
     }
   }
+  const endStacks = String(selfEffect.endStatus ?? '').trim()
+    ? Math.floor(evaluateChargeFormula(String(selfEffect.endStacks || '1'), actor)) : 0;
+  const apBefore = actor.system.actionPoints?.max ?? 0;
   await actor.createEmbeddedDocuments('ActiveEffect', [{
     name: label ? `${name}: +${label}` : (selfEffect.nameSuffix ? `${name}: ${selfEffect.nameSuffix}` : name),
     description: String(selfEffect.reminder ?? '').trim(),
@@ -313,6 +316,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
           origin: `${item.uuid}#${name}`, gainResource: selfEffect.gainResource ?? '', lifeReduction, variantKey,
           ...(selfEffect.persistent ? { persistent: true } : {}),
           ...(barrier.max > 0 ? { barrier } : {}), ...(selfEffect.attacks?.length ? { attacks: selfEffect.attacks } : {}),
+          ...(endStacks > 0 ? { end: { status: String(selfEffect.endStatus).trim(), stacks: endStacks } } : {}),
         },
         ...variantFlags(selfEffect),
       },
@@ -323,6 +327,9 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
   const clamp = {};
   if (actor.system.life.value > actor.system.life.max) clamp['system.life.value'] = actor.system.life.max;
   if (actor.system.negativeLife.value > actor.system.negativeLife.max) clamp['system.negativeLife.value'] = actor.system.negativeLife.max;
+  // Adrenalinrausch: a higher maximum of Action Points is there at once, not only from the next turn.
+  const apGained = (actor.system.actionPoints?.max ?? 0) - apBefore;
+  if (apGained > 0) clamp['system.actionPoints.value'] = (actor.system.actionPoints.value ?? 0) + apGained;
   if (Object.keys(clamp).length) await actor.update(clamp);
   return label;
 }

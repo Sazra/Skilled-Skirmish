@@ -109,6 +109,17 @@ export function parseAttributeBonus(text) {
  * @return {object[]}
  */
 export function getMartialArtsAttacks(actor) {
+  const own = ownAttacks(actor);
+  return attackProvider ? attackProvider(actor, own) : own;
+}
+
+// Attacks that abilities add (helpers/abilityAttacks.mjs) - injected, so this file stays free of Foundry imports.
+let attackProvider = null;
+export function setAttackProvider(provider) {
+  attackProvider = provider;
+}
+
+function ownAttacks(actor) {
   const shape = getShape(actor)?.values?.attacks;
   if (shape) return withGrantedAttacks(shape, actor.effects);
   // system.unarmedBaseDie / unarmedDamageType (Langkrallen): the actor's own unarmed attacks get another base.

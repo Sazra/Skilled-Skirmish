@@ -1,5 +1,6 @@
 {
   "SKSK": {
+      "Beast": {"HoldDamage": "{name}: {holder} deals {amount} damage ({type}).", "NeedHeld": "{name}: target a restrained creature first.", "Held": "{actor} holds {target}.", "HuntCall":"{names} get an Inspiration die (d{die}) and, for {rounds} rounds, a new one at the start of their turn while they hold none.","HuntCallDie":"{name}: a new Inspiration die (d{die}).","NoActionPoints":"{name}: no Action Points left.","DragAsk":"How many AP do you spend? {speed} m per AP ({type}).","DragDamage":"Damage of the original hit (for others that are struck)","DragFailed":"Dragged along.","Drag":"The target is dragged {metres} m in a straight line (move the tokens by hand).","DragOthers":"Other creatures struck: {attribute} save DC {dc} or dragged along and half the damage.","NeedTarget":"{name}: target a creature first.","Marked":"Marked as convinced: {names}.","TooFar":"{name}: the target is more than {range} m away.","SharedSight":"You now also see through the eyes of {name}. Remove the effect to end it."}, "Pestilence": {"Infected":"{name} suffers from {status} (one symptom stage more).","HealingDamage":"{name} suffers {amount} death damage from the Pestilence (stage {stage}).","Daily":"Pestilence: daily save of {name}","Success":"Constitution {total} against DC {dc}: passed - stage {stage}, {successes} successes in a row.","Failure":"Constitution {total} against DC {dc}: failed - stage {stage}.","NeedSick":"{name}: target a creature sick with Pestilence first.","Drain":"{name} suffers {amount} damage from the Pestilence, you heal as much."}, "SaveRescue": {"Ask":"{actor}: saving throw failed. Use {name} (charges {current}/{max}) to barely pass?","Used":"{actor} uses {name}: the failure becomes a success."}, "HerdWard": {"Warded":"The watchful herd: {defender} cannot be surprised - no Assassination."}, "PoisonTick": {"Status":"{poison}: also one stack of {status}."},
       "DistanceStrike": {"TooFar": "{name}: the target is {distance} m away, the reach is {reach} m.", "Summary": "Distance {distance} m: {dice} damage."},
       "Escape": {"NoToken": "No token on the scene.", "NoMark": "{name}: no place is marked yet.", "Marked": "Safe place marked on \"{scene}\".", "Returned": "Teleported back to the marked place (at most {km} km away).", "OtherScene": "Teleported to the marked place on \"{scene}\" (at most {km} km away) - please place the token there."},
       "SoulPoison": {"Drained": "{target} survived the poison of {actor} ({rounds} rounds): {rounds} points of {skill} are lost (what is missing as maximum Life damage). {actor} gains {gained} FP.", "Marked": "{name}: the poison on {target} now counts as that of {actor}.", "NotPoisoned": "{target} is not poisoned.", "GmOnly": "The GM has to assign this."},
@@ -25,6 +26,7 @@
             "Summary": "After {rounds} rounds everything goes back."
         },
         "PrimedAttack": {
+            "Damage": "+{amount} damage",
             "Free": "free action",
             "Hint": "Marks the next attack. Kinds: ranged, spell, melee. Traits: autoHit, maximize.",
             "Kinds": "Attack kinds",
@@ -857,6 +859,7 @@
       "Properties": "Properties"
     },
     "TrainingMethod": {
+      "Category": "Kind of training", "CategoryPhysical": "Physical", "CategoryMental": "Mental", "CategoryMixed": "Mixed",
       "Name": "Name",
       "Add": "Add Training Method",
       "Remove": "Remove",
@@ -1996,6 +1999,7 @@
       "other": "Other"
     },
     "Retaliation": {
+        "Save": "{name}: the attacker has to pass a {attribute} save DC {dc} or gets {status}.",
         "Applied": "{amount} {type} damage is thrown back at the attacker ({source} of {defender})."
     },
     "ManaBurn": {
@@ -3128,6 +3132,8 @@
         "Title": "Use a resource",
         "Hint": "The ability spends a resource (e.g. Healing Power, Faith) or turns Mana into it.",
         "Kind": {
+            "markStatus": "Assign the hold (target)",
+            "huntCall": "Hunting call (Inspiration for all)", "drag": "Drag the target along", "markTarget": "Mark the target (Advantage)", "shareSight": "Share the sight of the target", "plagueMana": "Mana from Plague Power", "plagueDrain": "Drain the Pestilence",
             "distanceStrike": "Strike, harder up close", "escapeMark": "Hideout (mark / return)", "markPoison": "Claim a poison",
             "zone": "Zone around the user",
             "chargeLoss": "Lose / restore a charge",
@@ -4275,6 +4281,7 @@
       "Applied": "{target} suffers {count}x {name}: +{gained} Wound value (total {total})."
     },
     "StatusEffect": {
+      "Pestilence": {"Name":"Pestilence","Description":"The stacks are the symptom stage (at most 20). Daily Constitution save DC 15 or one stage more; three successes in a row take 1 away. Natural healing (hit dice) deals 2 death damage per stage."},
       "SectionTitle": "Status Effects",
       "Name": "Name",
       "Icon": "Icon",

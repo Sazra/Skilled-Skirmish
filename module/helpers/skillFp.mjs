@@ -167,15 +167,16 @@ function applySoulPowerGainBonus(actor, amount) {
  *   scaled by this - they act on the whole running total either way.
  * @return {number}
  */
-function applySkillFpGainBonus(actor, skillKey, baseAmount, flatCount = 1) {
+function applySkillFpGainBonus(actor, skillKey, baseAmount, flatCount = 1, percent = 0) {
   // Transzendentes Wachstum: every gain (use, training, rest) counts that many times, after all bonuses.
-  return applySkillFpGainEntries(actor, skillKey, baseAmount, flatCount) * (actor.system.skillFpGainMultiplier ?? 1);
+  return applySkillFpGainEntries(actor, skillKey, baseAmount, flatCount, percent) * (actor.system.skillFpGainMultiplier ?? 1);
 }
 
-function applySkillFpGainEntries(actor, skillKey, baseAmount, flatCount) {
+function applySkillFpGainEntries(actor, skillKey, baseAmount, flatCount, percent) {
   // An entry that turns into a Seelenmacht bonus at the maximum level (Seelenwuchs) no longer counts for the skill.
   const maxed = isSkillAtMaxLevel(actor, skillKey);
   const entries = collectSkillFpGainBonusEntries(actor, skillKey).filter(entry => !(maxed && entry.soulPowerAtMax));
+  if (percent) entries.push({ bonusType: 'multiplicative', amount: percent, allowZero: true });
   if (!entries.length) return baseAmount;
   if (entries.some(e => e.bonusType === 'forceZero')) return 0;
 
@@ -213,12 +214,13 @@ function applySkillFpGainEntries(actor, skillKey, baseAmount, flatCount) {
  * @param {string} skillKey
  * @param {number} hours
  * @param {number} rate   FP per hour.
+ * @param {number} [percent]   Further multiplicative bonus of this training (system.trainingFpPercent.<category>).
  * @return {number}
  */
-export function applyTrainingFpGainBonus(actor, skillKey, hours, rate) {
+export function applyTrainingFpGainBonus(actor, skillKey, hours, rate, percent = 0) {
   const base = hours * rate;
   if (!(base > 0)) return 0;
-  return Math.floor(applySkillFpGainBonus(actor, skillKey, base, Math.floor(hours / 2)));
+  return Math.floor(applySkillFpGainBonus(actor, skillKey, base, Math.floor(hours / 2), percent));
 }
 
 /**

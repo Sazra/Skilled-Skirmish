@@ -17,6 +17,7 @@ import { evaluateConditions } from './conditions.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { attackKindMatches } from './attackStatus.mjs';
 import { patronElements } from './manaBoost.mjs';
+import { attackStackBonus, noteStackAttack } from './attackStack.mjs';
 
 /**
  * The ability entries of the actor that give a bonus to this attack.
@@ -49,6 +50,8 @@ function applicableEntries(actor, attackContext) {
 export function computeConditionalHitBonus(actor, attackContext) {
   let total = targetHitBonusEffects(actor, attackContext?.defender)
     .reduce((sum, effect) => sum + (Number(effect.getFlag('sksk', 'targetHitBonus').amount) || 0), 0);
+  // Blutrausch: the attacks made before this one.
+  total += attackStackBonus(actor, attackContext?.kind);
   for (const { data } of applicableEntries(actor, attackContext)) {
     const formula = String(data.hit ?? '').trim();
     if (formula) total += evaluateChargeFormula(formula, actor);
@@ -71,6 +74,7 @@ function targetHitBonusEffects(actor, defender) {
 export async function consumeTargetHitBonus(actor, attackContext) {
   const ids = targetHitBonusEffects(actor, attackContext?.defender).map(effect => effect.id);
   if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
+  await noteStackAttack(actor, attackContext?.kind);
 }
 
 /**

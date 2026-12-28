@@ -168,7 +168,52 @@ export function buildAbilityResourceFields(fields) {
       critOnly: new fields.BooleanField({ initial: false }),
       // Technique names (comma separated): a hit that used one of these Techniques gives the stacks too, critical or not.
       onTechniques: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // With a DC the hit gives no status at once: the target rolls saveAttribute against saveDc (a formula) and gets the
+      // status on a failure, for saveRounds rounds (0 = until cured). Linie der Giftzähne.
+      saveAttribute: new fields.StringField({ required: true, blank: true, initial: "con" }),
+      saveDc: new fields.StringField({ required: true, blank: true, initial: "" }),
+      saveRounds: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 0 }),
     }),
+    // An unarmed attack the ability gives its owner (Giftbiss): formula = its dice (blank = those of the own unarmed
+    // attack), damage = further damage with its own type ("1d4[poison]"), and a saving throw on a hit. saveStatus may name
+    // one status per level: "poisonMild, poisonMedium@12, poisonSevere@24".
+    naturalAttack: new fields.SchemaField({
+      name: new fields.StringField({ required: true, blank: true, initial: "" }),
+      formula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      damage: new fields.StringField({ required: true, blank: true, initial: "" }),
+      damageType: new fields.StringField({ required: true, blank: true, initial: "piercing" }),
+      apCost: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 3 }),
+      saveStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
+      saveAttribute: new fields.StringField({ required: true, blank: true, initial: "con" }),
+      saveDc: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
+    // Adds to the granted attack of that name (Lähmendes Gift): a hit gives hitStatus; a creature poisoned by its saving
+    // throw also gets tickStatus every time that poison deals damage.
+    attackRider: new fields.SchemaField({
+      attack: new fields.StringField({ required: true, blank: true, initial: "" }),
+      hitStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
+      tickStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
+    // Blutrausch: every weapon or unarmed attack in a Combat adds 1 to the hit bonus of the next ones, up to max; lost after
+    // keep rounds without an attack. Both are formulas.
+    attackStack: new fields.SchemaField({
+      max: new fields.StringField({ required: true, blank: true, initial: "" }),
+      keep: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
+    // Crunch: a creature the owner holds (status, given in the owner's turn or assigned with the kind "markStatus") takes
+    // damage (a formula of the owner, "@ac") at the start of its own turns.
+    holdDamage: new fields.SchemaField({
+      status: new fields.StringField({ required: true, blank: true, initial: "" }),
+      damage: new fields.StringField({ required: true, blank: true, initial: "" }),
+      damageType: new fields.StringField({ required: true, blank: true, initial: "blunt" }),
+    }),
+    // Silberzunge: Advantage on rolls of that skill against creatures marked with that key (kind "markTarget").
+    markAdvantage: new fields.SchemaField({
+      mark: new fields.StringField({ required: true, blank: true, initial: "" }),
+      skill: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }),
+    // Hasenglück: after a failed saving throw (no critical failure) the owner is asked whether to spend a use and pass.
+    saveRescue: new fields.BooleanField({ initial: false }),
     statusGain: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
       statuses: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -300,7 +345,7 @@ export function buildAbilityResourceFields(fields) {
 }
 
 /** The blank values of those fields, for a Class's spelled-out default ability entries. */
-export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), turnAura: Object.freeze({ radius: 6, attribute: "wil", dc: "", status: "madnessShort", boosts: "", boostApCost: 1, freeSuppressFactor: 0 }), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "" }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", mode: "", dcStep: 0 }), rollAura: Object.freeze({ radius: 0, lower: -5, equal: -2, higher: 0 }), inspirationAura: Object.freeze({ radius: 0 }), poisonHarvest: Object.freeze({ skill: "" }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1", cost: "" }), turnRegeneration: Object.freeze({ heal: "", resource: "", cost: "", blockedTypes: "" }), zone: Object.freeze({ radius: 10, rounds: "10", setAp: "", diceSchool: "", diceType: "", dice: "", table: Object.freeze([]) }), onDeath: Object.freeze({ mode: "", cutDays: 6 }), saveEffect: Object.freeze({ cone: 0, attribute2: "", devour: false, dc: "", attribute: "wil", damage: "", damageType: "", status: "", stacks: "1", successStacks: "", successHalf: false, rounds: "", ritualCost: "", ritualResource: "", ritualHours: "" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0, resourceFactor: 1 }) });
+export const ABILITY_RESOURCE_DEFAULTS = Object.freeze({ grantedResources: Object.freeze([]), resourceTriggers: Object.freeze([]), turnAura: Object.freeze({ radius: 6, attribute: "wil", dc: "", status: "madnessShort", boosts: "", boostApCost: 1, freeSuppressFactor: 0 }), woundBurst: Object.freeze({ enabled: false, radius: 10, requires: "" }), attackStatus: Object.freeze({ enabled: false, kind: "any", status: "dazed", chance: "", stacks: 1, ifHasStacks: 0, ifHasAutoHit: false, weaponType: "", critOnly: false, onTechniques: "", saveAttribute: "con", saveDc: "", saveRounds: 0 }), attackBonus: Object.freeze({ enabled: false, kind: "any", hit: "", damage: "" }), statusGain: Object.freeze({ enabled: false, statuses: "", kind: "choice", amount: "1" }), sneakSave: Object.freeze({ enabled: false, attribute: "con", dc: "" }), lifeSave: Object.freeze({ enabled: false, attribute: "con", dc: "", mode: "", dcStep: 0 }), rollAura: Object.freeze({ radius: 0, lower: -5, equal: -2, higher: 0 }), naturalAttack: Object.freeze({ name: "", formula: "", damage: "", damageType: "piercing", apCost: 3, saveStatus: "", saveAttribute: "con", saveDc: "" }), attackRider: Object.freeze({ attack: "", hitStatus: "", tickStatus: "" }), attackStack: Object.freeze({ max: "", keep: "" }), holdDamage: Object.freeze({ status: "", damage: "", damageType: "blunt" }), markAdvantage: Object.freeze({ mark: "", skill: "" }), saveRescue: false, inspirationAura: Object.freeze({ radius: 0 }), poisonHarvest: Object.freeze({ skill: "" }), barrierGrant: Object.freeze({ enabled: false, amount: "@lvl", onRest: "", turnRefill: false }), freeOvercharge: Object.freeze({ enabled: false, resource: "", levels: "1", cost: "" }), turnRegeneration: Object.freeze({ heal: "", resource: "", cost: "", blockedTypes: "" }), zone: Object.freeze({ radius: 10, rounds: "10", setAp: "", diceSchool: "", diceType: "", dice: "", table: Object.freeze([]) }), onDeath: Object.freeze({ mode: "", cutDays: 6 }), saveEffect: Object.freeze({ cone: 0, attribute2: "", devour: false, dc: "", attribute: "wil", damage: "", damageType: "", status: "", stacks: "1", successStacks: "", successHalf: false, rounds: "", ritualCost: "", ritualResource: "", ritualHours: "" }), inspirationUse: Object.freeze({ enabled: false, kind: "pay", charges: 1, amount: "", targets: "", spell: "" }), grantItems: "", quickCast: Object.freeze({ spells: "", apCost: 3 }), chargeOnSpells: "", classTitle: "", supersedes: Object.freeze({ ability: "", chargeFactor: 1, rate: "" }), bloodlineBoost: Object.freeze({ tier: 0, chargeFactor: 1, extraScale: 1, chargeResource: "", chargeCost: 0, resourceFactor: 1 }) });
 
 /** A new row of an ability's resource triggers. */
 export const NEW_RESOURCE_TRIGGER = Object.freeze({ event: "kill", effect: "gain", resource: "", amount: "@amount", heal: "", targetStatus: "", schools: "", attackKinds: "", refundMana: false, targetPatronEnemy: false, status: "", radius: 0, note: "" });

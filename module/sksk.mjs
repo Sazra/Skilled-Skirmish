@@ -30,7 +30,10 @@ import { initializeAllAttributePoints, initializeAttributePoints, setAttributePo
 
 // The attribute point rules of abilities need the conditions and the unlock check (kept out of the
 // helper's own imports to avoid an import cycle with the data models).
-setAttributePointDeps({ evaluateConditions, isAbilityAvailable });
+setAttributePointDeps({
+  evaluateConditions, isAbilityAvailable,
+  abilityTier: (actor, item, ability) => abilityLineTier(item, ability, actor.items, actor.system.bloodlineBoost?.tier),
+});
 import { getMainSpeciesItem, computeMovementSpeeds } from './helpers/movement.mjs';
 import {
   computeMainSpeciesBaseDays, computeSubMultiplierProduct, computePermanentLifeManaTotal, recalculateDaysFromBaseline,
@@ -73,7 +76,12 @@ import { registerDeathTriggerHooks } from './helpers/resourceTriggers.mjs';
 import { registerAbilitySpellHooks } from './helpers/abilitySpell.mjs';
 import { getActorCreatureCategories } from './helpers/weaponProperties.mjs';
 import { registerSoulPoisonHooks } from './helpers/soulPoison.mjs';
-import { clampShareToCapacity, normalizeShare, isBloodlineEffectSuppressed } from './helpers/bloodlines.mjs';
+import { registerAbilityAttacks } from './helpers/abilityAttacks.mjs';
+import { registerBeastAbilityHooks } from './helpers/beastAbilities.mjs';
+import { registerSharedSightHooks, registerVisionFactor } from './helpers/sharedSight.mjs';
+import { registerSelfEffectEndHook } from './helpers/selfEffectEnd.mjs';
+import { registerHoldDamageHooks } from './helpers/holdDamage.mjs';
+import { clampShareToCapacity, normalizeShare, isBloodlineEffectSuppressed, abilityLineTier } from './helpers/bloodlines.mjs';
 
 Hooks.once('init', function () {
   game.sksk = {
@@ -254,6 +262,12 @@ Hooks.once('ready', async function () {
   registerChannelHooks();
   registerGrantedItemHooks();
   registerSoulPoisonHooks();
+  registerAbilityAttacks();
+  registerBeastAbilityHooks();
+  registerSharedSightHooks();
+  registerVisionFactor();
+  registerSelfEffectEndHook();
+  registerHoldDamageHooks();
 
   // Aktiver Manakern (see helpers/statusEffects.mjs#activateActiveManaCore/
   // deactivateActiveManaCore/handleConcentrationEnded) - hooked on the

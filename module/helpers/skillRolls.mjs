@@ -1,6 +1,7 @@
 import { getActorSkillLevel } from './skills.mjs';
 import { applyD20Malus, computeDazedAttributeMalus, isActorsOwnTurn } from './statusEffects.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode } from './criticalRolls.mjs';
+import { markAdvantageScore } from './beastAbilities.mjs';
 import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rollRecommendation.mjs';
 import {
   postActionChatCard, hasEnoughActionPoints, hasEnoughReactionPoints, spendActionPoints, spendReactionPoints,
@@ -220,13 +221,14 @@ export async function rollSkillCheck(actor, skillKey, chosenAttributes, variant 
   if (offTurn ? !hasEnoughReactionPoints(actor, rpCost) : !hasEnoughActionPoints(actor, apCost)) return;
 
   const variantKey = skillVariantKey(variant?.trigger);
-  const mode = presetMode ?? await chooseGenericRollMode(recommendRollMode(actor, { attributes: chosenAttributes, skillKey, variant: variantKey }));
+  const mode = presetMode ?? await chooseGenericRollMode(recommendRollMode(actor, { attributes: chosenAttributes, skillKey, variant: variantKey, extra: markAdvantageScore(actor, skillKey) }));
   if (!mode) return;
 
   const level = getActorSkillLevel(actor, skillKey) + (actor.system.skillRollBonus?.[skillKey] ?? 0)
     + (variantKey ? actor.system.skillVariantBonus?.[variantKey] ?? 0 : 0) + computePatronRollBonus(actor, skillKey);
   const modField = ignoreSpecial ? 'modExcludingSpecial' : 'mod';
-  const modTerms = chosenAttributes.flatMap(a => Array((actor.system.attributeModDoubled?.[a] ?? 0) > 0 ? 2 : 1).fill(`@attributes.${a}.${modField}`)).join(' + ');
+  const doubledForSkill = String(actor.system.skillModDoubled?.[skillKey] ?? '').split(/[,\s]+/);
+  const modTerms = chosenAttributes.flatMap(a => Array((actor.system.attributeModDoubled?.[a] ?? 0) > 0 || doubledForSkill.includes(a) ? 2 : 1).fill(`@attributes.${a}.${modField}`)).join(' + ');
   const baseFormula = `d20 + ${level} + ${modTerms}`;
   const formula = applyD20Malus(baseFormula, actor, pickMalusAttribute(actor, chosenAttributes));
 

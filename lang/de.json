@@ -1,5 +1,6 @@
 {
     "SKSK": {
+        "Beast": {"HoldDamage": "{name}: {holder} fügt {amount} Schaden ({type}) zu.", "NeedHeld": "{name}: erst eine festgehaltene Kreatur anvisieren.", "Held": "{actor} hält {target} fest.", "HuntCall":"{names} erhalten eine Inspiration (W{die}) und für {rounds} Runden zu Beginn ihres Zuges eine neue, sobald sie keine haben.","HuntCallDie":"{name}: neue Inspiration (W{die}).","NoActionPoints":"{name}: keine Aktionspunkte mehr.","DragAsk":"Wie viele AP setzt du ein? Je AP {speed} m ({type}).","DragDamage":"Schaden des ursprünglichen Treffers (für getroffene andere)","DragFailed":"Wird mitgezerrt.","Drag":"Das Ziel wird {metres} m in gerader Linie mitgezerrt (Token von Hand verschieben).","DragOthers":"Weitere getroffene Kreaturen: {attribute}-Wurf DC {dc} oder mitgezerrt und halber Schaden.","NeedTarget":"{name}: erst ein Ziel anvisieren.","Marked":"Überzeugt vorgemerkt: {names}.","TooFar":"{name}: das Ziel ist weiter als {range} m entfernt.","SharedSight":"Du siehst nun auch durch die Augen von {name}. Zum Beenden den Effekt entfernen."}, "Pestilence": {"Infected":"{name} leidet an {status} (eine Symptomstufe mehr).","HealingDamage":"{name} erleidet {amount} Todesschaden durch die Pestilenz (Stufe {stage}).","Daily":"Pestilenz: täglicher Rettungswurf von {name}","Success":"Konstitution {total} gegen DC {dc}: bestanden - Stufe {stage}, {successes} Erfolge in Folge.","Failure":"Konstitution {total} gegen DC {dc}: nicht bestanden - Stufe {stage}.","NeedSick":"{name}: erst eine an Pestilenz erkrankte Kreatur anvisieren.","Drain":"{name} erleidet {amount} Schaden durch die Pestilenz, du heilst dich um denselben Betrag."}, "SaveRescue": {"Ask":"{actor}: Rettungswurf misslungen. {name} nutzen (Ladungen {current}/{max}), um ihn gerade so zu schaffen?","Used":"{actor} nutzt {name}: der Fehlschlag wird zum Erfolg."}, "HerdWard": {"Warded":"Die wachsame Herde: {defender} kann nicht überrascht werden - kein Attentat."}, "PoisonTick": {"Status":"{poison}: zusätzlich ein Stapel {status}."},
         "DistanceStrike": {"TooFar": "{name}: Das Ziel ist {distance} m entfernt, die Reichweite ist {reach} m.", "Summary": "Entfernung {distance} m: {dice} Schaden."},
         "Escape": {"NoToken": "Kein Token auf der Szene.", "NoMark": "{name}: Es ist noch kein Gebiet markiert.", "Marked": "Sicheres Gebiet auf „{scene}“ markiert.", "Returned": "Teleportiert zurück zum markierten Gebiet (höchstens {km} km entfernt).", "OtherScene": "Teleportiert zum markierten Gebiet auf „{scene}“ (höchstens {km} km entfernt) - Token bitte dorthin setzen."},
         "SoulPoison": {"Drained": "{target} hat das Gift von {actor} überlebt ({rounds} Runden): {rounds} Punkte {skill} gehen verloren (Fehlendes als Schaden am maximalen Leben). {actor} erhält {gained} FP.", "Marked": "{name}: Das Gift von {target} zählt nun als Gift von {actor}.", "NotPoisoned": "{target} ist nicht vergiftet.", "GmOnly": "Das muss der Spielleiter zuordnen."},
@@ -25,6 +26,7 @@
             "Summary": "Nach {rounds} Runden geht alles zurück."
         },
         "PrimedAttack": {
+            "Damage": "+{amount} Schaden",
             "Free": "freie Aktion",
             "Hint": "Vormerkung für den nächsten Angriff. Arten: ranged, spell, melee. Merkmale: autoHit, maximize, free (freie Aktion, gilt eine Runde), light (nur Waffen mit Leicht).",
             "Kinds": "Angriffsarten",
@@ -857,6 +859,7 @@
             "Properties": "Eigenschaften"
         },
         "TrainingMethod": {
+            "Category": "Art des Trainings", "CategoryPhysical": "Körperlich", "CategoryMental": "Geistig", "CategoryMixed": "Gemischt",
             "Name": "Name",
             "Add": "Trainingsmethode hinzufügen",
             "Remove": "Entfernen",
@@ -1996,6 +1999,7 @@
             "other": "Sonstige"
         },
         "Retaliation": {
+            "Save": "{name}: der Angreifer muss einen {attribute}-Wurf DC {dc} schaffen oder erhält {status}.",
             "Applied": "{amount} {type}-Schaden fallen auf den Angreifer zurück ({source} von {defender})."
         },
         "ManaBurn": {
@@ -3128,6 +3132,8 @@
             "Title": "Ressource einsetzen",
             "Hint": "Die Fähigkeit setzt eine Ressource (z. B. Heilkraft, Glaube) ein oder wandelt Mana in sie um.",
             "Kind": {
+                "markStatus": "Festhalten zuordnen (Ziel)",
+                "huntCall": "Ruf der Jagd (Inspiration für alle)", "drag": "Ziel mitzerren", "markTarget": "Ziel vormerken (Vorteil)", "shareSight": "Sicht des Ziels teilen", "plagueMana": "Mana durch Seuchenmacht", "plagueDrain": "Pestilenz auszehren",
                 "distanceStrike": "Schlag, stärker aus der Nähe", "escapeMark": "Fluchtversteck (markieren / zurück)", "markPoison": "Eigenes Gift zuordnen",
                 "zone": "Zone um den Nutzer",
                 "chargeLoss": "Ladung verlieren / wiederherstellen",
@@ -4275,6 +4281,7 @@
             "Applied": "{target} erleidet {count}x {name}: +{gained} Wundenwert (gesamt {total})."
         },
         "StatusEffect": {
+            "Pestilence": {"Name":"Pestilenz","Description":"Die Stapel sind die Symptomstufe (höchstens 20). Jeden Tag Konstitutionswurf DC 15, sonst eine Stufe mehr; drei Erfolge in Folge senken um 1. Jede natürliche Heilung (Lebenswürfel) verursacht 2 Todesschaden je Stufe. Reinigen oder Trank der Vitalität: -1 Stufe; Elixir, Reinigung oder Absolutes Leben heilen."},
             "SectionTitle": "Statuseffekte",
             "Name": "Name",
             "Icon": "Symbol",

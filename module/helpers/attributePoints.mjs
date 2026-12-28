@@ -35,7 +35,7 @@ const MAX_PLAN_LEVEL = 30;
 
 // What this module needs from helpers that import (indirectly) the data models - set by sksk.mjs
 // (setAttributePointDeps) so no import cycle is created here.
-const deps = { evaluateConditions: () => true, isAbilityAvailable: () => true };
+const deps = { evaluateConditions: () => true, isAbilityAvailable: () => true, abilityTier: () => 1 };
 
 /**
  * @param {{evaluateConditions: function, isAbilityAvailable: function}} functions
@@ -125,10 +125,11 @@ function evaluateRuleFormula(formula, level) {
 export function collectAttributePointRules(actor) {
   const rules = [];
   const attributeKeys = Object.keys(CONFIG.SKSK.attributes);
-  const add = (item, label, name, list) => {
+  const add = (item, label, name, list, tier = null) => {
     list.forEach((entry, n) => {
       rules.push({
-        id: `${item.id}-${label}-${n}`, name, kind: entry.kind, mode: entry.mode, formula: entry.formula,
+        id: `${item.id}-${label}-${n}`, name, kind: entry.kind, mode: entry.mode,
+        formula: tier === null ? entry.formula : String(entry.formula ?? '').replaceAll('@tier', String(tier)),
         attributes: attributeKeys.filter(key => entry.attributes?.[key]), choose: !!entry.choose,
       });
     });
@@ -140,6 +141,11 @@ export function collectAttributePointRules(actor) {
         if (!deps.isAbilityAvailable(actor, item, index)) return;
         if (!deps.evaluateConditions(actor, ability.conditions)) return;
         add(item, index, ability.name || item.name, ability.attributePoints);
+      });
+    } else if (item.type === 'bloodline') {
+      (item.system.abilities ?? []).forEach((ability, index) => {
+        if (!ability.attributePoints?.length || !deps.isAbilityAvailable(actor, item, index)) return;
+        add(item, index, ability.name || item.name, ability.attributePoints, deps.abilityTier(actor, item, ability));
       });
     } else if (item.type === 'talent') {
       const list = item.system.abilityAttributePoints;

@@ -2,6 +2,7 @@ import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
 import { renderApplyDamageButton, resolveClickRoller } from './damageApplication.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode, resolveCheckSuccess, wrapCriticalInline } from './criticalRolls.mjs';
+import { rescueFailedSave } from './saveRescue.mjs';
 import { grantHeroPointOnCritical } from './heroPoints.mjs';
 import { recommendSaveMode } from './rollRecommendation.mjs';
 import { applyD20Malus, increaseStatusStacks, getStatusEffectName } from './statusEffects.mjs';
@@ -162,7 +163,7 @@ export function renderOnHitSaveHTML(attacker, onHit, rollerUuid = null, infoKey 
   const payload = encodeURIComponent(JSON.stringify({
     attackerUuid: attacker?.uuid ?? null, rollerUuid, name: onHit.name, attribute: onHit.attribute, dc: onHit.dc,
     failStatus: onHit.status,
-    saveEffect: { status: onHit.status, stacks: onHit.stacks, successStacks: 0, damage: 0, damageType: '', successHalf: false, rounds: 0, hours: 0 },
+    saveEffect: { status: onHit.status, stacks: onHit.stacks, successStacks: 0, damage: 0, damageType: '', successHalf: false, rounds: onHit.rounds ?? 0, hours: 0, tickStatus: onHit.tickStatus ?? '' },
   }));
   const info = game.i18n.format(infoKey, {
     name: foundry.utils.escapeHTML(onHit.name), attribute, dc: onHit.dc,
@@ -196,7 +197,7 @@ export async function rollWeaponSaveFromChat(button) {
   if (!mode) return;
   const mod = roller.system.attributes?.[data.attribute]?.mod ?? 0;
   const { roll, criticalType } = await evaluateD20WithMode(applyHolyAura(applyD20Malus(`1d20 + ${mod}`, roller, data.attribute), roller), roller.getRollData(), mode);
-  const success = resolveCheckSuccess(roll.total, data.dc, criticalType);
+  const success = resolveCheckSuccess(roll.total, data.dc, criticalType) || await rescueFailedSave(roller, criticalType);
   if (criticalType === 'success') await grantHeroPointOnCritical(roller);
   const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
     : criticalType === 'failure' ? 'SKSK.Spell.Roll.CriticalFailure'
@@ -214,6 +215,12 @@ export async function rollWeaponSaveFromChat(button) {
     // A save against a status alone (Gottes Hammer).
     if (!success) await increaseStatusStacks(roller, data.failStatus, 1);
     resultHTML = `<div class="sksk-roll-line">${game.i18n.localize(success ? 'SKSK.FaithStrike.Resisted' : 'SKSK.FaithStrike.Dazed')}</div>`;
+  } else if (data.failDamage) {
+    // Mitzerren: on a failure the creature is moved along and takes that damage.
+    resultHTML = success
+      ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.TurnAura.Resisted')}</div>`
+      : `<div class="sksk-roll-line"><strong>${foundry.utils.escapeHTML(data.failNote)}</strong></div>`
+        + (data.failDamage.length ? renderApplyDamageButton(attacker, data.failDamage, data.killSkillKey) : '');
   } else if (data.failNote) {
     // A side effect without damage (the elemental infusion of a Klingentänzer).
     resultHTML = success
