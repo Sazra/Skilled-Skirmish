@@ -38,6 +38,7 @@ import { getConditionChoices } from '../helpers/conditions.mjs';
 import { captureScrollPositions, restoreScrollPositions } from '../helpers/scrollPreservation.mjs';
 import { lineTier, maxShareFor, BLOODLINE_TIERS } from '../helpers/bloodlines.mjs';
 import { completeFormData } from '../helpers/formArrays.mjs';
+import { addFormEntry } from '../helpers/shapeRules.mjs';
 import { vampireRankChoices, bloodlinePicks } from '../helpers/bloodlineChoices.mjs';
 
 /**
@@ -1265,6 +1266,22 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         if (dropped?.type !== 'spell') return ui.notifications.warn(game.i18n.localize('SKSK.Ability.Once.NotASpell'));
         const input = zone.querySelector('input');
         input.value = data.uuid;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+
+    // An NPC dragged from the sidebar onto the form list of a shapeshift is added to it (the GM gives a creature its
+    // own animal shape on the Blutlinie it holds).
+    for (const zone of this.element.querySelectorAll('.shape-forms-drop')) {
+      zone.addEventListener('dragover', event => event.preventDefault());
+      zone.addEventListener('drop', async (event) => {
+        event.preventDefault();
+        const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+        if (data?.type !== 'Actor' || !data.uuid) return;
+        const dropped = await fromUuid(data.uuid);
+        if (dropped?.type !== 'npc' || !game.actors.has(dropped.id)) return ui.notifications.warn(game.i18n.localize('SKSK.Shape.NotAWorldNpc'));
+        const input = zone.querySelector('input');
+        input.value = addFormEntry(input.value, dropped, game.actors);
         input.dispatchEvent(new Event('change', { bubbles: true }));
       });
     }

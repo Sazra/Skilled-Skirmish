@@ -87,6 +87,20 @@ export function parseFormList(text) {
 }
 
 /**
+ * The form list with one more NPC: by its name, or by its uuid when the name would not find it again.
+ * @param {string} text
+ * @param {{id: string, name: string}} npc
+ * @param {Iterable<{name: string}>} actors   The world's actors.
+ */
+export function addFormEntry(text, npc, actors) {
+  const entries = parseFormList(text);
+  const unique = !/[,;\n]/.test(npc.name) && [...actors].filter(actor => actor.name === npc.name).length === 1;
+  const entry = unique ? npc.name : `Actor.${npc.id}`;
+  if (!entries.includes(entry)) entries.push(entry);
+  return entries.join(', ');
+}
+
+/**
  * The attribute bonuses of a shape: "con: 2, str: @bloodlineValues.x".
  * @param {string} text
  * @return {Object<string, string>}   Formula per attribute key.

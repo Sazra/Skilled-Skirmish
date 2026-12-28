@@ -245,6 +245,7 @@ function usageKeys(ctx) {
   const types = ctx.damageTypes?.length ? ctx.damageTypes : (ctx.damageType ? [ctx.damageType] : []);
   for (const type of types) {
     keys.add(`system.damageBonus.${type}`);
+    keys.add(`system.damagePercent.${type}`);
     for (const { key } of matchingKeys({ ...ctx, damageType: type })) keys.add(key);
   }
   if (ctx.attackRolled) {

@@ -66,6 +66,7 @@
             "HitBonus": "{guardian} hat beim nächsten Angriff auf {target} +{bonus} auf den Treffer."
         },
         "Shape": {
+            "NotAWorldNpc": "Nur NSCs aus der Welt können als Gestalt angehängt werden.",
             "Title": "Gestaltwandel",
             "EffectName": "Gestalt: {form}",
             "Transform": "Verwandeln",
@@ -73,7 +74,7 @@
             "End": "Gestalt verlassen",
             "Form": "Gestalt",
             "Forms": "Gestalten (NSC)",
-            "FormsHint": "Namen oder UUIDs der NSCs, durch Komma getrennt. Leer: der Spielleiter wählt einen beliebigen NSC.",
+            "FormsHint": "Namen oder UUIDs der NSCs, durch Komma getrennt. Leer: der Spielleiter wählt einen beliebigen NSC. Einen NSC aus der Seitenleiste hierher ziehen, um ihn anzuhängen.",
             "Attributes": "Übernommene Attribute",
             "AttributeGroup": {
                 "none": "Keine",
@@ -3390,6 +3391,7 @@
             "ManualNote": "{name}: Das Ziel würfelt {attribute} gegen SG {dc}. Misslingt der Wurf, wird der Schaden verdoppelt."
         },
         "AttributePointRule": {
+            "SpeciesOnly": "Nur Rassen-Attribute", "SpeciesOnlyHint": "Die Punkte dürfen nur in Attribute, die die Spezies der Figur erhöht (statt der angehakten).",
             "Title": "Attributspunkte (Fähigkeit)",
             "Hint": "Zusätzliche Attributspunkte durch Level, oder ein Bonus für jeden verteilten Punkt. Zählt, solange die Fähigkeit zählt (gewählt, freigeschaltet, Bedingungen erfüllt).",
             "Add": "Regel hinzufügen",

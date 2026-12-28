@@ -11,6 +11,9 @@
  *     (the highest of several wins).
  * In a Blutlinie "@tier" in the formula is the line's tier.
  *
+ * speciesOnly: the points may only go into the attributes the owner's Species raise (instead of the checked ones);
+ * without such a Species the rule gives nothing. In a Blutlinie "@tier" in the formula is the line's tier.
+ *
  * - kind "perPoint": a bonus for EVERY attribute point distributed (Archetyp: "+1 Stärke per
  *   Attributspunkt"). formula = the amount (may be negative). Not "choose": every checked attribute
  *   gets it. "choose": after each point the player puts the amount into ONE of the checked attributes.
@@ -26,6 +29,7 @@ export function buildAttributePointRulesField(fields) {
     formula: new fields.StringField({ required: true, blank: true, initial: "1" }),
     attributes: new fields.SchemaField(Object.fromEntries(attributeKeys.map(key => [key, new fields.BooleanField({ initial: false })]))),
     choose: new fields.BooleanField({ initial: false }),
+    speciesOnly: new fields.BooleanField({ initial: false }),
   }));
 }
 

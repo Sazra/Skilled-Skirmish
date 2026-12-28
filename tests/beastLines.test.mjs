@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leveledStatus, buildNaturalAttacks, parseRetaliationSave } from '../module/helpers/abilityAttackRules.mjs';
+import { addFormEntry } from '../module/helpers/shapeRules.mjs';
 import { stackIsLost } from '../module/helpers/attackStackRules.mjs';
 
 test('the poison of a bite grows with the level', () => {
@@ -31,6 +32,13 @@ test('the attack bonus is lost after the rounds it is kept', () => {
   assert.equal(stackIsLost(3, 4, 1), false);
   assert.equal(stackIsLost(3, 5, 1), true);
   assert.equal(stackIsLost(3, 8, 5), false);
+});
+
+test('a dropped NPC joins the form list by name, by uuid if the name is not unique', () => {
+  const actors = [{ id: 'a', name: 'Wolf' }, { id: 'b', name: 'Bär' }, { id: 'c', name: 'Bär' }];
+  assert.equal(addFormEntry('', actors[0], actors), 'Wolf');
+  assert.equal(addFormEntry('Wolf', actors[0], actors), 'Wolf');
+  assert.equal(addFormEntry('Wolf', actors[1], actors), 'Wolf, Actor.b');
 });
 
 test('a retaliation save is read from its text', () => {

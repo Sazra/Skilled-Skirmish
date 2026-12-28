@@ -50,6 +50,12 @@
         {{attr.abbr}}
       </label>
       {{/each}}
+      {{#if (eq rule.kind "earned")}}
+      <label class="checkbox" title="{{localize 'SKSK.AttributePointRule.SpeciesOnlyHint'}}">
+        <input type="checkbox" name="{{../prefix}}.{{ri}}.speciesOnly" {{checked rule.speciesOnly}} />
+        {{localize 'SKSK.AttributePointRule.SpeciesOnly'}}
+      </label>
+      {{/if}}
       {{#if (eq rule.kind "perPoint")}}
       <label class="checkbox" title="{{localize 'SKSK.AttributePointRule.ChooseHint'}}">
         <input type="checkbox" name="{{../prefix}}.{{ri}}.choose" {{checked rule.choose}} />

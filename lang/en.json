@@ -66,6 +66,7 @@
             "HitBonus": "{guardian} has +{bonus} to hit on the next attack against {target}."
         },
         "Shape": {
+            "NotAWorldNpc": "Only NPCs of the world can be added as a form.",
             "Title": "Shapeshifting",
             "EffectName": "Form: {form}",
             "Transform": "Transform",
@@ -73,7 +74,7 @@
             "End": "Leave the form",
             "Form": "Form",
             "Forms": "Forms (NPCs)",
-            "FormsHint": "Names or UUIDs of the NPCs, separated by commas. Blank: the GM picks any NPC.",
+            "FormsHint": "Names or UUIDs of the NPCs, separated by commas. Blank: the GM picks any NPC. Drag an NPC from the sidebar here to add it.",
             "Attributes": "Attributes taken over",
             "AttributeGroup": {
                 "none": "None",
@@ -3390,6 +3391,7 @@
         "ManualNote": "{name}: the target rolls {attribute} against DC {dc}. On a failure the damage is doubled."
     },
     "AttributePointRule": {
+        "SpeciesOnly": "Species attributes only", "SpeciesOnlyHint": "The points may only go into attributes the creature's Species raise (instead of the checked ones).",
         "Title": "Attribute points (ability)",
         "Hint": "Extra attribute points by level, or a bonus for every distributed point. Counts while the ability counts (chosen, unlocked, conditions met).",
         "Add": "Add rule",

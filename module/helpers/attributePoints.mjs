@@ -125,12 +125,17 @@ function evaluateRuleFormula(formula, level) {
 export function collectAttributePointRules(actor) {
   const rules = [];
   const attributeKeys = Object.keys(CONFIG.SKSK.attributes);
+  const speciesAttributes = () => new Set([...actor.items].filter(item => item.type === 'species')
+    .flatMap(item => (item.system.attributeBonuses ?? []).filter(bonus => bonus.bonus > 0).map(bonus => bonus.attribute)));
   const add = (item, label, name, list, tier = null) => {
     list.forEach((entry, n) => {
+      const own = entry.speciesOnly ? speciesAttributes() : null;
+      // No attribute in the list would mean "any attribute": without a Species there is nothing to raise.
+      if (own && !own.size) return;
       rules.push({
         id: `${item.id}-${label}-${n}`, name, kind: entry.kind, mode: entry.mode,
         formula: tier === null ? entry.formula : String(entry.formula ?? '').replaceAll('@tier', String(tier)),
-        attributes: attributeKeys.filter(key => entry.attributes?.[key]), choose: !!entry.choose,
+        attributes: attributeKeys.filter(key => (own ? own.has(key) : entry.attributes?.[key])), choose: !!entry.choose,
       });
     });
   };

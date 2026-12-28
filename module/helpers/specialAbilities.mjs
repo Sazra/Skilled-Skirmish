@@ -79,7 +79,8 @@ export async function useRemoveStatusAbility(actor, item, ability) {
   const use = ability.resourceUse;
   const { remove, suppress } = parseStatusList(use.cures);
   const max = Math.max(0, Math.floor(evaluateAbilityFormula(use.count || '0', actor)));
-  const others = [...new Set(Array.from(game.user.targets ?? []).map(token => token.actor).filter(other => other && other !== actor))];
+  // An ability for its user alone (count 0) does not care who is targeted.
+  const others = max ? [...new Set(Array.from(game.user.targets ?? []).map(token => token.actor).filter(other => other && other !== actor))] : [];
   if (others.length > max) return ui.notifications.warn(L('SKSK.SpecialAbility.TooManyTargets', { name: ability.name, max }));
   const costLines = await payPlainAbility(actor, ability);
   if (costLines === null) return;
