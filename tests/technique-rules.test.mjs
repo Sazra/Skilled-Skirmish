@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseAutomation, resolveAutomation, stanceMatches, stanceDurationFactor, multiplies, adjustDefense, splitPair,
-  splitConversion, flag,
+  splitConversion, flag, multiplyDice,
 } from '../module/helpers/techniqueRules.mjs';
 
 const TEXT = `
@@ -26,6 +26,10 @@ test('sections apply only while their stance is active', () => {
   const salve = resolveAutomation(TEXT, ['Haltung: Salve']);
   assert.equal(salve.attacks, '4');
   assert.deepEqual(salve.extraDamage, ['5[fire]', '2[poison]']);
+});
+
+test('the statuses a technique removes are read as a list', () => {
+  assert.deepEqual(resolveAutomation('removeStatus = dazed, exhaustion').removeStatus, ['dazed, exhaustion']);
 });
 
 test('unknown lines are reported, keys are case-insensitive', () => {
@@ -70,4 +74,12 @@ test('small helpers', () => {
   assert.deepEqual(splitConversion('poisonMild > dazed'), { from: 'poisonMild', to: 'dazed' });
   assert.equal(splitConversion('poisonMild'), null);
   assert.ok(flag('True') && flag('ja') && !flag('') && !flag('0'));
+});
+
+test('dice counts are multiplied for Erlegen', () => {
+  assert.equal(multiplyDice('1d6', 10), '10d6');
+  assert.equal(multiplyDice('d6 + 2', 10), '10d6 + 2');
+  assert.equal(multiplyDice('(1 + floor(@lvl / 6))d6[patron]', 10), '((1 + floor(@lvl / 6)) * 10)d6[patron]');
+  assert.equal(multiplyDice('2d6[fire] + 1d4', 10), '20d6[fire] + 10d4');
+  assert.equal(multiplyDice('@attributes.str.mod + 3', 10), '@attributes.str.mod + 3');
 });

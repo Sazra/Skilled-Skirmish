@@ -280,6 +280,7 @@ export async function rollWeaponItem(item, options = {}) {
       attacker: actor, kind: classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice }), weapon: item,
       defender: resolveAttackDefender(actor), damageTypes: [damageType],
     });
+    conditionalContext.markFactor = plan?.markFactor ?? null;
     const attackBonus = computeWeaponAttackBonus(actor, item, { distant }) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
       + computeConditionalHitBonus(actor, conditionalContext) + computeInfusionHitBonus(actor, item) + (resourceUse?.attackBonus ?? 0);
     attackBlockIndex = parts.length;
@@ -673,6 +674,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const conditionalContext = buildAttackContext({
     attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType],
   });
+  conditionalContext.markFactor = plan?.markFactor ?? null;
   const attackBonus = computeMartialArtsAttackBonus(actor, attack) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
     + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0) + hitBonus;
   // Schallender Schlag: a primed unarmed attack hits without a roll and deals more damage.

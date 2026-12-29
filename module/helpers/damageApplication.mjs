@@ -16,6 +16,7 @@ import {
   ENTRY_FLAG_KEYS, pickFlags, getGiantSlayerFactor, isRendingTarget, isSiegeTarget, isSilverWeak, getEquippedArmorWithProperty, getEffectiveProperty,
 } from './weaponProperties.mjs';
 import { applyWounds, applyLightWound } from './wounds.mjs';
+import { recordMark } from './marks.mjs';
 import { applyTargetPlan } from './techniqueActions.mjs';
 import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
@@ -200,6 +201,7 @@ export async function applyTechniqueEffectBundle(itemUuid, defender) {
     await increaseStatusStacks(defender, entry.statusId, entry.stacks ?? 1);
     lines.push(`<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.Technique.StatusEffectApplied', { name: def?.name ?? entry.statusId, target: defender.name })}</div>`);
   }
+  await recordMark(item, defender);
   lines.push(...await applyTargetPlan(item, defender));
   // Barrier the Technique grants whoever its effect(s) land on.
   if (item.system.barrierGrant?.formula) {

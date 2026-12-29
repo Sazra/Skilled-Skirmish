@@ -18,12 +18,14 @@ import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { attackKindMatches } from './attackStatus.mjs';
 import { patronElements } from './manaBoost.mjs';
 import { attackStackBonus, noteStackAttack } from './attackStack.mjs';
+import { markRules, isMarkedBy } from './marks.mjs';
+import { multiplyDice } from './techniqueRules.mjs';
 
 /**
  * The ability entries of the actor that give a bonus to this attack.
  * @param {Actor|null} actor
  * @param {object} attackContext   See conditions.mjs#buildAttackContext.
- * @return {Array<{name: string, data: object}>}
+ * @return {Array<{name: string, data: object, conditions: Array<object>}>}
  */
 function applicableEntries(actor, attackContext) {
   const found = [];
@@ -35,7 +37,7 @@ function applicableEntries(actor, attackContext) {
       if (!data?.enabled || !isAbilityAvailable(actor, item, index)) return;
       if (!attackKindMatches(data.kind, attackContext.kind)) return;
       if (!evaluateConditions(actor, entry.conditions, { attack: attackContext })) return;
-      found.push({ name: entry.name || item.name, data });
+      found.push({ name: entry.name || item.name, data, conditions: entry.conditions ?? [] });
     });
   }
   return found;
@@ -106,9 +108,23 @@ async function pickPatronElement(name, elements) {
  */
 export async function collectConditionalDamage(actor, attackContext) {
   const result = [];
-  for (const { name, data } of applicableEntries(actor, attackContext)) {
-    let formula = String(data.damage ?? '').trim();
+  const rows = applicableEntries(actor, attackContext).map(({ name, data, conditions }) => ({
+    name,
+    formula: String(data.damage ?? '').trim(),
+    marks: conditions.filter(condition => condition.check === 'targetStatus').map(condition => condition.param),
+  }));
+  // Zeichen des Jägers: the Technique's own damage, unless an ability deals its own instead (Zeichen des Fanatikers).
+  for (const rule of markRules(actor)) {
+    if (!attackKindMatches('weapon', attackContext.kind) || !isMarkedBy(actor, attackContext.defender, rule.status)) continue;
+    if (!rows.some(row => row.formula && row.marks.includes(rule.status))) rows.push({ name: rule.name, formula: rule.formula, marks: [rule.status] });
+  }
+  for (const row of rows) {
+    const { name } = row;
+    let { formula } = row;
     if (!formula) continue;
+    // Erlegen: the dice of this mark count several times.
+    const factor = attackContext.markFactor;
+    if (factor && row.marks.includes(factor.status)) formula = multiplyDice(formula, factor.factor);
     // A flat bonus that comes to nothing (Momentum 0) is no damage at all.
     if (!/\d\s*d\s*[\d(]|\)\s*d\s*[\d(]|\bd\s*\(/i.test(formula) && evaluateChargeFormula(formula, actor) <= 0) continue;
     if (/\[patron\]/i.test(formula)) {

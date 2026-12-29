@@ -11,17 +11,17 @@
 export const OVERRIDE_KEYS = Object.freeze(['apCost', 'rpCost', 'manaCost', 'cooldownRounds', 'durationRounds', 'hitBonusAmount', 'bonusDamageAmount', 'saveDc']);
 
 /** Keys that may hold several values. */
-export const LIST_KEYS = Object.freeze(['status', 'extraDamage', 'targetChange', 'convert', 'consumeDamage', 'consumePercent', 'remove', 'selfStatus', 'change', 'damage', 'endStatus', 'keepStatus', 'capCooldown']);
+export const LIST_KEYS = Object.freeze(['status', 'extraDamage', 'targetChange', 'convert', 'consumeDamage', 'consumePercent', 'remove', 'selfStatus', 'change', 'damage', 'endStatus', 'keepStatus', 'capCooldown', 'removeStatus']);
 
 /** Every other key with what it means to a reader of the sheet. */
 export const SINGLE_KEYS = Object.freeze([
   // the attack the Technique was prepared for
   'attacks', 'noCrit', 'autoHit', 'maximize', 'crit', 'ac', 'acIgnore', 'mrMax', 'multiplyScope', 'drain', 'barrierFromDamage',
-  'wounds', 'saveKill', 'targetRounds', 'targetUntil', 'typeFactor',
+  'wounds', 'saveKill', 'targetRounds', 'targetUntil', 'typeFactor', 'markDamage', 'markFactor',
   // asked for when the Technique is used (@input)
   'input', 'inputLabel', 'inputPaysLife',
   // done at once when the Technique is used
-  'heal', 'restoreMana', 'adrenalin', 'gainAp', 'removeStatus', 'meditation', 'meditationFactor', 'manaFromResult',
+  'heal', 'restoreMana', 'adrenalin', 'gainAp', 'meditation', 'meditationFactor', 'manaFromResult',
   'regeneration', 'targetHeal', 'damageSave', 'allyBarrier', 'roll',
 ]);
 
@@ -154,4 +154,36 @@ export function adjustDefense({ stat, ground = stat, armor = 0, shield = 0 }, ru
   else if (rule.ac === 'noShield') value -= shield;
   if (rule.acIgnore > 0) value -= rule.acIgnore;
   return value;
+}
+
+/**
+ * A damage formula with every dice count multiplied (Erlegen: ten times the dice of the mark).
+ * @param {string} formula   e.g. "1d6" or "(1 + floor(@lvl / 6))d6[patron]"
+ * @param {number} factor
+ * @return {string}
+ */
+export function multiplyDice(formula, factor) {
+  const text = String(formula);
+  let result = '';
+  let done = 0;
+  for (const match of text.matchAll(/d(?=\d|\()/g)) {
+    let start = match.index;
+    if (text[start - 1] === ')') {
+      let depth = 0;
+      for (start -= 1; start > 0; start--) {
+        if (text[start] === ')') depth++;
+        else if (text[start] === '(' && --depth === 0) break;
+      }
+      while (start > 0 && /[a-z]/i.test(text[start - 1])) start--;
+    } else {
+      while (start > 0 && /\d/.test(text[start - 1])) start--;
+      // A "d" inside a word is no die.
+      if (/[a-z_.@]/i.test(text[start - 1] ?? '')) continue;
+    }
+    if (start < done) continue;
+    const count = text.slice(start, match.index) || '1';
+    result += text.slice(done, start) + (/^\d+$/.test(count) ? String(Number(count) * factor) : `(${count} * ${factor})`);
+    done = match.index;
+  }
+  return result + text.slice(done);
 }

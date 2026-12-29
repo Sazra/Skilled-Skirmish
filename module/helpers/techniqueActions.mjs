@@ -12,13 +12,14 @@ import { resolveClickDefender, renderApplyDamageButton } from './damageApplicati
 import { rollMeditation, rollRegeneration } from './actions.mjs';
 import { applyWounds } from './wounds.mjs';
 import { getPatronGunstLevel } from './religion.mjs';
+import { isMarkedBy } from './marks.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const line = text => `<div class="sksk-roll-line">${text}</div>`;
 const esc = text => foundry.utils.escapeHTML(String(text ?? ''));
 const typeLabel = type => L(CONFIG.SKSK.damageTypes[type] ?? type);
 const statusName = id => getStatusEffectDefinitions().find(def => def.id === id)?.name ?? id;
-const list = values => (values ?? []).flatMap(value => String(value).split(',')).map(value => value.trim()).filter(Boolean);
+const list = values => [values ?? []].flat().flatMap(value => String(value).split(',')).map(value => value.trim()).filter(Boolean);
 
 /** The names of the Haltungen the actor is in. */
 export function activeStanceNames(actor) {
@@ -49,6 +50,7 @@ function techniqueVars(actor, weapon = null) {
   return {
     input: 0,
     consumed: 0,
+    marked: 0,
     lastDamage: Number(actor.getFlag('sksk', 'lastDamage')) || 0,
     mainSkill: main ? getActorSkillLevel(actor, main.system.weaponType) : 0,
     offhandDagger: others.some(item => item.system.weaponType === 'dagger') ? getActorSkillLevel(actor, 'dagger') : 0,
@@ -329,6 +331,8 @@ export function buildAttackPlan(actor, item, weapon = null) {
   const stacks = Object.fromEntries(['poisonMild', 'poisonMedium', 'poisonSevere', 'poisonDeadly', ...consumedIds]
     .map(id => [id, defender ? getStatusStacks(defender, id) : 0]));
   Object.assign(vars, stacks);
+  // Genau zielen: more against the creature the user marked.
+  vars.marked = isMarkedBy(actor, defender, 'hunterMark') ? 1 : 0;
   vars.consumed = consumedIds.reduce((sum, id) => sum + (stacks[id] ?? 0), 0);
 
   const value = key => (spec[key] === undefined ? 0 : evaluateValue(spec[key], actor, vars));
@@ -360,6 +364,7 @@ export function buildAttackPlan(actor, item, weapon = null) {
   const saveKill = spec.saveKill ? splitPair(spec.saveKill) : null;
   const defense = (spec.ac || spec.acIgnore || spec.mrMax) ? { ac: spec.ac ?? '', acIgnore: value('acIgnore'), mrMax: value('mrMax') } : null;
   const scope = spec.multiplyScope ?? '';
+  const mark = spec.markFactor ? splitPair(spec.markFactor) : null;
 
   return {
     name: item.name,
@@ -384,6 +389,7 @@ export function buildAttackPlan(actor, item, weapon = null) {
     wounds: value('wounds'),
     saveKill: saveKill ? { attribute: saveKill.name, dc: evaluateValue(saveKill.rest || '10', actor, vars) } : null,
     damageSave: spec.damageSave ?? '',
+    markFactor: mark ? { status: mark.name, factor: Number(mark.rest) || 1 } : null,
     target: statuses.length || changes.length || remove.length || cauterize
       ? { statuses, changes, rounds: value('targetRounds') || 1, until: spec.targetUntil ?? '', remove, cauterize }
       : null,
