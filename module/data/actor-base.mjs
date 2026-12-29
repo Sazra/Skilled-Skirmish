@@ -1189,6 +1189,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.unarmedDamageType = new fields.StringField({ required: true, blank: true, initial: "" });
     schema.unarmedDamagePercentVsRestrained = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.techniqueCooldownReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // How often the owner is a master of Techniques (mode "Add" 1 per ability): from 2 on, cooldowns shrink to 1 or none
+    // (helpers/techniqueCooldown.mjs).
+    schema.techniqueMastery = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Talent package 8: weaponSkillLevelMin (every weapon skill counts at least at that level - Waffenmeister: unknown weapons count as
     // level 1; like skillLevelMin it only helps while the natural level from FP and skill bonuses is lower), lifeDieStep (every class
     // life die is that many steps higher, d4 -> d6 -> d8 -> d10 -> d12, never above d12), regenerationHealBonus (flat Life more per

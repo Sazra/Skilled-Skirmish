@@ -3499,6 +3499,8 @@
             "BoostExtraScale": "Zusatzladungen mal",
             "BoostResource": "Ressource",
             "BoostCost": "Punkte statt Ladung",
+            "MergeCopies": "Nur einmal führen, wenn doppelt erhalten",
+            "MergeCopiesHint": "Erhält die Figur diese Fähigkeit aus zwei Klassen, wird sie nur einmal angezeigt und genutzt. \"@copies\" in der Ladungsformel und in den Werten des Selbsteffekts sagt, wie oft sie vorhanden ist.",
             "SupersedesName": "Name der Fähigkeit",
             "SupersedesFactor": "Ladungsfaktor",
             "SupersedesRate": "Neue Würfel, z.B. 2d8",

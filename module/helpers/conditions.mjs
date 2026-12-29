@@ -416,8 +416,10 @@ let evaluatingSuppression = false;
 /**
  * Whether an Active Effect belongs to an ability whose conditions do not hold
  * (so it is suppressed): an effect of a Class/Species ability (flag
- * sksk.abilityIndex), or any effect of a Talent with conditions. Only the
- * conditions that can be judged without an attack count. Never throws.
+ * sksk.abilityIndex), or any effect of a Talent with conditions. An effect with
+ * a flag sksk.conditions has those instead (an empty list = none: it always
+ * counts). Only the conditions that can be judged without an attack count.
+ * Never throws.
  * @param {ActiveEffect} effect
  * @return {boolean}
  */
@@ -438,7 +440,10 @@ export function isEffectOfUnmetConditions(effect) {
   const actor = item.parent;
   if (actor?.documentName !== 'Actor') return false;
   let conditions = null;
-  if (item.type === 'talent') {
+  const ownConditions = effect.getFlag?.('sksk', 'conditions');
+  if (Array.isArray(ownConditions)) {
+    conditions = ownConditions;
+  } else if (item.type === 'talent') {
     conditions = item.system.abilityConditions;
   } else if (holdsAbilityList(item)) {
     const index = effect.getFlag?.('sksk', 'abilityIndex');

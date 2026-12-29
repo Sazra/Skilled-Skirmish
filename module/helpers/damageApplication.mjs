@@ -3,7 +3,7 @@ import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageR
 import { isDurabilityEnabled } from './materials.mjs';
 import {
   applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
-  checkConcentration, damageDealtFrom, getStatusInstancesTotal, getAttackBlockingStatus, getStatusEffectName, isCycleInverted,
+  checkConcentration, damageDealtFrom, getStatusInstancesTotal, getAttackBlockingStatus, getStatusEffectName, isCycleInverted, isStatusBlocked,
 } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import {
@@ -153,9 +153,11 @@ async function applyTechniqueEffectToTarget(itemUuid, effectId, defender) {
   delete effectData._id;
   effectData.disabled = false;
   effectData.origin = item.uuid;
-  await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
+  // Nothing is created for an immune defender.
+  const created = await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
+  const key = created?.length ? 'SKSK.Technique.EffectApplied' : 'SKSK.Spell.EffectImmune';
 
-  return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Technique.EffectApplied', { name: item.name, target: defender.name })}</div>`;
+  return `<div class="sksk-roll-line">${game.i18n.format(key, { name: item.name, target: defender.name })}</div>`;
 }
 
 /**
@@ -189,8 +191,12 @@ export async function applyTechniqueEffectBundle(itemUuid, defender) {
       lines.push(await applyWounds(defender, entry.stacks ?? 1));
       continue;
     }
-    await increaseStatusStacks(defender, entry.statusId, entry.stacks ?? 1);
     const def = getStatusEffectDefinitions().find(d => d.id === entry.statusId);
+    if (isStatusBlocked(defender, entry.statusId)) {
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusEffect.StatusImmune', { name: defender.name, status: def?.name ?? entry.statusId })}</div>`);
+      continue;
+    }
+    await increaseStatusStacks(defender, entry.statusId, entry.stacks ?? 1);
     lines.push(`<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.Technique.StatusEffectApplied', { name: def?.name ?? entry.statusId, target: defender.name })}</div>`);
   }
   // Barrier the Technique grants whoever its effect(s) land on.
@@ -254,7 +260,7 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
       continue;
     }
     // Dominante Immunität: magic cannot hold the creature.
-    if (defender.system.magicHoldImmunity && MAGIC_HOLD_STATUSES.includes(entry.statusId)) {
+    if ((defender.system.magicHoldImmunity && MAGIC_HOLD_STATUSES.includes(entry.statusId)) || isStatusBlocked(defender, entry.statusId)) {
       const held = getStatusEffectDefinitions().find(d => d.id === entry.statusId)?.name ?? entry.statusId;
       lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusEffect.StatusImmune', { name: defender.name, status: held })}</div>`);
       continue;
@@ -311,7 +317,11 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     if (defender === realItem.actor && effectData.system?.changes) {
       effectData.system.changes = [...effectData.system.changes, { key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }];
     }
-    await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
+    const created = await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
+    if (!created?.length) {
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectImmune', { name: entry.name || item.name, target: defender.name })}</div>`);
+      continue;
+    }
     // A restraint carried by the effect itself gets the spell's escape DC as well.
     if ((effectData.statuses ?? []).includes('restrained') && item.system.restrainedEscapeDc) {
       const dc = evaluateResourceFormula(item.system.restrainedEscapeDc, realItem.actor);

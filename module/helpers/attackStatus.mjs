@@ -14,7 +14,7 @@ import { attackKindMatches, attackStatusApplies } from './attackStatusRules.mjs'
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
-import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange, isCycleInverted } from './statusEffects.mjs';
+import { getStatusStacks, getStatusEffectDefinitions, applyLifeChange, isCycleInverted, isStatusBlocked } from './statusEffects.mjs';
 
 export { attackKindMatches, attackStatusApplies };
 
@@ -83,6 +83,10 @@ export async function rollAttackStatuses(attacker, defender, attackKind, context
   const line = text => `<div class="sksk-roll-line">${text}</div>`;
   for (const { name, data } of activeEntries(attacker, 'attackStatus')) {
     if (!attackStatusApplies(data, attackKind, context)) continue;
+    if (isStatusBlocked(defender, data.status)) {
+      lines.push(line(game.i18n.format('SKSK.StatusEffect.StatusImmune', { name: foundry.utils.escapeHTML(defender.name), status: statusLabel(data.status) })));
+      continue;
+    }
     if (String(data.saveDc ?? '').trim()) {
       saves.push({
         name, status: data.status, stacks: Math.max(1, data.stacks), attribute: data.saveAttribute || 'con',

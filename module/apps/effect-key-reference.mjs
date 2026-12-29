@@ -414,6 +414,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Unbewaffnete Angriffe: Schadensart (z.B. sharp, Modus Überschreiben)', key: 'system.unarmedDamageType' },
           { label: 'Unbewaffneter Schaden gegen Festgehaltene: Prozent mehr (automatische Trefferauswertung)', key: 'system.unarmedDamagePercentVsRestrained' },
           { label: 'Techniken: Abklingzeit um so viele Runden kürzer (mindestens 1, solange sie eine hat)', key: 'system.techniqueCooldownReduction' },
+          { label: 'Techniken: Meisterschaft (1 pro Fähigkeit; ab 2 wird eine Abklingzeit über 1 zu 1 Runde, eine von 1 zu 0 - einmal pro Runde)', key: 'system.techniqueMastery' },
           { label: 'Alle Waffenfertigkeiten zählen mindestens auf dieser Stufe (nur solange die natürliche Stufe niedriger ist)', key: 'system.weaponSkillLevelMin' },
           { label: 'Lebenswürfel aller Klassen: so viele Stufen höher (d4 -> d6 ..., höchstens d12)', key: 'system.lifeDieStep' },
           { label: 'Regenerationswürfel: heilt so viel Leben mehr pro Würfel', key: 'system.regenerationHealBonus' },

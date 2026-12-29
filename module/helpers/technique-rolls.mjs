@@ -1,6 +1,6 @@
 import { getCombatStyleName } from './combatStyles.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
-import { effectiveCooldownRounds } from './techniqueCooldown.mjs';
+import { techniqueCooldownStart } from './techniqueCooldown.mjs';
 import { resolveClickDefender, applyTechniqueEffectBundle } from './damageApplication.mjs';
 import { applyD20Malus, isActorsOwnTurn, isCombatActive } from './statusEffects.mjs';
 import { applyHolyAura } from './holyAura.mjs';
@@ -17,41 +17,20 @@ import { isCalendariaActive } from './calendarIntegration.mjs';
 import { rollAndGrantBarrier } from './barrier.mjs';
 
 /**
- * The roundsRemaining value to store the moment a Technique goes on
- * cooldown (deactivation, expiry, consumption, or direct-effect
- * activation) - its own configured cooldownRounds, plus one extra "grace"
- * round, since the round it goes on cooldown never itself counts as a
- * tick (see helpers/statusEffects.mjs#handleTechniqueTurnStart, which only
- * starts decrementing at this actor's own NEXT Combat turn) - a
- * cooldownRounds of 0 (no cooldown at all) stays 0, unaffected. Per the
- * design's own worked examples: a 1-round-cooldown Technique used in round
- * 2 isn't ready again until round 4 (not round 3); a 3-round-cooldown one
- * used in round 1 isn't ready until round 5 (not round 4). Duplicated (not
- * imported) in statusEffects.mjs - see that copy's own doc comment,
- * mirrors the existing techniqueHasDuration duplication between these two
- * files - kept in sync.
- * @param {number} cooldownRounds
- * @return {number}
- */
-export function computeTechniqueCooldownStart(cooldownRounds) {
-  return cooldownRounds > 0 ? cooldownRounds + 1 : 0;
-}
-
-/**
- * The cooldown to actually start on activation/deactivation/consumption -
- * computeTechniqueCooldownStart above, waived to 0 (no cooldown at all)
- * entirely outside of Combat (see helpers/statusEffects.mjs#
+ * The cooldown to actually start on activation/deactivation/consumption
+ * (helpers/techniqueCooldown.mjs#techniqueCooldownStart), waived to 0 (no
+ * cooldown at all) entirely outside of Combat (see helpers/statusEffects.mjs#
  * isCombatActive) - "Techniken werden nicht auf Cooldown gesetzt" per the
  * design's own outside-Combat waiver, mirroring payTechniqueCost's own AP/
  * RP waiver above. FP is unaffected either way - see helpers/
  * statusEffects.mjs#handleTechniqueTurnStart, which only ever grants
  * techniqueCooldownRound FP for an ACTUAL cooldown tick, something that can
  * only happen once a real Combat round elapses.
- * @param {number} cooldownRounds
+ * @param {Item} item
  * @return {number}
  */
-function resolveCooldownStart(cooldownRounds) {
-  return isCombatActive() ? computeTechniqueCooldownStart(cooldownRounds) : 0;
+function resolveCooldownStart(item) {
+  return isCombatActive() ? techniqueCooldownStart(item) : 0;
 }
 
 /**
@@ -60,7 +39,7 @@ function resolveCooldownStart(cooldownRounds) {
  * (see resolveCooldownStart) - instead grants, right at activation, the
  * "techniqueCooldownRound" FP its cooldown would have earned in Combat: one
  * grant per cooldown round, same count as a real Combat cooldown's own ticks
- * (computeTechniqueCooldownStart, grace round included). No cooldown is set
+ * (techniqueCooldownStart, grace round included). No cooldown is set
  * either way. A no-op while Calendaria is active (elapsed time ticks the
  * cooldown for real, see helpers/statusEffects.mjs#advanceTechniquesByRounds),
  * during Combat (the real per-turn ticking grants it), or without Shift held.
@@ -71,7 +50,7 @@ function resolveCooldownStart(cooldownRounds) {
 async function grantSimulatedCooldownFp(actor, item) {
   if (!game.keyboard?.isModifierActive?.('Shift')) return;
   if (isCalendariaActive() || isCombatActive()) return;
-  const rounds = computeTechniqueCooldownStart(effectiveCooldownRounds(item));
+  const rounds = techniqueCooldownStart(item);
   for (let round = 0; round < rounds; round++) {
     await grantSkillUsageFp(actor, 'technique', 'techniqueCooldownRound');
   }
@@ -328,7 +307,7 @@ async function toggleDurationTechnique(actor, item) {
   if (item.system.active) {
     const effect = item.system.effectId ? actor.effects.get(item.system.effectId) : null;
     if (effect) await effect.update({ disabled: true });
-    await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(effectiveCooldownRounds(item)) });
+    await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(item) });
     return postTechniqueActionCard(actor, item, game.i18n.localize('SKSK.Technique.StatusLine.Deactivated'));
   }
 
@@ -451,7 +430,7 @@ export async function activateDirectEffectTechnique(actor, item) {
   if (!(await payTechniqueCost(actor, item))) return;
 
   await ensureLinkedEffect(item);
-  await item.update({ 'system.roundsRemaining': resolveCooldownStart(effectiveCooldownRounds(item)) });
+  await item.update({ 'system.roundsRemaining': resolveCooldownStart(item) });
   await grantSimulatedCooldownFp(actor, item);
 
   const statusText = game.i18n.localize('SKSK.Technique.StatusLine.Activated');
@@ -579,7 +558,7 @@ export async function consumePrimedTechnique(actor, contextType = null, weapon =
   const bonuses = getActiveStyleBonuses(actor, item.system.combatStyle);
   const isAttackBonus = item.system.category === 'attackBonus';
   const isEffect = item.system.category === 'effect';
-  await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(effectiveCooldownRounds(item)) });
+  await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(item) });
 
   return {
     item,

@@ -3499,6 +3499,8 @@
         "BoostExtraScale": "Extra charges times",
         "BoostResource": "Resource",
         "BoostCost": "Points instead of a charge",
+        "MergeCopies": "List once when gained twice",
+        "MergeCopiesHint": "A character who gets this ability from two Classes lists and uses it once. \"@copies\" in the charge formula and in the self effect values says how often they have it.",
         "SupersedesName": "Ability name",
         "SupersedesFactor": "Charge factor",
         "SupersedesRate": "New dice, e.g. 2d8",

@@ -1,6 +1,6 @@
 import { MANA_BOOST_TARGETS } from '../data/manaBoost.mjs';
 import { findResource, parseCures } from './resourceUse.mjs';
-import { evaluateChargeFormula } from './abilityCharges.mjs';
+import { evaluateChargeFormula, countAbilityCopies } from './abilityCharges.mjs';
 import { grantBarrier } from './barrier.mjs';
 import { parseFpGain, parseSpellPrice } from './variantRules.mjs';
 
@@ -270,7 +270,10 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
   });
   if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
 
-  const formula = String(selfEffect.damage ?? '').trim();
+  // "@copies": how often the owner has the ability (mergeCopies); it is written into the values, which have no such data.
+  const copies = countAbilityCopies(actor, name);
+  const withCopies = text => String(text ?? '').replace(/@copies\b/g, String(copies)).trim();
+  const formula = withCopies(selfEffect.damage);
   const changes = formula
     ? (MANA_BOOST_TARGETS[selfEffect.target] ?? MANA_BOOST_TARGETS.martialArtsAndWeapons)
       .map(key => ({ key, mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE, value: formula }))
@@ -279,7 +282,7 @@ export async function placeSelfEffect(actor, item, name, selfEffect, lifeReducti
   for (const line of String(selfEffect.changes ?? '').split('\n')) {
     const match = line.trim().match(/^([\w.]+)\s*=\s*(.+)$/);
     // A formula with attribute modifiers only resolves once those are computed (phase "final").
-    if (match) changes.push({ key: match[1], mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: match[2].trim(), ...(match[2].includes('@attributes') ? { phase: 'final' } : {}) });
+    if (match) changes.push({ key: match[1], mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: withCopies(match[2]), ...(match[2].includes('@attributes') ? { phase: 'final' } : {}) });
   }
   if (lifeReduction > 0) changes.push({ key: 'system.life.bonus', mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: String(-lifeReduction) });
   const size = String(selfEffect.size ?? '').trim();

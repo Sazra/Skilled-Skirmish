@@ -1,4 +1,19 @@
 /**
+ * The roundsRemaining a Technique gets when its cooldown starts in a Combat: its cooldown plus one "grace" round, since
+ * the round it goes on cooldown never counts as a tick (a 1-round cooldown used in round 2 is ready again in round 4).
+ * With system.techniqueMastery 2 or more (Meister der Techniken learned twice) a cooldown above 1 becomes 1, and a
+ * cooldown of 1 becomes none - but the Technique can still only be used once per round.
+ * @param {Item} item   A Technique item.
+ * @return {number}
+ */
+export function techniqueCooldownStart(item) {
+  const own = item.system.cooldownRounds ?? 0;
+  if (own <= 0) return 0;
+  if ((Number(item.actor?.system?.techniqueMastery) || 0) >= 2) return own > 1 ? 2 : 1;
+  return effectiveCooldownRounds(item) + 1;
+}
+
+/**
  * The cooldown of a Technique for its owner: its own cooldownRounds scaled by the owner's system.techniqueCooldownFactor
  * (Ritter Meister der Techniken: 0.5 = halved, rounded up, never below 1 while the Technique has a cooldown at all).
  * @param {Item} item   A Technique item.

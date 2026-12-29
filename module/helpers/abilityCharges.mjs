@@ -74,9 +74,29 @@ export function hasAbilityNamed(actor, name) {
  * @return {boolean}
  */
 export function isAbilitySuperseded(actor, name, owner = null) {
+  if (owner && isLaterCopy(actor, name, owner)) return true;
   return actor.items.some(item => holdsAbilityList(item)
     && (item.system.abilities ?? []).some((entry, index) => entry.supersedes?.ability === name
       && ((entry.name || item.name) !== name || (!!owner && item.id !== owner.id)) && isAbilityAvailable(actor, item, index)));
+}
+
+/**
+ * Whether the owner's ability of that name is a further copy of one that counts only once (mergeCopies): another item
+ * before it already has it.
+ * @param {Actor} actor
+ * @param {string} name
+ * @param {Item} owner
+ * @return {boolean}
+ */
+function isLaterCopy(actor, name, owner) {
+  const has = item => holdsAbilityList(item) && (item.system.abilities ?? [])
+    .some((entry, index) => entry.mergeCopies && (entry.name || item.name) === name && isAbilityAvailable(actor, item, index));
+  if (!has(owner)) return false;
+  for (const item of actor.items) {
+    if (item.id === owner.id) return false;
+    if (has(item)) return true;
+  }
+  return false;
 }
 
 /**

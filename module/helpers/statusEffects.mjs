@@ -1,5 +1,5 @@
 import { postActionChatCard } from './actions.mjs';
-import { effectiveCooldownRounds } from './techniqueCooldown.mjs';
+import { techniqueCooldownStart } from './techniqueCooldown.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { lifeAfterDamage, wouldReachZeroLife } from './lifeSaveRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
@@ -182,6 +182,17 @@ export function isStatusImmune(actor, id) {
   const key = `system.statusImmunity.${id}`;
   return (actor.appliedEffects ?? []).some(effect => (effect.system?.changes ?? effect.changes ?? [])
     .some(change => change.key === key && Number(change.value) > 0));
+}
+
+/**
+ * Whether a status cannot be put on the actor at all (mental immunity or immunity against that status) - the
+ * preCreateActiveEffect hook refuses it (sksk.mjs), so a chat line must not say it was applied.
+ * @param {Actor} actor
+ * @param {string} id
+ * @return {boolean}
+ */
+export function isStatusBlocked(actor, id) {
+  return (!!actor.system.mentalImmunity && MENTAL_STATUSES.includes(id)) || isStatusImmune(actor, id);
 }
 
 /**
@@ -1952,22 +1963,10 @@ function techniqueHasDuration(item) {
 }
 
 /**
- * Duplicated from helpers/technique-rolls.mjs#computeTechniqueCooldownStart
- * (see that copy's own doc comment for the full "+1 grace round" rationale
- * and worked examples) rather than imported, mirrors the existing
- * techniqueHasDuration duplication between these two files - kept in sync.
- * @param {number} cooldownRounds
- * @return {number}
- */
-function computeTechniqueCooldownStart(cooldownRounds) {
-  return cooldownRounds > 0 ? cooldownRounds + 1 : 0;
-}
-
-/**
  * Technique's own per-round ticking, at this actor's own Combat turn start:
  * every still-active stand/self-effect Technique's own duration counts down
  * by 1, auto-deactivating (disabling its own linked ActiveEffect, starting
- * its own cooldown, per computeTechniqueCooldownStart's "+1 grace round"
+ * its own cooldown, per techniqueCooldownStart's "+1 grace round"
  * rule) once it hits 0 - see helpers/technique-rolls.mjs#
  * toggleStandTechnique for the player-triggered equivalent (which starts
  * the same cooldown, but posts its own separate "Deaktiviert" card instead
@@ -2003,7 +2002,7 @@ async function handleTechniqueTurnStart(actor) {
       } else {
         const effect = item.system.effectId ? actor.effects.get(item.system.effectId) : null;
         if (effect) await effect.update({ disabled: true });
-        const cooldownStart = computeTechniqueCooldownStart(effectiveCooldownRounds(item));
+        const cooldownStart = techniqueCooldownStart(item);
         await item.update({ 'system.active': false, 'system.roundsRemaining': cooldownStart });
         descriptionLines.push(game.i18n.format('SKSK.Technique.Expired', { name: item.name }));
         if (cooldownStart > 0) {
