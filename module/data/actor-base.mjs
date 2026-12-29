@@ -615,6 +615,18 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
     ));
 
+    // Raises a skill's training limit by that many levels (mode "Add"; helpers/trainingRules.mjs).
+    schema.skillTrainingRaise = new fields.SchemaField(Object.fromEntries(
+      Object.values(CONFIG.SKSK.skills).flatMap(category => Object.keys(category))
+        .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+
+    // Above 0: the skill has no training limit.
+    schema.skillTrainingUnlimited = new fields.SchemaField(Object.fromEntries(
+      Object.values(CONFIG.SKSK.skills).flatMap(category => Object.keys(category))
+        .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+
     // Per-skill MINIMUM level, also purely an Active Effect target (mode "Upgrade", or "Override"): while the
     // skill's final level (points, bonuses and skillLevelBonus) is below it, the level is raised to this value -
     // "this creature gains the skill at level N if it does not have it yet" (class abilities). A binary skill
@@ -1601,6 +1613,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.cultivation = new fields.SchemaField({
       mana: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       life: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // The level bought with skill points per skill where it lies beyond the training limit.
+      skillLevel: new fields.SchemaField(Object.fromEntries(
+        Object.values(CONFIG.SKSK.skills).flatMap(category => Object.keys(category))
+          .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })])
+      )),
     });
     // State of those abilities (not set by Active Effects): the unused Omen values, a luck charge another creature
     // gave (at most 1, used before the own ones) and the critical failures repeated since the last Pause.

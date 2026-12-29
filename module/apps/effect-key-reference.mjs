@@ -80,6 +80,10 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
       .flatMap(category => Object.entries(category))
       .filter(([, def]) => def.maxLevel === 5 || def.maxLevel === 10)
       .map(([key]) => ({ label: game.i18n.localize(getSkillLabel(key)), key: `system.skillTrainingMax.${key}` }));
+    const skillTrainingRaiseRows = skillTrainingMaxRows
+      .map(row => ({ label: row.label, key: row.key.replace('skillTrainingMax', 'skillTrainingRaise') }));
+    const skillTrainingUnlimitedRows = skillTrainingMaxRows
+      .map(row => ({ label: row.label, key: row.key.replace('skillTrainingMax', 'skillTrainingUnlimited') }));
     const skillLevelMinRows = Object.values(CONFIG.SKSK.skills)
       .flatMap(category => Object.keys(category))
       .map(key => ({ label: game.i18n.localize(getSkillLabel(key)), key: `system.skillLevelMin.${key}` }));
@@ -745,6 +749,16 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         title: 'SKSK.EffectKeyReference.Category.SkillTrainingMax',
         hint: 'SKSK.EffectKeyReference.Category.SkillTrainingMaxHint',
         rows: skillTrainingMaxRows,
+      },
+      {
+        title: 'SKSK.EffectKeyReference.Category.SkillTrainingRaise',
+        hint: 'SKSK.EffectKeyReference.Category.SkillTrainingRaiseHint',
+        rows: skillTrainingRaiseRows,
+      },
+      {
+        title: 'SKSK.EffectKeyReference.Category.SkillTrainingUnlimited',
+        hint: 'SKSK.EffectKeyReference.Category.SkillTrainingUnlimitedHint',
+        rows: skillTrainingUnlimitedRows,
       },
       {
         title: 'SKSK.EffectKeyReference.Category.SkillLevelMin',

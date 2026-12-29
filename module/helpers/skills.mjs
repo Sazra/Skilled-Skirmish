@@ -330,7 +330,9 @@ export function getSkillLabel(skillKey) {
 
 /**
  * The highest level FP can raise a skill to: a character's Resistance 3 levels above its permanent level, anything else
- * up to its maximum. system.skillTrainingMax (Active Effect) gives a skill a limit of its own.
+ * up to its maximum. Active Effects: system.skillTrainingMax gives a skill a limit of its own, skillTrainingRaise raises
+ * the limit and skillTrainingUnlimited removes it. A level bought with Himmelsmacht (system.cultivation.skillLevel) counts
+ * even beyond the limit.
  * @param {Actor} actor
  * @param {string} skillKey
  * @param {number} [permanent]  The permanent levels, if already known.
@@ -342,6 +344,9 @@ export function getSkillTrainingLimit(actor, skillKey, permanent = computeSkillB
     maxLevel: findSkillDefinition(skillKey)?.maxLevel ?? 0,
     permanent,
     ownLimit: actor.system.skillTrainingMax?.[skillKey] ?? 0,
+    raise: actor.system.skillTrainingRaise?.[skillKey] ?? 0,
+    unlimited: (actor.system.skillTrainingUnlimited?.[skillKey] ?? 0) > 0,
+    reached: actor.system.cultivation?.skillLevel?.[skillKey] ?? 0,
     steps: resistance && actor.type === 'character' ? RESISTANCE_TRAINING_STEPS : null,
   });
 }

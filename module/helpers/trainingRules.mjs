@@ -13,11 +13,17 @@ export const RESISTANCE_TRAINING_STEPS = 3;
  * @param {number} data.permanent   The permanent levels (items and permanent effects) the training starts from.
  * @param {number} [data.ownLimit]  A training limit of its own (system.skillTrainingMax); replaces the rule below.
  * @param {number|null} [data.steps]  How many levels above the permanent level can be trained; null = no limit.
+ * @param {number} [data.raise]  Levels added to that limit (system.skillTrainingRaise).
+ * @param {boolean} [data.unlimited]  No limit at all (system.skillTrainingUnlimited).
+ * @param {number} [data.reached]  The level bought beyond the limit (Kultivierung der Gesetze); the limit is never below it.
  * @return {number}  Never below the permanent level, never above the maximum level.
  */
-export function computeTrainingLimit({ maxLevel, permanent, ownLimit = 0, steps = null }) {
+export function computeTrainingLimit({ maxLevel, permanent, ownLimit = 0, steps = null, raise = 0, unlimited = false, reached = 0 }) {
+  if (unlimited) return maxLevel;
   const start = Math.max(0, Math.min(maxLevel, permanent));
-  if (ownLimit > 0) return Math.max(start, Math.min(maxLevel, ownLimit));
-  if (steps === null) return maxLevel;
-  return Math.min(maxLevel, start + steps);
+  let limit = maxLevel;
+  if (ownLimit > 0) limit = ownLimit;
+  else if (steps !== null) limit = start + steps;
+  limit = Math.max(Math.min(maxLevel, limit) + raise, reached);
+  return Math.max(start, Math.min(maxLevel, limit));
 }

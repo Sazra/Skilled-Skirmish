@@ -5,8 +5,9 @@
  */
 
 import { findResource, changeResource } from '../helpers/resourceUse.mjs';
-import { findSkillDefinition, getSkillLabel, getActorSkillLevel } from '../helpers/skills.mjs';
-import { capTrainingGain } from '../helpers/skillFp.mjs';
+import {
+  findSkillDefinition, getSkillLabel, getActorSkillLevel, getSkillLevel, getSkillTrainingLimit, computeSkillBonusTotals,
+} from '../helpers/skills.mjs';
 import { postActionChatCard } from '../helpers/actions.mjs';
 import {
   cultivationAttributeCost, cultivationSkillCost, CULTIVATION_MANA_COST, CULTIVATION_LIFE_COST,
@@ -172,12 +173,15 @@ export default class SKSKCultivation extends foundry.applications.api.Applicatio
     const key = this.skillKey;
     const points = this.skillPoints;
     if (!key || points < 1) return;
-    // Nothing is paid for points beyond the training limit.
-    const room = capTrainingGain(this.actor, key, points);
-    if (room < points) return ui.notifications.warn(L('SKSK.Cultivation.TrainingLimit', { skill: L(getSkillLabel(key)), points: room }));
     const text = L('SKSK.Cultivation.SkillRaised', { skill: esc(L(getSkillLabel(key))), points });
     if (await this.#spend(cultivationSkillCost(points), text)) {
-      await this.actor.update({ [`system.skills.${key}.points`]: (this.actor.system.skills[key].points ?? 0) + points });
+      const total = (this.actor.system.skills[key].points ?? 0) + points;
+      const update = { [`system.skills.${key}.points`]: total };
+      // Himmelsmacht may go beyond the training limit: the limit follows the level bought with it.
+      const permanent = computeSkillBonusTotals(this.actor)[key] ?? 0;
+      const reached = getSkillLevel(total, findSkillDefinition(key).maxLevel, permanent);
+      if (reached > getSkillTrainingLimit(this.actor, key, permanent)) update[`system.cultivation.skillLevel.${key}`] = reached;
+      await this.actor.update(update);
     }
     this.render();
   }
