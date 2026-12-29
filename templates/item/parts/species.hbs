@@ -43,6 +43,16 @@
         <label class="resource-label">{{localize 'SKSK.Survival.AltRatio'}}</label>
         <input type="number" name="system.survival.altRatio" value="{{system.survival.altRatio}}" data-dtype="Number" min="0" step="any" />
       </div>
+      <div>
+        <label class="resource-label" title="{{localize 'SKSK.Survival.TollHint'}}">{{localize 'SKSK.Survival.TollResource'}}</label>
+        <select name="system.survival.restResource">
+          {{selectOptions altResourceChoices selected=system.survival.restResource}}
+        </select>
+      </div>
+      <div>
+        <label class="resource-label">{{localize 'SKSK.Survival.TollFormula'}}</label>
+        <input type="text" name="system.survival.restFormula" value="{{system.survival.restFormula}}" placeholder="ceil(@attributes.con.mod / 2)" />
+      </div>
     </div>
   </div>
   {{/if}}

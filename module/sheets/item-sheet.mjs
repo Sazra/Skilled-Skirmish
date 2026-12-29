@@ -685,6 +685,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         saveEffect: 'SKSK.ResourceUse.Kind.saveEffect',
         resourceBoost: 'SKSK.ResourceUse.Kind.resourceBoost',
         absorbEnergy: 'SKSK.ResourceUse.Kind.absorbEnergy',
+        drinkBlood: 'SKSK.ResourceUse.Kind.drinkBlood',
         doubleSkill: 'SKSK.ResourceUse.Kind.doubleSkill',
         nextSpell: 'SKSK.ResourceUse.Kind.nextSpell',
         legendaryResistance: 'SKSK.ResourceUse.Kind.legendaryResistance',

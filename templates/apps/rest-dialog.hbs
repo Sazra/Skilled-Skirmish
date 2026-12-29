@@ -106,6 +106,12 @@
   <p class="rest-hint">{{localize 'SKSK.Survival.Preview.Starved'}}</p>
   {{/if}}
   {{/if}}
+  {{#if toll}}
+  <p class="rest-preview-line">{{localize 'SKSK.Survival.Preview.Toll'}}: {{toll.cost}} {{toll.label}} ({{localize 'SKSK.Survival.Preview.Available'}}: {{toll.amount}})</p>
+  {{#unless toll.paid}}
+  <p class="rest-hint">{{localize 'SKSK.Survival.Preview.TollUnpaid'}}</p>
+  {{/unless}}
+  {{/if}}
   {{#if showWater}}
   <p class="rest-preview-line">{{localize 'SKSK.Survival.DryDays'}}: {{dry}} / {{limit}}</p>
   {{#if dehydrated}}

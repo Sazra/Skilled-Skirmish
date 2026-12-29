@@ -96,6 +96,7 @@
         </a>
         {{/if}}
         {{#if ../survivalActive}}
+        {{#if item.system.consumable}}
         {{#if item.system.food.np}}
         <a class='item-control' data-action='eatFood' title='{{localize "SKSK.Survival.Eat"}} ({{item.system.food.np}} NP)'>
           <i class='fas fa-utensils'></i>
@@ -105,6 +106,7 @@
         <a class='item-control' data-action='drinkWater' title='{{localize "SKSK.Survival.Drink"}} ({{item.system.water.value}})'>
           <i class='fas fa-droplet'></i>
         </a>
+        {{/if}}
         {{/if}}
         {{/if}}
         <a

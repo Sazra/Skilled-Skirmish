@@ -13,6 +13,7 @@ import { getActorSizeCategory } from './movement.mjs';
 import { getStatusStacks, setStatusStacks, increaseStatusStacks } from './statusEffects.mjs';
 import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
 import { getResourceDefinition } from './resourceDefinitions.mjs';
+import { evaluateAbilityFormula } from './abilityRolls.mjs';
 import * as rules from './survivalRules.mjs';
 
 /** Flag of the food item a search creates. */
@@ -65,6 +66,7 @@ export function getSurvivalProfile(actor) {
   const noFood = (system.survivalNoFood ?? 0) > 0 || species.some(entry => entry.noFood);
   const noWater = (system.survivalNoWater ?? 0) > 0 || species.some(entry => entry.noWater);
   const alternative = species.find(entry => entry.altResource);
+  const toll = species.find(entry => entry.restResource && entry.restFormula);
   return {
     sum, size, level, noFood, noWater,
     need: rules.dailyNeed({ sum, size, survivalLevel: level, multiplier: system.survivalNpMultiplier ?? 1, noFood }),
@@ -72,6 +74,7 @@ export function getSurvivalProfile(actor) {
     costs: rules.pauseUnitCosts({ sum, aura: value('aur'), size }),
     altResource: alternative?.altResource ?? '',
     altRatio: Math.max(0.01, Number(alternative?.altRatio) || 1),
+    restToll: toll ? { resource: toll.restResource, formula: toll.restFormula } : null,
   };
 }
 
@@ -103,8 +106,21 @@ function getAltResource(actor, key) {
   };
 }
 
-const isFood = item => item.type === 'item' && (item.system.food?.np ?? 0) > 0 && item.system.quantity > 0;
-const isWaterContainer = item => item.type === 'item' && (item.system.water?.max ?? 0) > 0;
+// Only consumable items are provisions - the fields are hidden on any other item.
+const isProvision = item => item.type === 'item' && !!item.system.consumable;
+export const isFood = item => isProvision(item) && (item.system.food?.np ?? 0) > 0 && item.system.quantity > 0;
+export const isWaterContainer = item => isProvision(item) && (item.system.water?.max ?? 0) > 0;
+
+/** The points a Pause costs an actor with such a toll, and whether it has them. */
+function planRestToll(actor, profile) {
+  if (!profile.restToll) return null;
+  const { resource, formula } = profile.restToll;
+  const cost = Math.max(0, Math.ceil(evaluateAbilityFormula(formula, actor)));
+  const source = getAltResource(actor, resource);
+  const amount = source?.amount ?? 0;
+  const label = source?.label ?? getResourceDefinition(resource)?.name ?? resource;
+  return { resource, cost, amount, label, paid: amount >= cost };
+}
 
 /** The supply actors this actor may take from right now. */
 function usableSupplies(actor) {
@@ -266,11 +282,13 @@ export async function skipSurvivalDays(actor, days) {
 /**
  * What a Pause costs - used by the rest dialog's preview and by helpers/rest.mjs#applyRest.
  * @param {Actor} actor
- * @param {{regeneration: number, meditation: number, adrenalin: number, mana: number, exhaustion: number, settlesDay?: boolean}} wants
- *   What the Pause would give back; settlesDay: the daily need is still to be paid with it.
+ * @param {{regeneration: number, meditation: number, adrenalin: number, mana: number, exhaustion: number,
+ *   settlesDay?: boolean, longRest?: boolean}} wants
+ *   What the Pause would give back; settlesDay: the daily need is still to be paid with it; longRest: an Anpassungs-
+ *   or Genesungspause, which is when a resource toll is due.
  * @return {object|null}   null while the rules do not apply to this actor.
  */
-export function planSurvivalPause(actor, { regeneration = 0, meditation = 0, adrenalin = 0, mana = 0, exhaustion = 0, settlesDay = false }) {
+export function planSurvivalPause(actor, { regeneration = 0, meditation = 0, adrenalin = 0, mana = 0, exhaustion = 0, settlesDay = false, longRest = false }) {
   if (!isSurvivalActive(actor)) return null;
   const profile = getSurvivalProfile(actor);
   // A day that is settled with this Pause starts with a drink, which ends the thirst.
@@ -279,36 +297,39 @@ export function planSurvivalPause(actor, { regeneration = 0, meditation = 0, adr
   const dehydrated = isDehydrated(actor) && !drinksFirst;
   const healable = dehydrated ? 0 : exhaustion;
   const np = actor.system.survival.np;
+  const toll = longRest ? planRestToll(actor, profile) : null;
+  const unpaid = !!toll && !toll.paid;
   if (profile.noFood) {
-    return { profile, dehydrated, np, available: 0, regeneration, exhaustion: healable, starved: false, total: 0, parts: {} };
+    return { profile, dehydrated, np, available: 0, regeneration, exhaustion: unpaid ? 0 : healable, starved: false, total: 0, parts: {}, toll };
   }
   const available = availableNp(actor, profile, mana);
   const plan = rules.planPauseCosts({
     np, available, need: profile.need, costs: profile.costs, regeneration, meditation, adrenalin, mana,
-    exhaustion: healable, dayNeed: settlesDay ? profile.need : 0,
+    exhaustion: unpaid ? 0 : healable, dayNeed: settlesDay ? profile.need : 0,
   });
   // Where the store ends up after paying and eating (for the preview).
   const paid = np - (plan.parts.day ?? 0) - plan.total;
   const eaten = paid >= 0 ? 0 : profile.altResource
     ? Math.min(available, Math.ceil(-paid / profile.altRatio) * profile.altRatio)
     : rules.planEating(paid, getFoodSources(actor)).balance - paid;
-  return { ...plan, profile, dehydrated, np, available, after: rules.clampBalance(paid + eaten, profile.need) };
+  return { ...plan, profile, dehydrated, np, available, after: rules.clampBalance(paid + eaten, profile.need), toll };
 }
 
 /**
  * Pay what a Pause (or plain time with mana regeneration) cost and eat.
  * @return {Promise<string[]>}
  */
-export function paySurvivalCosts(actor, { total, isPause, starved }) {
+export function paySurvivalCosts(actor, { total, isPause, starved, toll = null }) {
   return withLock(actor, async () => {
     const profile = getSurvivalProfile(actor);
-    if (profile.noFood) return [];
+    const tollLines = toll && isPause ? await payRestToll(actor, toll) : [];
+    if (profile.noFood) return tollLines;
     const state = actor.system.survival;
-    if (total <= 0 && state.np >= 0 && !starved) return [];
+    if (total <= 0 && state.np >= 0 && !starved) return tollLines;
 
     const fed = await feed(actor, state.np - total, profile);
     const np = rules.clampBalance(fed.balance, profile.need);
-    const lines = [game.i18n.format('SKSK.Survival.Line.Pause', { cost: total, np })];
+    const lines = [...tollLines, game.i18n.format('SKSK.Survival.Line.Pause', { cost: total, np })];
     if (fed.eaten.length) lines.push(game.i18n.format('SKSK.Survival.Line.Eaten', { items: fed.eaten.join(', ') }));
 
     const update = { 'system.survival.np': np };
@@ -321,6 +342,18 @@ export function paySurvivalCosts(actor, { total, isPause, starved }) {
     await actor.update(update);
     return lines;
   });
+}
+
+/** Pay the resource toll of a Pause (planRestToll) or suffer a level of Exhaustion - at every such Pause. */
+async function payRestToll(actor, toll) {
+  if (!toll.paid) {
+    await increaseStatusStacks(actor, 'exhaustion', 1);
+    return [game.i18n.format('SKSK.Survival.Line.TollUnpaid', { cost: toll.cost, resource: toll.label })];
+  }
+  if (toll.cost <= 0) return [];
+  const source = getAltResource(actor, toll.resource);
+  await actor.update(source.spend(toll.cost));
+  return [game.i18n.format('SKSK.Survival.Line.Toll', { cost: toll.cost, resource: toll.label })];
 }
 
 /** Natural mana regeneration that came with the passing time costs 1 NP per point. */
@@ -370,7 +403,7 @@ async function addGatheredFood(actor, np) {
   if (existing) return existing.update({ 'system.quantity': existing.system.quantity + units });
   await actor.createEmbeddedDocuments('Item', [{
     name: game.i18n.localize('SKSK.Survival.GatheredFood'), type: 'item', img: 'icons/svg/item-bag.svg',
-    system: { quantity: units, weight: 0, food: { np: GATHERED_UNIT_NP, autoConsume: true } },
+    system: { quantity: units, weight: 0, consumable: true, food: { np: GATHERED_UNIT_NP, autoConsume: true } },
     flags: { sksk: { [GATHERED_FLAG]: true } },
   }]);
 }

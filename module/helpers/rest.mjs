@@ -203,6 +203,7 @@ function computeSurvivalWants(actor, { segments, tier, regenForHealing, regenFor
   const charges = system.regenerationCharges.value + regeneration;
   const healing = tier && segments >= 8 ? Math.min(regenForHealing, charges) : 0;
   return {
+    longRest,
     regeneration,
     meditation: gain(system.meditationCharges, 'meditation'),
     adrenalin: longRest ? Math.max(0, Math.min(getAdrenalinDamage(actor), reduction)) : 0,
@@ -299,6 +300,7 @@ export function computeRestPreview(actor, state) {
       parts: Object.entries(parts).filter(([, value]) => value > 0)
         .map(([key, value]) => ({ label: `SKSK.Survival.Cost.${key}`, value })),
       starved: !!tier && survivalPlan.starved,
+      toll: survivalPlan.toll,
       showWater: !profile.noWater,
       dry: actor.system.survival.dry,
       limit: profile.waterLimit,
@@ -576,7 +578,8 @@ export async function applyRest(actor, options) {
       const exhaustionMax = computeExhaustionChargeMax(actor, tier);
       const currentExhaustion = getStatusStacks(actor, 'exhaustion');
       // No healing of Exhaustion while hungry or thirsting.
-      const starving = isDehydrated(actor) || (survival && !survival.profile.noFood && survival.starved);
+      const starving = isDehydrated(actor) || (survival && !survival.profile.noFood && survival.starved)
+        || (survival?.toll && !survival.toll.paid);
       if (starving && regenForExhaustion > 0 && currentExhaustion > 0) lines.push(game.i18n.localize('SKSK.Survival.Line.NoHealing'));
       const exhaustionSpend = starving ? 0 : Math.min(regenForExhaustion, exhaustionMax, regenerationCharges, currentExhaustion);
       if (exhaustionSpend > 0) {
@@ -640,7 +643,9 @@ export async function applyRest(actor, options) {
   updates['system.meditationCharges.value'] = meditationCharges;
   updates['system.manaRegenerationAccumulator'] = manaRegenerationAccumulator;
   await actor.update(updates);
-  if (survival) lines.push(...await paySurvivalCosts(actor, { total: survival.total, isPause: !!tier, starved: survival.starved }));
+  if (survival) {
+    lines.push(...await paySurvivalCosts(actor, { total: survival.total, isPause: !!tier, starved: survival.starved, toll: survival.toll }));
+  }
   // Pestilenz: the healing of the dice costs damage; without Calendaria the daily save comes with a long rest.
   if (healingRoll) lines.push(await sufferNaturalHealing(actor) ?? '');
   if (!isCalendariaActive() && (tier === 'anpassung' || tier === 'genesung')) await checkPestilenceDays(actor, 1);

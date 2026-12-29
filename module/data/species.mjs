@@ -102,6 +102,9 @@ export default class SKSKSpecies extends SKSKItemBase {
       noWater: new fields.BooleanField({ initial: false }),
       altResource: new fields.StringField({ required: true, blank: true, initial: "" }),
       altRatio: new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 }),
+      // What every Anpassungs-/Genesungspause costs (Vampirische Natur): points of a resource, or a level of Exhaustion.
+      restResource: new fields.StringField({ required: true, blank: true, initial: "" }),
+      restFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
     });
 
     // Weak to silver: Silvered (Versilbert) weapons deal +100% damage to this species.

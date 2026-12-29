@@ -100,3 +100,13 @@ test('mana of a Pause never counts the clock twice', () => {
   assert.equal(rules.restManaGain({ segments: 4, baseRate: -1, isPause: true, clock: false }), 4);
   assert.equal(rules.restManaGain({ segments: 4, baseRate: -1, isPause: false, clock: false }), 0);
 });
+
+test('200 ml of blood are worth a tenth of the attribute values, rounded up', () => {
+  const creature = values => Object.fromEntries(rules.BLOOD_ATTRIBUTES.map((key, i) => [key, { value: values[i], mod: Math.floor((values[i] - 10) / 2) }]));
+  assert.equal(rules.bloodPoints(creature([12, 12, 12, 12, 12, 12]), 0.1), 8);
+  assert.equal(rules.bloodPoints(creature([14, 12, 12, 12, 10, 10]), 0.1), 7);
+  // No modifier at all: 1 point.
+  assert.equal(rules.bloodPoints(creature([10, 11, 10, 11, 10, 10]), 0.1), 1);
+  // Negative modifiers count as modifiers.
+  assert.equal(rules.bloodPoints(creature([8, 10, 10, 10, 10, 10]), 0.1), 6);
+});

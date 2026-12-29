@@ -48,7 +48,7 @@ import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import {
   useBiteAbility, useDrainWoundsAbility, useSaveEffectAbility, useResourceBoostAbility, useAbsorbEnergyAbility,
-  useDoubleSkillAbility,
+  useDoubleSkillAbility, useDrinkBloodAbility,
 } from './bloodAbilities.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { useHeroismAbility, useRallyAbility, useNextSpellAbility, useLegendaryResistanceAbility } from './talentAbilities.mjs';
@@ -896,6 +896,7 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'saveEffect') return useSaveEffectAbility(actor, item, ability);
   if (use.kind === 'resourceBoost') return useResourceBoostAbility(actor, item, ability);
   if (use.kind === 'absorbEnergy') return useAbsorbEnergyAbility(actor, item, ability);
+  if (use.kind === 'drinkBlood') return useDrinkBloodAbility(actor, item, ability);
   if (use.kind === 'doubleSkill') return useDoubleSkillAbility(actor, item, ability);
   if (use.kind === 'shapeshift') return useShapeshiftAbility(actor, item, ability);
   if (use.kind === 'shiftAttribute') return useShiftAttributeAbility(actor, item, ability);

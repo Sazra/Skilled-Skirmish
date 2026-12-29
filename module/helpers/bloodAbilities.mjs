@@ -33,6 +33,7 @@ import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { coneDefenders } from './coneAttack.mjs';
 import { devourCreature } from './devour.mjs';
+import { bloodPoints } from './survivalRules.mjs';
 
 const TORN_FLAG = 'tornWounds';
 const HURT_FLAG = 'hurtSinceTurn';
@@ -468,6 +469,27 @@ export async function useAbsorbEnergyAbility(actor, item, ability) {
     if (total > limit) lines.push(line(`<strong>${L('SKSK.Vampire.AbsorbLimit', { total, limit })}</strong> ${esc(use.note)}`));
   }
   return postUse(actor, ability, costLines.join('') + lines.join(''));
+}
+
+/**
+ * Kind "drinkBlood": blood of the targeted creature becomes points of the resource.
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useDrinkBloodAbility(actor, item, ability) {
+  const use = entryOf(item, ability).resourceUse;
+  const found = findResource(actor, use.resource);
+  if (!found) return ui.notifications.warn(L('SKSK.ResourceUse.NoResource', { name: ability.name, resource: use.resource }));
+  const targets = [...game.user.targets].map(token => token.actor).filter(target => target && target.uuid !== actor.uuid);
+  if (targets.length !== 1) return ui.notifications.warn(L('SKSK.Vampire.DrinkTarget', { name: ability.name }));
+  const [donor] = targets;
+  const portions = await askNumber(ability.name, L('SKSK.Vampire.DrinkAsk', { name: esc(donor.name) }), 1);
+  if (!portions) return;
+  const costLines = await payAndSpend(actor, ability);
+  if (costLines === null) return;
+  const gained = portions * bloodPoints(donor.system.attributes, evaluateAbilityFormula(use.rate || '0.1', actor));
+  await changeResource(actor, use.resource, gained);
+  const text = L('SKSK.Vampire.Drank', { actor: esc(actor.name), name: esc(donor.name), ml: portions * 200, gained, resource: esc(found.name) });
+  return postUse(actor, ability, costLines.join('') + line(text));
 }
 
 /**

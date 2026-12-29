@@ -175,3 +175,20 @@ export function restManaGain({ segments, baseRate, isPause, clock }) {
   const total = isPause ? Math.max(1, baseRate * 2) : normal;
   return segments * (total - (clock ? normal : 0));
 }
+
+/** The attributes of a creature that make its blood worth something (Vampirische Natur). */
+export const BLOOD_ATTRIBUTES = Object.freeze(['str', 'dex', 'con', 'per', 'aur', 'app']);
+
+/**
+ * The points 200 ml of a creature's blood give: the sum of its attribute values x rate, rounded up. A creature
+ * without any modifier in them gives exactly 1.
+ * @param {Object<string, {value: number, mod: number}>} attributes
+ * @param {number} rate
+ * @return {number}
+ */
+export function bloodPoints(attributes, rate) {
+  if (BLOOD_ATTRIBUTES.every(key => !(attributes?.[key]?.mod ?? 0))) return 1;
+  const sum = BLOOD_ATTRIBUTES.reduce((total, key) => total + (attributes?.[key]?.value ?? 0), 0);
+  // The margin keeps 70 x 0.1 (7.000000000000001) at 7.
+  return Math.max(0, Math.ceil(sum * rate - 1e-9));
+}

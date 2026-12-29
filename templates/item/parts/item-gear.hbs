@@ -119,6 +119,7 @@
   {{/if}}
 
   {{#if survivalEnabled}}
+  {{#if system.consumable}}
   <div class="resource">
     <label class="resource-label" title="{{localize 'SKSK.Survival.ItemHint'}}">{{localize 'SKSK.Survival.Label'}}</label>
     <div class="grid grid-3col">
@@ -143,6 +144,7 @@
       </div>
     </div>
   </div>
+  {{/if}}
   {{/if}}
 
   {{> "systems/sksk/templates/item/parts/material-section.hbs" showRollBonus=true}}

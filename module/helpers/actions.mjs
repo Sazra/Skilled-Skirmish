@@ -40,6 +40,7 @@ import {
 import { checkFlanking } from "./flanking.mjs";
 import { computeLehrenTargetBonus } from "./lehren.mjs";
 import { isDurabilityEnabled } from "./materials.mjs";
+import { isSurvivalEnabled, isFood, isWaterContainer, eatFromItem, drinkFromItem } from './survival.mjs';
 import { computePatronDamageBonus, getEffectiveClassLife } from "./religion.mjs";
 import { getElementalFireDamageBonus } from "./elementalChargeEffects.mjs";
 import {
@@ -1206,6 +1207,11 @@ export async function rollItemUsage(item) {
   const rpCost = offTurn ? (itemUseFree ? 0 : ((system.useRpCost ?? 0) > 0 ? system.useRpCost : apCost)) : 0;
   if (actor && (offTurn ? !hasEnoughReactionPoints(actor, rpCost) : !hasEnoughActionPoints(actor, apCost))) return;
 
+  // Using food eats it and using a water container drinks from it - neither is simply used up.
+  const food = !!actor && isSurvivalEnabled() && isFood(item);
+  const water = !food && isWaterContainer(item);
+  const provision = food || water;
+
   const usesCharges = system.charges?.enabled;
   const updates = {};
   let chargesAfterUse = null;
@@ -1215,13 +1221,13 @@ export async function rollItemUsage(item) {
   if (usesCharges) {
     chargesAfterUse = Math.max(0, system.charges.value - 1);
     updates['system.charges.value'] = chargesAfterUse;
-    if (chargesAfterUse === 0 && system.consumable) {
+    if (chargesAfterUse === 0 && system.consumable && !provision) {
       remainingQuantity = Math.max(0, system.quantity - 1);
       updates['system.quantity'] = remainingQuantity;
       updates['system.charges.value'] = remainingQuantity > 0 ? system.charges.max : 0;
       quantityDecreased = true;
     }
-  } else if (system.consumable) {
+  } else if (system.consumable && !provision) {
     remainingQuantity = Math.max(0, system.quantity - 1);
     updates['system.quantity'] = remainingQuantity;
     quantityDecreased = true;
@@ -1233,6 +1239,8 @@ export async function rollItemUsage(item) {
     updates['system.durability.value'] = Math.max(0, system.durability.value - 1);
   }
   if (Object.keys(updates).length) await item.update(updates);
+  if (food) await eatFromItem(actor, item);
+  else if (water && actor && isSurvivalEnabled()) await drinkFromItem(actor, item);
 
   if (actor) {
     if (offTurn) { if (rpCost) await actor.update(spendReactionPoints(actor, rpCost)); }
