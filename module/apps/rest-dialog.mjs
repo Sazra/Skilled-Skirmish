@@ -1,6 +1,12 @@
-import { computeRestPreview, applyRest } from '../helpers/rest.mjs';
+import { computeRestPreview, applyRest, SEGMENT_MINUTES } from '../helpers/rest.mjs';
+import { isCalendariaActive } from '../helpers/calendarIntegration.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+/** The last clock jump from a rest window - warns before the same hours are added a second time. */
+let lastAdvance = null;
+const ADVANCE_WARNING_MS = 10 * 60 * 1000;
+const recentAdvance = () => (lastAdvance && Date.now() - lastAdvance.at < ADVANCE_WARNING_MS ? lastAdvance : null);
 
 /**
  * The small "spend time / take a Pause" window opened from an actor
@@ -18,6 +24,8 @@ export class SKSKRestDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.isBreak = true;
     this.regenForHealing = 0;
     this.regenForExhaustion = 0;
+    this.searches = 0;
+    this.searchTarget = 'food';
   }
 
   /** @override */
@@ -27,6 +35,7 @@ export class SKSKRestDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     position: { width: 380, height: 'auto' },
     actions: {
       confirm: SKSKRestDialog.#onConfirm,
+      advanceTime: SKSKRestDialog.#onAdvanceTime,
     },
   };
 
@@ -48,6 +57,8 @@ export class SKSKRestDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     context.regenForHealing = this.regenForHealing;
     context.regenForExhaustion = this.regenForExhaustion;
     Object.assign(context, computeRestPreview(this.actor, this));
+    context.canAdvanceTime = game.user.isGM && isCalendariaActive();
+    context.lastAdvanceHours = recentAdvance()?.hours ?? null;
     return context;
   }
 
@@ -70,6 +81,8 @@ export class SKSKRestDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     else if (field === 'isBreak') this.isBreak = event.target.checked;
     else if (field === 'regenForHealing') this.regenForHealing = Math.max(0, Number(event.target.value) || 0);
     else if (field === 'regenForExhaustion') this.regenForExhaustion = Math.max(0, Number(event.target.value) || 0);
+    else if (field === 'searches') this.searches = Math.max(0, Number(event.target.value) || 0);
+    else if (field === 'searchTarget') this.searchTarget = event.target.value;
     this.render();
   }
 
@@ -79,7 +92,26 @@ export class SKSKRestDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       isBreak: this.isBreak,
       regenForHealing: this.regenForHealing,
       regenForExhaustion: this.regenForExhaustion,
+      searches: this.searches,
+      searchTarget: this.searchTarget,
     });
     this.close();
+  }
+
+  /** The GM's shortcut: move the world time on by the hours set above (once for the whole table). */
+  static async #onAdvanceTime() {
+    const hours = this.segments * SEGMENT_MINUTES / 60;
+    const recent = recentAdvance();
+    if (recent) {
+      const again = await foundry.applications.api.DialogV2.confirm({
+        window: { title: game.i18n.localize('SKSK.Rest.AdvanceTimeTitle') },
+        content: `<p>${game.i18n.format('SKSK.Rest.AdvanceTimeAgain', { done: recent.hours, hours })}</p>`,
+      });
+      if (!again) return;
+    }
+    lastAdvance = { at: Date.now(), hours };
+    await game.time.advance(this.segments * SEGMENT_MINUTES * 60);
+    ui.notifications.info(game.i18n.format('SKSK.Rest.TimeAdvanced', { hours }));
+    this.render();
   }
 }

@@ -272,6 +272,25 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       ))])
     ));
 
+    // Survival rules (helpers/survival.mjs): the store of Nahrungspunkte (may be negative), the days without a drink,
+    // the days counted so far with the day of the last hunger Exhaustion and of the searches for food, and whether the
+    // actor takes part ("" = by itself, see isTrackedByDefault).
+    schema.survival = new fields.SchemaField({
+      np: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      dry: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      day: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      exhaustedDay: new fields.NumberField({ ...requiredInteger, initial: -1 }),
+      searchDay: new fields.NumberField({ ...requiredInteger, initial: -1 }),
+      searches: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      tracked: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "yes", "no"] }),
+    });
+    // Active Effect targets of the survival rules: factor for the daily need of food (0.5 = half), no need of food or
+    // water at all (above 0), extra days without water.
+    schema.survivalNpMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
+    schema.survivalNoFood = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.survivalNoWater = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.survivalWaterDays = new fields.NumberField({ ...requiredInteger, initial: 0 });
+
     // Actor-wide counterparts of the "movementBonuses" list's "bonus" mode
     // entries - purely Active Effect targets (a flat speed bonus per
     // movement type, plus one for every type at once). Keys hardcoded from

@@ -1,0 +1,74 @@
+<div class="sksk-survival-config">
+
+  <div class="form-group">
+    <label>{{localize 'SKSK.Survival.Config.Environment'}}</label>
+    <select data-survival="environment">
+      {{selectOptions environmentChoices selected=environment localize=true}}
+    </select>
+  </div>
+
+  <div class="form-group stacked">
+    <label class="casting-method-option">
+      <input type="checkbox" data-survival="water" {{checked waterAvailable}} />
+      {{localize 'SKSK.Survival.Config.WaterAvailable'}}
+    </label>
+    <p class="hint">{{localize 'SKSK.Survival.Config.WaterAvailableHint'}}</p>
+  </div>
+
+  <h3>{{localize 'SKSK.Survival.Config.Supplies'}}</h3>
+  <p class="hint">{{localize 'SKSK.Survival.Config.SuppliesHint'}}</p>
+  {{#each supplies as |supply|}}
+  <fieldset>
+    <legend>{{supply.name}}</legend>
+    <div class="flexrow">
+      <label class="casting-method-option">
+        <input type="checkbox" data-survival="available" data-id="{{supply.id}}" {{checked supply.available}} />
+        {{localize 'SKSK.Survival.Config.Available'}}
+      </label>
+      <a data-action="openSupply" data-id="{{supply.id}}"><i class="fas fa-box-open"></i> {{localize 'SKSK.Survival.Config.Open'}}</a>
+      <a data-action="removeSupply" data-id="{{supply.id}}"><i class="fas fa-trash"></i> {{localize 'SKSK.Survival.Config.Remove'}}</a>
+    </div>
+    <p class="hint">{{localize 'SKSK.Survival.Config.EatersHint'}}</p>
+    <div class="survival-eaters">
+      {{#each supply.eaters as |eater|}}
+      <label class="casting-method-option">
+        <input type="checkbox" data-survival="eater" data-id="{{supply.id}}" data-eater="{{eater.id}}" {{checked eater.checked}} />
+        {{eater.name}}
+      </label>
+      {{/each}}
+    </div>
+  </fieldset>
+  {{/each}}
+
+  <div class="flexrow">
+    <select data-supply-add>
+      {{#each candidates as |candidate|}}
+      <option value="{{candidate.id}}">{{candidate.label}}</option>
+      {{/each}}
+    </select>
+    <button type="button" data-action="addSupply">{{localize 'SKSK.Survival.Config.AddSupply'}}</button>
+  </div>
+
+  <h3>{{localize 'SKSK.Survival.Config.Participants'}}</h3>
+  <table>
+    <tr>
+      <th>{{localize 'Name'}}</th>
+      <th>{{localize 'SKSK.Survival.Np'}}</th>
+      <th>{{localize 'SKSK.Survival.DryDays'}}</th>
+    </tr>
+    {{#each characters as |character|}}
+    <tr>
+      <td>
+        <label class="casting-method-option">
+          <input type="checkbox" data-survival="tracked" data-id="{{character.id}}" {{checked character.tracked}} />
+          {{character.name}}
+        </label>
+      </td>
+      <td>{{#if character.tracked}}{{character.np}} / {{character.need}}{{/if}}</td>
+      <td>{{#if character.tracked}}{{character.dry}} / {{character.limit}}{{/if}}</td>
+    </tr>
+    {{/each}}
+  </table>
+
+  <button type="button" data-action="feedAll"><i class="fas fa-utensils"></i> {{localize 'SKSK.Survival.Config.FeedAll'}}</button>
+</div>

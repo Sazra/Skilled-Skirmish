@@ -95,6 +95,15 @@ export default class SKSKSpecies extends SKSKItemBase {
     // damage) or immaterial. Material by default.
     schema.undeadForm = new fields.StringField({ required: true, blank: false, initial: "material", choices: ["material", "immaterial"] });
 
+    // Survival rules (helpers/survival.mjs): needs no food or no water; altResource ("mana", "life" or a resource
+    // definition) is eaten instead of food, one point feeding altRatio Nahrungspunkte.
+    schema.survival = new fields.SchemaField({
+      noFood: new fields.BooleanField({ initial: false }),
+      noWater: new fields.BooleanField({ initial: false }),
+      altResource: new fields.StringField({ required: true, blank: true, initial: "" }),
+      altRatio: new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 }),
+    });
+
     // Weak to silver: Silvered (Versilbert) weapons deal +100% damage to this species.
     schema.silverWeakness = new fields.BooleanField({ initial: false });
 

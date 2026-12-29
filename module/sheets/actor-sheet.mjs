@@ -42,6 +42,8 @@ import { getBarrierTotal, renderBarrierTooltip } from '../helpers/barrier.mjs';
 import { daysToBreakdown, applyPendingLongevityGrowth, adjustLongevity, resetLongevityToFull } from '../helpers/longevity.mjs';
 import { getArmorClassBreakdown, getMagicResistanceBreakdown, computeArmorPieceBonus, computeWeaponDamageReductionComponents, computeMagicDamageReductionComponents } from '../helpers/defense.mjs';
 import { isDurabilityEnabled } from '../helpers/materials.mjs';
+import { isSurvivalActive, getSurvivalProfile, isDehydrated, eatFromItem, drinkFromItem } from '../helpers/survival.mjs';
+import { SKSKSurvivalConfig } from '../apps/survival-config.mjs';
 import { prepareElementalChargeSlots, consumeElementalCharge } from '../helpers/elementalCharges.mjs';
 import { prepareRuneSlots, useRune, isRunesEnabled } from '../helpers/runes.mjs';
 import { isSpellbookEnabled, prepareSpellbook, writeSpell, castFromSpellbook } from '../helpers/spellbook.mjs';
@@ -173,6 +175,9 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       writeSpellbook: SKSKActorSheet.#writeSpellbook,
       castSpellbook: SKSKActorSheet.#castSpellbook,
       deleteItem: SKSKActorSheet.#deleteItem,
+      eatFood: SKSKActorSheet.#eatFood,
+      drinkWater: SKSKActorSheet.#drinkWater,
+      openSurvivalConfig: SKSKActorSheet.#openSurvivalConfig,
       create: SKSKActorSheet.#onEffectAction,
       edit: SKSKActorSheet.#onEffectAction,
       delete: SKSKActorSheet.#onEffectAction,
@@ -1174,6 +1179,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
     // isDurabilityEnabled. Every gear type (item/weapon/armor) already
     // carries its own system.durability.value/maxDurability regardless.
     context.durabilityEnabled = isDurabilityEnabled();
+    context.survivalActive = isSurvivalActive(this.actor);
     context.features = features;
     context.talents = talents;
     context.classes = classes;
@@ -1412,6 +1418,17 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       .map(r => ({ key: r.key, label: r.label, value: actor.system[r.key].value, max: actor.system[r.key].max }));
 
     // Package 6 of the advanced classes: what the sheet only has to show.
+    // Survival rules (helpers/survival.mjs): the store of food and the days without a drink.
+    context.survivalInfo = null;
+    if (isSurvivalActive(actor)) {
+      const profile = getSurvivalProfile(actor);
+      context.survivalInfo = {
+        showFood: !profile.noFood, np: actor.system.survival.np, need: profile.need,
+        showWater: !profile.noWater, dry: actor.system.survival.dry, limit: profile.waterLimit,
+        dehydrated: isDehydrated(actor), isGM: game.user.isGM,
+      };
+    }
+
     context.fateInfo = [];
     if ((actor.system.omenDice ?? 0) > 0 || actor.system.omenValues?.length) {
       context.fateInfo.push({ label: 'SKSK.Fate.Omen', value: actor.system.omenValues?.join(', ') || '–' });
@@ -2133,6 +2150,20 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
    * @param {HTMLElement} target   The capturing HTML element.
    * @private
    */
+  static async #eatFood(event, target) {
+    const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
+    if (item) await eatFromItem(this.actor, item);
+  }
+
+  static async #drinkWater(event, target) {
+    const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
+    if (item) await drinkFromItem(this.actor, item);
+  }
+
+  static #openSurvivalConfig() {
+    new SKSKSurvivalConfig().render(true);
+  }
+
   static async #deleteItem(event, target) {
     const li = target.closest('.item');
     const item = this.actor.items.get(li.dataset.itemId);

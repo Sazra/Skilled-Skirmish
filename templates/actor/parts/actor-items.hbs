@@ -95,6 +95,18 @@
           <i class='fas {{#if item.heldOneHandedNow}}fa-hand{{else}}fa-hands{{/if}}'></i>
         </a>
         {{/if}}
+        {{#if ../survivalActive}}
+        {{#if item.system.food.np}}
+        <a class='item-control' data-action='eatFood' title='{{localize "SKSK.Survival.Eat"}} ({{item.system.food.np}} NP)'>
+          <i class='fas fa-utensils'></i>
+        </a>
+        {{/if}}
+        {{#if item.system.water.max}}
+        <a class='item-control' data-action='drinkWater' title='{{localize "SKSK.Survival.Drink"}} ({{item.system.water.value}})'>
+          <i class='fas fa-droplet'></i>
+        </a>
+        {{/if}}
+        {{/if}}
         <a
           class='item-control item-delete'
           data-action='deleteItem'

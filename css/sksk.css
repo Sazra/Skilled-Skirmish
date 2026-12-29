@@ -3152,6 +3152,22 @@ span.sksk-critical-failure {
   color: var(--color-text-dark-secondary, #7a7971);
 }
 
+.sksk.rest-dialog hr {
+  margin: 0;
+  width: 100%;
+}
+
+/* The GM's "Versorgung" window of the survival rules (apps/survival-config.mjs). */
+.sksk.survival-config .window-content {
+  overflow: auto;
+}
+
+.sksk.survival-config .survival-eaters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
 /* Effects tab's Status Effects section (see helpers/statusEffects.mjs) -
    a +/- stack control per registered status effect definition. Rendered as
    a wrapping grid of compact chips instead of one full-width row per

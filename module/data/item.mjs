@@ -26,6 +26,17 @@ export default class SKSKItem extends SKSKItemBase {
     schema.gmNotes = new fields.StringField({ required: true, blank: true });
     schema.consumable = new fields.BooleanField({ initial: false });
 
+    // Survival rules (helpers/survival.mjs): a food item feeds its Nahrungspunkte per unit of the quantity (eaten by
+    // itself with autoConsume); a water container holds "max" portions per unit, "value" of the whole stack are filled.
+    schema.food = new fields.SchemaField({
+      np: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      autoConsume: new fields.BooleanField({ initial: true }),
+    });
+    schema.water = new fields.SchemaField({
+      value: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      max: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
+
     // Whether this item tracks charges at all - value/max are only shown
     // once this is on. Both Consumable and Equippable items can have
     // charges, but they behave differently once depleted (charges.value

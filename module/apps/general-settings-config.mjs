@@ -42,6 +42,7 @@ export class SKSKGeneralSettingsConfig extends HandlebarsApplicationMixin(Applic
     context.skillPointsLevel5 = game.settings.get('sksk', 'skillPointsLevel5');
     context.carryWeightFormula = game.settings.get('sksk', 'carryWeightFormula');
     context.durabilityEnabled = game.settings.get('sksk', 'durabilityEnabled');
+    context.survivalEnabled = game.settings.get('sksk', 'survivalEnabled');
     context.calendariaDailySettlementEnabled = game.settings.get('sksk', 'calendariaDailySettlementEnabled');
     return context;
   }
@@ -53,6 +54,7 @@ export class SKSKGeneralSettingsConfig extends HandlebarsApplicationMixin(Applic
     await game.settings.set('sksk', 'skillPointsLevel5', Number(data.skillPointsLevel5) || 0);
     await game.settings.set('sksk', 'carryWeightFormula', data.carryWeightFormula ?? '');
     await game.settings.set('sksk', 'durabilityEnabled', !!data.durabilityEnabled);
+    await game.settings.set('sksk', 'survivalEnabled', !!data.survivalEnabled);
     await game.settings.set('sksk', 'calendariaDailySettlementEnabled', !!data.calendariaDailySettlementEnabled);
   }
 }

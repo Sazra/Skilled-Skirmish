@@ -12,6 +12,7 @@ import { SKSKEffectKeyReference } from '../apps/effect-key-reference.mjs';
 import { SKSKGeneralSettingsConfig } from '../apps/general-settings-config.mjs';
 import { SKSKDeitiesConfig } from '../apps/deities-config.mjs';
 import { SKSKResourcesConfig } from '../apps/resources-config.mjs';
+import { SKSKSurvivalConfig } from '../apps/survival-config.mjs';
 import { SKSKCombatStrengthConfig } from '../apps/combat-strength-config.mjs';
 import { DEFAULT_COMBAT_RATES } from './combatRatings.mjs';
 import { DEFAULT_COMBAT_EXCLUSIONS } from './combatStrength.mjs';
@@ -68,6 +69,41 @@ export function registerSettings() {
     config: false,
     type: Boolean,
     default: false,
+  });
+
+  // The optional survival rules (food and water, helpers/survival.mjs) and their table state: where the party searches
+  // for food, whether water is at hand, and the supply actors (edited in apps/survival-config.mjs).
+  game.settings.register('sksk', 'survivalEnabled', {
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: false,
+  });
+  game.settings.register('sksk', 'survivalEnvironment', {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: 'normal',
+  });
+  game.settings.register('sksk', 'survivalWaterAvailable', {
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: false,
+  });
+  game.settings.register('sksk', 'survivalSupplies', {
+    scope: 'world',
+    config: false,
+    type: Array,
+    default: [],
+  });
+  game.settings.registerMenu('sksk', 'survivalMenu', {
+    name: 'SKSK.Survival.Config.Name',
+    hint: 'SKSK.Survival.Config.Hint',
+    label: 'SKSK.Survival.Config.Label',
+    icon: 'fas fa-drumstick-bite',
+    type: SKSKSurvivalConfig,
+    restricted: true,
   });
 
   // Whether Beschwörung's "Tag der Beschwörungs-Existenz" and Manakapazität/

@@ -15,6 +15,7 @@ import {
   computeExtraManaCostSum, formatRangeLabel, SPELL_ELEMENT, SPELL_BARRIER, SPELL_MANA_RESTORE,
 } from '../helpers/spells.mjs';
 import { getMaterials, getMaterial, isDurabilityEnabled } from '../helpers/materials.mjs';
+import { isSurvivalEnabled } from '../helpers/survival.mjs';
 import { getWeaponModels, getArmorModels, getWeaponModel, getArmorModel, getOverridablePropertiesFor } from '../helpers/models.mjs';
 import { computeEffectiveProperties } from '../helpers/properties.mjs';
 import { getCombatStyles } from '../helpers/combatStyles.mjs';
@@ -480,7 +481,15 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
     context.effects = prepareActiveEffectCategories(item.effects);
 
     if (item.type === 'species' || item.type === 'bloodline') context.vampireRankChoices = vampireRankChoices();
+    context.survivalEnabled = isSurvivalEnabled();
     if (item.type === 'species') {
+      // What a species with an alternative food source can eat.
+      context.altResourceChoices = {
+        '': game.i18n.localize('SKSK.Survival.AltNone'),
+        mana: game.i18n.localize('SKSK.Survival.ResourceMana'),
+        life: game.i18n.localize('SKSK.Survival.ResourceLife'),
+        ...Object.fromEntries(getResourceDefinitions().map(definition => [definition.id, definition.name])),
+      };
       context.speciesTypeChoices = CONFIG.SKSK.speciesTypes;
       context.attributeChoicesNoAura = Object.fromEntries(
         Object.entries(CONFIG.SKSK.attributes).filter(([key]) => key !== 'aur')

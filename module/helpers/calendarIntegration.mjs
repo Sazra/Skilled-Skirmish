@@ -9,6 +9,10 @@ import { recoverResources } from './resourceDefinitions.mjs';
 import {
   applyElapsedRegen, hasPassiveRegen, MINUTE_SECONDS, TEN_MINUTE_SECONDS, THIRTY_MINUTE_SECONDS, SIXTY_MINUTE_SECONDS,
 } from './passiveRegen.mjs';
+import { computePassiveManaRegenPerSegment } from './rest.mjs';
+import {
+  isSurvivalEnabled, isSurvivalTracked, settleSurvivalDays, skipSurvivalDays, chargeNaturalMana, MAX_SETTLED_DAYS,
+} from './survival.mjs';
 
 /**
  * Whether the optional "Calendaria" module (github.com/Sayshal/calendaria)
@@ -135,8 +139,52 @@ async function tickRegenForElapsedTime(seconds) {
   pendingSixtyMinuteSeconds -= sixtyMinuteTicks * SIXTY_MINUTE_SECONDS;
   if (minuteTicks < 1 && tenMinuteTicks < 1 && thirtyMinuteTicks < 1 && sixtyMinuteTicks < 1) return;
   for (const actor of getTechniqueTickActors()) {
+    if (thirtyMinuteTicks > 0) await applyNaturalManaRegen(actor, thirtyMinuteTicks);
     if (!hasPassiveRegen(actor)) continue;
     await postChargeLines(actor, await applyElapsedRegen(actor, { tenMinuteTicks, thirtyMinuteTicks, sixtyMinuteTicks, minuteTicks }));
+  }
+}
+
+/**
+ * The natural Mana regeneration (Aura modifier, Manaregeneration, Quellengebunden) of the passed half hours. A Pause
+ * adds only what it gives on top (helpers/rest.mjs). With the survival rules every point costs 1 NP.
+ * @param {Actor} actor
+ * @param {number} segments
+ * @return {Promise<void>}
+ */
+async function applyNaturalManaRegen(actor, segments) {
+  const mana = actor.system.mana;
+  if (!mana || mana.value >= mana.max) return;
+  const gained = Math.min(mana.max - mana.value, segments * Math.max(0, computePassiveManaRegenPerSegment(actor)));
+  if (gained <= 0) return;
+  const update = { 'system.mana.value': mana.value + gained };
+  // Counts for Manaregeneration's own FP like every other passive regeneration.
+  if (actor.type === 'character') update['system.manaRegenerationAccumulator'] = (actor.system.manaRegenerationAccumulator ?? 0) + gained;
+  await actor.update(update);
+  await chargeNaturalMana(actor, gained);
+}
+
+/** Days passed: food and water of every participant (not for a long jump of the calendar). */
+async function settleSurvivalForAll(days) {
+  if (!isSurvivalEnabled()) return;
+  const participants = game.actors.filter(isSurvivalTracked);
+  if (days > MAX_SETTLED_DAYS) {
+    for (const actor of participants) await skipSurvivalDays(actor, days);
+    await ChatMessage.create({
+      content: `<p>${game.i18n.format('SKSK.Survival.Skipped', { days, max: MAX_SETTLED_DAYS })}</p>`,
+      whisper: ChatMessage.getWhisperRecipients('GM'),
+    });
+    return;
+  }
+  for (const actor of participants) {
+    const lines = await settleSurvivalDays(actor, days);
+    if (!lines.length) continue;
+    const owners = game.users.filter(user => !user.isGM && actor.testUserPermission(user, 'OWNER')).map(user => user.id);
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="sksk-chat-card sksk-action-card">${lines.map(line => `<div class="sksk-roll-line">${line}</div>`).join('')}</div>`,
+      whisper: [...ChatMessage.getWhisperRecipients('GM').map(user => user.id), ...owners],
+    });
   }
 }
 
@@ -254,6 +302,8 @@ export function registerCalendariaIntegration() {
     for (const actor of getTechniqueTickActors()) {
       await postChargeLines(actor, await recoverResources(actor, { mode: 'day', days }));
     }
+
+    await settleSurvivalForAll(days);
 
     if (isCalendariaDailySettlementEnabled()) await settleDailyAccumulatorsForAllActors(days);
   });

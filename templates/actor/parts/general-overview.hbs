@@ -13,6 +13,26 @@
     </div>
   </div>
 
+  {{#with survivalInfo}}
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Survival.Label'}}
+      {{#if isGM}}<a data-action="openSurvivalConfig" title="{{localize 'SKSK.Survival.Config.Name'}}"><i class="fas fa-gear"></i></a>{{/if}}
+    </label>
+    <div class="flexrow flex-center">
+      {{#if showFood}}
+      <span>{{localize 'SKSK.Survival.Np'}}:</span>
+      <input type="text" name="system.survival.np" value="{{np}}" data-dtype="Number" class="custom-resource-amount" />
+      <span>/ {{need}}</span>
+      {{/if}}
+      {{#if showWater}}
+      <span>{{localize 'SKSK.Survival.DryDays'}}:</span>
+      <span class="resource-computed">{{dry}} / {{limit}}</span>
+      {{#if dehydrated}}<i class="fas fa-sun" title="{{localize 'SKSK.StatusEffect.Dehydrated.Name'}}"></i>{{/if}}
+      {{/if}}
+    </div>
+  </div>
+  {{/with}}
+
   <div class="grid grid-2col general-columns">
 
     <div class="grid-span-1 resource">

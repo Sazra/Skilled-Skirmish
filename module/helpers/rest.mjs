@@ -20,6 +20,10 @@ import { grantBarrierOnRest } from './livingBarrier.mjs';
 import { recoverResources, applyHalfLifeDecay } from './resourceDefinitions.mjs';
 import { offerResourceExchange } from './resourceExchange.mjs';
 import { computeChargeRestore } from './chargeRestore.mjs';
+import {
+  isSurvivalActive, isDehydrated, settleSurvivalDays, searchForFood, planSurvivalPause, paySurvivalCosts, getSurvivalEnvironment,
+} from './survival.mjs';
+import { restManaGain, searchesLeft, SEARCH_DCS, SEARCH_TARGETS } from './survivalRules.mjs';
 
 /**
  * A time segment - the atomic unit "spending time" is measured in.
@@ -178,6 +182,46 @@ function computeSkillLevelUpXpTotal(actor) {
 }
 
 /**
+ * The mana the passing of this time gives. With Calendaria the clock already gives the normal rate (helpers/
+ * calendarIntegration.mjs), so a Pause adds only what it gives on top and plain waiting adds nothing.
+ */
+function computeRestMana(actor, segments, tier) {
+  return restManaGain({ segments, baseRate: computePassiveManaRegenPerSegment(actor), isPause: !!tier, clock: isCalendariaActive() });
+}
+
+/** What this Pause gives back and therefore costs in food (helpers/survival.mjs#planSurvivalPause takes it). */
+function computeSurvivalWants(actor, { segments, tier, regenForHealing, regenForExhaustion }) {
+  const system = actor.system;
+  const pauseHours = segments * SEGMENT_MINUTES / 60;
+  const longRest = tier === 'anpassung' || tier === 'genesung';
+  const gain = (charges, resource) => (tier
+    ? Math.max(0, Math.min(Math.max(charges.max, charges.value), charges.value + computeChargeRestore(actor, resource, tier, pauseHours)) - charges.value)
+    : 0);
+  const regeneration = gain(system.regenerationCharges, 'regeneration');
+  const conMod = system.attributes?.con?.baseMod ?? 0;
+  const reduction = tier === 'genesung' ? Math.max(system.resources.level.value, conMod) : conMod;
+  const charges = system.regenerationCharges.value + regeneration;
+  const healing = tier && segments >= 8 ? Math.min(regenForHealing, charges) : 0;
+  return {
+    regeneration,
+    meditation: gain(system.meditationCharges, 'meditation'),
+    adrenalin: longRest ? Math.max(0, Math.min(getAdrenalinDamage(actor), reduction)) : 0,
+    mana: Math.max(0, Math.min(system.mana.max - system.mana.value, computeRestMana(actor, segments, tier))),
+    exhaustion: Math.max(0, Math.min(regenForExhaustion, computeExhaustionChargeMax(actor, tier), charges - healing, getStatusStacks(actor, 'exhaustion'))),
+  };
+}
+
+/** Without Calendaria the day of food and water passes with a long rest. */
+const restSettlesDay = tier => !isCalendariaActive() && (tier === 'anpassung' || tier === 'genesung');
+
+/** The searches for food still possible in this Pause. */
+function computeSearchMax(actor, tier) {
+  const state = actor.system.survival;
+  const usedToday = !restSettlesDay(tier) && state.searchDay === state.day ? state.searches : 0;
+  return searchesLeft(tier, usedToday);
+}
+
+/**
  * A live preview of what confirming the current Rest dialog state would do
  * - used to render the dialog's read-only summary lines/input maximums
  * without touching the actor. Mirrors applyRest's own logic; keep the two
@@ -190,17 +234,8 @@ export function computeRestPreview(actor, state) {
   const segments = Math.max(1, Number(state.segments) || 1);
   const tier = state.isBreak ? determineRestTier(segments) : null;
 
-  // A qualifying Pause (any tier) normally doubles the passive rate - but
-  // an actor whose Aura modifier is below 1 instead gets a flat 1 Mana per
-  // segment, UNDOUBLED, as a minimum-mana-regeneration floor (their own
-  // computed rate would otherwise be 0 or negative - Aura modifier is the
-  // only way it can be, since manaRegeneration/sourceBound skill levels
-  // never go negative). Plain time-passing (no Pause) is unaffected either
-  // way - see applyRest below.
-  const baseRate = computePassiveManaRegenPerSegment(actor);
-  const auraMod = actor.system.attributes?.aur?.baseMod ?? 0;
-  const ratePerSegment = tier ? (auraMod >= 1 ? baseRate * 2 : 1) : baseRate;
-  const manaGain = segments * ratePerSegment;
+  // A qualifying Pause (any tier) doubles the passive rate, at least 1 Mana per segment.
+  const manaGain = computeRestMana(actor, segments, tier);
 
   // What a Pause gives back to each general resource (helpers/chargeRestore.mjs).
   const pauseHours = segments * SEGMENT_MINUTES / 60;
@@ -209,7 +244,14 @@ export function computeRestPreview(actor, state) {
 
   const conMod = actor.system.attributes?.con?.baseMod ?? 0;
   const level = actor.system.resources.level.value;
-  const regenerationRestore = restoreOf('regeneration');
+  const survivalPlan = planSurvivalPause(actor, {
+    ...computeSurvivalWants(actor, {
+      segments, tier, regenForHealing: state.regenForHealing ?? 0, regenForExhaustion: state.regenForExhaustion ?? 0,
+    }),
+    settlesDay: restSettlesDay(tier),
+  });
+  // Without enough food at hand not every Regeneration die comes back.
+  const regenerationRestore = survivalPlan && !survivalPlan.profile.noFood ? survivalPlan.regeneration : restoreOf('regeneration');
   // A Genesungspause's own restored charges are already spendable on the
   // healing/Exhaustion rolls of that very Pause (see applyRest), up to the
   // actor's max - so the dialog offers them as available too.
@@ -241,7 +283,37 @@ export function computeRestPreview(actor, state) {
 
   const levelGainPreview = computeLevelGainPreview(actor, tier, skillLevelUpXpPreview);
 
+  const searchMax = survivalPlan ? computeSearchMax(actor, tier) : 0;
+  const searches = Math.min(state.searches ?? 0, searchMax);
+  let survival = null;
+  if (survivalPlan) {
+    const { profile, parts } = survivalPlan;
+    const target = SEARCH_TARGETS.includes(state.searchTarget) ? state.searchTarget : 'food';
+    survival = {
+      showFood: !profile.noFood,
+      np: survivalPlan.np,
+      need: profile.need,
+      available: survivalPlan.available,
+      total: survivalPlan.total,
+      after: survivalPlan.after,
+      parts: Object.entries(parts).filter(([, value]) => value > 0)
+        .map(([key, value]) => ({ label: `SKSK.Survival.Cost.${key}`, value })),
+      starved: !!tier && survivalPlan.starved,
+      showWater: !profile.noWater,
+      dry: actor.system.survival.dry,
+      limit: profile.waterLimit,
+      dehydrated: survivalPlan.dehydrated,
+      searchMax,
+      searches,
+      searchTarget: target,
+      searchTargetChoices: Object.fromEntries(SEARCH_TARGETS.map(key => [key, `SKSK.Survival.Target.${key}`])),
+      environmentLabel: `SKSK.Survival.Environment.${getSurvivalEnvironment()}`,
+      searchDc: SEARCH_DCS[target][getSurvivalEnvironment()],
+    };
+  }
+
   return {
+    survival,
     segments,
     hours: segments * SEGMENT_MINUTES / 60,
     tier,
@@ -281,7 +353,10 @@ export function computeRestPreview(actor, state) {
  * Genesungspause (see below).
  *
  * Every tier includes the lower tiers' effects:
- * - Erholungspause (>= 2 segments): doubles passive Mana regen for the
+ * With the survival rules (helpers/survival.mjs) a Pause also costs food for what it gives back, and no Exhaustion is
+ * healed while hungry or thirsting. With Calendaria the clock gives the normal Mana rate, a Pause only the rest.
+ *
+ * - Erholungspause (>= 2 segments): doubles passive Mana regen (at least 1) for the
  *   whole duration; from 8 segments (4h) on, up to as many currently-held
  *   Regeneration charges as chosen can each roll a Regeneration to heal
  *   Life (summed into one roll).
@@ -306,12 +381,23 @@ export function computeRestPreview(actor, state) {
  *   Anpassungspause's own reduction).
  *
  * @param {Actor} actor
- * @param {{segments: number, isBreak: boolean, regenForHealing?: number, regenForExhaustion?: number}} options
+ * @param {{segments: number, isBreak: boolean, regenForHealing?: number, regenForExhaustion?: number, searches?: number,
+ *   searchTarget?: string}} options
  * @return {Promise<ChatMessage>}
  */
 export async function applyRest(actor, options) {
   const segments = Math.max(1, Number(options.segments) || 1);
   const isBreak = !!options.isBreak;
+  // Searching for food asks for its attribute before anything happens - closing that window cancels the whole rest.
+  let search = null;
+  const searchTier = isBreak ? determineRestTier(segments) : null;
+  const searchCount = isSurvivalActive(actor) ? Math.min(Number(options.searches) || 0, computeSearchMax(actor, searchTier)) : 0;
+  if (searchCount > 0) {
+    const { chooseSkillRollAttributeAndMode } = await import('./skillRolls.mjs');
+    const choice = await chooseSkillRollAttributeAndMode('survival', findSkillDefinition('survival'), actor);
+    if (!choice) return;
+    search = { ...choice, count: searchCount, target: SEARCH_TARGETS.includes(options.searchTarget) ? options.searchTarget : 'food' };
+  }
   // A Mana-Verstärkung nobody used does not survive a rest.
   await removeBoostEffects(actor);
   await removeSelfEffects(actor);
@@ -331,11 +417,12 @@ export async function applyRest(actor, options) {
   // block), before either ever gets persisted.
   let manaRegenerationAccumulator = actor.system.manaRegenerationAccumulator ?? 0;
 
-  // See the identical comment in computeRestPreview above - keep in sync.
-  const baseRate = computePassiveManaRegenPerSegment(actor);
-  const auraMod = actor.system.attributes?.aur?.baseMod ?? 0;
-  const ratePerSegment = tier ? (auraMod >= 1 ? baseRate * 2 : 1) : baseRate;
-  const manaGain = segments * ratePerSegment;
+  // The day's food and water first (without Calendaria), then what was searched for, then the costs of this Pause.
+  if (isSurvivalActive(actor) && restSettlesDay(tier)) lines.push(...await settleSurvivalDays(actor, 1));
+  if (search) lines.push(...await searchForFood(actor, search));
+  const survival = planSurvivalPause(actor, computeSurvivalWants(actor, { segments, tier, regenForHealing, regenForExhaustion }));
+
+  const manaGain = computeRestMana(actor, segments, tier);
   const mana = actor.system.mana;
   const newMana = Math.min(mana.max, mana.value + manaGain);
   if (newMana !== mana.value) {
@@ -366,7 +453,8 @@ export async function applyRest(actor, options) {
     // to the actor's max, so the healing/Exhaustion spends below can already
     // use them (e.g. 3 held + 3 restored, max 8 -> 6 spendable; max 5 -> 5).
     const pauseHours = segments * SEGMENT_MINUTES / 60;
-    const regenerationRestore = computeChargeRestore(actor, 'regeneration', tier, pauseHours);
+    const regenerationRestore = survival && !survival.profile.noFood
+      ? survival.regeneration : computeChargeRestore(actor, 'regeneration', tier, pauseHours);
     if (regenerationRestore > 0) {
       const newRegenerationCharges = Math.min(
         Math.max(actor.system.regenerationCharges.max, regenerationCharges), regenerationCharges + regenerationRestore
@@ -375,6 +463,10 @@ export async function applyRest(actor, options) {
         lines.push(game.i18n.format('SKSK.Rest.RegenerationRestored', { amount: newRegenerationCharges - regenerationCharges }));
       }
       regenerationCharges = newRegenerationCharges;
+    }
+    if (survival && !survival.profile.noFood && survival.regeneration < computeChargeRestore(actor, 'regeneration', tier, pauseHours)
+      && regenerationCharges < actor.system.regenerationCharges.max) {
+      lines.push(game.i18n.localize('SKSK.Survival.Line.NoRegeneration'));
     }
 
     if (segments >= 8 && regenForHealing > 0) {
@@ -483,7 +575,10 @@ export async function applyRest(actor, options) {
 
       const exhaustionMax = computeExhaustionChargeMax(actor, tier);
       const currentExhaustion = getStatusStacks(actor, 'exhaustion');
-      const exhaustionSpend = Math.min(regenForExhaustion, exhaustionMax, regenerationCharges, currentExhaustion);
+      // No healing of Exhaustion while hungry or thirsting.
+      const starving = isDehydrated(actor) || (survival && !survival.profile.noFood && survival.starved);
+      if (starving && regenForExhaustion > 0 && currentExhaustion > 0) lines.push(game.i18n.localize('SKSK.Survival.Line.NoHealing'));
+      const exhaustionSpend = starving ? 0 : Math.min(regenForExhaustion, exhaustionMax, regenerationCharges, currentExhaustion);
       if (exhaustionSpend > 0) {
         regenerationCharges -= exhaustionSpend;
         await decreaseStatusStacks(actor, 'exhaustion', exhaustionSpend);
@@ -545,6 +640,7 @@ export async function applyRest(actor, options) {
   updates['system.meditationCharges.value'] = meditationCharges;
   updates['system.manaRegenerationAccumulator'] = manaRegenerationAccumulator;
   await actor.update(updates);
+  if (survival) lines.push(...await paySurvivalCosts(actor, { total: survival.total, isPause: !!tier, starved: survival.starved }));
   // Pestilenz: the healing of the dice costs damage; without Calendaria the daily save comes with a long rest.
   if (healingRoll) lines.push(await sufferNaturalHealing(actor) ?? '');
   if (!isCalendariaActive() && (tier === 'anpassung' || tier === 'genesung')) await checkPestilenceDays(actor, 1);

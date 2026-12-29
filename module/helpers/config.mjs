@@ -117,6 +117,10 @@ SKSK.predefinedStatusEffects = [
     nameKey: 'SKSK.StatusEffect.Exhaustion.Name', descriptionKey: 'SKSK.StatusEffect.Exhaustion.Description',
   },
   {
+    id: 'dehydrated', img: 'icons/svg/sun.svg',
+    nameKey: 'SKSK.StatusEffect.Dehydrated.Name', descriptionKey: 'SKSK.StatusEffect.Dehydrated.Description',
+  },
+  {
     id: 'dazed', img: 'icons/svg/daze.svg',
     nameKey: 'SKSK.StatusEffect.Dazed.Name', descriptionKey: 'SKSK.StatusEffect.Dazed.Description',
   },
