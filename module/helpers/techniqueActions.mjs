@@ -293,6 +293,11 @@ export function effectChangesFor(actor, use) {
   });
 }
 
+/** Whether this Technique can be prepared along with another one (Erlegen). */
+export function isCombinable(actor, item) {
+  return flag(readUse(actor, item).spec.combinable);
+}
+
 /** The DC of the Technique's saving throw, as its last use set it (Stärke absorbieren in Haltung: Anrufung). */
 export function saveDcOf(item) {
   const fallback = item.system.effectSavingThrowBaseValue ?? 10;
@@ -418,6 +423,11 @@ export async function rollPlanDamage(actor, plan, mainTotal, mainType, { maximiz
     parts.push(line(`${typeLabel(damageType)}: <strong>${amount}</strong> (${percent} %)`));
   }
   if (parts.length) result.html = `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${esc(plan.name)}</strong></div>${parts.join('')}`;
+  for (const other of plan.combined ?? []) {
+    const more = await rollPlanDamage(actor, other, mainTotal, mainType, { maximize, entryFlags });
+    result.html += more.html;
+    result.entries.push(...more.entries);
+  }
   return result;
 }
 

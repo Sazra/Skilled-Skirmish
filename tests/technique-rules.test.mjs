@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseAutomation, resolveAutomation, stanceMatches, stanceDurationFactor, multiplies, adjustDefense, splitPair,
-  splitConversion, flag, multiplyDice,
+  splitConversion, flag, multiplyDice, combinePlans,
 } from '../module/helpers/techniqueRules.mjs';
 
 const TEXT = `
@@ -82,4 +82,18 @@ test('dice counts are multiplied for Erlegen', () => {
   assert.equal(multiplyDice('(1 + floor(@lvl / 6))d6[patron]', 10), '((1 + floor(@lvl / 6)) * 10)d6[patron]');
   assert.equal(multiplyDice('2d6[fire] + 1d4', 10), '20d6[fire] + 10d4');
   assert.equal(multiplyDice('@attributes.str.mod + 3', 10), '@attributes.str.mod + 3');
+});
+
+test('a combinable Technique adds to the leading one', () => {
+  const lead = { name: 'A', wounds: 1, drain: 10, noCrit: false, markFactor: null, typeFactors: [], saveKill: null };
+  const other = { name: 'Erlegen', wounds: 2, drain: 5, noCrit: true, markFactor: { status: 'hunterMark', factor: 10 }, typeFactors: [] };
+  assert.equal(combinePlans(lead, []), lead);
+  const plan = combinePlans(lead, [other]);
+  assert.equal(plan.name, 'A');
+  assert.deepEqual(plan.combined, [other]);
+  assert.equal(plan.wounds, 3);
+  assert.equal(plan.drain, 10);
+  assert.equal(plan.noCrit, true);
+  assert.deepEqual(plan.markFactor, { status: 'hunterMark', factor: 10 });
+  assert.equal(plan.saveKill, null);
 });

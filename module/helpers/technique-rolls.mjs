@@ -3,7 +3,7 @@ import { fireTriggerActions } from './triggerActions.mjs';
 import { techniqueCooldownStart } from './techniqueCooldown.mjs';
 import { resolveClickDefender, applyTechniqueEffectBundle } from './damageApplication.mjs';
 import { applyD20Malus, isActorsOwnTurn, isCombatActive, applyLifeChange } from './statusEffects.mjs';
-import { multiplies } from './techniqueRules.mjs';
+import { multiplies, combinePlans } from './techniqueRules.mjs';
 import { applyHolyAura } from './holyAura.mjs';
 import {
   resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline,
@@ -16,7 +16,7 @@ import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rol
 import { grantSkillUsageFp } from './skillFp.mjs';
 import { isCalendariaActive } from './calendarIntegration.mjs';
 import { rollAndGrantBarrier } from './barrier.mjs';
-import { resolveUse, storedUse, runImmediate, buildAttackPlan, effectChangesFor, saveDcOf } from './techniqueActions.mjs';
+import { resolveUse, storedUse, runImmediate, buildAttackPlan, effectChangesFor, saveDcOf, isCombinable } from './techniqueActions.mjs';
 
 /**
  * The cooldown to actually start on activation/deactivation/consumption
@@ -59,21 +59,22 @@ async function grantSimulatedCooldownFp(actor, item) {
 }
 
 /**
- * Any OTHER Technique on this actor that currently occupies the shared
+ * The OTHER Techniques on this actor that currently occupy the shared
  * "next weapon/Martial Arts attack or spell cast" slot - only "attackBonus"
  * and "effect"/"attackTarget" ever do (both are consumed by that next
  * attack/cast, see consumePrimedTechnique below), so only one of THOSE two
  * may be primed at a time (mirrors Concentration's own single-pending-spell
- * rule, see data/actor-base.mjs#pendingSpell). "stand", "effect"/"self" (an
+ * rule, see data/actor-base.mjs#pendingSpell), plus any that are combinable
+ * (Erlegen). "stand", "effect"/"self" (an
  * unlimited number may be simultaneously active, see toggleSelfEffectTechnique)
  * and "effect"/"direct" (never primed at all, applied immediately, see
  * activateDirectEffectTechnique) never compete for this slot.
  * @param {Actor} actor
  * @param {string} [excludeId]
- * @return {Item|undefined}
+ * @return {Item[]}
  */
-function findPendingAttackSlotTechnique(actor, excludeId = null) {
-  return actor.items.find(i =>
+function findPendingAttackSlotTechniques(actor, excludeId = null) {
+  return actor.items.filter(i =>
     i.type === 'technique' && i.id !== excludeId && i.system.active
     && (i.system.category === 'attackBonus' || (i.system.category === 'effect' && i.system.effectTarget === 'attackTarget'))
   );
@@ -365,7 +366,7 @@ async function toggleDurationTechnique(actor, item) {
  * above for the shared activation/deactivation body. Only one Stand may be
  * active at a time (across the whole actor, regardless of Kampfstil) -
  * activating a second one is blocked until the first is manually
- * deactivated, mirroring findPendingAttackSlotTechnique's own warn-and-abort
+ * deactivated, mirroring findPendingAttackSlotTechniques's own warn-and-abort
  * convention rather than silently swapping them.
  * @param {Actor} actor
  * @param {Item} item
@@ -403,7 +404,7 @@ export async function toggleSelfEffectTechnique(actor, item) {
  * next weapon/Martial Arts attack or spell cast, see helpers/actions.mjs/
  * helpers/spell-rolls.mjs) or cancels priming early (no refund, no cooldown
  * started - nothing was actually used). Only one of these two ever shares
- * the "next attack" slot at a time - see findPendingAttackSlotTechnique.
+ * the "next attack" slot at a time - see findPendingAttackSlotTechniques.
  * @param {Actor} actor
  * @param {Item} item
  * @return {Promise<ChatMessage|void>}
@@ -418,7 +419,8 @@ export async function primeConsumableTechnique(actor, item) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name: item.name, rounds: item.system.roundsRemaining }));
   }
 
-  const conflicting = findPendingAttackSlotTechnique(actor, item.id);
+  const conflicting = isCombinable(actor, item)
+    ? null : findPendingAttackSlotTechniques(actor, item.id).find(other => !isCombinable(actor, other));
   if (conflicting) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.AlreadyPrimed', { name: conflicting.name }));
   }
@@ -493,8 +495,9 @@ async function storeTargetPlan(item, plan) {
  * @return {Item|null}
  */
 export function peekPrimedTechnique(actor, contextType, weapon = null) {
-  const item = findPendingAttackSlotTechnique(actor);
-  return item && isTechniqueApplicableToContext(item, contextType, weapon) ? item : null;
+  const applicable = findPendingAttackSlotTechniques(actor).filter(item => isTechniqueApplicableToContext(item, contextType, weapon));
+  // A combinable one only leads if it is on its own.
+  return applicable.find(item => !isCombinable(actor, item)) ?? applicable[0] ?? null;
 }
 
 /**
@@ -587,7 +590,8 @@ function isTechniqueApplicableToContext(item, contextType, weapon = null) {
 
 /**
  * Consume whichever "attackBonus"/"effect" Technique this actor currently
- * has primed (if any) - called from a weapon/Martial Arts attack roll (see
+ * has primed (if any), together with the combinable ones that fit (their
+ * results are in "combined", the plan covers them all) - called from a weapon/Martial Arts attack roll (see
  * helpers/actions.mjs#rollWeaponItem/rollMartialArtsAttack) or a spell's own
  * effect resolution (see helpers/spell-rolls.mjs#renderSpellEffectParts, for
  * both an immediate cast and a later AP-debt/ritual-minutes payoff). Clears
@@ -605,10 +609,30 @@ function isTechniqueApplicableToContext(item, contextType, weapon = null) {
  * @return {Promise<{item: Item, styleAttackBonus: number, hitBonusAmount: number, bonusDamageMode: string|null, bonusDamageAmount: number, bonusDamageFormula: string, diceIncreaseMode: string|null, diceIncreaseAmount: number, styleDamageBonus: number, effectTarget: string|null, effectId: string|null, effectHasStatusEffects: boolean, effectSavingThrowEnabled: boolean}|null>}
  */
 export async function consumePrimedTechnique(actor, contextType = null, weapon = null) {
-  const item = findPendingAttackSlotTechnique(actor);
+  const item = peekPrimedTechnique(actor, contextType, weapon);
   if (!item) return null;
-  if (!isTechniqueApplicableToContext(item, contextType, weapon)) return null;
+  const others = findPendingAttackSlotTechniques(actor, item.id)
+    .filter(other => isCombinable(actor, other) && isTechniqueApplicableToContext(other, contextType, weapon));
 
+  const technique = await consumeTechnique(actor, item, weapon);
+  if (!others.length) return technique;
+  const combined = [];
+  for (const other of others) {
+    // The stand bonuses count once, for the leading Technique.
+    combined.push({ ...await consumeTechnique(actor, other, weapon), styleAttackBonus: 0, styleDamageBonus: 0 });
+  }
+  return {
+    ...technique,
+    // Further attacks of the leading Technique (Trinität) go without the combined ones.
+    alone: technique,
+    combined,
+    plan: combinePlans(technique.plan, combined.map(entry => entry.plan)),
+    hitBonusAmount: combined.reduce((sum, entry) => sum + entry.hitBonusAmount, technique.hitBonusAmount),
+  };
+}
+
+/** Use up one primed Technique and say what it brings. */
+async function consumeTechnique(actor, item, weapon) {
   const bonuses = getActiveStyleBonuses(actor, item.system.combatStyle);
   const isAttackBonus = item.system.category === 'attackBonus';
   const isEffect = item.system.category === 'effect';
@@ -651,6 +675,10 @@ export async function consumePrimedTechnique(actor, contextType = null, weapon =
  * @return {string}
  */
 export function applyTechniqueDiceIncrease(formula, technique) {
+  return [technique, ...(technique?.combined ?? [])].reduce(increaseDice, formula);
+}
+
+function increaseDice(formula, technique) {
   if (!technique || technique.item.system.category !== 'attackBonus') return formula;
   if (!technique.diceIncreaseMode || technique.diceIncreaseMode === 'none' || !formula) return formula;
 
@@ -686,7 +714,16 @@ export function applyTechniqueDiceIncrease(formula, technique) {
  * @param {object} [rollData]   For evaluating a "formula" mode's own roll.
  * @return {Promise<{total: number, line: string}>}
  */
-export async function applyTechniqueBonusDamage(total, technique, rollData = {}, { maximize = false, damageType = '' } = {}) {
+export async function applyTechniqueBonusDamage(total, technique, rollData = {}, options = {}) {
+  let result = await addBonusDamage(total, technique, rollData, options);
+  for (const other of technique?.combined ?? []) {
+    const next = await addBonusDamage(result.total, other, rollData, options);
+    result = { total: next.total, line: result.line + next.line };
+  }
+  return result;
+}
+
+async function addBonusDamage(total, technique, rollData, { maximize = false, damageType = '' } = {}) {
   if (!technique || technique.item.system.category !== 'attackBonus') return { total, line: '' };
 
   let adjusted = total;
@@ -722,11 +759,17 @@ export async function applyTechniqueBonusDamage(total, technique, rollData = {},
  * @return {{itemUuid: string}|null}
  */
 export function getTechniqueEffectPayload(technique) {
-  if (technique?.plan?.target && !technique.effectSavingThrowEnabled) return { itemUuid: technique.item.uuid };
-  if (!technique || technique.effectTarget !== 'attackTarget') return null;
-  if (technique.effectSavingThrowEnabled) return null;
-  if (!technique.effectId && !technique.effectHasStatusEffects && !technique.effectHasBarrier) return null;
-  return { itemUuid: technique.item.uuid };
+  const uuids = [technique, ...(technique?.combined ?? [])].filter(hasHitEffect).map(entry => entry.item.uuid);
+  return uuids.length ? { itemUuid: uuids.join(',') } : null;
+}
+
+/** Whether a hit applies something of this consumed Technique to the defender without a saving throw. */
+function hasHitEffect(technique) {
+  if (!technique || technique.effectSavingThrowEnabled) return false;
+  // With "combined", the plan is the leading one's - its target part is still its own.
+  if (technique.plan?.target) return true;
+  if (technique.effectTarget !== 'attackTarget') return false;
+  return !!(technique.effectId || technique.effectHasStatusEffects || technique.effectHasBarrier);
 }
 
 /**
@@ -746,6 +789,10 @@ export function getTechniqueEffectPayload(technique) {
  * @return {string}
  */
 export function renderTechniqueSavingThrowHTML(technique) {
+  return [technique, ...(technique?.combined ?? [])].map(savingThrowButton).join('');
+}
+
+function savingThrowButton(technique) {
   if (!technique || (technique.effectTarget !== 'attackTarget' && technique.effectTarget !== 'direct')) return '';
   if (!technique.effectSavingThrowEnabled) return '';
   const dc = saveDcOf(technique.item);

@@ -178,6 +178,13 @@ async function applyTechniqueEffectToTarget(itemUuid, effectId, defender) {
  * @return {Promise<string>}
  */
 export async function applyTechniqueEffectBundle(itemUuid, defender) {
+  // Several Techniques can have gone into one attack (helpers/technique-rolls.mjs#getTechniqueEffectPayload).
+  const uuids = String(itemUuid ?? '').split(',').filter(Boolean);
+  if (uuids.length > 1) {
+    let html = '';
+    for (const uuid of uuids) html += await applyTechniqueEffectBundle(uuid, defender);
+    return html;
+  }
   const item = itemUuid ? await fromUuid(itemUuid) : null;
   if (!item) return '';
 

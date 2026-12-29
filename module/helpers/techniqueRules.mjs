@@ -17,7 +17,7 @@ export const LIST_KEYS = Object.freeze(['status', 'extraDamage', 'targetChange',
 export const SINGLE_KEYS = Object.freeze([
   // the attack the Technique was prepared for
   'attacks', 'noCrit', 'autoHit', 'maximize', 'crit', 'ac', 'acIgnore', 'mrMax', 'multiplyScope', 'drain', 'barrierFromDamage',
-  'wounds', 'saveKill', 'targetRounds', 'targetUntil', 'typeFactor', 'markDamage', 'markFactor',
+  'wounds', 'saveKill', 'targetRounds', 'targetUntil', 'typeFactor', 'markDamage', 'markFactor', 'combinable',
   // asked for when the Technique is used (@input)
   'input', 'inputLabel', 'inputPaysLife',
   // done at once when the Technique is used
@@ -186,4 +186,38 @@ export function multiplyDice(formula, factor) {
     done = match.index;
   }
   return result + text.slice(done);
+}
+
+/**
+ * Several Techniques in one attack (Erlegen goes along with another one): the first plan leads, the others add what
+ * they bring. Their own extra damage stays with them (plan.combined), as it is worked out with their own values.
+ * @param {object} plan            helpers/techniqueActions.mjs#buildAttackPlan
+ * @param {Array<object>} others
+ * @return {object}
+ */
+export function combinePlans(plan, others) {
+  if (!others.length) return plan;
+  const all = [plan, ...others];
+  const first = key => all.map(part => part[key]).find(Boolean) ?? plan[key];
+  const sum = key => all.reduce((total, part) => total + (part[key] ?? 0), 0);
+  const max = key => Math.max(...all.map(part => part[key] ?? 0));
+  const any = key => all.some(part => part[key]);
+  return {
+    ...plan,
+    combined: others,
+    needsTarget: any('needsTarget'),
+    typeFactors: all.flatMap(part => part.typeFactors ?? []),
+    wounds: sum('wounds'),
+    consumePercent: sum('consumePercent'),
+    drain: max('drain'),
+    barrierRounds: max('barrierRounds'),
+    noCrit: any('noCrit'),
+    autoHit: any('autoHit'),
+    maximize: any('maximize'),
+    crit: any('crit'),
+    markFactor: first('markFactor'),
+    defense: first('defense'),
+    saveKill: first('saveKill'),
+    damageSave: first('damageSave'),
+  };
 }

@@ -57,7 +57,7 @@ import { buildBarrierGrantSchema } from "../helpers/barrier.mjs";
  *   applyDamageFromChat), or immediately for "direct".
  *
  * Concurrency across an actor's own Techniques (see helpers/technique-
- * rolls.mjs#findPendingAttackSlotTechnique/toggleStandTechnique/
+ * rolls.mjs#findPendingAttackSlotTechniques/toggleStandTechnique/
  * toggleSelfEffectTechnique): only one "stand" may ever be active at once
  * (activating a second one is blocked until the first is deactivated); an
  * unlimited number of different "effect"/"self" Techniques may be active

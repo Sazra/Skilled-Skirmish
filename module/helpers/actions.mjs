@@ -391,7 +391,7 @@ export async function rollWeaponItem(item, options = {}) {
     applyButtonIndex = parts.length;
     // With a saving throw (Herzschuss) the target's save decides what is applied.
     parts.push(savePlan
-      ? renderWeaponSaveHTML(actor, savePlan.name, savePlan, damageEntries, item.system.weaponType)
+      ? renderWeaponSaveHTML(actor, savePlan.name, { ...savePlan, techniqueItemUuid: techniqueEffect?.itemUuid ?? null }, damageEntries, item.system.weaponType)
       : renderApplyDamageButton(actor, damageEntries, item.system.weaponType, techniqueEffect, 'armorClass', allWounds));
     parts.push(renderTechniqueSavingThrowHTML(technique));
   } else if (item.system.description) {
@@ -478,7 +478,7 @@ export async function rollWeaponItem(item, options = {}) {
     for (let n = 1; n < (plan?.attacks ?? 1); n++) {
       // An empty magazine ends the series - reloading is not part of the Technique.
       if (reloadEntry && !(item.getFlag('sksk', 'ammoRemaining') > 0)) break;
-      await rollWeaponItem(item, { followUp: `${plan.name} ${n + 1}`, noCrit: plan.noCrit, technique, skipUseFp: true });
+      await rollWeaponItem(item, { followUp: `${plan.name} ${n + 1}`, noCrit: plan.noCrit, technique: technique.alone ?? technique, skipUseFp: true });
     }
   }
   return message;
@@ -745,7 +745,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   );
   const techniqueEffect = getTechniqueEffectPayload(technique);
   const renderApplyHTML = () => (killSave
-    ? renderWeaponSaveHTML(actor, killSave.name, killSave, damageEntries, 'martialArts')
+    ? renderWeaponSaveHTML(actor, killSave.name, { ...killSave, techniqueItemUuid: techniqueEffect?.itemUuid ?? null }, damageEntries, 'martialArts')
     : renderApplyDamageButton(actor, damageEntries, 'martialArts', techniqueEffect, null, wounds))
     + renderTechniqueSavingThrowHTML(technique);
   let applyDamageHTML = renderApplyHTML();
@@ -809,7 +809,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const message = await ChatMessage.create(messageData);
   if (!followUp) {
     for (let n = 1; n < (plan?.attacks ?? 1); n++) {
-      await rollMartialArtsAttack(actor, index, { followUp: `${plan.name} ${n + 1}`, free: true, noCrit: plan.noCrit, technique });
+      await rollMartialArtsAttack(actor, index, { followUp: `${plan.name} ${n + 1}`, free: true, noCrit: plan.noCrit, technique: technique.alone ?? technique });
     }
   }
   return message;

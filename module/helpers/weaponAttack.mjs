@@ -114,7 +114,7 @@ export function renderWeaponSaveHTML(attacker, name, save, entries, killSkillKey
   const attribute = game.i18n.localize(CONFIG.SKSK.attributes[save.attribute] ?? save.attribute);
   const payload = encodeURIComponent(JSON.stringify({
     attackerUuid: attacker?.uuid ?? null, name, attribute: save.attribute, dc: save.dc, failKills: save.failKills,
-    successMultiplier: save.successMultiplier, entries, killSkillKey,
+    successMultiplier: save.successMultiplier, entries, killSkillKey, techniqueItemUuid: save.techniqueItemUuid ?? null,
   }));
   const info = game.i18n.format('SKSK.WeaponAttack.SaveInfo', {
     attribute, dc: save.dc, multiplier: save.successMultiplier,
@@ -204,6 +204,8 @@ export async function rollWeaponSaveFromChat(button) {
     : success ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure';
   const outcome = wrapCriticalInline(game.i18n.localize(outcomeKey), criticalType);
 
+  // What the hit with a Technique also does comes with the damage button of the attack.
+  const techniqueEffect = data.techniqueItemUuid ? { itemUuid: data.techniqueItemUuid } : null;
   let resultHTML;
   if (data.saveEffect) {
     resultHTML = await resolveSaveEffect(roller, attacker, data.saveEffect, success);
@@ -234,13 +236,13 @@ export async function rollWeaponSaveFromChat(button) {
       + renderApplyDamageButton(attacker, data.entries, data.killSkillKey);
   } else if (success) {
     resultHTML = `<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.SaveSucceeded', { multiplier: data.successMultiplier })}</div>`
-      + renderApplyDamageButton(attacker, multiplyEntries(data.entries, data.successMultiplier), data.killSkillKey);
+      + renderApplyDamageButton(attacker, multiplyEntries(data.entries, data.successMultiplier), data.killSkillKey, techniqueEffect);
   } else if (data.failKills) {
     resultHTML = `<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.WeaponAttack.SaveFailedKills')}</strong></div>`
       + renderApplyDamageButton(attacker, [{ damageType: 'kill', amount: 1 }], data.killSkillKey);
   } else {
     resultHTML = `<div class="sksk-roll-line">${game.i18n.localize('SKSK.WeaponAttack.SaveFailed')}</div>`
-      + renderApplyDamageButton(attacker, data.entries, data.killSkillKey);
+      + renderApplyDamageButton(attacker, data.entries, data.killSkillKey, techniqueEffect);
   }
 
   const attribute = game.i18n.localize(CONFIG.SKSK.attributes[data.attribute] ?? data.attribute);
