@@ -100,7 +100,10 @@ export default class SKSKTechnique extends SKSKItemBase {
     schema.cooldownRounds = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Only meaningful for "stand", and "effect" with effectTarget "self" -
     // "attackBonus" and effectTarget "attackTarget" have no duration of
-    // their own; they're consumed by the next attack/cast instead.
+    // their own; they're consumed by the next attack/cast instead. A "stand"
+    // lasts 10 rounds (one minute), stretched by the Technik skill (helpers/
+    // techniqueRules.mjs#stanceDurationFactor). 0 on an "effect" on oneself:
+    // it works at once, nothing stays active (Energieschub).
     schema.durationRounds = new fields.NumberField({ ...requiredInteger, initial: 1, min: 0 });
 
     // Only meaningful for category "attackBonus" - the Bonusschaden block.
@@ -178,6 +181,10 @@ export default class SKSKTechnique extends SKSKItemBase {
     // unlimited, else that many durationUnit ("rounds", "minutes", "hours",
     // "days"). Not stackable unless the Technique explicitly says so.
     schema.barrierGrant = buildBarrierGrantSchema(fields);
+
+    // Automation as "key = value" lines, with "[Stance name]" sections that
+    // apply while that Haltung is active - see helpers/techniqueRules.mjs.
+    schema.automation = new fields.StringField({ required: true, blank: true, initial: "" });
 
     // Only meaningful for category "effect" with effectTarget "attackTarget"
     // or "direct" - whether landing effectId/effectStatusEffects requires

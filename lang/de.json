@@ -1799,7 +1799,7 @@
             "Cooldown": "Abklingzeit (Runden)",
             "CooldownHint": "Kampfrunden, in denen diese Technik nach Deaktivierung/Verbrauch nicht nutzbar ist.",
             "Duration": "Wirkungsdauer (Runden)",
-            "DurationHint": "Kampfrunden, die diese Technik nach Aktivierung aktiv bleibt - gilt nur für Haltung sowie Effekte-Techniken, die den eigenen Anwender betreffen.",
+            "Automation": "Automatik", "AutomationHint": "Eine Zeile je Regel, \"Schlüssel = Wert\"; \"+=\" hängt an. Unter einer Zeile \"[Haltungsname]\" stehen Regeln, die nur in dieser Haltung gelten. Beispiele: extraDamage += 5[fire] · attacks = 3 · ac = base · selfStatus = exhaustion.", "AutomationErrors": "Nicht verstanden:", "InputLabel": "Wert", "NotEnoughLife": "Nicht genug Leben.", "NeedsTarget": "{name}: Kein Ziel ausgewählt - was vom Zustand des Ziels abhängt, fehlt.", "PatronElement": "Element des Patrons", "Auto": {"Adrenalin": "{amount} Adrenalin wiederhergestellt.", "ActionPoints": "+{amount} AP.", "Removed": "Entfernt: {list}", "NothingRemoved": "Nichts zu entfernen.", "Healed": "{amount} Leben geheilt.", "Mana": "{amount} Mana wiederhergestellt.", "AtTurnEnd": "Am Ende des Zuges: {list}", "CriticalHit": "Technik: Der Treffer ist kritisch.", "DefenseAdjusted": "Technik: {stat} {before} → {after}", "NoActionPoints": "Vorbereitete Technik: keine AP für den Angriff."}, "DurationHint": "Nur für Kategorien mit Dauer (Haltung, Effekt auf sich selbst). Haltungen halten 10 Runden (1 Minute), ab Technik-Stufe 3 das Fünffache, ab Stufe 5 das Zwanzigfache. 0 bei einem Effekt auf sich selbst = wirkt sofort.",
             "BonusDamageSection": "Bonusschaden",
             "BonusDamageHint": "Wird zum bereits gewürfelten Schaden des vorbereiteten Waffen-/Kampfkunstangriffs oder Zaubers addiert - unabhängig von der Schadenswürfelerhöhung unten, beides kann gleichzeitig aktiv sein.",
             "BonusDamageModeLabel": "Bonusschaden-Modus",
@@ -2066,6 +2066,8 @@
             "BloodlineNoGM": "Es ist kein Spielleiter verbunden, der die Blutlinie anlegen kann.",
             "SacrificeNoMana": "Du brauchst mindestens {amount} Mana, um es zu opfern.",
             "SacrificeLine": "{mana} Mana geopfert: {dice} Meditationswürfel zurück.",
+            "MeditationDiceLine": "{count} Meditationswürfel gewürfelt, ohne Ladungen zu verbrauchen.",
+            "MeditationDiceNone": "{name}: keine Meditationswürfel (Formel ergibt 0).",
             "CommandNote": "Willenskraft-Wurf: {total}. Wettstreit gegen die Willenskraft der Untoten (Aura 15 oder höher: Vorteil für die Untoten). Der Ausgang wird von Hand geklärt."
         },
         "SummoningDialog": {
@@ -3214,7 +3216,7 @@
                 "legendaryResistance": "Legendäre Resistenz (Rettungswurf bestehen, Level-Abfrage)",
                 "regenerate": "Eigene Regenerationswürfel einsetzen (Anzahl als Formel)",
                 "createBloodline": "Blutlinie erschaffen (zwei Attribute wählen)",
-                "sacrificeMana": "Gesamtes Mana opfern (Meditationswürfel zurückholen)"
+                "sacrificeMana": "Gesamtes Mana opfern (Meditationswürfel zurückholen)", "meditationDice": "Meditationswürfel ohne Ladungen würfeln (Anzahl = Formel)"
             },
             "EffectNoun": { "heal": "Leben heilen", "damage": "Schaden", "barrier": "Barriere", "mana": "Mana", "regen": "Trefferwürfel", "negativeLife": "negatives Leben" },
             "Result": {

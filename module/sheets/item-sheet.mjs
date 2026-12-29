@@ -23,6 +23,7 @@ import {
   techniqueHasDuration, techniqueShowsEffectButton, getTechniqueStatusLabel, getTechniqueActionLabel, activateTechnique,
   openableTechniqueEffect, ensureTechniqueTemplate,
 } from '../helpers/technique-rolls.mjs';
+import { parseAutomation } from '../helpers/techniqueRules.mjs';
 import { getStatusEffectDefinitions } from '../helpers/statusEffects.mjs';
 import { SUMMON_KIND_LABELS } from '../data/summonKinds.mjs';
 import {
@@ -656,6 +657,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         regenerate: 'SKSK.ResourceUse.Kind.regenerate',
         createBloodline: 'SKSK.ResourceUse.Kind.createBloodline',
         sacrificeMana: 'SKSK.ResourceUse.Kind.sacrificeMana',
+        meditationDice: 'SKSK.ResourceUse.Kind.meditationDice',
         heroism: 'SKSK.ResourceUse.Kind.heroism',
         rally: 'SKSK.ResourceUse.Kind.rally',
         fateBattle: 'SKSK.ResourceUse.Kind.fateBattle',
@@ -1151,6 +1153,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.bonusDamageModeChoices = CONFIG.SKSK.bonusDamageModes;
       context.diceIncreaseModeChoices = CONFIG.SKSK.diceIncreaseModes;
       context.effectTargetChoices = CONFIG.SKSK.techniqueEffectTargets;
+      // Lines of the automation field nobody understands.
+      context.automationErrors = parseAutomation(item.system.automation).errors;
       // Weapon types for "Weapon attacks" (Martial Arts included).
       context.techniqueWeaponTypes = Object.entries(CONFIG.SKSK.skills.weapons).map(([key, def]) => ({
         key, label: def.label, checked: !!item.system.applicableWeaponTypes?.[key],

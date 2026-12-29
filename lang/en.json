@@ -1799,7 +1799,7 @@
       "Cooldown": "Cooldown (Rounds)",
       "CooldownHint": "Combat rounds this Technique is unusable for after being deactivated/consumed.",
       "Duration": "Duration (Rounds)",
-      "DurationHint": "Combat rounds this Technique stays active for once activated - only applies to Stand, and Effect Techniques targeting their own wielder.",
+      "Automation": "Automation", "AutomationHint": "One rule per line, \"key = value\"; \"+=\" adds another. Lines below \"[Stance name]\" only count in that stance. Examples: extraDamage += 5[fire] · attacks = 3 · ac = base · selfStatus = exhaustion.", "AutomationErrors": "Not understood:", "InputLabel": "Value", "NotEnoughLife": "Not enough Life.", "NeedsTarget": "{name}: no target selected - what depends on the target is missing.", "PatronElement": "Patron's element", "Auto": {"Adrenalin": "{amount} Adrenaline restored.", "ActionPoints": "+{amount} AP.", "Removed": "Removed: {list}", "NothingRemoved": "Nothing to remove.", "Healed": "{amount} Life healed.", "Mana": "{amount} Mana restored.", "AtTurnEnd": "At the end of the turn: {list}", "CriticalHit": "Technique: the hit is critical.", "DefenseAdjusted": "Technique: {stat} {before} → {after}", "NoActionPoints": "Prepared Technique: no AP for the attack."}, "DurationHint": "Only for categories with a duration (stance, effect on oneself). Stances last 10 rounds (1 minute), five times that from Technique level 3, twenty times from level 5. 0 on an effect on oneself = works at once.",
       "BonusDamageSection": "Bonus Damage",
       "BonusDamageHint": "Added to the primed weapon/Martial Arts attack's or spell's own already-rolled damage total - independent of Dice Increase below, both may be set at once.",
       "BonusDamageModeLabel": "Bonus Damage Mode",
@@ -2066,6 +2066,8 @@
       "BloodlineNoGM": "No GM is connected who could create the bloodline.",
       "SacrificeNoMana": "You need at least {amount} Mana to sacrifice it.",
       "SacrificeLine": "{mana} Mana sacrificed: {dice} Meditation dice back.",
+      "MeditationDiceLine": "{count} Meditation dice rolled without using charges.",
+      "MeditationDiceNone": "{name}: no Meditation dice (the formula gives 0).",
       "CommandNote": "Willpower roll: {total}. Contest against the Willpower of the undead (Aura 15 or higher: Advantage for the undead). The outcome is settled by hand."
     },
     "SummoningDialog": {
@@ -3214,7 +3216,7 @@
             "legendaryResistance": "Legendary Resistance (pass a saving throw, asks the level)",
             "regenerate": "Use own Regeneration dice (count as a formula)",
             "createBloodline": "Create a Blutlinie (pick two attributes)",
-            "sacrificeMana": "Sacrifice all Mana (get Meditation dice back)"
+            "sacrificeMana": "Sacrifice all Mana (get Meditation dice back)", "meditationDice": "Roll Meditation dice without using charges (number = formula)"
         },
         "EffectNoun": { "heal": "Life healed", "damage": "damage", "barrier": "Barrier", "mana": "Mana", "regen": "hit dice", "negativeLife": "Negative Life" },
         "Result": {

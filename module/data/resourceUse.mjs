@@ -64,6 +64,8 @@
  *   ("@attributes.con.mod") - one Regeneration charge each, the heal like a Regeneration action; paid by the ability's own cost and charges.
  * - "sacrificeMana" (Arkane Quelle): all of the user's current Mana is given up; they get back 1 Meditation die per "rate" Mana
  *   (a formula, default 10) up to their maximum.
+ * - "meditationDice" (Hochelfen Einfache Quelle): the user rolls "rate" Meditation dice (a formula, "@skills.sourceBound") for
+ *   Mana, like a Meditation but without using up Meditation charges; paid by the ability's own cost and charges.
  * - "fateBattle" (Held Schlacht des Schicksals): a fight against the targeted creature; a critical hit between the two counts "rate" times
  *   (default 2), after everything else; using it again ends the fight (helpers/fateBattle.mjs).
  * - "giveLuck" (Seher Weber der Schicksale): one of the user's luck charges goes to the targeted creature, which can hold one
@@ -156,7 +158,7 @@
 import { MANA_BOOST_TARGETS } from "./manaBoost.mjs";
 import { SHAPE_ATTRIBUTE_GROUPS, SHAPE_ATTRIBUTE_MODES, SHAPE_SKILL_MODES, SHAPE_LIFE_MODES, SHAPE_DEFAULTS } from "../helpers/shapeRules.mjs";
 
-export const RESOURCE_USE_KINDS = Object.freeze(["none", "huntCall", "drag", "markTarget", "shareSight", "markStatus", "plagueMana", "plagueDrain", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "drinkBlood", "doubleSkill", "shapeshift", "groupRally", "areaStatus", "primeAttack", "steal", "diveAttack", "toggleAbility", "zone", "chargeLoss", "distanceStrike", "escapeMark", "markPoison"]);
+export const RESOURCE_USE_KINDS = Object.freeze(["none", "huntCall", "drag", "markTarget", "shareSight", "markStatus", "plagueMana", "plagueDrain", "heal", "damage", "barrier", "manaToResource", "resourceToMana", "manaToLife", "healHitDice", "cure", "restoreRegen", "healNegativeLife", "freeSpell", "absorbLife", "gain", "fullHeal", "damageRoll", "dodge", "infuseWeapon", "breakEffect", "controlSpell", "consumeAll", "healFromUndead", "commandUndead", "attributeRoll", "bonusDie", "heroism", "rally", "nextSpell", "legendaryResistance", "regenerate", "createBloodline", "sacrificeMana", "meditationDice", "fateBattle", "giveLuck", "dispel", "sale", "targetStatus", "scaledArea", "bind", "fullRestore", "gainRestore", "combo", "forgeBloodline", "swapPlaces", "markSubordinates", "cultivate", "chooseSpell", "drawTalisman", "selfStatus", "shiftAttribute", "revive", "spellStorage", "removeStatus", "turnAura", "bite", "drainWounds", "saveEffect", "resourceBoost", "absorbEnergy", "drinkBlood", "doubleSkill", "shapeshift", "groupRally", "areaStatus", "primeAttack", "steal", "diveAttack", "toggleAbility", "zone", "chargeLoss", "distanceStrike", "escapeMark", "markPoison"]);
 
 /**
  * @param {object} fields   foundry.data.fields

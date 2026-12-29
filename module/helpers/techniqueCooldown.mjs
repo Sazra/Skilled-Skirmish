@@ -1,3 +1,8 @@
+/** The cooldown of the Technique, or the one its last use set (data/technique.mjs#automation). */
+function baseCooldownRounds(item) {
+  return item.flags?.sksk?.cooldownOverride ?? item.system.cooldownRounds ?? 0;
+}
+
 /**
  * The roundsRemaining a Technique gets when its cooldown starts in a Combat: its cooldown plus one "grace" round, since
  * the round it goes on cooldown never counts as a tick (a 1-round cooldown used in round 2 is ready again in round 4).
@@ -7,7 +12,7 @@
  * @return {number}
  */
 export function techniqueCooldownStart(item) {
-  const own = item.system.cooldownRounds ?? 0;
+  const own = baseCooldownRounds(item);
   if (own <= 0) return 0;
   if ((Number(item.actor?.system?.techniqueMastery) || 0) >= 2) return own > 1 ? 2 : 1;
   return effectiveCooldownRounds(item) + 1;
@@ -20,7 +25,7 @@ export function techniqueCooldownStart(item) {
  * @return {number}
  */
 export function effectiveCooldownRounds(item) {
-  let rounds = item.system.cooldownRounds ?? 0;
+  let rounds = baseCooldownRounds(item);
   if (rounds <= 0) return rounds;
   const factor = Number(item.actor?.system?.techniqueCooldownFactor ?? 1);
   if (Number.isFinite(factor) && factor !== 1) rounds = Math.max(1, Math.ceil(rounds * Math.max(0, factor) - 1e-9));

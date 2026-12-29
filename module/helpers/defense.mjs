@@ -252,7 +252,18 @@ function computeArmorClassComponents(actor) {
   // helpers/elementalChargeEffects.mjs.
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.ElementalChargeBonus'), perLevel: null, value: getElementalEarthArmorBonus(actor) });
 
-  return { rows, total: Math.round(rows.reduce((sum, row) => sum + row.value, 0)) };
+  // The pieces a Technique may leave out of the AC (helpers/techniqueRules.mjs#adjustDefense).
+  const parts = { ground: groundArmorClass - groundReduction, armor: armorSkillBonus + armorBonus, shield: shieldBonus };
+  return { rows, total: Math.round(rows.reduce((sum, row) => sum + row.value, 0)), parts };
+}
+
+/**
+ * The Grund-AC, the AC from worn armor and the AC from shields of an actor.
+ * @param {Actor} actor
+ * @return {{ground: number, armor: number, shield: number}}
+ */
+export function getArmorClassParts(actor) {
+  return computeArmorClassComponents(actor).parts;
 }
 
 /**

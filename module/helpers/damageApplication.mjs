@@ -16,6 +16,7 @@ import {
   ENTRY_FLAG_KEYS, pickFlags, getGiantSlayerFactor, isRendingTarget, isSiegeTarget, isSilverWeak, getEquippedArmorWithProperty, getEffectiveProperty,
 } from './weaponProperties.mjs';
 import { applyWounds, applyLightWound } from './wounds.mjs';
+import { applyTargetPlan } from './techniqueActions.mjs';
 import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getBarrierTotal, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
@@ -199,6 +200,7 @@ export async function applyTechniqueEffectBundle(itemUuid, defender) {
     await increaseStatusStacks(defender, entry.statusId, entry.stacks ?? 1);
     lines.push(`<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.Technique.StatusEffectApplied', { name: def?.name ?? entry.statusId, target: defender.name })}</div>`);
   }
+  lines.push(...await applyTargetPlan(item, defender));
   // Barrier the Technique grants whoever its effect(s) land on.
   if (item.system.barrierGrant?.formula) {
     lines.push(await rollAndGrantBarrier(defender, item.actor, item.system.barrierGrant, { name: item.name, origin: item.uuid }));
@@ -797,6 +799,14 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.KillApplied', { name: defender.name })}</div>`);
   }
   const damageDealt = damageDealtFrom({ lifeDelta, negativeLifeDelta });
+  // Rache: what the creature last lost to an attack or spell.
+  if (damageDealt > 0 && attacker && attacker !== defender && defender.isOwner) await defender.setFlag('sksk', 'lastDamage', damageDealt);
+  // Schützender Angriff/Hieb: the attacker gets a Barrier as large as the damage dealt.
+  const guarded = entries.find(entry => entry.barrierRounds > 0);
+  if (guarded && damageDealt > 0 && attacker?.isOwner) {
+    const { line } = await grantBarrier(attacker, { amount: damageDealt, duration: { value: guarded.barrierRounds, units: 'rounds' } });
+    if (line) lines.push(line);
+  }
   // Grüntalisman: the attacker gets back a share of what was taken (never more than the damage that arrived).
   const returned = reducedHealing(Math.min(drained, damageDealt), attacker?.system?.healingReceivedReduction);
   if (returned > 0 && attacker?.isOwner && attacker !== defender) {

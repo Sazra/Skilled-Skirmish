@@ -1,5 +1,6 @@
 import { postActionChatCard } from './actions.mjs';
 import { techniqueCooldownStart } from './techniqueCooldown.mjs';
+import { onTechniqueExpired, handleTechniqueTurnEnd } from './techniqueActions.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { lifeAfterDamage, wouldReachZeroLife } from './lifeSaveRules.mjs';
 import { getClassAbilityLevels, actorHasAdvancedClass } from './abilities.mjs';
@@ -2005,6 +2006,7 @@ async function handleTechniqueTurnStart(actor) {
         const cooldownStart = techniqueCooldownStart(item);
         await item.update({ 'system.active': false, 'system.roundsRemaining': cooldownStart });
         descriptionLines.push(game.i18n.format('SKSK.Technique.Expired', { name: item.name }));
+        descriptionLines.push(...await onTechniqueExpired(actor, item));
         if (cooldownStart > 0) {
           descriptionLines.push(game.i18n.format('SKSK.Technique.CooldownStarted', { name: item.name, rounds: item.system.cooldownRounds }));
         }
@@ -2061,11 +2063,13 @@ export async function advanceTechniquesByRounds(actor, rounds) {
       }
       const effect = item.system.effectId ? actor.effects.get(item.system.effectId) : null;
       if (effect && !effect.disabled) await effect.update({ disabled: true });
-      const cooldownLeft = Math.max(0, (item.system.cooldownRounds ?? 0) - (rounds - remaining));
+      const cooldown = item.flags?.sksk?.cooldownOverride ?? item.system.cooldownRounds ?? 0;
+      const cooldownLeft = Math.max(0, cooldown - (rounds - remaining));
       await item.update({ 'system.active': false, 'system.roundsRemaining': cooldownLeft });
       lines.push(game.i18n.format('SKSK.Technique.Expired', { name: item.name }));
-      if ((item.system.cooldownRounds ?? 0) > 0) {
-        lines.push(game.i18n.format('SKSK.Technique.CooldownStarted', { name: item.name, rounds: item.system.cooldownRounds }));
+      lines.push(...await onTechniqueExpired(actor, item));
+      if (cooldown > 0) {
+        lines.push(game.i18n.format('SKSK.Technique.CooldownStarted', { name: item.name, rounds: cooldown }));
         lines.push(cooldownLeft > 0
           ? game.i18n.format('SKSK.Technique.CooldownRemaining', { name: item.name, rounds: cooldownLeft })
           : game.i18n.format('SKSK.Technique.CooldownComplete', { name: item.name }));
@@ -2288,6 +2292,7 @@ export async function handleCombatTurnEnd(actor) {
     else await effect.delete();
   }
   const extraSections = await handleRestrainedTurnEnd(actor);
+  extraSections.push(...await handleTechniqueTurnEnd(actor));
   // Resources (Ressourcen-Definitionen) with a "turn end" recovery rule (Blutdurst falls to 0).
   const resourceLines = await recoverResources(actor, { mode: 'turnEnd' });
   if (resourceLines.length) extraSections.push(...resourceLines.map(line => `<div class="sksk-roll-line">${line}</div>`));

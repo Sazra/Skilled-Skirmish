@@ -14,7 +14,8 @@ import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attrib
 import { offerParry } from './parry.mjs';
 import { computeShieldArmorClass } from './defense.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
-import { getEquippedArmorSkillKeys, computeSpellArmorClassBonus, computeHitBonusAgainst } from './defense.mjs';
+import { getEquippedArmorSkillKeys, computeSpellArmorClassBonus, computeHitBonusAgainst, getArmorClassParts } from './defense.mjs';
+import { adjustDefense } from './techniqueRules.mjs';
 import {
   pickFlags, BONUS_FLAG_KEYS, getWeaponReach, getDistantAttackAttributes, getEquippedArmorWithProperty, getUnmetRequirements, isHeldOneHanded, isHeldTwoHanded,
 } from './weaponProperties.mjs';
@@ -813,10 +814,15 @@ async function evaluateHitAgainstDefender({
   // Schild des Glaubens: more AC and MR against a Patronsfeind.
   const patronAc = defender && (Number(defender.system.acMrBonusVsPatronEnemy) || 0) && isPatronEnemy(defender, attacker)
     ? Number(defender.system.acMrBonusVsPatronEnemy) : 0;
-  const statValue = defender
+  const unadjustedStat = defender
     ? (comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass)
       + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr + shieldMr + defenseBonus + patronAc
     : null;
+  // A Technique against the AC or MR (Gongschlag, Eklipse).
+  const defenseRule = damageDice.find(die => die.defense)?.defense ?? null;
+  const statValue = defender && defenseRule
+    ? adjustDefense({ stat: unadjustedStat, ...getArmorClassParts(defender) }, defenseRule, comparisonType === 'magicResistance')
+    : unadjustedStat;
 
   // With no defender to compare against (forceHit), the attack counts as a
   // hit unconditionally - except a natural critical failure, which always
@@ -835,6 +841,14 @@ async function evaluateHitAgainstDefender({
   if (hit && damageDice.some(die => die.faithStrike?.crit) && criticalType !== 'success') {
     criticalType = 'success';
     extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.FaithStrike.Critical')}</div>`;
+  }
+  // Brutaler Hieb and the like: a hit of this Technique is critical.
+  if (hit && damageDice.some(die => die.forceCrit) && criticalType !== 'success') {
+    criticalType = 'success';
+    extraHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Technique.Auto.CriticalHit')}</div>`;
+  }
+  if (statValue !== unadjustedStat) {
+    extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Technique.Auto.DefenseAdjusted', { stat: statLabel, before: unadjustedStat, after: statValue })}</div>`;
   }
   if (patronAc) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Patron.DefenseBonus', { amount: patronAc, defender: defender.name })}</div>`;
   if (shieldMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.ShieldMagicResistance', { amount: shieldMr })}</div>`;

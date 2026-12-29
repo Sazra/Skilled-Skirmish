@@ -37,6 +37,8 @@ import {
   consumePrimedTechnique, applyTechniqueBonusDamage, applyTechniqueDiceIncrease,
   getTechniqueEffectPayload, renderTechniqueSavingThrowHTML,
 } from "./technique-rolls.mjs";
+import { peekPrimedTechnique } from "./technique-rolls.mjs";
+import { markAttackDice, finishEntries, rollPlanDamage, killSavePlan, addSaveDamage } from "./techniqueActions.mjs";
 import { checkFlanking } from "./flanking.mjs";
 import { computeLehrenTargetBonus } from "./lehren.mjs";
 import { isDurabilityEnabled } from "./materials.mjs";
@@ -195,7 +197,8 @@ async function rollWeaponReload(item, baseApCost, free = false) {
  */
 export async function rollWeaponItem(item, options = {}) {
   let { autoHit = false } = options;
-  const { followUp = null, damageStep = 0, savePlan = null, freeReload = false, fpGroup = null, skipUseFp = false, targetSave = null } = options;
+  const { followUp = null, damageStep = 0, freeReload = false, fpGroup = null, skipUseFp = false, targetSave = null } = options;
+  let { savePlan = null } = options;
   let { damageBonus = 0 } = options;
   let noCrit = options.noCrit ?? false;
   const actor = item.actor;
@@ -231,7 +234,7 @@ export async function rollWeaponItem(item, options = {}) {
     damageBonus += primed.damageBonus;
     parts.push(primed.line);
   }
-  const maximize = !!primed?.maximize;
+  let maximize = !!primed?.maximize;
   const damageType = getWeaponDamageType(item.system);
   // A Weapon with its own "ignores Barrier" switch tags every damage entry it
   // produces, so helpers/damageApplication.mjs#applyResolvedDamageEntries
@@ -253,10 +256,17 @@ export async function rollWeaponItem(item, options = {}) {
   // first - its styleAttackBonus (from any active same-Kampfstil stand)
   // applies to the attack roll below; its own attackBonus payload (if
   // any) applies to the damage roll further down.
-  const technique = actor && !followUp ? await consumePrimedTechnique(actor, 'weapon', item) : null;
+  // A Technique with several attacks (Trinität) hands itself on to the further ones.
+  const technique = options.technique ?? (actor && !followUp ? await consumePrimedTechnique(actor, 'weapon', item) : null);
+  const plan = technique?.plan ?? null;
   const techniqueEffect = getTechniqueEffectPayload(technique);
   // The hit evaluation needs to know which Technique this attack used up (Schlag auf den Kopf).
   if (technique) damageDice[0].technique = technique.item.name;
+  markAttackDice(plan, damageDice[0]);
+  if (plan?.noCrit) noCrit = true;
+  if (plan?.autoHit) autoHit = true;
+  if (plan?.maximize) maximize = true;
+  const allWounds = woundCount + (plan?.wounds ?? 0);
 
   let rolls = null;
   let flank = { flanking: false };
@@ -332,7 +342,7 @@ export async function rollWeaponItem(item, options = {}) {
     const damageFormula = applyTwoHandedExtraDie(applyExtraDamageDice(applyTechniqueDiceIncrease(damageFormulaBase, technique), actor, damageType), actor, !!weaponFlags.dice.twoHanded);
     const rollTwice = actor ? hasRollTwiceWeapon(actor) : false;
     const { total: rollTotal, html: rendered, pickedRoll } = await rollPossiblyDoubledDamage(damageFormula, item.getRollData(), rollTwice, { maximize });
-    const { total: techniqueTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData(), { maximize });
+    const { total: techniqueTotal, line: techniqueLine } = await applyTechniqueBonusDamage(rollTotal, technique, item.getRollData(), { maximize, damageType });
     // Percent modifiers (Elementarstärkung) on the main damage.
     const percentResult = applyDamageFactor(actor, damageType, techniqueTotal, 'weapon');
     // Schwert-/Axt-/Lanzenstrahl: a target beyond the weapon's original reach takes half the damage.
@@ -367,12 +377,21 @@ export async function rollWeaponItem(item, options = {}) {
       if (reachHalving) for (const entry of infusion.entries) entry.amount = Math.floor(entry.amount / 2);
       damageEntries.push(...infusion.entries);
     }
+    finishEntries(plan, damageEntries, technique);
+    const planDamage = await rollPlanDamage(actor, plan, total, damageType, { maximize, entryFlags: { ...barrierFlag, ...weaponFlags.entry } });
+    parts.push(planDamage.html);
+    damageEntries.push(...planDamage.entries);
+    // Tödlicher Angriff: the target's save decides whether it dies.
+    if (killSavePlan(plan)) {
+      savePlan = killSavePlan(plan);
+      addSaveDamage(plan, damageEntries);
+    }
     if (fpGroup) for (const entry of damageEntries) entry.fpGroup = fpGroup;
     applyButtonIndex = parts.length;
     // With a saving throw (Herzschuss) the target's save decides what is applied.
     parts.push(savePlan
       ? renderWeaponSaveHTML(actor, savePlan.name, savePlan, damageEntries, item.system.weaponType)
-      : renderApplyDamageButton(actor, damageEntries, item.system.weaponType, techniqueEffect, 'armorClass', woundCount));
+      : renderApplyDamageButton(actor, damageEntries, item.system.weaponType, techniqueEffect, 'armorClass', allWounds));
     parts.push(renderTechniqueSavingThrowHTML(technique));
   } else if (item.system.description) {
     const descriptionHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
@@ -380,7 +399,7 @@ export async function rollWeaponItem(item, options = {}) {
     );
     parts.push(`<div class="sksk-roll-description">${descriptionHTML}</div>`);
     applyButtonIndex = parts.length;
-    parts.push(renderApplyDamageButton(actor, [], item.system.weaponType, techniqueEffect, null, woundCount));
+    parts.push(renderApplyDamageButton(actor, [], item.system.weaponType, techniqueEffect, null, allWounds));
     parts.push(renderTechniqueSavingThrowHTML(technique));
   }
 
@@ -397,7 +416,7 @@ export async function rollWeaponItem(item, options = {}) {
   if (actor && (rolls || autoHit) && !savePlan) {
     const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
       damageEntries, damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
-      techniqueItemUuid: techniqueEffect?.itemUuid ?? null, wounds: woundCount, noCrit, rerolls: rerollSpec ? [rerollSpec] : [],
+      techniqueItemUuid: techniqueEffect?.itemUuid ?? null, wounds: allWounds, noCrit, rerolls: rerollSpec ? [rerollSpec] : [],
       autoHit, damageStep, coneAttack: true,
     });
     if (autoResolveHTML) {
@@ -405,7 +424,7 @@ export async function rollWeaponItem(item, options = {}) {
       if (rerollSpec?.noteHTML) {
         // The damage was rerolled automatically: show it, and give the manual Apply button the new amount.
         parts[damageBlockIndex] = applyAutoRerollToBlock(parts[damageBlockIndex], rerollSpec);
-        parts[applyButtonIndex] = renderApplyDamageButton(actor, damageEntries, item.system.weaponType, techniqueEffect, 'armorClass', woundCount);
+        parts[applyButtonIndex] = renderApplyDamageButton(actor, damageEntries, item.system.weaponType, techniqueEffect, 'armorClass', allWounds);
       }
       if (applyButtonIndex >= 0) parts[applyButtonIndex] = greyOutManualEvalButtons(parts[applyButtonIndex]);
       parts.push(autoResolveHTML);
@@ -452,7 +471,16 @@ export async function rollWeaponItem(item, options = {}) {
     content: `<div class="sksk-chat-card sksk-action-card">${parts.join('')}</div>`,
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
-  return ChatMessage.create(messageData);
+  const message = await ChatMessage.create(messageData);
+  // The further attacks of a Technique (Trinität, Astral): each with its own attack and damage roll.
+  if (!followUp) {
+    for (let n = 1; n < (plan?.attacks ?? 1); n++) {
+      // An empty magazine ends the series - reloading is not part of the Technique.
+      if (reloadEntry && !(item.getFlag('sksk', 'ammoRemaining') > 0)) break;
+      await rollWeaponItem(item, { followUp: `${plan.name} ${n + 1}`, noCrit: plan.noCrit, technique, skipUseFp: true });
+    }
+  }
+  return message;
 }
 
 /**
@@ -585,7 +613,9 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   if (attack.noReaction && !isActorsOwnTurn(actor)) {
     return ui.notifications.warn(game.i18n.format('SKSK.Action.NoReactionAttack', { name: attack.name }));
   }
-  const apCost = free ? 0 : attack.apCost;
+  // An attack with a prepared Technique costs no AP of its own - the Technique has been paid.
+  const prepared = !followUp && !!peekPrimedTechnique(actor, 'martialArts');
+  const apCost = free || prepared ? 0 : attack.apCost;
   if (!canUseWeaponAttack(actor)) {
     return ui.notifications.warn(game.i18n.localize('SKSK.StatusEffect.AttackBlocked'));
   }
@@ -633,8 +663,11 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const damageDice = [{ damageType: attack.damageType, dieSizes: [...getDamageDieSizes(unarmedFormula), ...(chargeDie ? [chargeSize] : [])], melee: true }];
   if (attack.hitStatuses?.length) damageDice[0].hitStatuses = attack.hitStatuses;
   applyFaithStrike(damageDice, resourceUse, noCrit);
-  const technique = followUp ? null : await consumePrimedTechnique(actor, 'martialArts');
+  const technique = options.technique ?? (followUp ? null : await consumePrimedTechnique(actor, 'martialArts'));
+  const plan = technique?.plan ?? null;
   if (technique) damageDice[0].technique = technique.item.name;
+  markAttackDice(plan, damageDice[0]);
+  if (plan?.noCrit) noCrit = true;
   const flank = resolveAttackFlanking(actor);
   const flankBonus = flank.flanking ? getActorSkillLevel(actor, 'tactic') : 0;
   const conditionalContext = buildAttackContext({
@@ -644,7 +677,8 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0) + hitBonus;
   // Schallender Schlag: a primed unarmed attack hits without a roll and deals more damage.
   const primed = followUp || options.extraStrike ? null : await consumePrimedAttack(actor, 'unarmed');
-  const autoHit = !!primed?.autoHit;
+  const autoHit = !!primed?.autoHit || !!plan?.autoHit;
+  const maximize = !!plan?.maximize;
   const rolls = autoHit ? null : await rollAttackPair(attackBonus, actor);
   await resourceUse?.afterRoll?.();
   if (autoHit) await noteStackAttack(actor, conditionalContext.kind);
@@ -665,8 +699,8 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     + (resourceUse?.extraDice ? ` + ${resourceUse.extraDice}` : '');
   const formula = applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, attack.damageType);
   const rollTwice = hasRollTwiceWeapon(actor);
-  const { total: rollTotal, html: renderedRoll, pickedRoll } = await rollPossiblyDoubledDamage(formula, actor.getRollData(), rollTwice);
-  const { total: techniqueTotal, line: techniqueBonusLine } = await applyTechniqueBonusDamage(rollTotal, technique, actor.getRollData());
+  const { total: rollTotal, html: renderedRoll, pickedRoll } = await rollPossiblyDoubledDamage(formula, actor.getRollData(), rollTwice, { maximize });
+  const { total: techniqueTotal, line: techniqueBonusLine } = await applyTechniqueBonusDamage(rollTotal, technique, actor.getRollData(), { maximize, damageType: attack.damageType });
   // Percent modifiers (Elementarstärkung) on the main damage.
   const percentResult = applyDamageFactor(actor, attack.damageType, techniqueTotal, 'martialArts');
   const damageTotal = percentResult.amount;
@@ -675,7 +709,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const damageEntries = [mainEntry];
   // Zusatzschaden from Active Effects (helpers/extraDamage.mjs).
   const usedEffects = new Set();
-  const extraDamage = await rollExtraDamage(actor, { kind: 'martialArts', damageType: attack.damageType }, { entryFlags: { melee: true }, used: usedEffects, attackContext: conditionalContext });
+  const extraDamage = await rollExtraDamage(actor, { kind: 'martialArts', damageType: attack.damageType }, { entryFlags: { melee: true }, used: usedEffects, attackContext: conditionalContext, maximize });
   damageEntries.push(...extraDamage.entries);
   // The further damage of a granted attack (Giftbiss: poison).
   const ownExtra = attack.extraFormula ? await evaluateExtraFormula(attack.extraFormula, actor.getRollData(), attack.damageType) : null;
@@ -692,7 +726,13 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const rollPostAdjust = { type: 'delta', value: damageTotal - rollTotal };
   const rerollOnesIcon = renderDamageRerollOnesIcon(actor, attack.damageType, pickedRoll, damageBlockId, rollPostAdjust, rerollContext);
   // What a hit with this attack also does: Wounds, and a saving throw against a status.
-  const wounds = Math.max(0, Number(attack.wounds) || 0);
+  finishEntries(plan, damageEntries, technique);
+  const planDamage = await rollPlanDamage(actor, plan, damageTotal, attack.damageType, { maximize, entryFlags: { melee: true } });
+  damageEntries.push(...planDamage.entries);
+  extraDamage.html += planDamage.html;
+  const killSave = killSavePlan(plan);
+  if (killSave) addSaveDamage(plan, damageEntries);
+  const wounds = Math.max(0, Number(attack.wounds) || 0) + (plan?.wounds ?? 0);
   const save = charge
     ? { status: 'prone', stacks: 1, attribute: 'str', dc: String(10 + (actor.system.attributes?.str?.mod ?? 0)) }
     : getAttackOnHitSave(attack);
@@ -702,7 +742,9 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     `<div class="sksk-roll-damage"><strong>${game.i18n.localize('SKSK.Spell.Roll.Damage')}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${renderedRoll}`
   );
   const techniqueEffect = getTechniqueEffectPayload(technique);
-  const renderApplyHTML = () => renderApplyDamageButton(actor, damageEntries, 'martialArts', techniqueEffect, null, wounds)
+  const renderApplyHTML = () => (killSave
+    ? renderWeaponSaveHTML(actor, killSave.name, killSave, damageEntries, 'martialArts')
+    : renderApplyDamageButton(actor, damageEntries, 'martialArts', techniqueEffect, null, wounds))
     + renderTechniqueSavingThrowHTML(technique);
   let applyDamageHTML = renderApplyHTML();
 
@@ -711,7 +753,8 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   // Apply Damage click needed - see helpers/attackRolls.mjs#
   // autoResolveAttackForTargets. The manual buttons above stay in place
   // either way, just visually dimmed once this actually did something.
-  const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
+  // With a saving throw against death the target's save decides what is applied.
+  const autoResolveHTML = killSave ? '' : await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
     damageEntries, damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
     techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit, onOutcome, coneAttack: true, autoHit,
   });
@@ -746,7 +789,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
 
   const apCostHTML = apCost
     ? `<div class="${offTurn ? 'sksk-roll-rp-cost' : 'sksk-roll-ap-cost'}"><strong>${game.i18n.localize(offTurn ? 'SKSK.Spell.RPCost' : 'SKSK.Spell.APCost')}:</strong> ${apCost}</div>`
-    : '';
+    : (prepared ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Technique.Auto.NoActionPoints')}</div>` : '');
   const baseTitle = attack.name || game.i18n.localize('SKSK.Action.MartialArtsAttack');
   const title = followUp ? `${baseTitle} (${followUp})` : baseTitle;
   // Triggered abilities (Schlaghagel: more attacks), not after a Technique or a follow-up.
@@ -761,7 +804,13 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(title)}${apCostHTML}${attackHTML}${renderedDamage}${extraDamage.html}${techniqueLine}${applyDamageHTML}${onHitHTML}${fpHTML}${autoResolveHTML}${triggerHTML}${consumedHTML}</div>`,
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
-  return ChatMessage.create(messageData);
+  const message = await ChatMessage.create(messageData);
+  if (!followUp) {
+    for (let n = 1; n < (plan?.attacks ?? 1); n++) {
+      await rollMartialArtsAttack(actor, index, { followUp: `${plan.name} ${n + 1}`, free: true, noCrit: plan.noCrit, technique });
+    }
+  }
+  return message;
 }
 
 /**
@@ -862,7 +911,7 @@ export async function rollRegeneration(actor, { count = 1, noCharges = false, ap
  * @param {{count?: number, noCharges?: boolean, apCost?: number|null}} [options]
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollMeditation(actor, { count = 1, noCharges = false, apCost = null } = {}) {
+export async function rollMeditation(actor, { count = 1, noCharges = false, apCost = null, fromAbility = false, factor = 1 } = {}) {
   const totalAp = apCost ?? (actor.system.meditationApCost ?? 0) * count;
   if (!hasEnoughActionPoints(actor, totalAp)) return;
 
@@ -879,7 +928,8 @@ export async function rollMeditation(actor, { count = 1, noCharges = false, apCo
   // Arkane Quelle: the Mana of a Meditation times meditationManaMultiplier, then meditationManaExtra more per die.
   const manaFactor = Math.max(1, Number(actor.system.meditationManaMultiplier) || 1);
   const manaExtra = count * (Number(actor.system.meditationManaExtra) || 0);
-  const total = (rolls.reduce((sum, r) => sum + r.total, 0) + count * (Number(actor.system.meditationManaBonus) || 0)) * manaFactor + manaExtra;
+  // factor: Überladene Meditation.
+  const total = Math.floor(((rolls.reduce((sum, r) => sum + r.total, 0) + count * (Number(actor.system.meditationManaBonus) || 0)) * manaFactor + manaExtra) * factor);
 
   const mana = actor.system.mana;
   const newValue = Math.min(mana.max, mana.value + total);
@@ -894,18 +944,19 @@ export async function rollMeditation(actor, { count = 1, noCharges = false, apCo
     // the raw roll total.
     'system.manaRegenerationAccumulator': (actor.system.manaRegenerationAccumulator ?? 0) + Math.max(0, restored),
   });
-  const fpGrant = await grantSkillUsageFp(actor, 'meditation', 'meditationUsed', count);
+  // Dice an ability rolls (Einfache Quelle) are no use of the Meditation action: no points for that.
+  const fpGrant = fromAbility ? null : await grantSkillUsageFp(actor, 'meditation', 'meditationUsed', count);
   // Seelenstärke's own extra trigger - only while a Combat is active, and
   // only if the GM has also flipped this actor's own GM-tab switch on top
   // of the usual GM-configured rate (see data/actor-base.mjs#
   // soulforceMeditationCombatFpEnabled).
-  const soulforceGrant = (game.combat && actor.system.soulforceMeditationCombatFpEnabled)
+  const soulforceGrant = (!fromAbility && game.combat && actor.system.soulforceMeditationCombatFpEnabled)
     ? await grantSkillUsageFp(actor, 'soulforce', 'meditationUsedInCombat', count)
     : null;
   const descriptionHTML = `<div class="sksk-roll-description">${game.i18n.format('SKSK.Action.RegenerateManaDescription', { name: actor.name })}</div>`;
   const bonusMana = count * (Number(actor.system.meditationManaBonus) || 0);
   let bonusHTML = bonusMana ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.MeditationManaBonus', { amount: bonusMana })}</div>` : '';
-  if (manaFactor > 1 || manaExtra) bonusHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.MeditationManaFactor', { factor: manaFactor, extra: manaExtra, total })}</div>`;
+  if (manaFactor > 1 || manaExtra || factor !== 1) bonusHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Action.MeditationManaFactor', { factor: manaFactor * factor, extra: manaExtra, total })}</div>`;
   const extraHTML = descriptionHTML + bonusHTML + formatSkillFpGrantLine(fpGrant) + formatSkillFpGrantLine(soulforceGrant)
     + formatSkillFpGrantLine(await checkReflexActionTrigger(actor));
   return postMultiRollCard(actor, game.i18n.localize('SKSK.Action.Meditation'), rolls, totalAp, extraHTML, 'SKSK.Action.MultiRoll.TotalMana');

@@ -48,6 +48,7 @@ import {
   consumePrimedTechnique, applyTechniqueBonusDamage, applyTechniqueDiceIncrease,
   getTechniqueEffectPayload, renderTechniqueSavingThrowHTML,
 } from './technique-rolls.mjs';
+import { markAttackDice, finishEntries, rollPlanDamage } from './techniqueActions.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
@@ -827,7 +828,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const technique = actor ? await consumePrimedTechnique(actor, 'spell') : null;
   // Adlerauge: the next spell that attacks or harms hits by itself and deals the most its dice can.
   const primed = actor && (attacksEnabled || damages.some(isHarmfulDamage)) ? await consumePrimedAttack(actor, 'spell') : null;
-  const maximize = !!primed?.maximize;
+  // A consumed Technique (Flare, Korona, Eklipse).
+  const plan = technique?.plan ?? null;
+  const autoHit = !!primed?.autoHit || !!plan?.autoHit;
+  const maximize = !!primed?.maximize || !!plan?.maximize;
   if (primed) parts.push(primed.line);
   // An "effect" Technique's own saving-throw-gated apply button (if
   // configured) - independent of damage entirely, so rendered once here
@@ -879,10 +883,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const applyTech = technique && !techniqueDamageApplied;
     const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc, maximize);
     // Grüntalisman: part of the damage comes back to the caster.
-    Object.assign(entry, reflectFlag, schoolFlag, system.drainPercent ? { drainPercent: system.drainPercent } : {});
+    const drain = Math.max(system.drainPercent ?? 0, applyTech ? plan?.drain ?? 0 : 0);
+    Object.assign(entry, reflectFlag, schoolFlag, drain ? { drainPercent: drain } : {});
     let fullHTML = html;
     if (applyTech) {
-      const adjusted = await applyTechniqueBonusDamage(entry.amount, technique, actor?.getRollData(), { maximize });
+      const adjusted = await applyTechniqueBonusDamage(entry.amount, technique, actor?.getRollData(), { maximize, damageType: entry.damageType });
       entry.amount = adjusted.total;
       techniqueDamageApplied = true;
       fullHTML = html + adjusted.line;
@@ -893,7 +898,14 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag }, used: usedEffects,
       attackContext: conditionalContext([entry.damageType]), maximize,
     });
-    return { html: fullHTML + extra.html, entry, extras: extra.entries, reroll };
+    let planHTML = '';
+    if (applyTech && plan) {
+      finishEntries(plan, [entry, ...extra.entries], technique);
+      const planDamage = await rollPlanDamage(actor, plan, entry.amount, entry.damageType, { maximize, entryFlags: { ...reflectFlag, ...schoolFlag } });
+      planHTML = planDamage.html;
+      extra.entries.push(...planDamage.entries);
+    }
+    return { html: fullHTML + extra.html + planHTML, entry, extras: extra.entries, reroll };
   };
 
   if (overchargeCount > 0) {
@@ -945,12 +957,13 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     // A spell attack without damage of its own (it extends an unarmed attack, Kampfkunst) still carries its school and
     // the Mana it cost to the attack roll's triggers (Kinetiker): a meta die without dice.
     if (!damageDice.length) damageDice.push({ damageType: '', dieSizes: [], meta: true, school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}) });
+    markAttackDice(plan, damageDice[0]);
     const attackBonus = actor ? computeSpellAttackBonus(system, actor) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
       + computeConditionalHitBonus(actor, conditionalContext(attackDamages.map(damage => damage.damageType))) : 0;
-    if (actor && !system.metaAutoHit && !primed?.autoHit) await consumeTargetHitBonus(actor, conditionalContext());
+    if (actor && !system.metaAutoHit && !autoHit) await consumeTargetHitBonus(actor, conditionalContext());
     for (let i = 1; i <= attackCount; i++) {
       // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll, the spell hits.
-      if (system.metaAutoHit || primed?.autoHit) {
+      if (system.metaAutoHit || autoHit) {
         parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format(system.metaAutoHit ? 'SKSK.Metamagic.Hateful.AutoHit' : 'SKSK.PrimedAttack.SpellHits', { number: i })}</strong></div>`);
         const autoEntries = [];
         const autoRerolls = [];

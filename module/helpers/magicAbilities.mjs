@@ -9,7 +9,7 @@
  * The ability's own cost, charges and cooldown are paid as usual (abilityRolls.mjs#payPlainAbility).
  */
 
-import { postActionChatCard, rollRegeneration } from './actions.mjs';
+import { postActionChatCard, rollRegeneration, rollMeditation } from './actions.mjs';
 import { payAbilityCost, onceAbilityCostLines, payPlainAbility, renderAbilityNote, evaluateAbilityFormula } from './abilityRolls.mjs';
 import { findResource, changeResource, parseCures } from './resourceUse.mjs';
 import { applyLifeChange, isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
@@ -291,6 +291,23 @@ export async function useRegenerateAbility(actor, item, ability) {
   await rollRegeneration(actor, { count: rolled, apCost: 0 });
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name: ability.name }), null, 0, costLines.join('')
     + `<div class="sksk-roll-line">${L('SKSK.MagicAbility.RegenerateLine', { count: rolled })}</div>` + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
+}
+
+/**
+ * "meditationDice" (Einfache Quelle): roll `rate` Meditation dice for Mana without using up Meditation charges.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} ability
+ * @return {Promise<ChatMessage|void>}
+ */
+export async function useMeditationDiceAbility(actor, item, ability) {
+  const count = Math.floor(evaluateAbilityFormula(ability.resourceUse.rate || '1', actor));
+  if (count < 1) return ui.notifications.warn(L('SKSK.MagicAbility.MeditationDiceNone', { name: ability.name }));
+  const costLines = await payPlainAbility(actor, ability);
+  if (costLines === null) return;
+  await rollMeditation(actor, { count, noCharges: true, apCost: 0, fromAbility: true });
+  return postActionChatCard(actor, L('SKSK.Ability.Used', { name: ability.name }), null, 0, costLines.join('')
+    + `<div class="sksk-roll-line">${L('SKSK.MagicAbility.MeditationDiceLine', { count })}</div>` + renderAbilityNote(ability.resourceUse.note, actor) + await descriptionOf(item, ability));
 }
 
 /** What a created Blutlinie item looks like (Starke Gene). */

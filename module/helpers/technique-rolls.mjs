@@ -2,7 +2,8 @@ import { getCombatStyleName } from './combatStyles.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
 import { techniqueCooldownStart } from './techniqueCooldown.mjs';
 import { resolveClickDefender, applyTechniqueEffectBundle } from './damageApplication.mjs';
-import { applyD20Malus, isActorsOwnTurn, isCombatActive } from './statusEffects.mjs';
+import { applyD20Malus, isActorsOwnTurn, isCombatActive, applyLifeChange } from './statusEffects.mjs';
+import { multiplies } from './techniqueRules.mjs';
 import { applyHolyAura } from './holyAura.mjs';
 import {
   resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline,
@@ -15,6 +16,7 @@ import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rol
 import { grantSkillUsageFp } from './skillFp.mjs';
 import { isCalendariaActive } from './calendarIntegration.mjs';
 import { rollAndGrantBarrier } from './barrier.mjs';
+import { resolveUse, storedUse, runImmediate, buildAttackPlan, effectChangesFor, saveDcOf } from './techniqueActions.mjs';
 
 /**
  * The cooldown to actually start on activation/deactivation/consumption
@@ -104,16 +106,20 @@ export function getActiveStyleBonuses(actor, combatStyle) {
 /**
  * Spend a Technique's own AP/Mana cost (discounted by any active same-style
  * stand's own styleApCostDiscount/styleManaCostDiscount, floored at 0),
- * warning (and returning false, no changes written) if either can't be
- * afforded.
+ * warning (and returning null, no changes written) if either can't be
+ * afforded. The values come from the Technique's automation where it has
+ * them (helpers/techniqueActions.mjs#resolveUse), which also asks for a
+ * number if the Technique takes one.
  * @param {Actor} actor
  * @param {Item} item
- * @return {Promise<boolean>}
+ * @return {Promise<object|null>}   The use that was paid for.
  */
 async function payTechniqueCost(actor, item) {
+  const use = await resolveUse(actor, item);
+  if (!use) return null;
   const discounts = getActiveStyleBonuses(actor, item.system.combatStyle);
-  const apCost = Math.max(0, (item.system.apCost ?? 0) - discounts.apDiscount);
-  const manaCost = Math.max(0, (item.system.manaCost ?? 0) - discounts.manaDiscount);
+  const apCost = Math.max(0, use.apCost - discounts.apDiscount);
+  let manaCost = Math.max(0, use.manaCost - discounts.manaDiscount);
 
   // Outside the actor's own turn, this Technique is paid from RP instead
   // of AP - its own rpCost if explicitly set (0 = "not set"), otherwise
@@ -125,34 +131,45 @@ async function payTechniqueCost(actor, item) {
   // applies normally.
   const combatActive = isCombatActive();
   const offTurn = !isActorsOwnTurn(actor);
-  const rpCost = (item.system.rpCost ?? 0) > 0 ? item.system.rpCost : apCost;
+  const rpCost = use.rpCost > 0 ? use.rpCost : apCost;
 
   if (combatActive) {
     if (offTurn) {
       const rp = actor.system.reactionPoints.value;
       if (rp < rpCost) {
         ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughRP'));
-        return false;
+        return null;
       }
     } else {
       const ap = actor.system.actionPoints.value;
       if (ap < apCost) {
         ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughAP'));
-        return false;
+        return null;
       }
     }
   }
   const mana = actor.system.mana.value;
   if (mana < manaCost) {
-    ui.notifications.warn(game.i18n.localize('SKSK.Technique.NotEnoughMana'));
-    return false;
+    // Schnelle Meditation: what can't be paid comes off the result.
+    if (!use.spec.manaFromResult) {
+      ui.notifications.warn(game.i18n.localize('SKSK.Technique.NotEnoughMana'));
+      return null;
+    }
+    use.manaOwed = manaCost;
+    manaCost = 0;
+  }
+  if (use.lifeCost > actor.system.life.value) {
+    ui.notifications.warn(game.i18n.localize('SKSK.Technique.NotEnoughLife'));
+    return null;
   }
   const costUpdate = !combatActive ? {} : (offTurn
     ? { 'system.reactionPoints.value': actor.system.reactionPoints.value - rpCost }
     : { 'system.actionPoints.value': actor.system.actionPoints.value - apCost });
   await actor.update({ ...costUpdate, 'system.mana.value': mana - manaCost });
   if (manaCost > 0) await fireTriggerActions(actor, 'manaSpent');
-  return true;
+  if (use.lifeCost > 0) await applyLifeChange(actor, -use.lifeCost, { cost: true });
+  await item.update({ 'flags.sksk.use': storedUse(use), 'flags.sksk.cooldownOverride': use.cooldownRounds, 'flags.sksk.target': null });
+  return use;
 }
 
 /**
@@ -315,17 +332,32 @@ async function toggleDurationTechnique(actor, item) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.OnCooldown', { name: item.name, rounds: item.system.roundsRemaining }));
   }
 
-  if (!(await payTechniqueCost(actor, item))) return;
+  const use = await payTechniqueCost(actor, item);
+  if (!use) return;
+
+  // An "effect" on oneself without a duration works at once: nothing stays active, the cooldown starts right away.
+  if (item.system.category === 'effect' && !use.durationRounds) {
+    await item.update({ 'system.roundsRemaining': resolveCooldownStart(item) });
+    await grantSimulatedCooldownFp(actor, item);
+    const instantBarrier = await rollAndGrantBarrier(actor, actor, item.system.barrierGrant, { name: item.name, origin: item.uuid });
+    const done = await runImmediate(actor, item, use);
+    return postTechniqueActionCard(actor, item, game.i18n.localize('SKSK.Technique.StatusLine.Activated'), null, instantBarrier + done);
+  }
 
   const effectId = await ensureLinkedEffect(item);
   const effect = actor.effects.get(effectId);
-  if (effect) await effect.update({ disabled: false });
-  await item.update({ 'system.active': true, 'system.roundsRemaining': item.system.durationRounds });
+  if (effect) {
+    // What the automation sets for this use, else what is written on the Technique.
+    const changes = effectChangesFor(actor, use) ?? foundry.utils.deepClone(getTechniqueTemplate(item)?.changes);
+    await effect.update({ disabled: false, ...(changes ? { changes } : {}) });
+  }
+  await item.update({ 'system.active': true, 'system.roundsRemaining': use.durationRounds });
   await grantSimulatedCooldownFp(actor, item);
 
   // Barrier the Technique grants its own wielder (data/technique.mjs#barrierGrant).
   const barrierHTML = await rollAndGrantBarrier(actor, actor, item.system.barrierGrant, { name: item.name, origin: item.uuid });
-  return postTechniqueActionCard(actor, item, game.i18n.localize('SKSK.Technique.StatusLine.Activated'), null, barrierHTML);
+  const done = await runImmediate(actor, item, use);
+  return postTechniqueActionCard(actor, item, game.i18n.localize('SKSK.Technique.StatusLine.Activated'), null, barrierHTML + done);
 }
 
 /**
@@ -391,7 +423,8 @@ export async function primeConsumableTechnique(actor, item) {
     return ui.notifications.warn(game.i18n.format('SKSK.Technique.AlreadyPrimed', { name: conflicting.name }));
   }
 
-  if (!(await payTechniqueCost(actor, item))) return;
+  const use = await payTechniqueCost(actor, item);
+  if (!use) return;
 
   if (item.system.category === 'effect' && item.system.effectTarget === 'attackTarget') {
     await ensureLinkedEffect(item);
@@ -399,7 +432,8 @@ export async function primeConsumableTechnique(actor, item) {
 
   await item.update({ 'system.active': true, 'system.roundsRemaining': 0 });
   await grantSimulatedCooldownFp(actor, item);
-  return postTechniqueActionCard(actor, item, game.i18n.localize('SKSK.Technique.StatusLine.Primed'));
+  const done = await runImmediate(actor, item, use);
+  return postTechniqueActionCard(actor, item, game.i18n.localize('SKSK.Technique.StatusLine.Primed'), null, done);
 }
 
 /**
@@ -427,20 +461,40 @@ export async function activateDirectEffectTechnique(actor, item) {
   const defender = resolveClickDefender();
   if (!defender) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoDefender'));
 
-  if (!(await payTechniqueCost(actor, item))) return;
+  const use = await payTechniqueCost(actor, item);
+  if (!use) return;
 
   await ensureLinkedEffect(item);
+  await storeTargetPlan(item, buildAttackPlan(actor, item));
   await item.update({ 'system.roundsRemaining': resolveCooldownStart(item) });
   await grantSimulatedCooldownFp(actor, item);
 
   const statusText = game.i18n.localize('SKSK.Technique.StatusLine.Activated');
+  const done = await runImmediate(actor, item, use);
   if (item.system.effectSavingThrowEnabled) {
     const buttonHTML = renderTechniqueSavingThrowHTML({ item, effectTarget: 'direct', effectSavingThrowEnabled: true });
-    return postTechniqueActionCard(actor, item, statusText, defender, buttonHTML);
+    return postTechniqueActionCard(actor, item, statusText, defender, done + buttonHTML);
   }
 
   const appliedHTML = await applyTechniqueEffectBundle(item.uuid, defender);
-  return postTechniqueActionCard(actor, item, statusText, defender, appliedHTML);
+  return postTechniqueActionCard(actor, item, statusText, defender, done + appliedHTML);
+}
+
+/** What the next hit with the Technique does to its target (helpers/techniqueActions.mjs#applyTargetPlan). */
+async function storeTargetPlan(item, plan) {
+  await item.update({ 'flags.sksk.target': plan.target ? JSON.stringify(plan.target) : null });
+}
+
+/**
+ * The Technique this actor has prepared for an attack of this kind, without using it up.
+ * @param {Actor} actor
+ * @param {"weapon"|"martialArts"|"spell"} contextType
+ * @param {Item|null} [weapon]
+ * @return {Item|null}
+ */
+export function peekPrimedTechnique(actor, contextType, weapon = null) {
+  const item = findPendingAttackSlotTechnique(actor);
+  return item && isTechniqueApplicableToContext(item, contextType, weapon) ? item : null;
 }
 
 /**
@@ -558,14 +612,18 @@ export async function consumePrimedTechnique(actor, contextType = null, weapon =
   const bonuses = getActiveStyleBonuses(actor, item.system.combatStyle);
   const isAttackBonus = item.system.category === 'attackBonus';
   const isEffect = item.system.category === 'effect';
+  const plan = buildAttackPlan(actor, item, weapon);
+  if (plan.needsTarget) ui.notifications.warn(game.i18n.format('SKSK.Technique.NeedsTarget', { name: item.name }));
+  await storeTargetPlan(item, plan);
   await item.update({ 'system.active': false, 'system.roundsRemaining': resolveCooldownStart(item) });
 
   return {
     item,
+    plan,
     styleAttackBonus: bonuses.attackBonus,
-    hitBonusAmount: isAttackBonus ? (item.system.hitBonusAmount ?? 0) : 0,
+    hitBonusAmount: isAttackBonus ? (plan.hitBonusAmount ?? item.system.hitBonusAmount ?? 0) : 0,
     bonusDamageMode: isAttackBonus ? item.system.bonusDamageMode : null,
-    bonusDamageAmount: isAttackBonus ? item.system.bonusDamageAmount : 0,
+    bonusDamageAmount: isAttackBonus ? (plan.bonusDamageAmount ?? item.system.bonusDamageAmount) : 0,
     bonusDamageFormula: isAttackBonus ? item.system.bonusDamageFormula : '',
     diceIncreaseMode: isAttackBonus ? item.system.diceIncreaseMode : null,
     diceIncreaseAmount: isAttackBonus ? item.system.diceIncreaseAmount : 0,
@@ -628,11 +686,12 @@ export function applyTechniqueDiceIncrease(formula, technique) {
  * @param {object} [rollData]   For evaluating a "formula" mode's own roll.
  * @return {Promise<{total: number, line: string}>}
  */
-export async function applyTechniqueBonusDamage(total, technique, rollData = {}, { maximize = false } = {}) {
+export async function applyTechniqueBonusDamage(total, technique, rollData = {}, { maximize = false, damageType = '' } = {}) {
   if (!technique || technique.item.system.category !== 'attackBonus') return { total, line: '' };
 
   let adjusted = total;
-  if (technique.bonusDamageMode === 'multiply') {
+  // A multiplier for magic damage alone leaves a physical main damage as it is (Hieb des Magiers).
+  if (technique.bonusDamageMode === 'multiply' && multiplies(technique.plan?.multiplyScope ?? '', damageType, true)) {
     adjusted = Math.round(adjusted * technique.bonusDamageAmount);
   } else if (technique.bonusDamageMode === 'flat') {
     adjusted += technique.bonusDamageAmount;
@@ -663,6 +722,7 @@ export async function applyTechniqueBonusDamage(total, technique, rollData = {},
  * @return {{itemUuid: string}|null}
  */
 export function getTechniqueEffectPayload(technique) {
+  if (technique?.plan?.target && !technique.effectSavingThrowEnabled) return { itemUuid: technique.item.uuid };
   if (!technique || technique.effectTarget !== 'attackTarget') return null;
   if (technique.effectSavingThrowEnabled) return null;
   if (!technique.effectId && !technique.effectHasStatusEffects && !technique.effectHasBarrier) return null;
@@ -688,7 +748,7 @@ export function getTechniqueEffectPayload(technique) {
 export function renderTechniqueSavingThrowHTML(technique) {
   if (!technique || (technique.effectTarget !== 'attackTarget' && technique.effectTarget !== 'direct')) return '';
   if (!technique.effectSavingThrowEnabled) return '';
-  const dc = technique.item.system.effectSavingThrowBaseValue ?? 10;
+  const dc = saveDcOf(technique.item);
   return `<button type="button" class="sksk-roll-hit-eval" data-action="rollTechniqueEffectSave"
     data-item-uuid="${technique.item.uuid}">
     ${game.i18n.format('SKSK.Technique.RollSavingThrow', { dc })}
@@ -741,7 +801,7 @@ export async function rollTechniqueEffectSaveFromChat(itemUuid) {
   }
   best ??= { label: '', value: 0, attributeKey: null };
 
-  const dc = system.effectSavingThrowBaseValue ?? 10;
+  const dc = saveDcOf(item);
   const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value}`, defender, best.attributeKey), defender);
   const result = await evaluateD20WithMode(formula, defender.getRollData(), mode);
   const { roll, criticalType } = result;

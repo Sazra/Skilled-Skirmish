@@ -60,7 +60,7 @@ import { useGiveLuckAbility } from './fateRolls.mjs';
 import { placeDodgeEffect } from './dodge.mjs';
 import { useGainRestoreAbility, useComboAbility } from './voidAvatar.mjs';
 import { useForgeBloodlineAbility } from '../apps/bloodline-forge.mjs';
-import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility, useSacrificeManaAbility, useDispelAbility } from './magicAbilities.mjs';
+import { useBreakEffectAbility, useControlSpellAbility, useConsumeAllAbility, useHealFromUndeadAbility, useCommandUndeadAbility, useAttributeRollAbility, useBonusDieAbility, useRegenerateAbility, useCreateBloodlineAbility, useSacrificeManaAbility, useMeditationDiceAbility, useDispelAbility } from './magicAbilities.mjs';
 import { findAlternativePayment } from './patronEnemies.mjs';
 import { useSaleAbility, useTargetStatusAbility } from './rogueAbilities.mjs';
 import { useScaledAreaAbility, useBindAbility, useFullRestoreAbility } from './alchemyAbilities.mjs';
@@ -905,6 +905,7 @@ async function useResourceAbility(actor, item, ability) {
   if (use.kind === 'regenerate') return useRegenerateAbility(actor, item, ability);
   if (use.kind === 'createBloodline') return useCreateBloodlineAbility(actor, item, ability);
   if (use.kind === 'sacrificeMana') return useSacrificeManaAbility(actor, item, ability);
+  if (use.kind === 'meditationDice') return useMeditationDiceAbility(actor, item, ability);
   if (use.kind === 'heroism') return useHeroismAbility(actor, item, ability);
   if (use.kind === 'rally') return useRallyAbility(actor, item, ability);
   if (use.kind === 'fateBattle') return useFateBattleAbility(actor, item, ability);
