@@ -110,3 +110,10 @@ test('200 ml of blood are worth a tenth of the attribute values, rounded up', ()
   // Negative modifiers count as modifiers.
   assert.equal(rules.bloodPoints(creature([8, 10, 10, 10, 10, 10]), 0.1), 6);
 });
+
+test('Pause price: formula value times factor, rounded up, never negative', () => {
+  assert.equal(rules.tollCost(8), 8);
+  assert.equal(rules.tollCost(7, 0.5), 4);
+  assert.equal(rules.tollCost(8, 0.5), 4);
+  assert.equal(rules.tollCost(-2), 0);
+});

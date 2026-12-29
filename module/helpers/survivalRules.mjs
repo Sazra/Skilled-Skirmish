@@ -176,6 +176,11 @@ export function restManaGain({ segments, baseRate, isPause, clock }) {
   return segments * (total - (clock ? normal : 0));
 }
 
+/** The price of a long Pause paid in a resource (vampires): the species formula times the actor's factor, rounded up. */
+export function tollCost(value, multiplier = 1) {
+  return Math.max(0, Math.ceil((Number(value) || 0) * multiplier - 1e-9));
+}
+
 /** The attributes of a creature that make its blood worth something (Vampirische Natur). */
 export const BLOOD_ATTRIBUTES = Object.freeze(['str', 'dex', 'con', 'per', 'aur', 'app']);
 

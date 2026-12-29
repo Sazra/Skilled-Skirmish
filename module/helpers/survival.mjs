@@ -74,7 +74,7 @@ export function getSurvivalProfile(actor) {
     costs: rules.pauseUnitCosts({ sum, aura: value('aur'), size }),
     altResource: alternative?.altResource ?? '',
     altRatio: Math.max(0.01, Number(alternative?.altRatio) || 1),
-    restToll: toll ? { resource: toll.restResource, formula: toll.restFormula } : null,
+    restToll: toll ? { resource: toll.restResource, formula: toll.restFormula, multiplier: system.survivalTollMultiplier ?? 1 } : null,
   };
 }
 
@@ -114,8 +114,8 @@ export const isWaterContainer = item => isProvision(item) && (item.system.water?
 /** The points a Pause costs an actor with such a toll, and whether it has them. */
 function planRestToll(actor, profile) {
   if (!profile.restToll) return null;
-  const { resource, formula } = profile.restToll;
-  const cost = Math.max(0, Math.ceil(evaluateAbilityFormula(formula, actor)));
+  const { resource, formula, multiplier } = profile.restToll;
+  const cost = rules.tollCost(evaluateAbilityFormula(formula, actor), multiplier);
   const source = getAltResource(actor, resource);
   const amount = source?.amount ?? 0;
   const label = source?.label ?? getResourceDefinition(resource)?.name ?? resource;

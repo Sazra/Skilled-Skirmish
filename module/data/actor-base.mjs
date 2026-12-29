@@ -285,8 +285,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       tracked: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "yes", "no"] }),
     });
     // Active Effect targets of the survival rules: factor for the daily need of food (0.5 = half), no need of food or
-    // water at all (above 0), extra days without water.
+    // water at all (above 0), extra days without water, factor for the resource a Pause costs instead (vampires).
     schema.survivalNpMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
+    schema.survivalTollMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     schema.survivalNoFood = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.survivalNoWater = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.survivalWaterDays = new fields.NumberField({ ...requiredInteger, initial: 0 });

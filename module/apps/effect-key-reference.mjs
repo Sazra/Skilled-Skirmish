@@ -372,6 +372,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Gottes Hammer: Angriff mit Shift kann diese Ressource einsetzen (Überschreiben, z.B. Glaube)', key: 'system.faithStrikeResource' },
           { label: 'Ressourcen mit Halbwertszeit zerfallen in Pausen nicht schneller (Vampir, Zahl über 0 = an)', key: 'system.noPauseDecayAcceleration' },
           { label: 'Survival: Nahrungsbedarf-Faktor (Multiplizieren, 0,5 = halb; Überlebender)', key: 'system.survivalNpMultiplier' },
+          { label: 'Survival: Faktor für den Preis einer langen Pause in BP (Multiplizieren, 0,5 = halb; Mischblut Pflanze)', key: 'system.survivalTollMultiplier' },
           { label: 'Survival: benötigt keine Nahrung (Zahl über 0 = an; Gutbeeren, Photosynthese)', key: 'system.survivalNoFood' },
           { label: 'Survival: benötigt keine Flüssigkeit (Zahl über 0 = an)', key: 'system.survivalNoWater' },
           { label: 'Survival: zusätzliche Tage ohne Wasser (Überlebender +3)', key: 'system.survivalWaterDays' },
