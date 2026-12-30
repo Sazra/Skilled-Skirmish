@@ -19,6 +19,8 @@ import { deathSpellActions } from './helpers/deathSpells.mjs';
 import { curseBreakFromChat, curseRedirectFromChat } from './helpers/curses.mjs';
 import { enchantFromChat } from './helpers/weaponEnchant.mjs';
 import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
+import { cruelHandFromChat, burnShrinkFromChat, douseFlamesFromChat } from './helpers/fireSpells.mjs';
+import { registerTemperatureHooks } from './helpers/temperature.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
 import {
   conjureFromChat, createSimulacrumFromChat, repairSimulacrumFromChat, memoryAuraFromChat, finishNapFromChat, splashFromChat,
@@ -283,6 +285,7 @@ Hooks.once('ready', async function () {
   registerSelfEffectEndHook();
   registerHoldDamageHooks();
   registerSpellAreaHooks();
+  registerTemperatureHooks();
   registerSpellLinkHooks();
   registerSpellSpecialHooks();
   registerCasterBoundHooks();
@@ -545,6 +548,7 @@ Hooks.once('ready', async function () {
       {
         damage: parseOngoingAttribute(button.dataset.damage), ongoing: parseOngoingAttribute(button.dataset.ongoing),
         techniqueItemUuid: button.dataset.techniqueItemUuid || null,
+        cauter: { cast: button.dataset.cast ?? '', rolled: Number(button.dataset.fireDamage) || 0 },
       }
     );
   });
@@ -556,7 +560,8 @@ Hooks.once('ready', async function () {
     const button = event.target.closest('[data-action="applySpellEffect"]');
     if (!button) return;
     event.preventDefault();
-    applySpellEffectFromChat(button.dataset.itemUuid, button.dataset.group, Number(button.dataset.extraTier) || 0, parseExtraCounts(button.dataset.extraCounts), button.dataset.element || null, parseVariantAttribute(button.dataset.variants), parseOngoingAttribute(button.dataset.ongoing));
+    applySpellEffectFromChat(button.dataset.itemUuid, button.dataset.group, Number(button.dataset.extraTier) || 0, parseExtraCounts(button.dataset.extraCounts), button.dataset.element || null, parseVariantAttribute(button.dataset.variants), parseOngoingAttribute(button.dataset.ongoing),
+      { cast: button.dataset.cast ?? '', rolled: Number(button.dataset.fireDamage) || 0 });
   });
 
   // Saving throws rolled from the turn-start card (helpers/pendingSaves.mjs).
@@ -591,6 +596,7 @@ Hooks.once('ready', async function () {
     spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
   };
   Object.assign(spellActions, deathSpellActions, { curseBreak: curseBreakFromChat, curseRedirect: curseRedirectFromChat });
+  Object.assign(spellActions, { cruelHand: cruelHandFromChat, burnShrink: burnShrinkFromChat, douseFlames: douseFlamesFromChat });
   document.addEventListener('click', (event) => {
     const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));
     if (!button) return;

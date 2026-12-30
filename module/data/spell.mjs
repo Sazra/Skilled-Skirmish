@@ -330,7 +330,7 @@ export default class SKSKSpell extends SKSKItemBase {
     schema.treatment = new fields.SchemaField({
       kind: new fields.StringField({
         required: true, blank: true, initial: "",
-        choices: ["", "cureStatus", "woundDamage", "cauterization", "maxNegativeHeal", "deathWard", "revive"]
+        choices: ["", "cureStatus", "woundDamage", "cauterization", "maxNegativeHeal", "deathWard", "revive", "cauterizeWounds"]
       }),
       // cureStatus: the statuses it can cure, strongest first. revive: the statuses it takes away.
       statuses: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -418,6 +418,8 @@ export default class SKSKSpell extends SKSKItemBase {
       // that fixed roll instead of a DC - see helpers/spell-rolls.mjs#
       // renderSavingThrowButton/resolveAndRollSavingThrow.
       contest: new fields.BooleanField({ initial: false }),
+      // A Concentration check: the skill Konzentration and the bonus on such checks count on top of the attribute.
+      concentration: new fields.BooleanField({ initial: false }),
       // Comma separated statuses of the creature that recommend Nachteil for this save ("fly,hover").
       disadvantageStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
       attributeBonuses: new fields.ArrayField(new fields.SchemaField({
@@ -461,6 +463,8 @@ export default class SKSKSpell extends SKSKItemBase {
     // The caster gets back this percentage of the damage the spell does (Grüntalisman).
     schema.drainPercent = new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0, max: 100 });
     schema.damages = new fields.ArrayField(new fields.SchemaField({
+      // Only the creature hit directly takes it, not the others in the area (Feuerball).
+      primaryOnly: new fields.BooleanField({ initial: false }),
       formula: new fields.StringField({ required: true, blank: true, initial: "1d6" }),
       damageType: new fields.StringField({ required: true, blank: false, initial: "fire" }),
       // "extraCost": gated on extraManaCosts (see above) instead of the
@@ -557,6 +561,13 @@ export default class SKSKSpell extends SKSKItemBase {
       }),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      // Only an area: damage for who stands on its very centre instead (Fackellicht), a share of the temperature there as
+      // damage (Inferno: temperature / heatDivisor), a skill that takes one point off per level (Hitzeresistenz), and
+      // "side": the entry belongs to the strip beside the area (Feuerwand), not to the area itself.
+      centreFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      heatDivisor: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      resistSkill: new fields.StringField({ required: true, blank: true, initial: "" }),
+      zone: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "side"] }),
       // When it ticks: at the start/end of the affected creature's turn, or at the start of the caster's.
       timing: new fields.StringField({
         required: true, blank: false, initial: "turnStart", choices: ["turnStart", "turnEnd", "casterTurnStart"]
@@ -606,7 +617,11 @@ export default class SKSKSpell extends SKSKItemBase {
       where: new fields.StringField({ required: true, blank: false, initial: "temporary", choices: ["card", "temporary"] }),
       // roll: its damage entries and saving throw. move: place the area anew. mode: choose the mode of the area.
       // attack: the attack of the cast again (Vampirische Berührung); scythe: conjure the scythe of Tod's Sense.
-      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe"] }),
+      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe", "cast", "reinforce", "lower", "explode"] }),
+      // Mana the action costs on top, once per round only, and the spell a "cast" action casts for free.
+      manaCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      oncePerRound: new fields.BooleanField({ initial: false }),
+      spell: new fields.StringField({ required: true, blank: true, initial: "" }),
       apCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       rpCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       // Fewer AP from this skill level on (Investitur: Reflexe 3 -> 1 AP).
@@ -746,7 +761,48 @@ export default class SKSKSpell extends SKSKItemBase {
       drainOverflow: flag(),
       // Energie des Todes, Verfluchte Magie, Untoter Champion, Tod's Sense, Pein.
       energy: flag(), cursedCast: flag(), champion: flag(), scythe: flag(), saveAfterHit: flag(),
+      // Fire magic (helpers/fireSpells.mjs).
+      // AP taken off after every other reduction, never below 1 (Hitzestrahl in the heat).
+      apCutFinal: number(),
+      // How many cauterized Wounds a failed save gives (a formula of the caster); blank = one.
+      cauterWounds: text(),
+      // Energie gewinnen (radius of the cooled spot, +as much per Überladung), Hitzewirken (radius it cools),
+      // Wärme kontrollieren (radius, +5 m per 2 extra Mana per °C).
+      harvestRadius: number(), heatDraw: number(), climate: number(),
+      // Feuerschild, Lebende Flamme (warmth around the caster after each fire spell), Grausame Hand.
+      fireShield: flag(), livingFlame: flag(), flameHeat: number(), flameRadius: number(), cruelHand: flag(), againstBaseAc: flag(),
+      // Vaporisieren in the heat: fewer AP per 10 °C above 40, the air cools down to 40 and the caster burns.
+      vapourHeat: flag(),
+      // Brennende Kombination: the next spell can set an area of this radius on fire.
+      burnRadius: number(),
+      // Verzögerte Explosion: dice added per round held, and how many times at most.
+      blastDice: text(), blastMax: number(),
+      // Einäschern: Mana Zauberkontrolle needs to put the flames out.
+      dispelMana: number(),
+      // An aura around the caster for the area after-effects (Investitur); a leash the area follows (Fackellicht);
+      // which range is the template and which a second circle of light (1 = first range, 0 = the first area one / none).
+      selfAura: number(), areaFollow: number(), areaRange: number(), lightRange: number(),
+      // An area that loses one more round while an enemy stands in it.
+      areaDrainsNearEnemies: flag(),
+      // Growth of a wall per Überladung, and the strip beside it (Feuerwand).
+      growLength: number(), growWidth: number(), sideBand: number(),
+      // Kauterisiere Wunden in the heat: the damage per started 10 of Wound value.
+      heatedTreatment: flag(),
     });
+
+    // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle
+    // around the caster or the target), how much ("@rolled", "@fireLevel", "@overcharge"), whether it adds or is the
+    // least the spot then has, for how many rounds (blank = it wears off by 5 °C per round) and whether it lasts and
+    // moves with the area of the spell.
+    schema.heat = new fields.ArrayField(new fields.SchemaField({
+      shape: new fields.StringField({ required: true, blank: false, initial: "template", choices: ["template", "caster", "target"] }),
+      radius: new fields.NumberField({ required: true, nullable: false, initial: 2, min: 0 }),
+      padding: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      value: new fields.StringField({ required: true, blank: true, initial: "" }),
+      mode: new fields.StringField({ required: true, blank: false, initial: "add", choices: ["add", "atLeast"] }),
+      rounds: new fields.StringField({ required: true, blank: true, initial: "" }),
+      tied: new fields.BooleanField({ initial: false }),
+    }));
 
     schema.metamagic = new fields.StringField({
       required: true, blank: true, initial: "",
@@ -772,6 +828,10 @@ export default class SKSKSpell extends SKSKItemBase {
       choice: new fields.BooleanField({ initial: false }),
       // Scope "spell" only: a condition of the surroundings ("Hitze: ...") the caster ticks in the Shift+Click dialog.
       situational: new fields.BooleanField({ initial: false }),
+      // Heat: from this temperature on (a formula; "@targetAc" = the target's Grund-AC) it is ticked by itself, measured
+      // where the caster or the target stands.
+      heatMin: new fields.StringField({ required: true, blank: true, initial: "" }),
+      heatAt: new fields.StringField({ required: true, blank: false, initial: "caster", choices: ["caster", "target"] }),
       // Only for scope "next". Every list is comma separated, blank = no
       // restriction; all given restrictions must hold.
       filter: new fields.SchemaField({

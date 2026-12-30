@@ -12,20 +12,27 @@ import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getStatusStacks } from './statusEffects.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { parseModes } from './spellActionRules.mjs';
+import { createHeatZones, padShape, centreOf, heatOf, advanceHeat, advanceHeatByTime, removeConcentrationHeat, temperatureAtPoint } from './temperature.mjs';
+import { averageOf } from './fireRules.mjs';
+import { burnIsCold, renderShrinkButton } from './fireSpells.mjs';
+import { postBlastCard } from './spell-rolls.mjs';
 
 /** The area data of a Region placed by a spell, or null. */
 const areaOf = region => region.getFlag('sksk', 'area') ?? null;
 
 /**
  * @param {Item} item
- * @param {{indicator: string, distance: number, width: (number|null), payloads: object[]}} area
+ * @param {{indicator: string, distance: number, width: (number|null), payloads: object[], heat?: object[],
+ *   cast?: {overcharge?: number, light?: number}, label?: string}} area   heat: the zones of temperature of this cast
+ *   (helpers/fireSpells.mjs#templateHeat).
  * @return {string}
  */
-export function renderAreaButton(item, { indicator, distance, width = null, payloads }) {
-  const area = areaSettings(item);
-  const extra = area ? ` data-area="${encodeURIComponent(JSON.stringify(area))}"` : '';
+export function renderAreaButton(item, { indicator, distance, width = null, payloads, heat = [], cast = {}, label = '' }) {
+  const area = areaSettings(item, cast);
+  const extra = (area ? ` data-area="${encodeURIComponent(JSON.stringify(area))}"` : '')
+    + (heat.length ? ` data-heat="${encodeURIComponent(JSON.stringify(heat))}"` : '');
   return `<button type="button" class="sksk-roll-hit-eval" data-action="placeSpellArea" data-item-uuid="${item.uuid}" data-shape="${indicator}" data-distance="${distance}" data-width="${width ?? ''}"${extra}${ongoingAttribute(payloads)}>
-    ${game.i18n.localize('SKSK.Ongoing.PlaceArea')}
+    ${label || game.i18n.localize('SKSK.Ongoing.PlaceArea')}
   </button>`;
 }
 
@@ -33,19 +40,24 @@ const effectUuids = (item, test) => [...(item.effects ?? [])].filter(test).map(e
 const temporaryActions = item => (item.system.actions ?? []).some(action => action.where === 'temporary');
 
 /** What the area of a spell does besides its after-effects; null if nothing. */
-function areaSettings(item) {
+function areaSettings(item, cast = {}) {
   const rules = item.system.rules ?? {};
   const inside = effectUuids(item, effect => effect.flags?.sksk?.area === 'inside');
   const aura = effectUuids(item, effect => effect.flags?.sksk?.area === 'aura');
   const modes = Object.fromEntries([...(item.effects ?? [])].filter(effect => effect.flags?.sksk?.areaMode)
     .map(effect => [effect.flags.sksk.areaMode, `${item.uuid}.ActiveEffect.${effect.id}`]));
   const grant = temporaryActions(item);
-  if (!inside.length && !aura.length && !Object.keys(modes).length && !grant) return null;
+  const fire = {
+    light: cast.light ?? 0, sideBand: rules.sideBand ?? 0, follow: rules.areaFollow ?? 0, drains: !!rules.areaDrainsNearEnemies,
+    blast: rules.blastDice ? { dice: rules.blastDice, max: rules.blastMax || 15, overcharge: cast.overcharge ?? 0, rounds: 0 } : null,
+  };
+  if (!inside.length && !aura.length && !Object.keys(modes).length && !grant
+    && !fire.light && !fire.sideBand && !fire.follow && !fire.drains && !fire.blast) return null;
   const rounds = String(rules.areaRounds ?? '').trim();
   return {
     itemUuid: item.uuid, name: item.name, img: item.img, inside, aura, auraRadius: rules.auraRadius ?? 0, modes,
     mode: rules.areaMode ?? '', modeList: parseModes((item.system.actions ?? []).find(action => action.kind === 'mode')?.modes),
-    grant, casterUuid: item.actor?.uuid ?? null,
+    grant, casterUuid: item.actor?.uuid ?? null, ...fire,
     rounds: rounds ? Math.max(1, evaluateResourceFormula(rounds, item.actor)) : null,
     concentration: !!item.system.castingMethods?.concentration,
   };
@@ -110,7 +122,19 @@ export async function placeSpellAreaFromChat(button) {
 
   const payloads = parseOngoingAttribute(button.dataset.ongoing).map(payload => payload.data);
   const area = button.dataset.area ? JSON.parse(decodeURIComponent(button.dataset.area)) : null;
-  if (!payloads.length && !area) return;
+  const heat = button.dataset.heat ? JSON.parse(decodeURIComponent(button.dataset.heat)) : [];
+  if (!payloads.length && !area && !heat.length) return;
+  // Feuerwand: the side of the wall that burns.
+  if (area?.sideBand) {
+    const side = await foundry.applications.api.DialogV2.prompt({
+      window: { title: item.name },
+      content: `<div class="form-group"><label>${game.i18n.localize('SKSK.Fire.Side')}</label><select name="side">
+        <option value="1">${game.i18n.localize('SKSK.Fire.SideRight')}</option><option value="-1">${game.i18n.localize('SKSK.Fire.SideLeft')}</option></select></div>`,
+      ok: { callback: (event, ok) => Number(ok.form.elements.side.value) },
+      rejectClose: false,
+    });
+    area.side = side || 1;
+  }
   // The mode the area starts in (Kontrolliere die Winde).
   if (area?.modeList.length) {
     const options = area.modeList.map(mode => `<option value="${foundry.utils.escapeHTML(mode.id)}" ${mode.id === area.mode ? 'selected' : ''}>${foundry.utils.escapeHTML(mode.label)}</option>`).join('');
@@ -122,28 +146,81 @@ export async function placeSpellAreaFromChat(button) {
     });
     if (chosen) area.mode = chosen;
   }
-  return sendArea({ sceneId: canvas.scene.id, region: picked.region.toObject(), payloads, area, placement: { indicator, distance, width } });
+  return sendArea({ sceneId: canvas.scene.id, region: picked.region.toObject(), payloads, area, heat, placement: { indicator, distance, width } });
 }
 
-async function createArea({ sceneId, region, payloads, area = null, placement = null, grantId = null, mode = null, remaining = undefined }) {
+/** The strip beside a wall: a line of the band's width, shifted to one side. */
+function sideShape(shape, side, band, scale) {
+  const angle = (shape.rotation ?? 0) * Math.PI / 180;
+  const width = band * scale;
+  const offset = side * ((shape.width ?? 0) + width) / 2;
+  return { ...shape, x: shape.x - offset * Math.sin(angle), y: shape.y + offset * Math.cos(angle), width };
+}
+
+/** The aura around a caster (Investitur): a circle that moves with the token. */
+export async function placeSelfAura(item, payloads, radius) {
+  const actor = item.actor;
+  const token = actor?.token ?? canvas.scene?.tokens.find(token => token.actor?.uuid === actor?.uuid);
+  if (!token?.parent || !payloads.length) return;
+  const scene = token.parent;
+  const { x, y } = centreOf(token);
+  const size = radius * scene.grid.size / (scene.grid.distance * metresPerUnit(scene.grid.units));
+  const data = {
+    sceneId: scene.id, region: { shapes: [{ type: 'circle', x, y, radius: size }], color: '#ff6a00' }, attachment: token.id,
+    payloads: payloads.map(payload => payload.data), area: null, selfAura: true, itemUuid: item.uuid,
+  };
+  return sendArea(data);
+}
+
+async function createArea({ sceneId, region, payloads, area = null, placement = null, grantId = null, mode = null, remaining = undefined, heat = [], attachment = null, selfAura = false, itemUuid = null }) {
   const scene = game.scenes.get(sceneId);
   if (!scene) return;
   delete region._id;
-  const first = payloads[0] ?? null;
+  const scale = scene.grid.size / (scene.grid.distance * metresPerUnit(scene.grid.units));
+  const group = foundry.utils.randomID();
+  const zones = heat.map(entry => ({
+    zone: { ...entry.zone, group: entry.tied ? group : null }, shape: padShape(region.shapes[0], (entry.padding ?? 0) * scale),
+  }));
+  // Only a change of temperature (Flammen): no area of its own.
+  if (!payloads.length && !area) return createHeatZones(sceneId, zones);
+  // A new aura takes the place of the old one of the same spell.
+  if (selfAura) {
+    const old = scene.regions.filter(other => areaOf(other)?.selfAura && areaOf(other).itemUuid === itemUuid).map(other => other.id);
+    if (old.length) await scene.deleteEmbeddedDocuments('Region', old);
+  }
+  const main = payloads.filter(data => data.zone !== 'side');
+  const side = payloads.filter(data => data.zone === 'side');
+  const first = main[0] ?? payloads[0] ?? null;
   const casterUuid = first?.casterUuid ?? area?.casterUuid ?? null;
   const chosen = mode ?? area?.mode ?? '';
   const rounds = remaining !== undefined ? remaining : area?.rounds ?? first?.remaining ?? null;
   const flags = {
-    payloads, casterUuid, remaining: rounds, pendingSeconds: 0, hit: {}, mode: chosen,
+    payloads: main, casterUuid, remaining: rounds, pendingSeconds: 0, hit: {}, mode: chosen,
     concentration: !!area?.concentration || payloads.some(data => data.concentration), settings: area,
+    group, selfAura, itemUuid: itemUuid ?? area?.itemUuid ?? first?.spellUuid ?? null,
+    follow: area?.follow ?? 0, drains: !!area?.drains, blast: area?.blast ?? null,
   };
   // With modes the entries' labels name one mode each (Kontrolliere die Winde): the area keeps the spell's name.
   const labelled = first?.label && !area?.modeList?.length;
   region.name = labelled ? `${first.name}: ${first.label}` : first?.name ?? area.name;
-  region.visibility = CONST.REGION_VISIBILITY.ALWAYS;
+  // Verzögerte Explosion from the third Überladung on: the sphere is invisible.
+  region.visibility = area?.blast?.overcharge >= 3 ? CONST.REGION_VISIBILITY.LAYER : CONST.REGION_VISIBILITY.ALWAYS;
   region.flags = { sksk: { area: flags } };
   region.behaviors = area ? behaviour(modeEffects(area, chosen)) : [];
+  if (attachment) region.attachment = { token: attachment };
   const documents = [region];
+  const beside = (extra, name, flagged) => documents.push({
+    name, visibility: region.visibility, color: region.color, shapes: [extra], behaviors: [],
+    flags: { sksk: { area: { ...flags, ring: true, settings: null, blast: null, ...flagged } } },
+  });
+  // Fackellicht: the light reaches further than the heat.
+  if (area?.light > 0) {
+    beside({ type: 'circle', x: region.shapes[0].x, y: region.shapes[0].y, radius: area.light * scale }, `${region.name} (${area.light} m)`, { payloads: [], light: true });
+  }
+  // Feuerwand: the burning side.
+  if (area?.sideBand && side.length) {
+    beside(sideShape(region.shapes[0], area.side ?? 1, area.sideBand, scale), `${region.name} (${game.i18n.localize('SKSK.Fire.SideName')})`, { payloads: side });
+  }
   // The second circle around the area (Tornado: no ranged attacks within 10 m).
   if (area?.aura.length && area.auraRadius > 0) {
     const [shape] = region.shapes;
@@ -152,22 +229,25 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     documents.push({
       name: `${region.name} (${area.auraRadius} m)`, visibility: CONST.REGION_VISIBILITY.ALWAYS, color: region.color,
       shapes: [{ type: 'circle', x: shape.x, y: shape.y, radius }], behaviors: behaviour(area.aura),
-      flags: { sksk: { area: { ...flags, payloads: [], settings: null, aura: true } } },
+      flags: { sksk: { area: { ...flags, payloads: [], settings: null, aura: true, ring: true, blast: null } } },
     });
   }
   const created = await scene.createEmbeddedDocuments('Region', documents);
-  if (area?.grant) await grantAreaActions(area, scene, created, { placement, payloads, grantId, mode: chosen });
+  await createHeatZones(sceneId, zones);
+  if (area?.grant) await grantAreaActions(area, scene, created, { placement, payloads, grantId, mode: chosen, heat });
   if (!grantId) {
-    await ChatMessage.create({ content: `<div class="sksk-chat-card sksk-action-card"><div class="sksk-roll-line">${game.i18n.format('SKSK.Ongoing.AreaCreated', { name: foundry.utils.escapeHTML(region.name) })}</div></div>` });
+    // A burning area can be put out in part (Zauberkontrolle).
+    const shrink = main.some(data => data.group === 'burn') ? renderShrinkButton(scene.id, created[0].id) : '';
+    await ChatMessage.create({ content: `<div class="sksk-chat-card sksk-action-card"><div class="sksk-roll-line">${game.i18n.format('SKSK.Ongoing.AreaCreated', { name: foundry.utils.escapeHTML(region.name) })}</div>${shrink}</div>` });
   }
 }
 registerGmRelayAction('createSpellArea', createArea);
 
 /** The effect on the caster that offers the actions of an area while it lasts. */
-async function grantAreaActions(area, scene, regions, { placement, payloads, grantId, mode }) {
+async function grantAreaActions(area, scene, regions, { placement, payloads, grantId, mode, heat = [] }) {
   const caster = area.casterUuid ? await fromUuid(area.casterUuid) : null;
   if (!caster) return;
-  const data = { sceneId: scene.id, regionIds: regions.map(region => region.id), area, placement, payloads, mode };
+  const data = { sceneId: scene.id, regionIds: regions.map(region => region.id), area, placement, payloads, mode, heat };
   const old = grantId ? caster.effects.get(grantId) : null;
   if (old) return old.update({ 'flags.sksk.spellActions': data });
   await caster.createEmbeddedDocuments('ActiveEffect', [{
@@ -194,11 +274,13 @@ export async function moveArea(caster, effect, maxMetres = 0) {
   const picked = await pickArea(effect.name, indicator, distance, width, caster.uuid);
   if (!picked) return false;
   const region = picked.region.toObject();
-  if (old && maxMetres > 0) {
+  let moved = 0;
+  if (old) {
     const from = old.shapes[0];
     const to = region.shapes[0];
     const metres = Math.hypot(to.x - from.x, to.y - from.y) / scene.grid.size * scene.grid.distance * metresPerUnit(scene.grid.units);
-    if (metres > maxMetres + 0.5) {
+    moved = metres;
+    if (maxMetres > 0 && metres > maxMetres + 0.5) {
       ui.notifications.warn(game.i18n.format('SKSK.SpellAction.TooFar', { metres: Math.round(metres), max: maxMetres }));
       return false;
     }
@@ -207,13 +289,54 @@ export async function moveArea(caster, effect, maxMetres = 0) {
     casterUuid: caster.uuid, effectId: effect.id,
     create: {
       sceneId: scene.id, region, payloads: data.payloads, area: data.area, placement: data.placement,
-      grantId: effect.id, mode: data.mode, remaining: old ? areaOf(old)?.remaining ?? null : null,
+      grantId: effect.id, mode: data.mode, remaining: old ? areaOf(old)?.remaining ?? null : null, heat: data.heat ?? [],
     },
   };
   if (game.user.isGM) await replaceArea(request);
   else if (!requestGmAction('replaceSpellArea', request)) return false;
+  return { metres: moved };
+}
+
+/** Feuerwand: lowered for one round. */
+export async function lowerArea(effect) {
+  const data = effect.getFlag('sksk', 'spellActions');
+  const scene = game.scenes.get(data?.sceneId);
+  const request = { sceneId: scene?.id, regionIds: data?.regionIds ?? [] };
+  if (game.user.isGM) await setLowered(request);
+  else requestGmAction('lowerSpellArea', request);
+}
+
+async function setLowered({ sceneId, regionIds }) {
+  const scene = game.scenes.get(sceneId);
+  for (const id of regionIds) await scene?.regions.get(id)?.setFlag('sksk', 'area.lowered', game.combat?.round ?? 0);
+}
+registerGmRelayAction('lowerSpellArea', setLowered);
+
+/* ---------------------------------------- Verzögerte Explosion ---------------------------------------- */
+
+/** The sphere(s) of a spell go off: the card with attack, damage and saves; the Regions go. */
+async function explode(region) {
+  const area = areaOf(region);
+  const item = area.itemUuid ? await fromUuid(area.itemUuid) : null;
+  if (item) {
+    if (canvas.scene?.id === region.parent.id) {
+      const tokens = canvas.tokens.placeables.filter(token => token.actor && region.testPoint({ x: token.center.x, y: token.center.y, elevation: token.document.elevation }));
+      canvas.tokens.setTargets(tokens.map(token => token.id), { mode: 'replace' });
+    }
+    await postBlastCard(item, area.blast);
+  }
+  await region.delete();
+}
+
+/** The "Berührt" action: every sphere of the spell explodes. */
+export async function detonate(itemUuid) {
+  if (!game.user.isGM) return requestGmAction('detonateSpell', { itemUuid });
+  for (const scene of game.scenes) {
+    for (const region of [...scene.regions.filter(region => areaOf(region)?.blast && areaOf(region).itemUuid === itemUuid)]) await explode(region);
+  }
   return true;
 }
+registerGmRelayAction('detonateSpell', ({ itemUuid }) => detonate(itemUuid));
 
 async function replaceArea({ casterUuid, effectId, create }) {
   const caster = await fromUuid(casterUuid);
@@ -261,9 +384,31 @@ async function tickToken(region, token, data, moment) {
   const only = String(data.onlyStatuses ?? '').split(',').map(id => id.trim()).filter(Boolean);
   if (only.length && !only.some(id => getStatusStacks(token.actor, id) > 0 || token.actor.statuses.has(id))) return '';
   const combat = game.combat;
+  const area = areaOf(region);
+  // Lowered for this round; an aura does not burn its own caster.
+  if (combat && area.lowered === combat.round) return '';
+  if (area.selfAura && token.actor.uuid === area.casterUuid) return '';
+  // Burning areas together hit a creature only once a round.
+  if (data.group === 'burn' && combat) {
+    const burned = token.actor.getFlag('sksk', 'burnRound');
+    if (burned?.combat === combat.id && burned.round === combat.round) return '';
+    await token.actor.setFlag('sksk', 'burnRound', { combat: combat.id, round: combat.round });
+  }
+  // Fackellicht: in the same square as the flame it is worse.
+  const [shape] = region.shapes;
+  const centre = centreOf(token);
+  if (data.centreEntries && Math.hypot(centre.x - shape.x, centre.y - shape.y) <= region.parent.grid.size / 2) {
+    data = { ...data, entries: data.centreEntries };
+  }
   const key = data.onEnter ? token.id : `${token.id}-${moment}`;
   if (combat && areaOf(region).hit?.[key] === combat.round) return '';
   if (combat) await region.setFlag('sksk', `area.hit.${key}`, combat.round);
+  // Inferno: the damage follows the temperature of the spot.
+  if (data.heatDivisor > 0) {
+    const amount = Math.floor(temperatureAtPoint(region.parent, centre) / data.heatDivisor);
+    if (amount <= 0) return '';
+    data = { ...data, entries: [{ formula: String(amount), factor: 1, damageType: 'fire', onSave: 'none' }] };
+  }
   return tickAreaPayload(token.actor, data, region.name, { offer: moment === 'turnStart' });
 }
 
@@ -276,12 +421,15 @@ export async function handleAreaTurn(actor, phase) {
   const token = scene?.tokens.find(token => token.actor?.uuid === actor.uuid);
   if (!token) return [];
   const sections = [];
+  const due = [];
   for (const region of scene.regions.filter(areaOf)) {
     if (!token.testInsideRegion(region)) continue;
-    for (const data of areaOf(region).payloads.filter(data => data.timing === phase)) {
-      sections.push(await tickToken(region, token, data, phase));
-    }
+    for (const data of areaOf(region).payloads.filter(data => data.timing === phase)) due.push({ region, data });
   }
+  // Of the burning areas the strongest one counts (it is taken first, the others then skip).
+  const strength = data => data.entries.reduce((sum, entry) => sum + averageOf(entry.formula) * (entry.factor ?? 1), 0);
+  due.sort((a, b) => (a.data.group === 'burn' && b.data.group === 'burn' ? strength(b.data) - strength(a.data) : 0));
+  for (const { region, data } of due) sections.push(await tickToken(region, token, data, phase));
   return sections.filter(Boolean);
 }
 
@@ -292,21 +440,37 @@ export async function handleAreaTurn(actor, phase) {
  */
 export async function handleAreaRounds(actor) {
   const sections = [];
-  for (const region of (canvas.scene?.regions.filter(areaOf) ?? [])) {
+  await advanceHeat(1, zone => zone.casterUuid === actor.uuid);
+  for (const region of [...(canvas.scene?.regions.filter(areaOf) ?? [])]) {
     const area = areaOf(region);
-    if (area.casterUuid !== actor.uuid) continue;
+    if (area.casterUuid !== actor.uuid || !canvas.scene.regions.has(region.id)) continue;
     if ((area.concentration || area.payloads.some(data => data.concentration)) && getStatusStacks(actor, 'concentration') <= 0) {
+      if (area.blast) await explode(region);
+      else await region.delete();
+      continue;
+    }
+    // A burning area that has cooled down goes out.
+    if (!area.ring && area.payloads.some(data => data.group === 'burn') && burnIsCold(region)) {
       await region.delete();
       continue;
     }
+    // Verzögerte Explosion gathers strength with every round it is held.
+    if (area.blast) await region.setFlag('sksk', 'area.blast.rounds', Math.min(area.blast.max, (area.blast.rounds ?? 0) + 1));
     for (const data of area.payloads.filter(data => data.timing === 'casterTurnStart')) {
       for (const token of canvas.scene.tokens.filter(token => token.actor && token.testInsideRegion(region))) {
         sections.push(await tickToken(region, token, data, 'casterTurnStart'));
       }
     }
-    if (area.remaining === null) continue;
-    if (area.remaining <= 1) await region.delete();
-    else await region.setFlag('sksk', 'area.remaining', area.remaining - 1);
+    // The rings around an area go with it.
+    if (area.ring || area.remaining === null) continue;
+    // Fackellicht: an enemy in the light costs one more round.
+    let lost = 1;
+    if (area.drains) {
+      const own = canvas.scene.tokens.find(token => token.actor?.uuid === actor.uuid)?.disposition ?? 1;
+      if (canvas.scene.tokens.some(token => token.actor && token.disposition === -own && token.testInsideRegion(region))) lost = 2;
+    }
+    if (area.remaining <= lost) await region.delete();
+    else await region.setFlag('sksk', 'area.remaining', area.remaining - lost);
   }
   return sections.filter(Boolean);
 }
@@ -321,6 +485,14 @@ function enterRegions(token) {
 export function registerSpellAreaHooks() {
   // The actions an area granted go with its last Region.
   Hooks.on('deleteRegion', async region => {
+    // The rings and tied zones of temperature end with their area.
+    const main = region.getFlag('sksk', 'area');
+    if (main?.group && !main.ring && game.user.id === game.users.activeGM?.id) {
+      const scene = region.parent;
+      const ids = scene.regions.filter(other => other.id !== region.id
+        && (areaOf(other)?.group === main.group || heatOf(other)?.group === main.group)).map(other => other.id);
+      if (ids.length) await scene.deleteEmbeddedDocuments('Region', ids);
+    }
     const casterUuid = region.getFlag('sksk', 'area')?.casterUuid;
     if (!casterUuid || game.user.id !== game.users.activeGM?.id) return;
     const caster = await fromUuid(casterUuid);
@@ -333,6 +505,26 @@ export function registerSpellAreaHooks() {
   });
   Hooks.on('preUpdateToken', (token, changes, options) => {
     if (('x' in changes) || ('y' in changes)) options.skskInAreas = enterRegions(token).map(region => region.id);
+  });
+  // Fackellicht follows its caster once the leash is stretched.
+  Hooks.on('updateToken', async (token, changes) => {
+    if (game.user.id !== game.users.activeGM?.id || !(('x' in changes) || ('y' in changes)) || !token.actor) return;
+    const scene = token.parent;
+    const scale = scene.grid.size / (scene.grid.distance * metresPerUnit(scene.grid.units));
+    const centre = centreOf(token);
+    for (const region of scene.regions.filter(region => areaOf(region)?.follow > 0 && !areaOf(region).ring && areaOf(region).casterUuid === token.actor.uuid)) {
+      const [shape] = region.shapes;
+      const distance = Math.hypot(shape.x - centre.x, shape.y - centre.y);
+      const leash = areaOf(region).follow * scale;
+      if (distance <= leash) continue;
+      const factor = (distance - leash) / distance;
+      const dx = (centre.x - shape.x) * factor;
+      const dy = (centre.y - shape.y) * factor;
+      const group = areaOf(region).group;
+      const updates = scene.regions.filter(other => areaOf(other)?.group === group || heatOf(other)?.group === group)
+        .map(other => ({ _id: other.id, shapes: other.toObject().shapes.map(entry => ({ ...entry, x: entry.x + dx, y: entry.y + dy })) }));
+      await scene.updateEmbeddedDocuments('Region', updates);
+    }
   });
   Hooks.on('updateToken', async (token, changes, options) => {
     if (game.user.id !== game.users.activeGM?.id || !game.combat?.started) return;
@@ -353,9 +545,11 @@ export function registerSpellAreaHooks() {
 
 /** World time passed outside of Combat: areas run out. */
 export async function advanceAreasByTime(seconds) {
+  await advanceHeatByTime(seconds);
   for (const scene of game.scenes) {
-    for (const region of scene.regions.filter(areaOf)) {
+    for (const region of [...scene.regions.filter(areaOf)]) {
       const area = areaOf(region);
+      if (area.ring || !scene.regions.has(region.id)) continue;
       const plan = planElapsed({ seconds, pending: area.pendingSeconds, remaining: area.remaining });
       if (plan.expired) await region.delete();
       else await region.update({ 'flags.sksk.area.remaining': plan.remaining, 'flags.sksk.area.pendingSeconds': plan.pending });
@@ -365,9 +559,15 @@ export async function advanceAreasByTime(seconds) {
 
 /** Concentration lost: the caster's areas go. */
 export async function removeConcentrationAreas(casterUuid) {
+  await removeConcentrationHeat(casterUuid);
   for (const scene of game.scenes) {
-    for (const region of scene.regions.filter(region => areaOf(region)?.casterUuid === casterUuid)) {
-      if (areaOf(region).concentration || areaOf(region).payloads.some(data => data.concentration)) await region.delete();
+    for (const region of [...scene.regions.filter(region => areaOf(region)?.casterUuid === casterUuid)]) {
+      const area = areaOf(region);
+      if (!area || !scene.regions.has(region.id) || area.ring) continue;
+      if (!area.concentration && !area.payloads.some(data => data.concentration)) continue;
+      // Verzögerte Explosion goes off when the Concentration ends.
+      if (area.blast) await explode(region);
+      else await region.delete();
     }
   }
 }

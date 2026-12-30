@@ -1,3 +1,4 @@
+import { cauterize, cauterWounds, shieldSwallows, noteFireTaken } from './fireSpells.mjs';
 import { adjustHealing, entriesForCreature } from './deathRules.mjs';
 import { isPainImmune, hexDice, recurseButtons } from './curses.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
@@ -259,7 +260,7 @@ export async function applyTechniqueEffectBundle(itemUuid, defender) {
  *   by it on the copy that lands on the defender.
  * @return {Promise<string>}
  */
-export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], { casterUuid = null } = {}) {
+export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], { casterUuid = null, cauter = null } = {}) {
   const realItem = itemUuid ? await fromUuid(itemUuid) : null;
   if (!realItem) return '';
   // The cast's active Varianten (helpers/spellVariants.mjs) may have added
@@ -291,6 +292,11 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     // A Wound rolls its own damage (helpers/wounds.mjs) instead of stacking.
     if (entry.statusId === 'wound') {
       lines.push(await applyWounds(defender, stacks));
+      continue;
+    }
+    // A cauterized Wound takes half the fire damage of this cast (helpers/fireSpells.mjs).
+    if (entry.statusId === 'cauterization') {
+      lines.push(await cauterize(defender, { key: cauter ? `${itemUuid}|${cauter.cast}` : '', rolled: cauter?.rolled ?? 0, wounds: stacks * cauterWounds(item) }));
       continue;
     }
     // Dominante Immunität: magic cannot hold the creature.
@@ -730,6 +736,14 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const spellDamageTypes = new Set();
   // The damage types that got through (they can stop a regeneration).
   const hurtTypes = new Set();
+  // Feuerschild: the fire of a weaker spell does nothing and feeds the shield.
+  const weakFire = entries.find(entry => entry.damageType === 'fire' && entry.spellLevel > 0);
+  if (weakFire && await shieldSwallows(defender, weakFire.spellLevel)) {
+    entries = entries.filter(entry => !(entry.damageType === 'fire' && entry.spellLevel > 0));
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Fire.ShieldSwallowed', { name: foundry.utils.escapeHTML(defender.name) })}</div>`);
+  }
+  // What the fire of each cast did here (cauterized Wounds are measured by it).
+  const fireTaken = new Map();
   // Patronsfeinde: Kampf der Ketzerei (double damage, Patron element damage on a weakness becomes aether) and Inquisition.
   const enemyOfAttacker = !!attacker && isPatronEnemy(attacker, defender);
   const heresyElements = (attacker?.system?.patronWeaknessToAether ?? 0) > 0 ? getPatronElements(attacker) : [];
@@ -796,6 +810,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     if (weakness > 0) heresyNotes.add(game.i18n.localize('SKSK.Patron.WeaknessToAether'));
     const { healing, outcome } = defended;
     const adjusted = healing ? defended.amount : defended.amount * fateFactor;
+    if (damageType === 'fire' && entry.fireKey) fireTaken.set(entry.fireKey, (fireTaken.get(entry.fireKey) ?? 0) + (healing ? 0 : adjusted));
     if (!healing && entry.drainPercent > 0) drained += Math.floor(adjusted * entry.drainPercent / 100);
     if (entry.reflectable && !healing && adjusted > 0 && !inverted) reflectEntries.push({ damageType, amount: adjusted });
     if (!killSkillKey && (entry.reflectable || entry.school) && !healing && adjusted > 0) spellDamageTypes.add(damageType);
@@ -846,6 +861,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'healer', 'healedCreature', adjusted)));
     }
   }
+
+  for (const [key, amount] of fireTaken) await noteFireTaken(defender, key, amount);
 
   // What the armor / magic reduction took off (not shown for NPCs: it would reveal their defenses).
   if (defender.type !== 'npc') {

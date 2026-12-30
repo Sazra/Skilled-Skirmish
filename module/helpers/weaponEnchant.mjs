@@ -7,6 +7,7 @@ import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { resolveClickDefender } from './damageApplication.mjs';
 import { evaluateExtraFormula } from './extraDamage.mjs';
 import { percentOf } from './spellActionRules.mjs';
+import { renderOnHitSaveButton } from './spell-rolls.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.WeaponEnchant.${key}`, data) : game.i18n.localize(`SKSK.WeaponEnchant.${key}`));
 const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -53,7 +54,7 @@ export async function enchantFromChat(element) {
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0 }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -64,7 +65,7 @@ export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, fo
   await target.createEmbeddedDocuments('ActiveEffect', [{
     name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
     system: { changes: [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut } } },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({
@@ -85,16 +86,23 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
     const evaluated = await evaluateExtraFormula(enchant.formula, actor.getRollData(), enchant.damageType, { maximize });
     if (!evaluated) continue;
     const lines = [];
+    // Brennende Waffe: every hit, the struck creature saves against a cauterized Wound.
+    const cast = enchant.onHit ? foundry.utils.randomID() : '';
+    let fire = 0;
     for (const [damageType, total] of evaluated.amounts) {
       const amount = percentOf(total, enchant.percent ?? 100);
+      if (damageType === 'fire') fire += amount;
       result.entries.push({
         damageType, amount, ...entryFlags,
+        ...(cast && damageType === 'fire' ? { fireKey: `${effect.origin}|${cast}` } : {}),
         ...(enchant.drainPercent > 0 ? { drainPercent: enchant.drainPercent } : {}), ...(enchant.healCut > 0 ? { healCut: enchant.healCut } : {}),
       });
       const label = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
       lines.push(line(`${label}: <strong>${amount}</strong>${(enchant.percent ?? 100) < 100 ? ` (${enchant.percent} %)` : ''}`));
     }
     result.html += `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${game.i18n.localize('SKSK.Roll.ExtraDamage')}</strong> (${escape(effect.name)})</div>${await evaluated.roll.render()}${lines.join('')}`;
+    const spell = cast ? await fromUuid(effect.origin) : null;
+    if (spell) result.html += await renderOnHitSaveButton(spell, ` data-cast="${cast}" data-fire-damage="${fire}"`);
   }
   return result;
 }

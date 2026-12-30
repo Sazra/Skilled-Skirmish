@@ -20,7 +20,7 @@ import { findFreeOvercharge, freeOverchargeChoices, payFreeOvercharge } from './
 import { promptMetamagicChoice, placeMetamagicMarker, scaleDurationText, encodeMetamagic } from './metamagic.mjs';
 import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rollRecommendation.mjs';
 import {
-  detectSpellVariants, createVariantItem, renderVariantLines, consumeVariantMarkers, variantAttribute,
+  detectSpellVariants, createVariantItem, renderVariantLines, consumeVariantMarkers, variantAttribute, resolveEnhancement, isEnhancementCode,
   getChoiceVariants, promptVariantChoice,
 } from './spellVariants.mjs';
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
@@ -51,7 +51,14 @@ import { isAreaSpell as hasAreaShape } from './reactions.mjs';
 import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ongoing.mjs';
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
-import { renderAreaButton, placeSpellAreaFromChat } from './spellArea.mjs';
+import { renderAreaButton, placeSpellAreaFromChat, placeSelfAura } from './spellArea.mjs';
+import {
+  heatVariantsReached, temperatureLine, templateHeat, placeCastHeat, cauterWounds, cauterize, isFireSpell, prepareHarvest,
+  doHarvest, promptClimate, doClimate, markHeatDraw, useHeatDraw, livingFlameAfterCast, castFireShield,
+  renderCruelHandButton, vapourCast,
+} from './fireSpells.mjs';
+import { harvestPlan, vapourSteps } from './fireRules.mjs';
+import { temperatureOf } from './temperature.mjs';
 import { renderCardActions, renderCheckButton } from './spellActions.mjs';
 import { renderEnchantButton, putEnchant } from './weaponEnchant.mjs';
 import { targetCount } from './spellActionRules.mjs';
@@ -222,7 +229,10 @@ export async function chooseSpellCastOptions(actor, item) {
   const situations = (item.system.variants ?? [])
     .map((variant, index) => ({ variant, index }))
     .filter(({ variant }) => variant.situational && variant.scope !== 'next');
-  const situationFieldHTML = situations.map(({ variant, index }) => `<div class="form-group"><label>${foundry.utils.escapeHTML(variant.label || game.i18n.format('SKSK.Spell.Variant.Numbered', { number: index + 1 }))}</label><input type="checkbox" name="situation${index}" /></div>`).join('');
+  const reached = new Set(heatVariantsReached(item));
+  const heated = situations.some(({ variant }) => variant.heatMin) || (item.system.heat?.length ?? 0) > 0;
+  const situationFieldHTML = (heated ? `<p>${temperatureLine(actor)}</p>` : '')
+    + situations.map(({ variant, index }) => `<div class="form-group"><label>${foundry.utils.escapeHTML(variant.label || game.i18n.format('SKSK.Spell.Variant.Numbered', { number: index + 1 }))}</label><input type="checkbox" name="situation${index}" ${reached.has(index) ? 'checked' : ''} /></div>`).join('');
   // Ritualmagier / Ursprüngliche Magie: cast a spell as a Ritual (see helpers/spells.mjs#canCastAsRitual). With
   // Ritualmagier it is overcharged at least once.
   const ritualAllowed = canCastAsRitual(item.system, actor);
@@ -764,6 +774,22 @@ async function renderSavingThrowButton(save, index, item, overchargeCount = 0, d
   </button>`;
 }
 
+/** Vaporisieren in the heat: one AP less per 10 °C above 40 (on the stand-in of the cast). */
+function withVapour(castItem) {
+  if (!castItem.system.rules?.vapourHeat || !castItem.actor) return castItem;
+  const steps = vapourSteps(temperatureOf(castItem.actor));
+  if (!steps) return castItem;
+  const system = castItem.system.toObject ? castItem.system.toObject() : foundry.utils.deepClone(castItem.system);
+  system.rules.apCutFinal = (system.rules.apCutFinal ?? 0) + steps;
+  return new Proxy(castItem, {
+    get(target, prop) {
+      if (prop === 'system') return system;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
 /**
  * Post a spell's chat card (own helper so both an immediate cast and a
  * later payoff - see handlePendingSpellTurnStart - share the exact same
@@ -801,6 +827,7 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     minutes: (rules.enchantMinutes || 1) + (rules.enchantOverchargeMinutes || 0) * overchargeCount,
     rangePercent: (rules.enchantRangePercent || 0) * level, rangeMin: (rules.enchantRangeMin || 0) * level,
     bodyPercent: rules.enchantBodyPercent || 0, healCut: rules.healCut || 0,
+    onHit: (system.statusEffects ?? []).some(entry => entry.trigger === 'save' && entry.statusId === 'cauterization'),
   });
 }
 
@@ -823,7 +850,9 @@ export async function postSpellActionCard(item, index, cast = {}, paid = '') {
   const parts = [formatRollCardHeading(`${item.name}: ${action.label}`)];
   if (paid) parts.push(`<div class="sksk-roll-line">${paid}</div>`);
   if (action.note) parts.push(`<div class="sksk-roll-line">${foundry.utils.escapeHTML(action.note)}</div>`);
-  const rows = resolveSpellDamages(system.damages, element, system).filter(damage => damage.trigger === 'action' && (damage.actionIndex ?? 0) === index);
+  // "@moved": how far the area was dragged (Feuerwand).
+  const rows = resolveSpellDamages(system.damages, element, system).filter(damage => damage.trigger === 'action' && (damage.actionIndex ?? 0) === index)
+    .map(damage => ({ ...damage, formula: String(damage.formula ?? '').replaceAll('@moved', String(cast.moved ?? 0)) }));
   const entries = [];
   for (const damage of rows) {
     const { html, entry } = await renderDamageRoll(damage, actor, overcharge, system, null, {
@@ -890,6 +919,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const system = item.system;
   const parts = [];
   const rules = system.rules ?? {};
+  // Fire: entries of this cast are tagged, so that a cauterized Wound can take half of what reached the creature.
+  const castId = foundry.utils.randomID();
+  let fireKey = `${item.uuid}|${castId}`;
+  let fireRolled = 0;
+  let areaRolled = 0;
+  const cauterSaves = [...new Set((system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && entry.statusId === 'cauterization').map(entry => entry.savingThrowIndex ?? 0))];
   // Hexfluch: the attribute the target gets Disadvantage on.
   const attributeChoice = actor && rules.chooseAttribute && !attackOnly ? await promptAttribute(item) : '';
   // What the Death spells mark their damage with (helpers/damageApplication.mjs).
@@ -919,9 +954,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // Element" (see helpers/spells.mjs#resolveSpellDamages).
   // A Barrier entry (SPELL_BARRIER) is never attack- or save-gated: it is
   // granted unconditionally, or by a paid extra-cost step.
+  // Verzögerte Explosion: attack, damage and saves only happen when it goes off (postBlastCard).
+  const held = !!rules.blastDice && !item.blast;
   const damages = resolveSpellDamages(system.damages, element, system)
     .map(damage => ((damage.damageType === SPELL_BARRIER || damage.damageType === SPELL_MANA_RESTORE) && !['extraCost', 'ongoing'].includes(damage.trigger)
-      ? { ...damage, trigger: 'unconditional' } : damage));
+      ? { ...damage, trigger: 'unconditional' } : damage))
+    .filter(damage => !held || !['attack', 'save', 'unconditional'].includes(damage.trigger));
   // This spell's own Überladen rules (data/spell.mjs#overcharge): the
   // DC/range/damage scaling only applies in "scaling" mode (and with the
   // auto-effects switch on) - in "extraAttack" mode each Überladung is one
@@ -930,11 +968,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const effectiveOvercharge = system.overchargeAutoEffects !== false && oc.effect === 'scaling' ? overchargeCount : 0;
   // "extraAttack" spells may still raise DC and range per Überladung (Lufthammer).
   const rangeOvercharge = system.overchargeAutoEffects !== false && (oc.effect === 'scaling' || oc.keepDcRange) ? overchargeCount : 0;
-  const ocDc = rangeOvercharge * oc.dcBonus;
+  const ocDc = rangeOvercharge * oc.dcBonus + (item.blast?.overcharge >= 4 ? 4 : 0);
   // What the paid extra-cost steps change besides the cost: additional
   // attacks, saving-throw DCs (ranges: see the range line below).
   const castFx = computeExtraCostEffects(system, extraCostTier, extraCostCounts);
-  const baseAttackCount = (system.attackRoll.enabled ? system.attackRoll.count : 0) + castFx.extraAttacks;
+  const baseAttackCount = held ? 0 : (system.attackRoll.enabled ? system.attackRoll.count : 0) + castFx.extraAttacks;
   // Only a spell that attacks at all gets the extra Überladungs-Angriffe.
   const overchargeAttackCount = oc.effect === 'extraAttack' && baseAttackCount > 0 ? overchargeCount : 0;
   const attackCount = baseAttackCount + overchargeAttackCount;
@@ -1015,6 +1053,13 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
     damageRolled = true;
     if (entry.damageType !== 'life') rolledTotal += entry.amount;
+    if (damage.primaryOnly) entry.primaryOnly = true;
+    else if (entry.damageType !== 'life') areaRolled += entry.amount;
+    if (entry.damageType === 'fire') {
+      fireRolled += entry.amount;
+      entry.fireKey = fireKey;
+      if (extraSchool === 'fire') entry.spellLevel = system.spellLevel ?? 0;
+    }
     dealtTypes.add(entry.damageType);
     const extra = await rollExtraDamage(actor, { kind: 'spell', damageType: entry.damageType, school: extraSchool }, {
       entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag, ...deathFlags }, used: usedEffects,
@@ -1085,7 +1130,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.Roll.RangedBlocked')}</strong></div>`);
     }
     const attackDamages = damages.filter(d => d.trigger === 'attack');
-    const damageDice = attackDamages.map(damage => ({
+    // The dice of a direct hit (Feuerball) do not count for a critical hit.
+    const damageDice = attackDamages.filter(damage => !damage.primaryOnly || attackDamages.every(other => other.primaryOnly)).map(damage => ({
       damageType: damage.damageType, dieSizes: getDamageDieSizes(damage.formula), ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}),
       school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}),
     }));
@@ -1149,6 +1195,16 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       });
       const attackBlockIndex = parts.length;
       parts.push(rendered);
+      // Grausame Hand: what follows the attack roll is its own (helpers/fireSpells.mjs).
+      if (rules.cruelHand) {
+        parts.push(renderCruelHandButton(item, rolls));
+        continue;
+      }
+      // Several projectiles: each is cauterized by its own fire.
+      if (attackCount > 1) {
+        fireKey = `${item.uuid}|${castId}-${i}`;
+        fireRolled = 0;
+      }
 
       const damageEntries = [];
       const attackRerolls = [];
@@ -1166,6 +1222,16 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       const techniqueEffect = takeTechniqueEffect();
       const applyButtonIndex = parts.length;
       parts.push(renderApplyDamageButton(actor, damageEntries, null, techniqueEffect, 'magicResistance'));
+      // Feuerball: who only stands in the blast takes less than who was hit.
+      const areaEntries = damageEntries.filter(entry => !entry.primaryOnly);
+      if (areaEntries.length && areaEntries.length < damageEntries.length) {
+        parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Fire.AreaDamage')}</div>`, renderApplyDamageButton(actor, areaEntries, null, null, 'magicResistance'));
+      }
+      if (attackCount > 1) {
+        for (const index of cauterSaves) {
+          parts.push(await renderSpellEffectSaveButtonHTML(item, index, 0, (castFx.dcBonus[index] ?? 0) + ocDc, extraCostTier, extraCostCounts, element, ` data-cast="${castId}-${i}" data-fire-damage="${fireRolled}"`));
+        }
+      }
 
       // Convenience: if the user has one or more OTHER tokens targeted,
       // resolve this attack against every one of them right away, no
@@ -1255,6 +1321,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     overchargePercent: oc.damagePercent, overchargeBonus: effectiveOvercharge > 0 ? evaluateResourceFormula(oc.bonusFormula, actor) * effectiveOvercharge : 0, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])),
     extraCostTier, extraCostCounts, rolled: rolledTotal, choice: attributeChoice,
   });
+  // What a cauterized Wound of this cast is measured by.
+  const cauterAttrs = ` data-cast="${castId}" data-fire-damage="${fireRolled}"`;
   // A spell held by Concentration: losing it ends them.
   if (actor && payloads.some(payload => payload.data.concentration) && getStatusStacks(actor, 'concentration') <= 0) {
     await setStatusStacks(actor, 'concentration', 1);
@@ -1263,7 +1331,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // 11. Status/Foundry effects and after-effects tied to the attack roll - merged into one "Effekt anwenden" button,
   // separate from the attack's own Apply Damage button(s) above (only relevant if the spell has an attack roll).
   if (attacksEnabled) {
-    parts.push(renderSpellEffectApplyButtonHTML(item, 'attack', extraCostTier, extraCostCounts, element, payloads));
+    parts.push(renderSpellEffectApplyButtonHTML(item, 'attack', extraCostTier, extraCostCounts, element, payloads, cauterAttrs));
   }
 
   // 12. One saving-throw button per savingThrowIndex that decides damage, effects or after-effects.
@@ -1283,14 +1351,19 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
   for (const index of actionSaves) saveIndexes.delete(index);
   // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
-  if (rules.scythe || rules.revenge) saveIndexes.clear();
+  if (rules.scythe || rules.revenge || rules.cruelHand) saveIndexes.clear();
+  // A weapon spell that burns on every hit (Brennende Waffe) is saved against with the hit, not with the cast.
+  if (damages.some(damage => damage.trigger === 'enchant')) for (const index of cauterSaves) saveIndexes.delete(index);
+  // The save of each projectile stands with its attack.
+  if (attackCount > 1) for (const index of cauterSaves) saveIndexes.delete(index);
   if (saveIndexes.size && rules.saveAfterHit) parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.DeathSpell.SaveAfterHit')}</div>`);
   for (const idx of saveIndexes) {
     if (!isSavingThrowActive(system, idx, extraCostTier)) continue;
     const block = saveBlocks.get(idx);
     const extra = ongoingAttribute(payloads.filter(payload => payload.trigger === 'save' && payload.savingThrowIndex === idx))
       + (block?.entries.length ? ` data-damage="${encodeURIComponent(JSON.stringify(block.entries))}"` : '')
-      + (block?.techniqueEffect ? ` data-technique-item-uuid="${block.techniqueEffect.itemUuid}"` : '');
+      + (block?.techniqueEffect ? ` data-technique-item-uuid="${block.techniqueEffect.itemUuid}"` : '')
+      + cauterAttrs;
     const html = await renderSpellEffectSaveButtonHTML(item, idx, 0, (castFx.dcBonus[idx] ?? 0) + ocDc, extraCostTier, extraCostCounts, element, extra);
     if (block) parts[block.slot] = `<div class="sksk-roll-saves">${html}</div>`;
     else parts.push(html);
@@ -1303,7 +1376,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
-    if (rules.scythe || rules.revenge) break;
+    if (rules.scythe || rules.revenge || rules.cruelHand || held) break;
+    if (attackCount > 1 && cauterSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
     if ((save.extraCostIndex === null || save.extraCostIndex === undefined) && decidesSomething(idx)) continue;
@@ -1312,7 +1386,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
 
   // 13. Status/Foundry effects and after-effects applied unconditionally - those of a spell on its caster by themselves.
   if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.flags?.sksk?.variants ?? []));
-  else parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads));
+  else parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads, cauterAttrs));
   // Vampirische Berührung: its damage rides on the unarmed attacks while it lasts.
   if (actor && rules.enchantSelf) await enchantCaster(item, actor, damages, { overcharge: effectiveOvercharge, extraCostTier, extraCostCounts });
   // Rache der Toten, the buttons of the other Death spells and the curse Verfluchte Magie holds ready.
@@ -1349,15 +1423,49 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // after-effects of the area.
   if (actor) {
     const ranges = computeOverchargedRanges(computeEffectiveRanges(system, extraCostTier, extraCostCounts, variableMana, actor), rangeOvercharge, oc);
-    const area = ranges.find(range => AREA_INDICATORS.includes(range.indicator));
+    // rules.areaRange names the range of the template (Fackellicht: the heat, not the light).
+    const area = (rules.areaRange > 0 ? ranges[rules.areaRange - 1] : null) ?? ranges.find(range => AREA_INDICATORS.includes(range.indicator));
+    const heat = templateHeat(item, { rolled: areaRolled || rolledTotal, overcharge: overchargeCount });
     // A further line was placed before it was rolled.
     // An action with its own template (Luftspeer's explosion, the gust of Investitur) places it itself.
     if (area && lineNumber === 1 && !(system.actions ?? []).some(action => action.indicator)) {
+      // A wall grows by every Überladung.
+      const grown = (value, step) => (value ? value + (step ?? 0) * overchargeCount : value);
       parts.push(renderAreaButton(item, {
-        indicator: area.indicator, distance: area.distance + getElementalAirRangeBonus(actor), width: area.width,
-        payloads: payloads.filter(payload => payload.trigger === 'area'),
+        indicator: area.indicator, distance: grown(area.distance, rules.growLength) + getElementalAirRangeBonus(actor),
+        width: grown(area.width, rules.growWidth), payloads: payloads.filter(payload => payload.trigger === 'area'), heat,
+        cast: { overcharge: overchargeCount, light: rules.lightRange > 0 ? ranges[rules.lightRange - 1]?.distance ?? 0 : 0 },
       }));
     }
+    // Brennende Kombination: the spell it changed can set its area on fire.
+    for (const code of item.variantIndexes ?? []) {
+      if (!isEnhancementCode(code)) continue;
+      const source = resolveEnhancement(code)?.item;
+      const radius = source?.system.rules?.burnRadius;
+      if (!radius) continue;
+      const burning = buildOngoingPayloads(source, { damages: resolveSpellDamages(source.system.damages, null, source.system) })
+        .filter(payload => payload.trigger === 'area');
+      parts.push(renderAreaButton(source, {
+        indicator: 'radius', distance: radius, payloads: burning, heat: templateHeat(source), label: game.i18n.localize('SKSK.Fire.BurnButton'),
+      }));
+    }
+  }
+
+  // What the fire spells do on their own.
+  if (actor && lineNumber === 1) {
+    parts.push(await placeCastHeat(item, { rolled: areaRolled || rolledTotal, overcharge: overchargeCount }));
+    if (rules.harvestRadius > 0) {
+      const plan = await prepareHarvest(item, overchargeCount)
+        ?? harvestPlan({ temperature: temperatureOf(actor), fireLevel: getActorSkillLevel(actor, 'fire'), overcharge: overchargeCount });
+      if (plan.possible) parts.push(await doHarvest(item, plan, overchargeCount));
+    }
+    if (rules.climate > 0 && item.getFlag?.('sksk', 'climate')) parts.push(await doClimate(item, item.getFlag('sksk', 'climate')));
+    if (rules.heatDraw > 0) parts.push(await markHeatDraw(item));
+    if (rules.fireShield) parts.push(await castFireShield(item, overchargeCount));
+    if (rules.vapourHeat) parts.push(await vapourCast(item));
+    // Investitur des Feuers: the burning air around the caster moves with them.
+    if (rules.selfAura > 0) await placeSelfAura(item, payloads.filter(payload => payload.trigger === 'area'), rules.selfAura);
+    parts.push(await livingFlameAfterCast(item));
   }
 
   // "Bis Nutzung": an effect this cast used (an attack/damage was rolled) is
@@ -1417,6 +1525,34 @@ async function renderCursedNext(item, actor, harmful) {
 }
 
 /** A temporary action that attacks again with what the cast paid for (Vampirische Berührung). */
+/**
+ * Verzögerte Explosion goes off: attack, damage with the gathered dice and saves.
+ * @param {Item} item
+ * @param {{dice: string, rounds: number, overcharge: number}} blast
+ */
+export async function postBlastCard(item, blast) {
+  const system = item.system.toObject();
+  system.ranges = [];
+  system.actions = [];
+  system.castingMethods = { ...system.castingMethods, concentration: false };
+  const [base] = system.damages;
+  const gathered = String(blast.dice).match(/^\s*(\d+)d(\d+)\s*$/);
+  if (base && gathered && blast.rounds > 0) {
+    system.damages.push({ ...base, formula: `${Number(gathered[1]) * blast.rounds}d${gathered[2]}`, attributeBonuses: [], skillBonuses: [] });
+  }
+  const standIn = new Proxy(item, {
+    get(target, prop) {
+      if (prop === 'system') return system;
+      if (prop === 'blast') return blast;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const parts = [formatRollCardHeading(item.name), `<div class="sksk-roll-line">${game.i18n.format('SKSK.Fire.BlastGathered', { rounds: blast.rounds })}</div>`];
+  parts.push(...await renderSpellEffectParts(standIn, 0, 0, [], null, null, 0, 0, false, 2));
+  return postSpellChatCard(item, parts, item.name);
+}
+
 export async function postSpellAttackCard(item, cast = {}, paid = '') {
   const { overcharge = 0, element = null, extraCostTier = 0, extraCostCounts = [], variableMana = null } = cast;
   const parts = [formatRollCardHeading(item.name)];
@@ -1426,12 +1562,12 @@ export async function postSpellAttackCard(item, cast = {}, paid = '') {
 }
 
 /** The saving throw a hit with the weapon of a spell asks for (the scythe of Tod's Sense: Qual). */
-export async function renderOnHitSaveButton(item) {
+export async function renderOnHitSaveButton(item, attrs = '') {
   const system = item.system;
   if (!system.savingThrows?.[0]) return '';
   const payloads = buildOngoingPayloads(item, { damages: resolveSpellDamages(system.damages, null, system) })
     .filter(payload => payload.trigger === 'save' && payload.savingThrowIndex === 0);
-  return renderSpellEffectSaveButtonHTML(item, 0, 0, 0, 0, [], null, ongoingAttribute(payloads));
+  return renderSpellEffectSaveButtonHTML(item, 0, 0, 0, 0, [], null, ongoingAttribute(payloads) + attrs);
 }
 
 /**
@@ -1485,7 +1621,7 @@ export async function renderOnHitSaveButton(item) {
  *   points of the custom resource `resource` are spent. Only a single cast.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false, chantless = false, apFree = false, quickCast = false, situational = []) {
+export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0, altResourceIndex = -1, extraCostCounts = [], variableMana = null, castCount = 1, abilityOptions = null, freeCast = null, useFreeOvercharge = false, ritualCast = false, chantless = false, apFree = false, quickCast = false, situational = null) {
   const actor = item.actor;
   const system = item.system;
 
@@ -1537,6 +1673,15 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (actor && !abilityOptions?.keepOvercharge) overchargeCount = Math.min(overchargeCount, computeMaxOverchargeCount(actor));
   extraCostTier = Math.max(0, Math.min(extraCostTier, computeMaxExtraCostTier(system)));
   extraCostCounts = normalizeExtraCostCounts(system, extraCostCounts);
+  // Hitze (helpers/fireSpells.mjs): without the cast dialog the reached temperatures count by themselves.
+  const heated = situational ?? heatVariantsReached(item);
+  // Energie gewinnen needs enough warmth around to draw on.
+  if (actor && system.rules?.harvestRadius > 0) {
+    const temperature = temperatureOf(actor);
+    if (!harvestPlan({ temperature, fireLevel: getActorSkillLevel(actor, 'fire') }).possible) {
+      return ui.notifications.warn(game.i18n.format('SKSK.Fire.HarvestImpossible', { temperature }));
+    }
+  }
 
   // "?" as Mana cost: the caster chooses the base amount for this cast (the
   // Shift+Click dialog already asked; a plain click asks here). Closing the
@@ -1545,7 +1690,14 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (actor && !abilityOptions && !(await checkDailyUses(actor, item))) return;
 
   let costLines = [];
-  if (actor && !abilityOptions && system.manaCostVariable) {
+  if (actor && !abilityOptions && system.rules?.climate > 0) {
+    // Wärme kontrollieren: degrees and radius decide the Mana and the Unterhalt.
+    const climate = await promptClimate(item);
+    if (!climate) return;
+    variableMana = climate.mana;
+    await item.update({ 'system.variableManaPaid': climate.mana, 'system.variableUpkeepPaid': climate.upkeep });
+    await item.setFlag('sksk', 'climate', climate);
+  } else if (actor && !abilityOptions && system.manaCostVariable) {
     const healing = ['woundDamage', 'cauterization'].includes(system.treatment?.kind);
     const cap = healing ? treatmentCap(item, actor, overchargeCount) : null;
     if (system.rules?.revenge) {
@@ -1678,11 +1830,11 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       // Varianten (helpers/spellVariants.mjs): re-detected for every cast, so
       // a marker with "Bis Nutzung" only changes the first of them.
       const found = detectSpellVariants(item);
-      found.indexes.unshift(...situational);
+      found.indexes.unshift(...heated);
       if (chosenVariant !== null) found.indexes.unshift(chosenVariant);
       addChantless(found.indexes);
       addTargets(found.indexes);
-      const castItem = createVariantItem(item, found.indexes);
+      const castItem = withVapour(createVariantItem(item, found.indexes));
       const blocked = blockedMethod(castItem.system);
       if (blocked) return warnBlocked(blocked);
       const cast = await resolveCastElement(castItem, elementPick);
@@ -1715,11 +1867,11 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // Varianten (helpers/spellVariants.mjs): markers on the caster that change
   // this cast - everything below runs on the variant-modified stand-in item.
   const found = detectSpellVariants(item);
-  found.indexes.unshift(...situational);
+  found.indexes.unshift(...heated);
   if (chosenVariant !== null) found.indexes.unshift(chosenVariant);
   addChantless(found.indexes);
   addTargets(found.indexes);
-  const castItem = createVariantItem(item, found.indexes);
+  const castItem = withVapour(createVariantItem(item, found.indexes));
   const blocked = abilityOptions ? null : blockedMethod(castItem.system);
   if (blocked) return warnBlocked(blocked);
   const cast = await resolveCastElement(castItem, elementPick);
@@ -1952,6 +2104,12 @@ async function paySpellCast(item, ctx) {
     // 4. Mana cost.
     const manaResult = computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana, ritualCast);
     manaCost = ctx.freeMana ? 0 : manaResult.cost;
+    // Hitzewirken: the warmth around the caster pays a part.
+    if (manaCost > 0) {
+      const drawn = await useHeatDraw(item, manaCost);
+      manaCost = drawn.cost;
+      parts.push(drawn.line);
+    }
     const increased = manaResult.increased;
     const costClass = increased ? 'sksk-roll-mana-cost-increased' : '';
     parts.push(`<div class="sksk-roll-mana-cost"><strong>${game.i18n.localize('SKSK.Spell.ManaCost')}:</strong> <span class="${costClass}">${manaCost}</span></div>`);
@@ -2353,7 +2511,10 @@ export async function resolveAndRollSavingThrow(rollingActor, casterItem, save, 
   // Spiegelbild: a spell without an attack roll aimed at a creature with duplicates.
   const mirrorBonus = casterItem.type === 'spell' && casterItem.actor !== rollingActor && !casterItem.system.attackRoll?.enabled
     && !hasAreaShape(casterItem.system) && getMirror(rollingActor) ? 5 : 0;
-  const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus + mirrorBonus}`, rollingActor, best.attributeKey), rollingActor);
+  // A Concentration check: the skill and its bonus come on top of the attribute.
+  const concentration = save.concentration
+    ? getActorSkillLevel(rollingActor, 'concentration') + (Number(rollingActor.system.concentrationBonus) || 0) : 0;
+  const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus + mirrorBonus + concentration}`, rollingActor, best.attributeKey), rollingActor);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
   const { roll, doubleCritical } = result;
   // Magische Erfahrung: a critical failure of a save (or contest) against a spell is a normal roll.
@@ -2547,7 +2708,7 @@ async function renderSpellEffectSaveButtonHTML(item, savingThrowIndex, overcharg
  *   data-contest-total for a "Wettstreit" (contest) saving throw.
  * @return {Promise<ChatMessage|void>}
  */
-export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overchargeCount = 0, ignoreSpecial = false, contestTotal = null, dcBonus = 0, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], messageId = undefined, { damage = [], ongoing = [], techniqueItemUuid = null } = {}) {
+export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overchargeCount = 0, ignoreSpecial = false, contestTotal = null, dcBonus = 0, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], messageId = undefined, { damage = [], ongoing = [], techniqueItemUuid = null, cauter = null } = {}) {
   const realItem = await fromUuid(itemUuid);
   const item = realItem ? createVariantItem(realItem, variants) : null;
   if (!item) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.ItemNotFound'));
@@ -2574,7 +2735,7 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   const negatedHTML = await recordNegatedSpell(actor, item, messageId, saveIndex, r.success);
   let appliedHTML = negatedHTML;
   if (!r.success) {
-    appliedHTML += await applySpellEffectGroup(itemUuid, 'save', saveIndex, actor, extraCostTier, extraCostCounts, element, variants)
+    appliedHTML += await applySpellEffectGroup(itemUuid, 'save', saveIndex, actor, extraCostTier, extraCostCounts, element, variants, { cauter })
       + await applyOngoingGroup(ongoing, 'save', saveIndex, actor);
   }
   const rules = item.system.rules ?? {};
@@ -2641,11 +2802,11 @@ function spellHasEffectsForGroup(system, group, extraCostTier = 0) {
  * @param {"attack"|"unconditional"} group
  * @return {string}
  */
-function renderSpellEffectApplyButtonHTML(item, group, extraCostTier = 0, extraCostCounts = [], element = null, payloads = []) {
+function renderSpellEffectApplyButtonHTML(item, group, extraCostTier = 0, extraCostCounts = [], element = null, payloads = [], extra = '') {
   const ongoing = payloads.filter(payload => payload.trigger === group);
   if (!ongoing.length && !spellHasEffectsForGroup(item.system, group, extraCostTier)) return '';
   return `<button type="button" class="sksk-apply-damage" data-action="applySpellEffect"
-    data-item-uuid="${item.uuid}" data-group="${group}" data-extra-tier="${extraCostTier}" data-extra-counts="${extraCostCounts.join(',')}"${element ? ` data-element="${element}"` : ''} data-variants="${variantAttribute(item)}"${ongoingAttribute(ongoing)}>
+    data-item-uuid="${item.uuid}" data-group="${group}" data-extra-tier="${extraCostTier}" data-extra-counts="${extraCostCounts.join(',')}"${element ? ` data-element="${element}"` : ''} data-variants="${variantAttribute(item)}"${ongoingAttribute(ongoing)}${extra}>
     ${game.i18n.localize('SKSK.Spell.ApplyEffect')}
   </button>`;
 }
@@ -2660,11 +2821,11 @@ function renderSpellEffectApplyButtonHTML(item, group, extraCostTier = 0, extraC
  * @param {"attack"|"unconditional"} group
  * @return {Promise<ChatMessage|void>}
  */
-export async function applySpellEffectFromChat(itemUuid, group, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], ongoing = []) {
+export async function applySpellEffectFromChat(itemUuid, group, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], ongoing = [], cauter = null) {
   const item = await fromUuid(itemUuid);
   const defender = resolveClickDefender(item?.actor ?? null);
   if (!defender) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoDefender'));
-  const data = { itemUuid, group, defenderUuid: defender.uuid, extraCostTier, extraCostCounts, element, variants, ongoing };
+  const data = { itemUuid, group, defenderUuid: defender.uuid, extraCostTier, extraCostCounts, element, variants, ongoing, cauter };
   // A player cannot write to someone else's creature: the GM does it.
   if (!defender.isOwner) {
     if (requestGmAction('applySpellEffect', data)) return;
@@ -2673,12 +2834,12 @@ export async function applySpellEffectFromChat(itemUuid, group, extraCostTier = 
   return postSpellEffect(data);
 }
 
-async function postSpellEffect({ itemUuid, group, defenderUuid, extraCostTier, extraCostCounts, element, variants, ongoing, savingThrowIndex = null, casterUuid = null }) {
+async function postSpellEffect({ itemUuid, group, defenderUuid, extraCostTier, extraCostCounts, element, variants, ongoing, savingThrowIndex = null, casterUuid = null, cauter = null }) {
   const item = await fromUuid(itemUuid);
   const defender = await fromUuid(defenderUuid);
   if (!defender) return;
 
-  const html = await applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier, extraCostCounts, element, variants, { casterUuid })
+  const html = await applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier, extraCostCounts, element, variants, { casterUuid, cauter })
     + await applyOngoingGroup(ongoing, group, savingThrowIndex, defender);
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor: defender }),

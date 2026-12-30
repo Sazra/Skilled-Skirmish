@@ -1202,6 +1202,10 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
     apCost = Math.min(apCost, levelOneCap);
   }
 
+  // Fire in the heat (rules.apCutFinal): taken off after everything else, never below 1.
+  const cut = Number(spellSystem.rules?.apCutFinal) || 0;
+  if (cut > 0 && apCost > 1) apCost = Math.max(1, apCost - cut);
+
   const floor = (spellSystem.rpCost ?? 0) > 0 ? 0 : 1;
   // Ritualmagier and Ursprüngliche Magie (Ritualmeister) together: a spell cast as a Ritual takes no longer at all.
   const talentRitual = (Number(actor.system.ritualCasting) || 0) > 0;

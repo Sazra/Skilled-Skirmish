@@ -22,6 +22,7 @@ import { saveScore, recommendSaveMode, automaticRollMode } from './rollRecommend
 import { registerPendingSaveKind, offerPendingSave } from './pendingSaves.mjs';
 import { isPainImmune, curseButtons, applyDecay, breakBlockedConcentration } from './curses.mjs';
 import { isSpellImmune } from './spellLinks.mjs';
+import { cauterize, renderDouseButton } from './fireSpells.mjs';
 
 const NO_REDUCTION = ['barrier', 'manaRestore', 'manaLoss', 'life'];
 
@@ -52,7 +53,8 @@ export function getOngoing(effect) {
 export function buildOngoingPayloads(item, { damages, overcharge = 0, overchargePercent = 0, overchargeBonus = 0, dcBonus = {}, extraCostTier = 0, extraCostCounts = [], rolled = 0, choice = '' } = {}) {
   const system = item.system;
   const actor = item.actor;
-  const rollData = { ...(actor?.getRollData() ?? {}), rolled };
+  // "@steps": how often the repeatable extra cost step was paid.
+  const rollData = { ...(actor?.getRollData() ?? {}), rolled, steps: extraCostTier > 0 ? extraCostCounts[0] ?? 1 : 0 };
   const overchargeFactor = overcharge > 0 ? (100 + overchargePercent * overcharge) / 100 : 1;
   const school = system.spellType === 'systemless' ? null : getSpellSchool(system);
   const rules = system.rules ?? {};
@@ -119,6 +121,10 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
       };
     }
 
+    // Fackellicht: another formula for who stands on the very centre.
+    const centreEntries = entry.centreFormula && entries.length
+      ? [{ ...entries[0], formula: Roll.replaceFormulaData(entry.centreFormula, rollData, { missing: '0' }) }] : null;
+
     payloads.push({
       index, trigger: entry.trigger, savingThrowIndex: entry.savingThrowIndex ?? 0,
       data: {
@@ -133,6 +139,8 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
           ? (system.statusEffects ?? []).filter(status => status.trigger !== 'ongoing' && status.statusId).map(status => status.statusId) : [],
         outsideMinutes: entry.outsideMinutes, outsideFormula: entry.outsideFormula, pendingSeconds: 0,
         group: entry.group, casterBound: entry.casterBound, expireStatusId: entry.expireStatusId,
+        zone: entry.zone, heatDivisor: entry.heatDivisor, resistSkill: entry.resistSkill,
+        ...(centreEntries ? { centreEntries } : {}), ...(rules.dispelMana > 0 ? { dispelMana: rules.dispelMana } : {}),
         changes: parseChangeLines(entry.changes).map(change => ({
           key: change.key.replace('[attribute]', choice || 'str'),
           value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor, values) : 0)),
@@ -182,6 +190,9 @@ export async function applyOngoing(defender, data) {
     name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data } }, ...(changes.length ? { system: { changes } } : {}),
   }]);
   if (changes.length) await breakBlockedConcentration(defender);
+  if (data.dispelMana && created) {
+    return line(format('Applied', { name: escape(name), target: escape(defender.name), length: data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining }) })) + renderDouseButton(created, data.dispelMana);
+  }
   if (data.curse && created) return line(format('Applied', { name: escape(name), target: escape(defender.name), length: data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining }) })) + curseButtons(defender, created);
   const length = data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining });
   return line(format('Applied', { name: escape(name), target: escape(defender.name), length }));
@@ -305,13 +316,17 @@ async function applyEntries(actor, data, entries) {
   return lines.filter(Boolean);
 }
 
-async function giveStatuses(actor, data, times) {
+async function giveStatuses(actor, data, times, key = '') {
   const lines = [];
   for (const { statusId, stacks } of data.statuses ?? []) {
     const total = Math.min(99, stacks * times);
     if (total <= 0) continue;
     if (statusId === 'wound') {
       lines.push(await applyWounds(actor, total));
+      continue;
+    }
+    if (statusId === 'cauterization') {
+      lines.push(await cauterize(actor, { key, wounds: total }));
       continue;
     }
     if (isStatusBlocked(actor, statusId)) continue;
@@ -349,11 +364,18 @@ async function endOngoing(actor, effect, data, { expired = false } = {}) {
 
 /** Damage and statuses of one tick, by the outcome of its save (null: it has none). */
 async function dealTick(actor, data, success) {
-  const { entries, rolls } = await rollTick(data, success);
+  const rolled = await rollTick(data, success);
+  const { rolls } = rolled;
+  // Hitzeresistenz and the like take a point off per level (Fackellicht).
+  const resisted = data.resistSkill ? Math.max(0, getActorSkillLevel(actor, data.resistSkill)) : 0;
+  const key = `${data.spellUuid}|${foundry.utils.randomID()}`;
+  const entries = rolled.entries.map(entry => ({
+    ...entry, amount: Math.max(0, entry.amount - resisted), ...(entry.damageType === 'fire' ? { fireKey: key } : {}),
+  })).filter(entry => entry.amount > 0);
   const lines = [];
   for (const roll of rolls) lines.push(await roll.render());
   lines.push(...await applyEntries(actor, data, reduceByMagic(actor, entries)));
-  if (success !== true) lines.push(...await giveStatuses(actor, data, 1));
+  if (success !== true) lines.push(...await giveStatuses(actor, data, 1, key));
   return lines;
 }
 

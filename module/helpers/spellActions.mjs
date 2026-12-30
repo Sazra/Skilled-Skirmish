@@ -4,13 +4,14 @@
  * A temporary action is offered while the caster carries an effect of that spell - its own effect, or the one the
  * area of the spell put there (helpers/spellArea.mjs). Also the check some spells ask for.
  */
-import { pickArea, moveArea, setAreaMode } from './spellArea.mjs';
+import { pickArea, moveArea, setAreaMode, lowerArea, detonate } from './spellArea.mjs';
+import { reinforceShield, shieldTargetOf } from './fireSpells.mjs';
 import { actionApCost, parseModes } from './spellActionRules.mjs';
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
-import { isActorsOwnTurn, isCombatActive } from './statusEffects.mjs';
+import { isActorsOwnTurn, isCombatActive, payManaCost } from './statusEffects.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode } from './criticalRolls.mjs';
-import { postSpellActionCard, postSpellAttackCard } from './spell-rolls.mjs';
+import { postSpellActionCard, postSpellAttackCard, rollSpellItem } from './spell-rolls.mjs';
 import { conjureScythe } from './deathSpells.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.SpellAction.${key}`, data) : game.i18n.localize(`SKSK.SpellAction.${key}`));
@@ -50,10 +51,11 @@ export function getTemporaryActions(actor) {
   const result = [];
   for (const { effect, item, area } of bySpell.values()) {
     for (const [index, action] of (item.system.actions ?? []).entries()) {
-      if (action.where !== 'temporary' || (['move', 'mode'].includes(action.kind) && !area)) continue;
+      if (action.where !== 'temporary' || (['move', 'mode', 'lower'].includes(action.kind) && !area)) continue;
+      const cost = [actionCostLabel(costOf(actor, action)), action.manaCost ? `${action.manaCost} Mana` : ''].filter(Boolean).join(' / ');
       result.push({
         effectId: effect.id, index, spell: item.name, img: item.img, label: action.label || item.name,
-        cost: actionCostLabel(costOf(actor, action)), note: action.note,
+        cost, note: action.note,
       });
     }
   }
@@ -95,23 +97,61 @@ export async function useTemporaryAction(actor, effectId, index) {
   const item = effect ? await fromUuid(effect.origin) : null;
   const action = item?.system.actions?.[index];
   if (!action) return ui.notifications.warn(L('Gone'));
+  const stamp = `${item.id}-${index}`;
+  if (action.oncePerRound && isCombatActive()) {
+    const used = actor.getFlag('sksk', `actionRound.${stamp}`);
+    if (used?.combat === game.combat.id && used.round === game.combat.round) return ui.notifications.warn(L('OncePerRound'));
+  }
+  if (action.manaCost > actor.system.mana.value) return ui.notifications.warn(game.i18n.format('SKSK.Fire.NotEnoughMana', { cost: action.manaCost }));
+  /** The Mana and the once-a-round mark, once the action has really happened. */
+  const spend = async () => {
+    if (action.manaCost) await payManaCost(actor, action.manaCost);
+    if (action.oncePerRound && isCombatActive()) await actor.setFlag('sksk', `actionRound.${stamp}`, { combat: game.combat.id, round: game.combat.round });
+    return action.manaCost ? ` ${action.manaCost} Mana.` : '';
+  };
   if (action.kind === 'mode') return chooseMode(actor, item, effect, action);
   if (action.kind === 'move') {
     const max = action.moveDistance ? evaluateResourceFormula(action.moveDistance, actor) : 0;
     // Paid once the area stands: a cancelled or too far placement costs nothing.
     if (!canPay(actor, action)) return;
-    if (!(await moveArea(actor, effect, max))) return;
-    const paid = await payAction(actor, action);
+    const moved = await moveArea(actor, effect, max);
+    if (!moved) return;
+    const paid = (await payAction(actor, action) ?? '') + await spend();
+    // Feuerwand: who it is dragged over takes its damage (card with the save).
+    if (action.savingThrowIndex !== null && action.savingThrowIndex !== undefined) {
+      return postSpellActionCard(item, index, { ...castOf(item), moved: Math.round(moved.metres) }, paid);
+    }
     return post(actor, item, line(L('Moved', { name: escape(actor.name) })) + (paid ? line(paid) : ''));
+  }
+  if (['lower', 'explode', 'reinforce', 'cast'].includes(action.kind)) {
+    if (!canPay(actor, action)) return;
+    // "cast": another spell of the caster for free (Investitur: Hitzestrahl).
+    const spell = action.kind === 'cast' ? actor.items.find(other => other.type === 'spell' && other.name === action.spell) : null;
+    if (action.kind === 'cast' && !spell) return ui.notifications.warn(L('SpellMissing', { name: action.spell }));
+    const paid = await payAction(actor, action);
+    if (paid === null) return;
+    const all = paid + await spend();
+    if (action.kind === 'cast') return rollSpellItem(spell, 0, 0, -1, [], null, 1, null, { name: item.name }, false, false, false, true);
+    if (action.kind === 'lower') {
+      await lowerArea(effect);
+      return post(actor, item, line(escape(action.label)) + (all ? line(all) : ''));
+    }
+    if (action.kind === 'explode') {
+      await detonate(item.uuid);
+      return post(actor, item, line(escape(action.label)) + (all ? line(all) : ''));
+    }
+    const target = await shieldTargetOf(actor, effect);
+    return post(actor, item, await reinforceShield(target ?? actor) + (all ? line(all) : ''));
   }
   if (action.kind === 'attack' || action.kind === 'scythe') {
     if (!canPay(actor, action)) return;
-    const paid = await payAction(actor, action);
+    let paid = await payAction(actor, action);
     if (paid === null) return;
+    paid += await spend();
     if (action.kind === 'attack') return postSpellAttackCard(item, castOf(item), paid);
     return post(actor, item, await conjureScythe(actor, item) + (paid ? line(paid) : ''));
   }
-  return rollAction(actor, item, action, index, castOf(item));
+  return rollAction(actor, item, action, index, castOf(item), spend);
 }
 
 /** Whether the AP (or RP) for an action are there, without taking them. */
@@ -124,7 +164,7 @@ function canPay(actor, action) {
   return enough;
 }
 
-async function rollAction(actor, item, action, index, cast) {
+async function rollAction(actor, item, action, index, cast, spend = null) {
   if (!canPay(actor, action)) return;
   if (action.indicator && action.distance > 0) {
     const picked = await pickArea(`${item.name}: ${action.label}`, action.indicator, action.distance, null, actor.uuid);
@@ -132,7 +172,7 @@ async function rollAction(actor, item, action, index, cast) {
   }
   const paid = await payAction(actor, action);
   if (paid === null) return;
-  return postSpellActionCard(item, index, cast, paid);
+  return postSpellActionCard(item, index, cast, paid + (spend ? await spend() : ''));
 }
 
 async function chooseMode(actor, item, effect, action) {

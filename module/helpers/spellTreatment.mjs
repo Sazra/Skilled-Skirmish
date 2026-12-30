@@ -9,6 +9,7 @@ import { isDeadCreature } from './specialRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { planCure, parseList, healCap, tierFormula } from './spellRules.mjs';
+import { cauterizeWounds, woundValueOf } from './fireSpells.mjs';
 
 const DAY = 86400;
 
@@ -42,7 +43,7 @@ export async function computeFormulaMana(item, actor) {
     if (value === null || value === undefined || Number.isNaN(value)) return null;
     asked[key] = Math.ceil(value);
   }
-  const perTarget = uses('@targetLevel') || uses('@targetWil');
+  const perTarget = uses('@targetLevel') || uses('@targetWil') || uses('@targetWounds');
   const targets = perTarget ? [...(game.user.targets ?? [])].map(token => token.actor).filter(target => target && target !== actor) : [null];
   if (!targets.length) {
     ui.notifications.warn(L('NeedTarget', { name: item.name }));
@@ -54,7 +55,7 @@ export async function computeFormulaMana(item, actor) {
   for (const target of targets) {
     const level = target?.system.resources?.level?.value ?? 1;
     const wil = target?.system.attributes?.wil?.value ?? 0;
-    const values = { ...asked, targetLevel: level, targetWil: wil };
+    const values = { ...asked, targetLevel: level, targetWil: wil, targetWounds: target ? woundValueOf(target) : 0 };
     const cost = evaluateResourceFormula(tierFormula(item.system.manaFormula, level), actor, values);
     mana += cost;
     if (formulas[1]) upkeep += evaluateResourceFormula(formulas[1], actor, values);
@@ -62,7 +63,8 @@ export async function computeFormulaMana(item, actor) {
       lines.push(line(L('TargetCost', { name: escape(target.name), level, mana: cost })));
       const hours = item.system.castHoursPerLevel;
       if (hours > 0) lines.push(line(L('CastingTime', { hours: hours * level })));
-    } else if (uses('@targetWil')) lines.push(line(L('TargetWilCost', { name: escape(target.name), wil, mana: cost })));
+    } else if (uses('@targetWounds')) lines.push(line(L('TargetWoundCost', { name: escape(target.name), wounds: values.targetWounds, mana: cost })));
+    else if (uses('@targetWil')) lines.push(line(L('TargetWilCost', { name: escape(target.name), wil, mana: cost })));
   }
   if (formulas[1]) lines.push(line(L('ComputedUpkeep', { upkeep })));
   return { mana, upkeep: formulas[1] ? upkeep : null, lines };
@@ -112,6 +114,9 @@ export function renderTreatmentButton(item, { mana = 0, extraTimes = 0 } = {}) {
   const data = {
     kind: rule.kind, statuses: rule.statuses, count: rule.count + rule.perExtra * extraTimes, amount,
     exhaustion: rule.exhaustion, fullRestore: rule.fullRestore, casterUuid: item.actor.uuid, name: item.name, img: item.img,
+    // Kauterisiere Wunden (helpers/fireSpells.mjs).
+    ...(rule.kind === 'cauterizeWounds'
+      ? { modifier: item.actor.system.attributes?.wil?.mod ?? 0, heated: !!item.system.rules?.heatedTreatment } : {}),
   };
   const label = L(`Button.${rule.kind}`, { amount, count: data.count });
   return `<button type="button" class="sksk-apply-damage" data-action="spellTreatment" data-treatment="${encode(data)}">${label}</button>`;
@@ -227,6 +232,7 @@ async function postTreatment(target, data) {
   else if (data.kind === 'maxNegativeHeal') lines = await maxNegativeHealMark(target, data);
   else if (data.kind === 'deathWard') lines = await deathWard(target, data);
   else if (data.kind === 'revive') lines = await revive(target, data);
+  else if (data.kind === 'cauterizeWounds') lines = await cauterizeWounds(target, data);
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: target }),
     flavor: data.name,

@@ -1014,7 +1014,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.metamagicChoices = CONFIG.SKSK.metamagicTypes;
       context.summonKindChoices = { '': 'SKSK.SummonKind.none', ...SUMMON_KIND_LABELS };
       context.treatmentChoices = Object.fromEntries(
-        ['', 'cureStatus', 'woundDamage', 'cauterization', 'maxNegativeHeal', 'deathWard', 'revive']
+        ['', 'cureStatus', 'woundDamage', 'cauterization', 'maxNegativeHeal', 'deathWard', 'revive', 'cauterizeWounds']
           .map(kind => [kind, `SKSK.Treatment.Kind.${kind || 'none'}`]));
       context.overchargeEffectChoices = {
         scaling: 'SKSK.Spell.OverchargeEffectScaling',
