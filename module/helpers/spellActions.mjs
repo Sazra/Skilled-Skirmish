@@ -61,8 +61,10 @@ export function getTemporaryActions(actor) {
 
 /** Pay AP, or RP outside the own turn - only in Combat. Returns the chat line, or null if it cannot be paid. */
 async function payAction(actor, action) {
-  if (!isCombatActive()) return game.i18n.localize('SKSK.Action.FreeOutsideCombat');
   const { ap, rp } = costOf(actor, action);
+  // An action without a cost (Luftspeer's explosion) says nothing about paying.
+  if (!ap && !rp) return '';
+  if (!isCombatActive()) return game.i18n.localize('SKSK.Action.FreeOutsideCombat');
   const offTurn = !isActorsOwnTurn(actor);
   const useRp = offTurn && rp > 0;
   const pool = useRp ? 'reactionPoints' : 'actionPoints';

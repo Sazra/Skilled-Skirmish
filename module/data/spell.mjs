@@ -253,7 +253,8 @@ export default class SKSKSpell extends SKSKItemBase {
       // Metres; only a line that is broader than the usual 1 m (the template on the map).
       width: new fields.NumberField({ required: true, nullable: true, initial: null, min: 0 })
     }), {
-      initial: [{ distance: 10, indicator: "projectile", distancePerMana: 0 }]
+      // Every field of the entry: Foundry does not fill the initial value of an array, and a new spell would not validate.
+      initial: [{ distance: 10, indicator: "projectile", distancePerMana: 0, width: null }]
     });
 
     schema.duration = new fields.StringField({ required: true, blank: true });

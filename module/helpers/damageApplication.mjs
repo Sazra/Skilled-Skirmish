@@ -124,7 +124,7 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near } = entry;
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
@@ -132,8 +132,8 @@ export function mergeDamageEntries(entries) {
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
     const { biteResource } = entry;
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }

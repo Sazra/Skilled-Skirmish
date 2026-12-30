@@ -137,7 +137,9 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     payloads, casterUuid, remaining: rounds, pendingSeconds: 0, hit: {}, mode: chosen,
     concentration: !!area?.concentration || payloads.some(data => data.concentration), settings: area,
   };
-  region.name = first?.label ? `${first.name}: ${first.label}` : first?.name ?? area.name;
+  // With modes the entries' labels name one mode each (Kontrolliere die Winde): the area keeps the spell's name.
+  const labelled = first?.label && !area?.modeList?.length;
+  region.name = labelled ? `${first.name}: ${first.label}` : first?.name ?? area.name;
   region.visibility = CONST.REGION_VISIBILITY.ALWAYS;
   region.flags = { sksk: { area: flags } };
   region.behaviors = area ? behaviour(modeEffects(area, chosen)) : [];

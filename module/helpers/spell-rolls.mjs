@@ -2301,6 +2301,19 @@ async function recordNegatedSpell(actor, item, messageId, saveIndex, success) {
 }
 
 /**
+ * Whether this creature stands too far for the saving throw of a spell that only asks for one up close (Lufthammer);
+ * says so if it does.
+ */
+function isBeyondNearRange(item, actor) {
+  const near = item.system.rules?.nearRange ?? 0;
+  if (!(near > 0) || !item.actor || actor === item.actor) return false;
+  const metres = actorDistance(item.actor, actor);
+  if (metres === null || metres <= near) return false;
+  ui.notifications.info(game.i18n.format('SKSK.Spell.Roll.TooFarForSave', { name: actor.name, metres: near }));
+  return true;
+}
+
+/**
  * Handle a click on a saving-throw button in chat: roll 1d20 plus the
  * clicking user's (selected token's, else assigned character's - see
  * helpers/damageApplication.mjs#resolveClickRoller) best applicable attribute modifier or skill level (the
@@ -2330,11 +2343,7 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
 
   const actor = resolveClickRoller();
   if (!actor) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.NoCharacter'));
-  const near = item.system.rules?.nearRange ?? 0;
-  if (near > 0 && item.actor && actor !== item.actor) {
-    const metres = actorDistance(item.actor, actor);
-    if (metres !== null && metres > near) return ui.notifications.info(game.i18n.format('SKSK.Spell.Roll.TooFarForSave', { name: actor.name, metres: near }));
-  }
+  if (isBeyondNearRange(item, actor)) return;
 
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
     testAttributes: save.testAttributes, testSkills: save.testSkills, disadvantageStatuses: save.disadvantageStatuses,
@@ -2425,9 +2434,10 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
 
   const actor = resolveClickRoller();
   if (!actor) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.NoCharacter'));
+  if (isBeyondNearRange(item, actor)) return;
 
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
-    testAttributes: save.testAttributes, testSkills: save.testSkills,
+    testAttributes: save.testAttributes, testSkills: save.testSkills, disadvantageStatuses: save.disadvantageStatuses,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
     fromSpell: getSpellSchool(item.system) !== 'special', spellName: item.name,
     statuses: (item.system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && (entry.savingThrowIndex ?? 0) === saveIndex).map(entry => entry.statusId),
