@@ -91,6 +91,20 @@ export function noteBreakOnLink(link, kind, ap = 0) {
 /** Whether this action was already counted for this link (one attack against several targets). */
 export const sameAction = (link, key) => !!key && link.lastBreakKey === key;
 
+/**
+ * Stacked "used up with the next roll" effects (flag sksk.useOne, Bösartiger Spott): one roll takes only one of each name.
+ * @param {Array<{name: string, flags?: object}>} effects
+ */
+export function oneUseEach(effects) {
+  const seen = new Set();
+  return effects.filter(effect => {
+    if (!effect.flags?.sksk?.useOne) return true;
+    if (seen.has(effect.name)) return false;
+    seen.add(effect.name);
+    return true;
+  });
+}
+
 /** A stealth bonus while the creature is also Unerkannt: half of it, rounded down. */
 export function halvedStealth(value) {
   const number = Number(value);

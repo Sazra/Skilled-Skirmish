@@ -35,6 +35,7 @@
  * effect contributed - see consumeUsedEffects.
  */
 
+import { oneUseEach } from './spellLinkRules.mjs';
 import { changeResource } from './resourceUse.mjs';
 import { collectConditionalDamage } from './attackBonus.mjs';
 
@@ -295,10 +296,10 @@ function usageKeys(ctx) {
 export async function consumeUsedEffects(actor, ctx, used = new Set()) {
   if (!actor) return '';
   const relevant = ctx.rolled ? usageKeys(ctx) : new Set();
-  const consumed = actor.effects.filter(effect => {
+  const consumed = oneUseEach(actor.effects.filter(effect => {
     if (!effect.active || effect.duration?.expiry !== EXTRA_DAMAGE_USE_EVENT) return false;
     return used.has(effect.id) || (effect.changes ?? []).some(change => relevant.has(change.key));
-  });
+  }));
   if (!consumed.length) return '';
 
   try {

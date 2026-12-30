@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  conjureAttributes, extraTargets, halvedStealth, lineCount, mirrorThreshold, needsSpellLink, noteBreakOnLink, parseConjure,
+  conjureAttributes, extraTargets, halvedStealth, lineCount, mirrorThreshold, needsSpellLink, noteBreakOnLink, oneUseEach, parseConjure,
 } from '../module/helpers/spellLinkRules.mjs';
 
 test('mirror duplicates take over from 4/6/8/11 with 4/3/2/1 left', () => {
@@ -55,4 +55,10 @@ test('a concealment ends after the set number of actions', () => {
 test('stealth bonuses are halved, penalties stay', () => {
   assert.equal(halvedStealth('5'), 2);
   assert.equal(halvedStealth(-2), -2);
+});
+
+test('stacked one-use effects are used up one at a time', () => {
+  const spott = { name: 'Verspottet', flags: { sksk: { useOne: true } } };
+  const other = { name: 'Bonus', flags: {} };
+  assert.deepEqual(oneUseEach([spott, { ...spott }, other, { ...other }]).map(effect => effect.name), ['Verspottet', 'Bonus', 'Bonus']);
 });
