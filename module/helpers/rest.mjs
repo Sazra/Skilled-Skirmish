@@ -1,4 +1,5 @@
 import { offerCurseRepeats } from './curses.mjs';
+import { advanceDecayByPause } from './ongoing.mjs';
 import { healRevengeDamage } from './deathSpells.mjs';
 import { gainedMana } from './deathRules.mjs';
 import {
@@ -707,6 +708,8 @@ export async function applyRest(actor, options) {
       sixtyMinuteTicks: Math.floor(segments * SEGMENT_MINUTES / 60),
       minuteTicks: segments * SEGMENT_MINUTES,
     }));
+    // Pein hurts a character every time segment of the Pause.
+    lines.push(...await advanceDecayByPause(actor, segments * SEGMENT_MINUTES * 60));
   }
 
   const title = tier ? game.i18n.localize(`SKSK.Rest.Tier.${tier}`) : game.i18n.localize('SKSK.Rest.PlainTime');

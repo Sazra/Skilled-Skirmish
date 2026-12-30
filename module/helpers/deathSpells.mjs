@@ -267,9 +267,9 @@ async function crownChampion({ casterUuid, targetUuid, itemUuid, steps }) {
     name: `${item?.name ?? L('ChampionName')} (${caster.name})`, img: item?.img ?? 'icons/svg/terror.svg', origin: itemUuid,
     flags: { sksk: { champion: { casterUuid, regenDice: tiers.regenDice } } },
     system: { changes: [
-      change('system.extraDamage.weapons', '1d6[necrotic]'), change('system.extraDamage.martialArts', '1d6[necrotic]'),
-      ...(tiers.meleeDice > 1 ? [change('system.extraDamage.meleeWeapons', `${tiers.meleeDice - 1}d6[necrotic]`)] : []),
-      change('system.extraDamage.spells', `${tiers.magicDice}d6[necrotic]`),
+      change('system.extraDamage.weapons', '1d6[death]'), change('system.extraDamage.martialArts', '1d6[death]'),
+      ...(tiers.meleeDice > 1 ? [change('system.extraDamage.meleeWeapons', `${tiers.meleeDice - 1}d6[death]`)] : []),
+      change('system.extraDamage.spells', `${tiers.magicDice}d6[death]`),
       change('system.saveBonusAll', String(tiers.saveBonus)),
     ] },
   }]);
@@ -296,7 +296,7 @@ export async function conjureScythe(actor, item) {
     system: {
       weaponType: 'polearms', weight: 0, equipped: true,
       diceOverride: level ? `3d10 + ${level}` : '3d10',
-      damageTypeOverride: { enabled: true, damageType: 'necrotic' },
+      damageTypeOverride: { enabled: true, damageType: 'death' },
       attributeOverride: { enabled: true, attributes: { wil: true } },
       propertyOverrides: [{ property: 'specialized', mode: 'add' }, { property: 'twoHanded', mode: 'add' }],
       description: L('ScytheNote'),

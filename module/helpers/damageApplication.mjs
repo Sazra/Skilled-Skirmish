@@ -559,7 +559,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const hex = !options.noSpecials ? hexDice(defender, attacker, entries, killSkillKey) : '';
   if (hex) {
     const roll = await new Roll(hex).evaluate();
-    entries = [...entries, { damageType: 'necrotic', amount: roll.total, school: 'death' }];
+    entries = [...entries, { damageType: 'death', amount: roll.total, school: 'death' }];
     deathLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Curse.HexDamage', { dice: hex })}</div>`, await roll.render());
   }
   if (entries.some(entry => entry.damageType === 'hitDice' || entry.damageType === 'negativeLife')) {

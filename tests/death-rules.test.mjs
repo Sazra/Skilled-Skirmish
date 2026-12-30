@@ -36,7 +36,7 @@ test('Energie des Todes makes ill above half at once or 200 % in a day', () => {
 });
 
 test('what a creature is decides which Death damage reaches it', () => {
-  const entries = [{ damageType: 'necrotic', amount: 4, pain: true }, { damageType: 'necrotic', amount: 3, livingOnly: true }, { damageType: 'fire', amount: 2, doubleVsPlantsWater: true }];
+  const entries = [{ damageType: 'death', amount: 4, pain: true }, { damageType: 'death', amount: 3, livingOnly: true }, { damageType: 'fire', amount: 2, doubleVsPlantsWater: true }];
   const undead = entriesForCreature(entries, { categories: new Set(['undead']), painImmune: true, waterBeing: false });
   assert.deepEqual(undead.entries.map(entry => entry.amount), [2]);
   assert.equal(undead.spared, true);

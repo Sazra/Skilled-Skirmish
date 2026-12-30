@@ -1398,7 +1398,7 @@ async function enchantCaster(item, actor, damages, { overcharge, extraCostTier, 
   const rounds = (evaluateResourceFormula(system.ongoing?.[0]?.rounds || system.rules?.areaRounds || '5', actor) || 5) + overcharge;
   await putEnchant({
     targetUuid: actor.uuid, weaponId: null, itemUuid: item.uuid, name: item.name, img: item.img, formula: terms.join(' + '),
-    damageType: damages.find(damage => damage.trigger === 'attack')?.damageType ?? 'necrotic', rounds, bodyPercent: 100, drainPercent: system.drainPercent ?? 0,
+    damageType: damages.find(damage => damage.trigger === 'attack')?.damageType ?? 'death', rounds, bodyPercent: 100, drainPercent: system.drainPercent ?? 0,
   });
 }
 

@@ -576,6 +576,53 @@ export function registerCasterBoundHooks() {
   });
 }
 
+function addToTotals(totals, entries) {
+  for (const entry of entries) {
+    const { amount, ...rest } = entry;
+    const key = JSON.stringify(rest);
+    totals.set(key, { ...rest, amount: (totals.get(key)?.amount ?? 0) + amount });
+  }
+}
+
+/** Outside of Combat Pein hurts a character this often: every time segment of a Pause. */
+const DECAY_OUTSIDE_MINUTES = 30;
+
+/**
+ * Pein outside of Combat: no turns pass for it, but a character still suffers its damage every 30 minutes - which can
+ * kill. NPCs only get used to the pain.
+ */
+async function advanceDecay(actor, effect, data, seconds) {
+  const lines = await applyDecay(actor, effect, data);
+  if (actor.type !== 'character' || !data.entries.length) return lines;
+  const plan = planElapsed({ seconds, pending: data.pendingSeconds, outsideMinutes: DECAY_OUTSIDE_MINUTES });
+  await effect.update({ 'flags.sksk.ongoing.pendingSeconds': plan.pending });
+  if (!plan.ticks || isDead(actor)) return lines;
+  const totals = new Map();
+  for (let tick = 0; tick < plan.ticks; tick++) {
+    const { entries } = await rollTick(data, null);
+    addToTotals(totals, reduceByMagic(actor, entries));
+  }
+  lines.push(line(`<strong>${format('Elapsed', { name: escape(effect.name), target: escape(actor.name), ticks: plan.ticks })}</strong>`));
+  lines.push(...await applyEntries(actor, data, [...totals.values()]));
+  return lines;
+}
+
+const isDead = actor => actor.system.life.value <= 0 && actor.system.negativeLife.value <= 0;
+
+/**
+ * A Pause without Calendaria: the time passes for Pein alone (with Calendaria the world time does it).
+ * @param {Actor} actor
+ * @param {number} seconds
+ * @returns {Promise<string[]>}
+ */
+export async function advanceDecayByPause(actor, seconds) {
+  const lines = [];
+  for (const effect of actor.effects.filter(effect => getOngoing(effect)?.decay)) {
+    lines.push(...await advanceEffect(actor, effect, seconds));
+  }
+  return lines;
+}
+
 /** All ticks of a passage of world time for one after-effect, applied in one go. Returns the lines. */
 async function advanceEffect(actor, effect, seconds) {
   const data = foundry.utils.deepClone(getOngoing(effect));
@@ -583,8 +630,7 @@ async function advanceEffect(actor, effect, seconds) {
     await endOngoing(actor, effect, data);
     return [line(format('Ended', { name: escape(effect.name), target: escape(actor.name) }))];
   }
-  // Pein: outside of Combat no turns pass for it - only the body getting used to it.
-  if (data.decay) return applyDecay(actor, effect, data);
+  if (data.decay) return advanceDecay(actor, effect, data, seconds);
   // An after-effect that only changes values just runs out.
   if (!data.entries.length && !data.statuses?.length && data.remaining === null) return [];
   const plan = planElapsed({ seconds, pending: data.pendingSeconds, outsideMinutes: data.outsideMinutes, remaining: data.remaining });
@@ -604,11 +650,7 @@ async function advanceEffect(actor, effect, seconds) {
     ticks += 1;
     const success = data.repeatSave === 'each' ? quickSave(actor, data) : null;
     const { entries } = await rollTick(data, success, data.outsideMinutes > 0);
-    for (const entry of reduceByMagic(actor, entries)) {
-      const { amount, ...rest } = entry;
-      const key = JSON.stringify(rest);
-      totals.set(key, { ...rest, amount: (totals.get(key)?.amount ?? 0) + amount });
-    }
+    addToTotals(totals, reduceByMagic(actor, entries));
     if (success !== true) statusTimes += 1;
     if (success === true && data.endOnSuccess) {
       ended = true;
