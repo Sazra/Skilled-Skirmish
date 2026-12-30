@@ -108,7 +108,7 @@ export function computeSavingThrowBonusSum(savingThrow, actor) {
 export function computeDamageBonus(damage, actor, spellSystem = null) {
   // Barrier is scaled only by its own entry's attribute/skill bonuses - the
   // general damage bonuses (damage type, school, Elementarist, ...) are for damage.
-  if (damage.damageType === SPELL_BARRIER || damage.damageType === SPELL_MANA_RESTORE) {
+  if ([SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType)) {
     return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor);
   }
   const lehrenBonus = spellSystem
@@ -1271,6 +1271,9 @@ export const SPELL_BARRIER = '@barrier';
  * button gives the amount to the target as Mana (up to its maximum).
  */
 export const SPELL_MANA_RESTORE = '@manaRestore';
+
+/** The marker a Spell's Damage entry carries for "Mana the target loses": rolled like damage, taken from its Mana. */
+export const SPELL_MANA_LOSS = '@manaLoss';
 
 /**
  * The elements a spell with an element choice (data/spell.mjs#elementChoice)

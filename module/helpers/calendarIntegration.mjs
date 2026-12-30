@@ -1,4 +1,6 @@
 import { countActiveSummons } from './summoning.mjs';
+import { advanceOngoingByTime } from './ongoing.mjs';
+import { advanceAreasByTime } from './spellArea.mjs';
 import { grantSkillUsageFp } from './skillFp.mjs';
 import { advanceTechniquesByRounds } from './statusEffects.mjs';
 import { applyLongevityDelta } from './longevity.mjs';
@@ -251,7 +253,11 @@ export function registerCalendariaIntegration() {
     if (options?.documentName !== 'Setting' || !(dt > 0)) return;
 
     // Out of Combat only - inside it the turn-start handlers apply them.
-    if (!isCombatActive()) await tickRegenForElapsedTime(dt);
+    if (!isCombatActive()) {
+      await advanceOngoingByTime(dt, getTechniqueTickActors());
+      await advanceAreasByTime(dt);
+      await tickRegenForElapsedTime(dt);
+    }
 
     const roundTime = CONFIG.time.roundTime > 0 ? CONFIG.time.roundTime : 6;
     pendingTechniqueSeconds += dt;

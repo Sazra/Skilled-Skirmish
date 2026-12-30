@@ -553,6 +553,7 @@ SKSK.spellTriggers = {
 SKSK.damageTriggers = {
   ...SKSK.spellTriggers,
   extraCost: 'SKSK.Spell.Trigger.ExtraCost',
+  ongoing: 'SKSK.Ongoing.Trigger.Tick',
 };
 
 // A custom resource's own "used instead of Mana" mode - see

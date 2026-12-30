@@ -59,6 +59,8 @@ function closeDropdown() {
  * @param {HTMLElement} element   The Active Effect Config sheet's root element.
  */
 export function attachEffectKeyAutocomplete(element) {
+  // Rebuilt for every sheet: the statuses of the world (and their keys) can change.
+  catalog = null;
   const keyInputs = element.querySelectorAll(
     'input[name^="system.changes."][name$=".key"], input[name^="statusEffects."][name$=".key"]'
   );

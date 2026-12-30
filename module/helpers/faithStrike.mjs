@@ -24,7 +24,7 @@ export const FAITH_STRIKE = Object.freeze({
 });
 
 /** The entries that are damage and can be scaled. */
-const NO_DAMAGE_TYPES = ['kill', 'barrier', 'manaRestore'];
+const NO_DAMAGE_TYPES = ['kill', 'barrier', 'manaRestore', 'manaLoss'];
 
 /** The actor flag of a choice made for a spell that has not attacked yet. */
 const SPELL_FLAG = 'faithStrike';

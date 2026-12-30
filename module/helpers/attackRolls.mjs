@@ -1497,7 +1497,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   }
   // Tavernenschläger: unarmed attacks deal more damage against a restrained target.
   if (hit && restrainedPercent > 0 && killSkillKey === 'martialArts' && getStatusStacks(defender, 'restrained') > 0) {
-    appliedEntries = appliedEntries.map(entry => (['kill', 'barrier', 'manaRestore'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * (100 + restrainedPercent) / 100) }));
+    appliedEntries = appliedEntries.map(entry => (['kill', 'barrier', 'manaRestore', 'manaLoss'].includes(entry.damageType) ? entry : { ...entry, amount: Math.floor(entry.amount * (100 + restrainedPercent) / 100) }));
     line += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.RestrainedDamageBonus', { percent: restrainedPercent })}</div>`;
   }
 

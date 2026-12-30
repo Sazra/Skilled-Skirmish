@@ -11,6 +11,7 @@
  * Kinds: "plagueMana" (restores the maximum of a Meditation), "plagueDrain" (the targeted sick creature takes the damage
  * of its stage and the user heals that much).
  */
+import { saveScore, automaticRollMode } from './rollRecommendation.mjs';
 import { getStatusStacks, setStatusStacks, increaseStatusStacks, isStatusImmune, applyLifeChange, getStatusEffectName } from './statusEffects.mjs';
 import { changeResource, findResource } from './resourceUse.mjs';
 import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
@@ -84,7 +85,8 @@ export async function checkPestilenceDays(actor, days = 1) {
   const rolls = [];
   let successes = Number(actor.getFlag('sksk', 'pestilenceSuccesses')) || 0;
   for (let day = 0; day < Math.min(days, 30) && getStatusStacks(actor, PESTILENCE) > 0; day++) {
-    const { roll, criticalType } = await evaluateD20WithMode(`1d20 + ${mod}`, actor.getRollData(), actor.system.genericCriticalRollMode);
+    const { roll, criticalType } = await evaluateD20WithMode(`1d20 + ${mod}`, actor.getRollData(),
+      automaticRollMode(actor, saveScore(actor, { testAttributes: { con: true }, statuses: [PESTILENCE] })));
     const success = resolveCheckSuccess(roll.total, DC, criticalType) || await rescueFailedSave(actor, criticalType);
     rolls.push(roll);
     const stage = getStatusStacks(actor, PESTILENCE);

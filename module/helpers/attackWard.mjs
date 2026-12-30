@@ -4,6 +4,7 @@
  * attackWardAura (the self effect that has to run) and attackWardRange (metres, a formula).
  */
 
+import { getRollScore, automaticRollMode } from './rollRecommendation.mjs';
 import { isSelfEffectRunning } from './selfEffect.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
@@ -39,7 +40,7 @@ export async function passAttackWards(attacker, defenders) {
     }
     const modifier = attacker.system.attributes?.wil?.mod ?? 0;
     const formula = applyD20Malus(`1d20 + ${modifier}`, attacker, 'wil');
-    const { roll, criticalType } = await evaluateD20WithMode(formula, attacker.getRollData(), attacker.system.genericCriticalRollMode);
+    const { roll, criticalType } = await evaluateD20WithMode(formula, attacker.getRollData(), automaticRollMode(attacker, getRollScore(attacker, { attributes: ['wil'] })));
     const success = resolveCheckSuccess(roll.total, dc, criticalType);
     const key = success ? 'SKSK.AttackWard.Passed' : 'SKSK.AttackWard.Failed';
     await postActionChatCard(attacker, game.i18n.localize('SKSK.AttackWard.Title'), roll, 0,

@@ -6,7 +6,7 @@
  * @return {Array<{damageType: string, amount: number}>}
  */
 export function resistedDamageEntries(entries, improvedMagicResistance = false) {
-  const damage = (entries ?? []).filter(entry => !['barrier', 'manaRestore', 'kill', 'hitDice', 'negativeLife'].includes(entry.damageType) && entry.amount > 0);
+  const damage = (entries ?? []).filter(entry => !['barrier', 'manaRestore', 'manaLoss', 'kill', 'hitDice', 'negativeLife'].includes(entry.damageType) && entry.amount > 0);
   if (improvedMagicResistance) return damage.map(entry => ({ ...entry }));
   return damage.map(entry => ({ ...entry, amount: entry.amount - Math.ceil(entry.amount / 2) })).filter(entry => entry.amount > 0);
 }

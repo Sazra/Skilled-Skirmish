@@ -353,6 +353,18 @@
           {{localize 'SKSK.Spell.Sustaining'}}
         </label>
       </div>
+      <div class="resource" title="{{localize 'SKSK.Ongoing.RetriggerHint'}}">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.retrigger.enabled" {{checked system.retrigger.enabled}} />
+          {{localize 'SKSK.Ongoing.RetriggerLabel'}}
+        </label>
+        {{#if system.retrigger.enabled}}
+        <label class="resource-label">AP</label>
+        <input type="number" name="system.retrigger.apCost" value="{{system.retrigger.apCost}}" data-dtype="Number" min="0" />
+        <label class="resource-label">RP</label>
+        <input type="number" name="system.retrigger.rpCost" value="{{system.retrigger.rpCost}}" data-dtype="Number" min="0" />
+        {{/if}}
+      </div>
     </div>
 
     {{#if system.manaCostVariable}}
@@ -389,6 +401,12 @@
               {{selectOptions ../rangeIndicatorChoices selected=entry.indicator localize=true}}
             </select>
           </div>
+          {{#if (eq entry.indicator "line")}}
+          <div class="item-name">
+            <input type="number" name="system.ranges.{{index}}.width" value="{{entry.width}}" data-dtype="Number" min="0" step="any"
+              placeholder="1" title="{{localize 'SKSK.Ongoing.LineWidth'}}" />
+          </div>
+          {{/if}}
           {{#if ../system.manaCostVariable}}
           <div class="item-name">
             <input type="number" name="system.ranges.{{index}}.distancePerMana" value="{{entry.distancePerMana}}"
@@ -733,6 +751,19 @@
                 {{selectOptions ../extraCostChoices selected=dmg.extraCostIndex}}
               </select>
               {{/if}}
+              {{#if (eq dmg.trigger "ongoing")}}
+              <select name="system.damages.{{index}}.ongoingIndex">
+                {{selectOptions ../ongoingChoices selected=dmg.ongoingIndex}}
+              </select>
+              <select name="system.damages.{{index}}.onSave" title="{{localize 'SKSK.Ongoing.OnSave.Label'}}">
+                {{selectOptions ../onSaveChoices selected=dmg.onSave localize=true}}
+              </select>
+              {{/if}}
+              {{#if (eq dmg.trigger "save")}}
+              <select name="system.damages.{{index}}.onSave" title="{{localize 'SKSK.Ongoing.OnSave.Label'}}">
+                {{selectOptions ../onSaveChoices selected=dmg.onSave localize=true}}
+              </select>
+              {{/if}}
             </div>
             {{#if ../damageBonusValues}}
             <div class="item-name computed-total">+{{lookup ../damageBonusValues index}}</div>
@@ -763,6 +794,17 @@
             </div>
           </div>
           {{/if}}
+
+          <div class="bonus-groups" title="{{localize 'SKSK.Ongoing.ShareHint'}}">
+            <div class="bonus-group">
+              <label class="resource-label">{{localize 'SKSK.Ongoing.NegativeLifeShare'}}</label>
+              <input type="number" name="system.damages.{{index}}.negativeLifeShare" value="{{dmg.negativeLifeShare}}" data-dtype="Number" min="0" step="1" />
+            </div>
+            <div class="bonus-group">
+              <label class="resource-label">{{localize 'SKSK.Ongoing.ManaShare'}}</label>
+              <input type="number" name="system.damages.{{index}}.manaShare" value="{{dmg.manaShare}}" data-dtype="Number" min="0" step="1" />
+            </div>
+          </div>
 
           <div class="bonus-groups">
             <div class="bonus-group">
@@ -876,8 +918,13 @@
           </div>
           <div class="item-name">
             <select name="system.statusEffects.{{index}}.trigger">
-              {{selectOptions ../spellTriggerChoices selected=fx.trigger localize=true}}
+              {{selectOptions ../statusTriggerChoices selected=fx.trigger localize=true}}
             </select>
+            {{#if (eq fx.trigger "ongoing")}}
+            <select name="system.statusEffects.{{index}}.ongoingIndex">
+              {{selectOptions ../ongoingChoices selected=fx.ongoingIndex}}
+            </select>
+            {{/if}}
             {{#if (eq fx.trigger "save")}}
             <select name="system.statusEffects.{{index}}.savingThrowIndex">
               {{selectOptions ../savingThrowChoices selected=fx.savingThrowIndex}}
@@ -949,6 +996,90 @@
 
   </section>
 
+  <section class="tab" data-group="spellSections" data-tab="ongoing">
+
+    <p class="hint">{{localize 'SKSK.Ongoing.Hint'}}</p>
+
+    <div class="resource">
+      <a class="item-control item-create" data-action="addOngoing"><i class="fas fa-plus"></i> {{localize 'SKSK.Ongoing.Add'}}</a>
+    </div>
+
+    {{#each system.ongoing as |og index|}}
+    <fieldset>
+      <legend>{{localize 'SKSK.Ongoing.Section'}}
+        <a class="item-control item-delete" data-action="removeArrayEntry" data-field="ongoing" data-index="{{index}}"><i class="fas fa-trash"></i></a>
+      </legend>
+      <div class="grid grid-2col">
+        <div class="resource">
+          <label class="resource-label">{{localize 'SKSK.Ongoing.Name'}}</label>
+          <input type="text" name="system.ongoing.{{index}}.label" value="{{og.label}}" />
+        </div>
+        <div class="resource">
+          <label class="resource-label">{{localize 'SKSK.Ongoing.PutOnBy'}}</label>
+          <select name="system.ongoing.{{index}}.trigger">
+            {{selectOptions ../ongoingTriggerChoices selected=og.trigger localize=true}}
+          </select>
+          {{#if (eq og.trigger "save")}}
+          <select name="system.ongoing.{{index}}.savingThrowIndex">
+            {{selectOptions ../savingThrowChoices selected=og.savingThrowIndex}}
+          </select>
+          {{/if}}
+          {{#if ../extraCostChoices.length}}
+          <select name="system.ongoing.{{index}}.extraCostIndex" title="{{localize 'SKSK.Spell.ExtraCostApplyHint'}}">
+            {{selectOptions ../extraCostApplyChoices selected=og.extraCostIndex}}
+          </select>
+          {{/if}}
+        </div>
+        <div class="resource">
+          <label class="resource-label">{{localize 'SKSK.Ongoing.When'}}</label>
+          <select name="system.ongoing.{{index}}.timing">
+            {{selectOptions ../ongoingTimingChoices selected=og.timing localize=true}}
+          </select>
+        </div>
+        <div class="resource" title="{{localize 'SKSK.Ongoing.RoundsHint'}}">
+          <label class="resource-label">{{localize 'SKSK.Ongoing.RoundsLabel'}}</label>
+          <input type="text" name="system.ongoing.{{index}}.rounds" value="{{og.rounds}}" />
+        </div>
+        <div class="resource">
+          <label class="resource-label">{{localize 'SKSK.Ongoing.RepeatSave.Label'}}</label>
+          <select name="system.ongoing.{{index}}.repeatSave">
+            {{selectOptions ../ongoingSaveChoices selected=og.repeatSave localize=true}}
+          </select>
+          {{#unless (eq og.repeatSave "none")}}
+          <select name="system.ongoing.{{index}}.repeatSaveIndex">
+            {{selectOptions ../savingThrowChoices selected=og.repeatSaveIndex}}
+          </select>
+          {{/unless}}
+          {{#if (eq og.repeatSave "end")}}
+          <select name="system.ongoing.{{index}}.saveTiming">
+            {{selectOptions ../ongoingSaveTimingChoices selected=og.saveTiming localize=true}}
+          </select>
+          {{#if (eq og.saveTiming "ap")}}
+          <input type="number" name="system.ongoing.{{index}}.saveApCost" value="{{og.saveApCost}}" data-dtype="Number" min="0" title="AP" />
+          {{/if}}
+          {{/if}}
+        </div>
+        <div class="resource" title="{{localize 'SKSK.Ongoing.OutsideHint'}}">
+          <label class="resource-label">{{localize 'SKSK.Ongoing.OutsideMinutes'}}</label>
+          <input type="number" name="system.ongoing.{{index}}.outsideMinutes" value="{{og.outsideMinutes}}" data-dtype="Number" min="0" />
+          <label class="resource-label">{{localize 'SKSK.Ongoing.OutsideFormula'}}</label>
+          <input type="text" name="system.ongoing.{{index}}.outsideFormula" value="{{og.outsideFormula}}" />
+        </div>
+      </div>
+      <div class="casting-methods">
+        <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.endsEffects" {{checked og.endsEffects}} /> {{localize 'SKSK.Ongoing.EndsEffects'}}</label>
+        <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.concentration" {{checked og.concentration}} /> {{localize 'SKSK.Ongoing.Concentration'}}</label>
+        <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.stackable" {{checked og.stackable}} /> {{localize 'SKSK.Ongoing.Stackable'}}</label>
+        <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.drainToCaster" {{checked og.drainToCaster}} /> {{localize 'SKSK.Ongoing.Drain'}}</label>
+        {{#if (eq og.trigger "area")}}
+        <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.onEnter" {{checked og.onEnter}} /> {{localize 'SKSK.Ongoing.OnEnter'}}</label>
+        {{/if}}
+      </div>
+    </fieldset>
+    {{/each}}
+
+  </section>
+
   <section class="tab" data-group="spellSections" data-tab="variants">
 
     <p class="hint">{{localize 'SKSK.Spell.Variant.Hint'}}</p>
@@ -992,6 +1123,12 @@
         </div>
 
         {{#unless (eq variant.scope "next")}}
+        <div class="resource">
+          <label class="resource-label casting-method-option" title="{{localize 'SKSK.Ongoing.SituationalHint'}}">
+            <input type="checkbox" name="system.variants.{{index}}.situational" {{checked variant.situational}} />
+            {{localize 'SKSK.Ongoing.Situational'}}
+          </label>
+        </div>
         <div class="resource">
           <label class="resource-label casting-method-option" title="{{localize 'SKSK.Spell.Variant.ChoiceHint'}}">
             <input type="checkbox" name="system.variants.{{index}}.choice" {{checked variant.choice}} />

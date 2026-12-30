@@ -30,7 +30,7 @@ function guardValue(formula, guardian, ability) {
 }
 
 /** Damage entry types that are no damage a guardian can take over. */
-const NOT_DAMAGE = Object.freeze(['barrier', 'manaRestore', 'kill', 'hitDice', 'negativeLife', 'life']);
+const NOT_DAMAGE = Object.freeze(['barrier', 'manaRestore', 'manaLoss', 'kill', 'hitDice', 'negativeLife', 'life']);
 
 /**
  * Split the entries of a hit into the damage a guardian takes over and the rest.

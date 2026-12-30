@@ -9,7 +9,11 @@ import { rollWeaponSaveFromChat } from './helpers/weaponAttack.mjs';
 import { devourEscapeFromChat } from './helpers/devour.mjs';
 import { reviveDeadFromChat } from './helpers/deathAbilities.mjs';
 import { fpTransferFromChat } from './helpers/fpTransfer.mjs';
-import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat } from './helpers/spell-rolls.mjs';
+import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat, retriggerSpellFromChat } from './helpers/spell-rolls.mjs';
+import { resolvePendingSave } from './helpers/pendingSaves.mjs';
+import { chooseGenericRollMode as chooseSaveMode } from './helpers/criticalRolls.mjs';
+import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay } from './helpers/ongoing.mjs';
+import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
 
 /** "1,2,1" (a chat button's data-extra-counts) -> [1, 2, 1]. */
 function parseExtraCounts(text) {
@@ -268,6 +272,7 @@ Hooks.once('ready', async function () {
   registerVisionFactor();
   registerSelfEffectEndHook();
   registerHoldDamageHooks();
+  registerSpellAreaHooks();
 
   // Aktiver Manakern (see helpers/statusEffects.mjs#activateActiveManaCore/
   // deactivateActiveManaCore/handleConcentrationEnded) - hooked on the
@@ -324,6 +329,13 @@ Hooks.once('ready', async function () {
       endAuraSuppression(effect.parent);
     }
     if (effect.statuses.has('activeManaCore')) deactivateActiveManaCore(effect.parent);
+  });
+  // Lost Concentration also ends the after-effects a spell holds on others (and its areas).
+  Hooks.on('deleteActiveEffect', effect => {
+    if (game.user.id !== game.users.activeGM?.id) return;
+    if (!(effect.parent instanceof Actor) || !effect.statuses.has('concentration')) return;
+    endConcentrationOngoing(effect.parent, getActorsInPlay());
+    removeConcentrationAreas(effect.parent.uuid);
   });
 
   // Makes an Active Effect change's "Custom" type actually do something -
@@ -515,7 +527,11 @@ Hooks.once('ready', async function () {
       Number(button.dataset.dcBonus) || 0,
       Number(button.dataset.extraTier) || 0, parseExtraCounts(button.dataset.extraCounts),
       button.dataset.element || null, parseVariantAttribute(button.dataset.variants),
-      button.closest('[data-message-id]')?.dataset.messageId
+      button.closest('[data-message-id]')?.dataset.messageId,
+      {
+        damage: parseOngoingAttribute(button.dataset.damage), ongoing: parseOngoingAttribute(button.dataset.ongoing),
+        techniqueItemUuid: button.dataset.techniqueItemUuid || null,
+      }
     );
   });
 
@@ -526,7 +542,29 @@ Hooks.once('ready', async function () {
     const button = event.target.closest('[data-action="applySpellEffect"]');
     if (!button) return;
     event.preventDefault();
-    applySpellEffectFromChat(button.dataset.itemUuid, button.dataset.group, Number(button.dataset.extraTier) || 0, parseExtraCounts(button.dataset.extraCounts), button.dataset.element || null, parseVariantAttribute(button.dataset.variants));
+    applySpellEffectFromChat(button.dataset.itemUuid, button.dataset.group, Number(button.dataset.extraTier) || 0, parseExtraCounts(button.dataset.extraCounts), button.dataset.element || null, parseVariantAttribute(button.dataset.variants), parseOngoingAttribute(button.dataset.ongoing));
+  });
+
+  // Saving throws rolled from the turn-start card (helpers/pendingSaves.mjs).
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="rollPendingSave"]');
+    if (!button) return;
+    event.preventDefault();
+    resolvePendingSave(button.dataset.actorUuid, button.dataset.pending, chooseSaveMode);
+  });
+
+  // "For X AP again" and the template of a spell's area (helpers/spellArea.mjs).
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="retriggerSpell"]');
+    if (!button) return;
+    event.preventDefault();
+    retriggerSpellFromChat(button.dataset.itemUuid, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants));
+  });
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="placeSpellArea"]');
+    if (!button) return;
+    event.preventDefault();
+    placeSpellAreaFromChat(button);
   });
 
   // A weapon's attributeOverride enforces the same single-attribute rule

@@ -22,7 +22,7 @@ import { findResource, changeResource } from './resourceUse.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 
 /** Entries that are no damage (a Barrier grant, restored Mana) are never reduced. */
-const isDamageEntry = entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill';
+const isDamageEntry = entry => !['barrier', 'manaRestore', 'manaLoss', 'kill'].includes(entry.damageType);
 
 /**
  * The kind of attack behind damage entries (see abilityTriggers.mjs#ATTACK_KINDS),

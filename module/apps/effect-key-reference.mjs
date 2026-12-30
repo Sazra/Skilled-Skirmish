@@ -682,8 +682,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
       },
       {
         title: 'Empfehlung Rettungswurf gegen Statuseffekte (je Status)',
-        hint: 'Wie die Empfehlung für Attributswürfe, aber nur für Rettungswürfe gegen Zauber, die diesen Statuseffekt verursachen. 1 = Vorteil, -1 = Nachteil.',
-        rows: CONFIG.SKSK.predefinedStatusEffects.map(def => ({ label: game.i18n.localize(def.nameKey), key: `system.statusSaveAdvantage.${def.id}` })),
+        hint: 'Für Rettungswürfe gegen diesen Status (auch gegen Zauber, die ihn verursachen). Automatische Würfe nutzen ihn direkt, in Würfeldialogen ist er eine Empfehlung. 1 = Vorteil, -1 = Nachteil.',
+        rows: getStatusEffectDefinitions().map(status => ({ label: status.name, key: `system.statusSaveAdvantage.${status.id}` })),
       },
       {
         title: 'SKSK.EffectKeyReference.Category.AttributeReroll',

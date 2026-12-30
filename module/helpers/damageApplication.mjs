@@ -20,6 +20,7 @@ import { recordMark } from './marks.mjs';
 import { applyTargetPlan } from './techniqueActions.mjs';
 import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { shareOf } from './ongoingRules.mjs';
 import { getBarrierTotal, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
 import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
@@ -116,7 +117,7 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana } = entry;
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
@@ -124,8 +125,8 @@ export function mergeDamageEntries(entries) {
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
     const { biteResource } = entry;
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -383,14 +384,15 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
  *   the damage, i.e. only for a hit.
  * @return {string}
  */
-export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = null, techniqueEffect = null, attackComparison = null, wounds = 0, saveIndex = null) {
+export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = null, techniqueEffect = null, attackComparison = null, wounds = 0, saveIndex = null, defenderUuid = null) {
   const entries = mergeDamageEntries(damageEntries);
   if (!entries.length && !techniqueEffect && !wounds) return '';
   const payload = encodeURIComponent(JSON.stringify(entries));
   const techniqueAttrs = (techniqueEffect ? ` data-technique-item-uuid="${techniqueEffect.itemUuid}"` : '')
     + (attackComparison ? ` data-attack-comparison="${attackComparison}"` : '')
     + (wounds ? ` data-wounds="${wounds}"` : '')
-    + (saveIndex !== null ? ` data-save-index="${saveIndex}"` : '');
+    + (saveIndex !== null ? ` data-save-index="${saveIndex}"` : '')
+    + (defenderUuid ? ` data-defender-uuid="${defenderUuid}"` : '');
   const label = entries.length && entries.every(entry => entry.damageType === 'kill')
     ? game.i18n.localize('SKSK.WeaponAttack.KillButton')
     : entries.length && entries.every(entry => entry.damageType === 'barrier')
@@ -501,7 +503,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const burnLines = [];
   if (!options.noSpecials && attacker && attacker !== defender && killSkillKey && (attacker.system.manaBurnLevelDivisor ?? 0) > 0
     && (options.attackKind ?? classifyDamageKind(entries, killSkillKey)) !== 'spell'
-    && entries.some(entry => !['barrier', 'manaRestore', 'kill', 'hitDice', 'negativeLife', 'life'].includes(entry.damageType) && entry.amount > 0)) {
+    && entries.some(entry => !['barrier', 'manaRestore', 'manaLoss', 'kill', 'hitDice', 'negativeLife', 'life'].includes(entry.damageType) && entry.amount > 0)) {
     const burned = Math.min(Math.ceil((attacker.system.resources?.level?.value ?? 0) / attacker.system.manaBurnLevelDivisor), Math.max(0, defender.system.mana?.value ?? 0));
     if (burned > 0) {
       await defender.update({ 'system.mana.value': defender.system.mana.value - burned });
@@ -550,7 +552,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Zerschmetternd (Shattering): such a weapon deals five times the durability
   // damage to the armor/shield of its target.
   const durabilityLoss = entries.some(entry => entry.shattering) ? 5 : 1;
-  if (isDurabilityEnabled() && entries.some(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill')) {
+  if (isDurabilityEnabled() && entries.some(entry => !['barrier', 'manaRestore', 'manaLoss', 'kill'].includes(entry.damageType))) {
     for (const armorItem of getDurabilityAffectedArmor(defender)) {
       await armorItem.update({ 'system.durability.value': Math.max(0, armorItem.system.durability.value - durabilityLoss) });
     }
@@ -578,6 +580,15 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const lines = [...pacifiedLines, ...protectionLines, ...hitDiceLines, ...burnLines, ...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
+  // What else the damage takes: Negative Life and Mana, as shares of what reaches the Life, or Mana loss of its own.
+  let negativeLifeLoss = 0;
+  let manaLoss = 0;
+  let manaDrained = 0;
+  const takeMana = (amount, drain) => {
+    manaLoss += amount;
+    if (drain) manaDrained += amount;
+  };
+  for (const entry of entries.filter(entry => entry.damageType === 'manaLoss')) takeMana(entry.amount, entry.drainMana);
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.
   // Instant death does nothing to a creature immune to it (Untoter), except from Life magic.
   // Dem Tod trotzen: an instant death can be answered with the ability - the creature then falls to 1 Life.
@@ -612,8 +623,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const enemyOfAttacker = !!attacker && isPatronEnemy(attacker, defender);
   const heresyElements = (attacker?.system?.patronWeaknessToAether ?? 0) > 0 ? getPatronElements(attacker) : [];
   const heresyNotes = new Set();
-  for (const entry of entries.filter(entry => entry.damageType !== 'barrier' && entry.damageType !== 'manaRestore' && entry.damageType !== 'kill')) {
+  for (const entry of entries.filter(entry => !['barrier', 'manaRestore', 'manaLoss', 'kill'].includes(entry.damageType))) {
     const { damageType, ignoresBarrier } = entry;
+    const lifeBefore = lifeDamage;
     let amount = entry.amount;
     // A bite takes the resource of a bitten vampire first (helpers/bloodAbilities.mjs).
     if (entry.bite) {
@@ -696,6 +708,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
         lifeDamage += adjusted - absorbed;
       }
     }
+    const reached = lifeDamage - lifeBefore;
+    negativeLifeLoss += shareOf(reached, entry.negativeLifeShare);
+    takeMana(shareOf(reached, entry.manaShare), entry.drainMana);
     const typeLabel = game.i18n.localize(CONFIG.SKSK.damageTypes[weakness > 0 ? 'aether' : damageType] ?? damageType);
     // NPCs report only the qualitative outcome (never the real amount), so
     // players can't reverse-engineer an NPC's exact Life/Resistance/
@@ -803,6 +818,29 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lifeSaveOffered: netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation,
   });
   lines.push(negativeLifeOverflowHTML(defender, negativeLifeDelta));
+  // Negative Life and Mana the damage takes on top of the Life.
+  if (negativeLifeLoss > 0 && !inverted) {
+    const buffer = defender.system.negativeLife;
+    const taken = Math.min(Math.max(0, buffer.value), negativeLifeLoss);
+    if (taken > 0) await defender.update({ 'system.negativeLife.value': buffer.value - taken });
+    lines.push(`<div class="sksk-roll-line">${defender.type === 'npc'
+      ? game.i18n.format('SKSK.Ongoing.NpcNegativeLife', { name: foundry.utils.escapeHTML(defender.name) })
+      : game.i18n.format('SKSK.Ongoing.NegativeLife', { name: foundry.utils.escapeHTML(defender.name), amount: taken })}</div>`);
+  }
+  if (manaLoss > 0 && !inverted) {
+    const mana = defender.system.mana;
+    const taken = Math.min(Math.max(0, mana?.value ?? 0), manaLoss);
+    if (taken > 0) await defender.update({ 'system.mana.value': mana.value - taken });
+    lines.push(`<div class="sksk-roll-line">${defender.type === 'npc'
+      ? game.i18n.format('SKSK.Ongoing.NpcMana', { name: foundry.utils.escapeHTML(defender.name) })
+      : game.i18n.format('SKSK.Ongoing.Mana', { name: foundry.utils.escapeHTML(defender.name), amount: taken })}</div>`);
+    const gained = Math.min(taken, manaDrained);
+    if (gained > 0 && attacker?.isOwner && attacker !== defender) {
+      const pool = attacker.system.mana;
+      await attacker.update({ 'system.mana.value': Math.min(pool.max, pool.value + gained) });
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Ongoing.ManaDrained', { name: foundry.utils.escapeHTML(attacker.name), amount: gained })}</div>`);
+    }
+  }
   if (kills.length) {
     await defender.update({ 'system.life.value': 0, 'system.negativeLife.value': 0 });
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.KillApplied', { name: defender.name })}</div>`);
@@ -1087,7 +1125,7 @@ registerGmRelayAction('applyManualDamage', handleApplyManualDamageRelay);
  */
 export async function applyDamageFromChat(button) {
   const attacker = button.dataset.attackerUuid ? await fromUuid(button.dataset.attackerUuid) : null;
-  const defender = resolveClickDefender(attacker);
+  const defender = button.dataset.defenderUuid ? await fromUuid(button.dataset.defenderUuid) : resolveClickDefender(attacker);
   const killSkillKey = button.dataset.killSkill || null;
   if (!defender) {
     ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoDefender'));
@@ -1319,7 +1357,7 @@ export function getCritDamageFactor(attacker, comparisonType, kind, weaponType =
  */
 export function multiplyCritDamage(entries, factor) {
   return entries.map(entry => {
-    if (['kill', 'barrier', 'manaRestore'].includes(entry.damageType)) return entry;
+    if (['kill', 'barrier', 'manaRestore', 'manaLoss'].includes(entry.damageType)) return entry;
     const own = typeof factor === 'number' ? factor : (PHYSICAL_CRIT_TYPES.includes(entry.damageType) ? factor.physical : factor.other);
     return { ...entry, amount: Math.floor(entry.amount * own) };
   });

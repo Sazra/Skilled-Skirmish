@@ -12,7 +12,7 @@ import { getResourceDefinitions } from '../helpers/resourceDefinitions.mjs';
 import { RESOURCE_TRIGGER_EVENTS, RESOURCE_TRIGGER_EFFECTS, NEW_RESOURCE_TRIGGER } from '../data/abilityResources.mjs';
 import {
   computeSavingThrowValue, computeSavingThrowBonusSum, computeDamageBonus, computeCombinedSchoolOverrideLevel,
-  computeExtraManaCostSum, formatRangeLabel, SPELL_ELEMENT, SPELL_BARRIER, SPELL_MANA_RESTORE,
+  computeExtraManaCostSum, formatRangeLabel, SPELL_ELEMENT, SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS,
 } from '../helpers/spells.mjs';
 import { getMaterials, getMaterial, isDurabilityEnabled } from '../helpers/materials.mjs';
 import { isSurvivalEnabled } from '../helpers/survival.mjs';
@@ -87,6 +87,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       addDamageAttributeBonus: SKSKItemSheet.#addDamageAttributeBonus,
       addDamageSkillBonus: SKSKItemSheet.#addDamageSkillBonus,
       addStatusEffect: SKSKItemSheet.#addStatusEffect,
+      addOngoing: SKSKItemSheet.#addOngoing,
       addFoundryEffect: SKSKItemSheet.#addFoundryEffect,
       addAbilityChargeRecovery: SKSKItemSheet.#addAbilityChargeRecovery,
       addAbilityCondition: SKSKItemSheet.#addAbilityCondition,
@@ -181,6 +182,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
         { id: "savingThrows", label: "SKSK.Spell.Section.SavingThrows" },
         { id: "damage", label: "SKSK.Spell.Section.Damage" },
         { id: "statusEffects", label: "SKSK.Spell.Section.StatusEffects" },
+        { id: "ongoing", label: "SKSK.Ongoing.Section" },
         { id: "variants", label: "SKSK.Spell.Section.Variants" },
       ],
       initial: "general",
@@ -1026,6 +1028,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.damageTypeChoices = {
         [SPELL_BARRIER]: 'SKSK.Barrier.DamageType',
         [SPELL_MANA_RESTORE]: 'SKSK.ManaRestore.DamageType',
+        [SPELL_MANA_LOSS]: 'SKSK.Ongoing.ManaLossType',
         ...(item.system.elementChoice?.mode !== 'none' || (item.system.damages ?? []).some(d => d.damageType === SPELL_ELEMENT)
           ? { [SPELL_ELEMENT]: 'SKSK.Spell.Element.DamageType' } : {}),
         ...CONFIG.SKSK.damageTypes,
@@ -1043,6 +1046,25 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       // data/spell.mjs#damages.extraCostIndex) - Status/Foundry effects
       // keep using spellTriggerChoices above, which doesn't include it.
       context.damageTriggerChoices = CONFIG.SKSK.damageTriggers;
+      // After-effects (data/spell.mjs#ongoing): the status entries may also belong to a tick of one.
+      context.statusTriggerChoices = { ...CONFIG.SKSK.spellTriggers, ongoing: 'SKSK.Ongoing.Trigger.Tick' };
+      context.ongoingChoices = (item.system.ongoing ?? []).map((entry, index) => ({
+        value: index, label: `${index + 1}: ${entry.label || game.i18n.localize('SKSK.Ongoing.Section')}`,
+      }));
+      context.ongoingTriggerChoices = { ...CONFIG.SKSK.spellTriggers, area: 'SKSK.Ongoing.Trigger.Area' };
+      context.ongoingTimingChoices = {
+        turnStart: 'SKSK.Ongoing.Timing.TurnStart', turnEnd: 'SKSK.Ongoing.Timing.TurnEnd',
+        casterTurnStart: 'SKSK.Ongoing.Timing.CasterTurnStart',
+      };
+      context.ongoingSaveChoices = {
+        none: 'SKSK.Ongoing.RepeatSave.None', end: 'SKSK.Ongoing.RepeatSave.End', each: 'SKSK.Ongoing.RepeatSave.Each',
+      };
+      context.ongoingSaveTimingChoices = {
+        '': 'SKSK.Ongoing.Timing.WithTick', turnStart: 'SKSK.Ongoing.Timing.TurnStart', turnEnd: 'SKSK.Ongoing.Timing.TurnEnd', ap: 'SKSK.Ongoing.Timing.Ap',
+      };
+      context.onSaveChoices = {
+        none: 'SKSK.Ongoing.OnSave.None', half: 'SKSK.Ongoing.OnSave.Half', full: 'SKSK.Ongoing.OnSave.Full', only: 'SKSK.Ongoing.OnSave.Only',
+      };
       // Choices for the "which saving throw" selector on Damage/Status
       // Effect entries whose trigger is "save"; falls back to a numbered
       // label when the saving throw itself has none set.
@@ -1544,6 +1566,10 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       formula: '1d6', damageType: 'fire', trigger: 'unconditional', savingThrowIndex: null, extraCostIndex: null,
       attributeBonuses, skillBonuses,
     });
+  }
+
+  static async #addOngoing(event, target) {
+    await this.#addArrayEntry('ongoing', { label: '', trigger: 'save', savingThrowIndex: null, extraCostIndex: null, timing: 'turnStart', rounds: '10' });
   }
 
   static async #addStatusEffect(event, target) {

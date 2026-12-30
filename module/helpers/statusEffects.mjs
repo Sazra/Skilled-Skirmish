@@ -15,15 +15,18 @@ import { handleShapeTurnStart } from './shapeshift.mjs';
 import { gainFromTornWounds, handleTurnRegeneration } from './bloodAbilities.mjs';
 import { recoverResources } from './resourceDefinitions.mjs';
 import {
-  resolveCheckSuccess, wrapCriticalBlock, chooseGenericRollMode, evaluateD20WithMode, GENERIC_ROLL_MODES,
+  resolveCheckSuccess, wrapCriticalBlock, chooseGenericRollMode, evaluateD20WithMode,
 } from './criticalRolls.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
-import { recommendRollMode, recommendationFromScore } from './rollRecommendation.mjs';
+import { recommendSaveMode, saveScore, getRollScore, statusSaveScore, automaticRollMode } from './rollRecommendation.mjs';
+import { registerPendingSaveKind, offerPendingSave, clearPendingSaves, settlePendingSaves } from './pendingSaves.mjs';
 import { applyElementalDefense } from './defense.mjs';
 import { escalateStacks } from './specialRules.mjs';
 import { turnAuraSections, resetAuraBoosts } from './turnAura.mjs';
 import { handleZoneTurnStart } from './zones.mjs';
+import { handleOngoingTurn } from './ongoing.mjs';
+import { handleAreaTurn, handleAreaRounds } from './spellArea.mjs';
 import { offerLifeSaveAbility } from './lifeSave.mjs';
 import { computeRollAuraMalus } from './rollAura.mjs';
 import { handleInspirationAuraTurnStart } from './inspirationAura.mjs';
@@ -154,6 +157,9 @@ export async function ensurePredefinedStatusEffects() {
  * come back as this system's own definitions of the same id (so
  * CONFIG.specialStatusEffects.BLIND keeps working).
  */
+/** What the escape from Festgehalten tests, for the Vorteil/Nachteil keys. */
+const RESTRAINED_SAVE = Object.freeze({ testAttributes: { str: true }, statuses: ['restrained'] });
+
 const DROPPED_CORE_STATUS_IDS = new Set([
   'unconscious', 'sleep', 'stun', 'prone', 'restrain', 'paralysis', 'blind', 'deaf', 'silence', 'fear',
   'burning', 'frozen', 'shock', 'corrode', 'bleeding', 'disease', 'poison', 'curse', 'regen', 'degen',
@@ -1087,7 +1093,7 @@ async function resolveRestrainedEscapeCheck(actor, mode = null, forceIgnoreSpeci
   const effect = getStatusEffect(actor, 'restrained');
   if (!effect) return null;
 
-  const resolvedMode = mode ?? actor.system.genericCriticalRollMode;
+  const resolvedMode = mode ?? automaticRollMode(actor, saveScore(actor, RESTRAINED_SAVE));
   const dc = effect.getFlag('sksk', 'dc') ?? 0;
   // A GM can flag this Restrained instance to bypass Spezial-Boni on its
   // own escape check - see setStatusIgnoreSpecialBonus.
@@ -1162,7 +1168,7 @@ export async function attemptRestrainedEscapeManual(actor, ignoreSpecial = false
   const ap = actor.system.actionPoints.value;
   if (combatActive && apCost > 0 && ap < apCost) return ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughAP'));
 
-  const mode = await chooseGenericRollMode(recommendRollMode(actor, { attributes: ['str'] }));
+  const mode = await chooseGenericRollMode(recommendSaveMode(actor, RESTRAINED_SAVE));
   if (!mode) return;
 
   if (combatActive && apCost > 0) await actor.update({ 'system.actionPoints.value': ap - apCost });
@@ -1376,7 +1382,8 @@ async function handlePoisonTurnStart(actor, round) {
     // Fully automatic (turn-start) check - uses the actor's own GM-tab
     // preset (system.genericCriticalRollMode) rather than a per-check
     // dialog, see helpers/criticalRolls.mjs#evaluateD20WithMode.
-    const checkResult = await evaluateD20WithMode(checkFormula, actor.getRollData(), actor.system.genericCriticalRollMode);
+    const checkMode = automaticRollMode(actor, saveScore(actor, { testAttributes: { con: true }, statuses: [severityId] }));
+    const checkResult = await evaluateD20WithMode(checkFormula, actor.getRollData(), checkMode);
     const { roll: checkRoll, criticalType, doubleCritical } = checkResult;
     const success = resolveCheckSuccess(checkRoll.total, def.dc, criticalType) || await rescueFailedSave(actor, criticalType);
 
@@ -1513,26 +1520,39 @@ async function handleCustomTurnStart(actor) {
 }
 
 /**
- * Restrained's own combat-turn-start handling: an automatic escape check,
- * only when its own configured timing is "start" - folded into the
- * combined turn-start card rather than posting its own (see
- * postCombatTurnStartCard), same treatment as Poison's own passive save.
+ * Restrained's own combat-turn-start handling: the escape check due at the start of the turn (and the one bought with
+ * AP) is offered as a button on the turn-start card (helpers/pendingSaves.mjs); one nobody clicks is rolled at the end
+ * of the turn.
  * @param {Actor} actor
  * @return {Promise<string[]>} extraSections
  */
 async function handleRestrainedTurnStart(actor) {
   const effect = getStatusEffect(actor, 'restrained');
-  if (!effect || effect.getFlag('sksk', 'timing') !== 'start') return [];
-  const result = await resolveRestrainedEscapeCheck(actor);
-  if (!result) return [];
-  const { roll, criticalType, dc, outcome, luckHTML } = result;
+  const timing = effect?.getFlag('sksk', 'timing');
+  if (timing !== 'start' && timing !== 'apCost') return [];
+  const apCost = timing === 'apCost' ? effect.getFlag('sksk', 'apCost') ?? 0 : 0;
   const statusName = getStatusEffectName('restrained');
-  return [`
-    <div class="sksk-roll-line"><strong>${statusName}</strong> - ${game.i18n.format('SKSK.StatusEffect.RestrainedCheck', { dc })}: ${outcome}</div>
-    ${wrapCriticalBlock(await roll.render(), criticalType)}
-    ${luckHTML}
-  `];
+  const dc = effect.getFlag('sksk', 'dc') ?? 0;
+  const label = `${game.i18n.format('SKSK.StatusEffect.RestrainedCheck', { dc })}${apCost ? ` – ${apCost} AP` : ''}`;
+  return [`<div class="sksk-roll-line"><strong>${statusName}</strong></div>${await offerPendingSave(actor, 'restrained', {}, { label, apCost })}`];
 }
+
+registerPendingSaveKind('restrained', {
+  suggest: actor => recommendSaveMode(actor, RESTRAINED_SAVE),
+  resolve: async (actor, data, mode) => {
+    const result = await resolveRestrainedEscapeCheck(actor, mode);
+    if (!result) return { html: '', done: true };
+    const { roll, criticalType, dc, outcome, luckHTML } = result;
+    return {
+      html: `
+        <div class="sksk-roll-line"><strong>${getStatusEffectName('restrained')}</strong> - ${game.i18n.format('SKSK.StatusEffect.RestrainedCheck', { dc })}: ${outcome}</div>
+        ${wrapCriticalBlock(await roll.render(), criticalType)}
+        ${luckHTML}
+      `,
+      done: getStatusStacks(actor, 'restrained') <= 0,
+    };
+  },
+});
 
 /**
  * Restrained's own combat-turn-end handling: an automatic escape check,
@@ -1577,27 +1597,6 @@ async function handleUnstableTurnStart(actor) {
 }
 
 /**
- * Ask how to roll a Concentration check that something recommends a mode for.
- * @param {Actor} actor
- * @param {"advantage"|"disadvantage"} recommended
- * @return {Promise<string|null>}
- */
-async function chooseConcentrationMode(actor, recommended) {
-  return foundry.applications.api.DialogV2.wait({
-    window: { title: `${getStatusEffectName('concentration')}: ${foundry.utils.escapeHTML(actor.name)}` },
-    content: `<p>${game.i18n.localize('SKSK.GenericRoll.ChooseModePrompt')}</p>`,
-    buttons: GENERIC_ROLL_MODES.map(mode => ({
-      action: mode.id,
-      label: mode.id === recommended
-        ? game.i18n.format('SKSK.GenericRoll.ModeRecommended', { mode: game.i18n.localize(mode.label) })
-        : game.i18n.localize(mode.label),
-      callback: () => mode.id,
-    })),
-    rejectClose: false,
-  });
-}
-
-/**
  * Concentration's own damage-response check - exported for reuse anywhere
  * else in the system that deals real damage to an actor (not just the
  * turn-start sources below), per the "implement this in the background,
@@ -1624,14 +1623,9 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
   // The Elementarist ability's own Himmlische-Magie(Licht)-Ladungen bonus -
   // see resolveRestrainedEscapeCheck above.
   const formula = applyD20Malus(`1d20 + ${conMod} + ${concentrationLevel} + ${getElementalLightStatusRollBonus(actor)} + ${Number(actor.system.concentrationBonus) || 0}`, actor, 'con');
-  // Fully automatic (damage-triggered) check - uses the actor's own GM-tab
-  // preset (system.genericCriticalRollMode) rather than a per-check dialog,
-  // see helpers/criticalRolls.mjs#evaluateD20WithMode.
-  const presetMode = actor.system.genericCriticalRollMode;
-  let checkMode = disadvantage ? (presetMode === 'advantage' ? 'neutral' : 'disadvantage') : presetMode;
-  // A recommendation for this check (system.statusSaveAdvantage.concentration, e.g. Schemen): ask instead of rolling by itself.
-  const recommended = recommendationFromScore(Number(actor.system.statusSaveAdvantage?.concentration) || 0);
-  if (!disadvantage && recommended) checkMode = await chooseConcentrationMode(actor, recommended) ?? presetMode;
+  // Fully automatic (damage-triggered) check: the GM-tab preset and the Vorteil/Nachteil keys decide the mode.
+  const autoMode = automaticRollMode(actor, getRollScore(actor, { attributes: ['con'], skillKey: 'concentration' }) + statusSaveScore(actor, 'concentration'));
+  const checkMode = disadvantage ? (autoMode === 'advantage' ? 'neutral' : 'disadvantage') : autoMode;
   const result = await evaluateD20WithMode(formula, actor.getRollData(), checkMode);
   const { roll, criticalType, doubleCritical } = result;
   const success = resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(actor, criticalType);
@@ -2201,6 +2195,8 @@ export function handleActiveEffectReminder(actor) {
  * @return {Promise<void>}
  */
 export async function handleCombatTurnStart(actor, round) {
+  // Saving throws offered on an earlier turn card are over (helpers/pendingSaves.mjs).
+  await clearPendingSaves(actor);
   // Momentum (Kinetiker): the distance moved is counted anew every turn.
   if ((actor.system.momentum ?? 0) > 0) await actor.update({ 'system.momentum': 0 });
   // Wiedergeburt des Phönix: a dead one comes back before its turn goes on.
@@ -2240,6 +2236,8 @@ export async function handleCombatTurnStart(actor, round) {
     ...poison.extraSections, ...frostbite.extraSections, ...wound.extraSections, ...custom.extraSections,
     ...restrainedSections, ...unstableSections, ...zoneSections, ...devoured.sections,
   ];
+  // After-effects of spells and the areas the creature starts its turn in (helpers/ongoing.mjs, spellArea.mjs).
+  extraSections.push(...await handleAreaRounds(actor), ...await handleOngoingTurn(actor, 'turnStart'), ...await handleAreaTurn(actor, 'turnStart'));
   const reminder = handleActiveEffectReminder(actor);
   if (reminder) extraSections.push(reminder);
   // Auras: the creature's own widened ones end, the ones it stands in ask for their saving throw.
@@ -2291,8 +2289,10 @@ export async function handleCombatTurnEnd(actor) {
     if (skip > 0) await effect.setFlag('sksk', 'endsAtTurnEnd', skip - 1);
     else await effect.delete();
   }
-  const extraSections = await handleRestrainedTurnEnd(actor);
+  const extraSections = await settlePendingSaves(actor);
+  extraSections.push(...await handleRestrainedTurnEnd(actor));
   extraSections.push(...await handleTechniqueTurnEnd(actor));
+  extraSections.push(...await handleOngoingTurn(actor, 'turnEnd'), ...await handleAreaTurn(actor, 'turnEnd'));
   // Resources (Ressourcen-Definitionen) with a "turn end" recovery rule (Blutdurst falls to 0).
   const resourceLines = await recoverResources(actor, { mode: 'turnEnd' });
   if (resourceLines.length) extraSections.push(...resourceLines.map(line => `<div class="sksk-roll-line">${line}</div>`));

@@ -81,6 +81,31 @@ export function recommendRollMode(actor, options = {}) {
 }
 
 /**
+ * The Vorteil/Nachteil of saves against a status (system.statusSaveAdvantage.<status>). Statuses of the world (not built
+ * into the system) have no data field, so their key is read from the effects themselves.
+ * @param {Actor|null} actor
+ * @param {string} id
+ * @return {number}
+ */
+export function statusSaveScore(actor, id) {
+  if (CONFIG.SKSK.predefinedStatusEffects.some(def => def.id === id)) return Number(actor?.system?.statusSaveAdvantage?.[id]) || 0;
+  const key = `system.statusSaveAdvantage.${id}`;
+  return sum(...(actor?.appliedEffects ?? []).flatMap(effect => (effect.system?.changes ?? effect.changes ?? [])
+    .filter(change => change.key === key).map(change => change.value)));
+}
+
+/**
+ * The mode of a roll nobody is asked about: the actor's own preset (GM tab) and the Vorteil/Nachteil keys count together.
+ * @param {Actor} actor
+ * @param {number} score   See saveScore / getRollScore.
+ * @return {"advantage"|"neutral"|"disadvantage"}
+ */
+export function automaticRollMode(actor, score) {
+  const preset = actor?.system?.genericCriticalRollMode;
+  return recommendationFromScore(score + (preset === 'advantage' ? 1 : preset === 'disadvantage' ? -1 : 0)) ?? 'neutral';
+}
+
+/**
  * Recommended mode for a saving throw / check that uses the best of several
  * tested attributes and skills - the same one the roll itself picks (highest
  * attribute modifier or skill level, the first of equals), so the
@@ -91,7 +116,12 @@ export function recommendRollMode(actor, options = {}) {
  *   testAttributes: {attributeKey: boolean}; getSkillLevel resolves a skill's level; fromSpell: the save is caused by a spell.
  * @return {"advantage"|"disadvantage"|null}
  */
-export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [], spellName = '' } = {}) {
+export function recommendSaveMode(actor, options = {}) {
+  return recommendationFromScore(saveScore(actor, options));
+}
+
+/** The score behind recommendSaveMode. */
+export function saveScore(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [], spellName = '' } = {}) {
   let best = null;
   for (const [attributeKey, enabled] of Object.entries(testAttributes ?? {})) {
     if (!enabled) continue;
@@ -107,10 +137,10 @@ export function recommendSaveMode(actor, { testAttributes = {}, testSkills = [],
   // Skill checks that are saves against a spell (Mystische Sinne: Beobachtung): system.spellSkillSaveAdvantage.<skill>.
   const spellSkillScore = fromSpell && best?.skillKey ? sum(actor?.system?.spellSkillSaveAdvantage?.[best.skillKey]) : 0;
   // Saves against the effects of a status (Körperkontrolle: Umgeworfen, Festgehalten, ...): system.statusSaveAdvantage.<status>.
-  const statusScore = sum(...[...new Set(statuses ?? [])].map(id => actor?.system?.statusSaveAdvantage?.[id]));
+  const statusScore = sum(...[...new Set(statuses ?? [])].map(id => statusSaveScore(actor, id)));
   // Perfektes Gedächtnis: a spell saved against before.
   const memoryScore = fromSpell && remembersSpell(actor, spellName) ? 1 : 0;
-  return recommendationFromScore(getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore);
+  return getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore;
 }
 
 /**

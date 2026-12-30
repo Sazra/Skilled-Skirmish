@@ -20,7 +20,7 @@ import { parseRetaliationSave } from './abilityAttackRules.mjs';
 const ROOT = 'system.retaliation';
 
 /** Damage types of an entry that are no damage (so they do not trigger a retaliation). */
-const NON_DAMAGE_TYPES = new Set(['barrier', 'manaRestore', 'kill', 'hitDice', 'negativeLife', 'life']);
+const NON_DAMAGE_TYPES = new Set(['barrier', 'manaRestore', 'manaLoss', 'kill', 'hitDice', 'negativeLife', 'life']);
 
 /**
  * The actor schema of the retaliation keys - one text field (formula) each.

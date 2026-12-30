@@ -1,6 +1,16 @@
 import SKSKItemBase from "./item-base.mjs";
 import { SUMMON_KINDS } from "./summonKinds.mjs";
 
+/** What a passed save does to a damage entry, and what else the arriving damage takes (helpers/ongoingRules.mjs). */
+function outcomeFields() {
+  const fields = foundry.data.fields;
+  return {
+    onSave: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "half", "full", "only"] }),
+    negativeLifeShare: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
+    manaShare: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
+  };
+}
+
 export default class SKSKSpell extends SKSKItemBase {
 
   static defineSchema() {
@@ -239,7 +249,9 @@ export default class SKSKSpell extends SKSKItemBase {
       // time (e.g. 2 = "2 m per Mana"), added on top of distance. Fractions
       // allowed; a fractional product keeps up to 2 decimals (rounded
       // down), a whole-number coefficient still yields whole metres.
-      distancePerMana: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 })
+      distancePerMana: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      // Metres; only a line that is broader than the usual 1 m (the template on the map).
+      width: new fields.NumberField({ required: true, nullable: true, initial: null, min: 0 })
     }), {
       initial: [{ distance: 10, indicator: "projectile", distancePerMana: 0 }]
     });
@@ -408,10 +420,13 @@ export default class SKSKSpell extends SKSKItemBase {
       // attack roll/a saving throw/nothing - applies whenever the tier paid
       // at cast time is at least extraCostIndex + 1 (cumulative, so a higher
       // paid tier also includes every lower-indexed "extraCost" entry).
+      // "ongoing": dealt by the after-effect number ongoingIndex (see "ongoing" below), once per tick.
       trigger: new fields.StringField({
         required: true, blank: false, initial: "unconditional",
-        choices: ["attack", "save", "unconditional", "extraCost"]
+        choices: ["attack", "save", "unconditional", "extraCost", "ongoing"]
       }),
+      ongoingIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      ...outcomeFields(),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       // Only for damageType "@barrier" ("Barriere": the roll is not damage
@@ -451,11 +466,13 @@ export default class SKSKSpell extends SKSKItemBase {
       // step (or a higher one) was paid at cast time, and its stacks count
       // once per time that step was chosen. null = always.
       extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      // "ongoing": given by the after-effect number ongoingIndex, on every tick (after a failed save, if it has one).
       trigger: new fields.StringField({
         required: true, blank: false, initial: "unconditional",
-        choices: ["attack", "save", "unconditional"]
+        choices: ["attack", "save", "unconditional", "ongoing"]
       }),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      ongoingIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
     }));
 
     // Zero or more freeform Active Effects this spell applies - each its
@@ -477,6 +494,50 @@ export default class SKSKSpell extends SKSKItemBase {
       }),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
     }));
+
+    // Nachwirkungen (helpers/ongoing.mjs): what the spell keeps doing to a creature (or to everyone in its area) after
+    // the cast. It is put on like a status effect (trigger attack/save/unconditional) or lies in the spell's template
+    // ("area"). What a tick deals are the damage and status entries with trigger "ongoing" and this entry's index.
+    schema.ongoing = new fields.ArrayField(new fields.SchemaField({
+      label: new fields.StringField({ required: true, blank: true, initial: "" }),
+      trigger: new fields.StringField({
+        required: true, blank: false, initial: "save", choices: ["attack", "save", "unconditional", "area"]
+      }),
+      savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      // When it ticks: at the start/end of the affected creature's turn, or at the start of the caster's.
+      timing: new fields.StringField({
+        required: true, blank: false, initial: "turnStart", choices: ["turnStart", "turnEnd", "casterTurnStart"]
+      }),
+      // How many ticks (a formula of the caster); blank = until it is removed.
+      rounds: new fields.StringField({ required: true, blank: true, initial: "10" }),
+      // "end": a passed save ends it. "each": a save on every tick decides what that tick does.
+      repeatSave: new fields.StringField({ required: true, blank: false, initial: "none", choices: ["none", "end", "each"] }),
+      repeatSaveIndex: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // When the repeated save is rolled; blank = together with the tick.
+      saveTiming: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "turnStart", "turnEnd", "ap"] }),
+      // What the save costs when it is bought (saveTiming "ap").
+      saveApCost: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 1, min: 0 }),
+      // Its end also takes away the statuses and effects this spell put on the creature.
+      endsEffects: new fields.BooleanField({ initial: false }),
+      stackable: new fields.BooleanField({ initial: false }),
+      // Ends when the caster loses Concentration.
+      concentration: new fields.BooleanField({ initial: false }),
+      // An area ("area" trigger) also ticks for whoever moves into it (once per round, shared with the turn tick).
+      onEnter: new fields.BooleanField({ initial: false }),
+      // The caster gets the Life (and Mana) taken.
+      drainToCaster: new fields.BooleanField({ initial: false }),
+      // Outside of Combat it only ticks every so many minutes (0 = every round), then with this formula (blank = as usual).
+      outsideMinutes: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      outsideFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }));
+
+    // "For X AP again": a button on the chat card repeats the effect of the cast, without its Mana cost.
+    schema.retrigger = new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      apCost: new fields.NumberField({ ...requiredInteger, initial: 1, min: 0 }),
+      rpCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+    });
 
     // Varianten: extra effects this spell triggers when a marker is present
     // on the caster - e.g. the Trickkunst "Infusion" spells or "Wasser
@@ -517,6 +578,8 @@ export default class SKSKSpell extends SKSKItemBase {
       // alternatives of each other, e.g. "restore Life" or "restore Mana").
       // Needs no conditions.
       choice: new fields.BooleanField({ initial: false }),
+      // Scope "spell" only: a condition of the surroundings ("Hitze: ...") the caster ticks in the Shift+Click dialog.
+      situational: new fields.BooleanField({ initial: false }),
       // Only for scope "next". Every list is comma separated, blank = no
       // restriction; all given restrictions must hold.
       filter: new fields.SchemaField({
@@ -548,6 +611,7 @@ export default class SKSKSpell extends SKSKItemBase {
         trigger: new fields.StringField({ required: true, blank: false, initial: "unconditional", choices: ["attack", "save", "unconditional"] }),
         savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
         extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+        ...outcomeFields(),
         // Only for damageType "@barrier" - see damages above.
         barrierStackable: new fields.BooleanField({ initial: false }),
         barrierDuration: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),

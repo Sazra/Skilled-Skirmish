@@ -1,3 +1,4 @@
+import { getRollScore, automaticRollMode } from './rollRecommendation.mjs';
 import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
 import { applyD20Malus, isCombatActive } from './statusEffects.mjs';
@@ -65,7 +66,7 @@ function getEquippedWithProperty(actor, key) {
 export async function rollAttributeCheck(actor, attribute, dc) {
   const mod = actor.system.attributes?.[attribute]?.mod ?? 0;
   const formula = applyHolyAura(applyD20Malus(`1d20 + ${mod}`, actor, attribute), actor);
-  const { roll, criticalType } = await evaluateD20WithMode(formula, actor.getRollData(), actor.system.genericCriticalRollMode ?? 'neutral');
+  const { roll, criticalType } = await evaluateD20WithMode(formula, actor.getRollData(), automaticRollMode(actor, getRollScore(actor, { attributes: [attribute] })));
   const success = resolveCheckSuccess(roll.total, dc, criticalType);
   if (criticalType === 'success') await grantHeroPointOnCritical(actor);
   const outcome = wrapCriticalInline(game.i18n.localize(success ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure'), criticalType);

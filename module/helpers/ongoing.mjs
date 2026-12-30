@@ -1,0 +1,522 @@
+/**
+ * After-effects of spells (data/spell.mjs#ongoing): frozen at cast time with the caster's values, carried by an Active
+ * Effect (flags.sksk.ongoing) on the affected creature and worked off at turn start/end, or all at once when the
+ * calendar advances outside of Combat. Deleting the Active Effect by hand ends the after-effect.
+ */
+import { applyResolvedDamageEntries } from './damageApplication.mjs';
+import { computeMagicDamageReduction } from './defense.mjs';
+import { getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, isStatusBlocked } from './statusEffects.mjs';
+import {
+  computeDamageBonus, computeSavingThrowValue, computeSavingThrowBonusSum, resolveSpellStatusStacks, getSpellSchool,
+  getSpellDurationMultiplier, SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS,
+} from './spells.mjs';
+import { evaluateResourceFormula } from './resourceDefinitions.mjs';
+import { getDamageFactor } from './damagePercent.mjs';
+import { getActorSkillLevel } from './skills.mjs';
+import { applyWounds } from './wounds.mjs';
+import { resolveAndRollSavingThrow } from './spell-rolls.mjs';
+import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { outcomeShare, planElapsed } from './ongoingRules.mjs';
+import { saveScore, recommendSaveMode, automaticRollMode } from './rollRecommendation.mjs';
+import { registerPendingSaveKind, offerPendingSave } from './pendingSaves.mjs';
+
+const NO_REDUCTION = ['barrier', 'manaRestore', 'manaLoss', 'life'];
+
+const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
+const line = html => `<div class="sksk-roll-line">${html}</div>`;
+const format = (key, data) => game.i18n.format(`SKSK.Ongoing.${key}`, data);
+
+/** The after-effect data of an Active Effect, or null. */
+export function getOngoing(effect) {
+  return effect.getFlag('sksk', 'ongoing') ?? null;
+}
+
+/**
+ * The after-effects of one cast with everything of the caster worked into them.
+ * @param {Item} item   The spell as cast (variants applied).
+ * @param {object} options
+ * @param {Array<object>} options.damages   The damage entries with the cast's element filled in.
+ * @param {number} [options.overcharge=0]   Überladungen that scale the effect.
+ * @param {number} [options.overchargePercent=0]   Damage per Überladung in percent.
+ * @param {object} [options.dcBonus={}]   Extra DC per saving throw index.
+ * @param {number} [options.extraCostTier=0]
+ * @param {number[]} [options.extraCostCounts=[]]
+ * @param {number} [options.rolled=0]   The damage the cast itself rolled ("@rolled").
+ * @return {Array<{index: number, trigger: string, savingThrowIndex: number, data: object}>}
+ */
+export function buildOngoingPayloads(item, { damages, overcharge = 0, overchargePercent = 0, dcBonus = {}, extraCostTier = 0, extraCostCounts = [], rolled = 0 } = {}) {
+  const system = item.system;
+  const actor = item.actor;
+  const rollData = { ...(actor?.getRollData() ?? {}), rolled };
+  const overchargeFactor = overcharge > 0 ? (100 + overchargePercent * overcharge) / 100 : 1;
+  const school = system.spellType === 'systemless' ? null : getSpellSchool(system);
+  const payloads = [];
+  for (const [index, entry] of (system.ongoing ?? []).entries()) {
+    const gate = entry.extraCostIndex;
+    if (gate !== null && gate !== undefined && extraCostTier < gate + 1) continue;
+    const own = (row) => row.trigger === 'ongoing' && (row.ongoingIndex ?? 0) === index;
+
+    const entries = (damages ?? []).filter(own).map(damage => {
+      const bonus = computeDamageBonus(damage, actor, system);
+      const formula = Roll.replaceFormulaData(bonus ? `${damage.formula} + ${bonus}` : damage.formula, rollData, { missing: '0' });
+      const special = [SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType);
+      const factor = special ? 1 : overchargeFactor * (actor ? getDamageFactor(actor, damage.damageType, 'spell') : 1);
+      return {
+        formula, factor, damageType: damage.damageType, onSave: damage.onSave,
+        negativeLifeShare: damage.negativeLifeShare, manaShare: damage.manaShare,
+        ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...(school ? { school } : {}),
+        ...(damage.damageType === SPELL_BARRIER ? {
+          barrier: { stackable: !!damage.barrierStackable, value: damage.barrierDuration ?? 0, units: damage.barrierDurationUnit ?? 'rounds', name: item.name, origin: item.uuid },
+        } : {}),
+      };
+    });
+
+    const statuses = [...(system.statusEffects ?? []).entries()]
+      .filter(([, status]) => own(status) && status.statusId)
+      .map(([at, status]) => ({ statusId: status.statusId, stacks: resolveSpellStatusStacks(system, at, extraCostTier, extraCostCounts) }))
+      .filter(status => status.stacks > 0);
+
+    let save = null;
+    const saveEntry = entry.repeatSave === 'none' ? null : system.savingThrows?.[entry.repeatSaveIndex];
+    if (saveEntry) {
+      const bonusDc = (dcBonus[entry.repeatSaveIndex] ?? 0) + overcharge;
+      save = {
+        label: saveEntry.label || game.i18n.format('SKSK.Spell.SavingThrow.Numbered', { number: entry.repeatSaveIndex + 1 }),
+        testAttributes: saveEntry.testAttributes, testSkills: saveEntry.testSkills,
+        // A contest is rolled anew every time; a fixed DC is the one of the cast.
+        contestBonus: saveEntry.contest ? computeSavingThrowBonusSum(saveEntry, actor) + bonusDc : null,
+        dc: saveEntry.contest ? null : computeSavingThrowValue(saveEntry, actor, 0, bonusDc, system),
+      };
+    }
+
+    let remaining = null;
+    if (String(entry.rounds ?? '').trim()) {
+      const factor = (system.metaDurationMultiplier ?? 1) * (actor ? getSpellDurationMultiplier(actor, getSpellSchool(system)) : 1);
+      const base = actor ? evaluateResourceFormula(entry.rounds, actor, { rolled }) : Math.floor(Number(entry.rounds) || 0);
+      remaining = Math.max(1, Math.floor(base * factor + 1e-9));
+    }
+
+    payloads.push({
+      index, trigger: entry.trigger, savingThrowIndex: entry.savingThrowIndex ?? 0,
+      data: {
+        name: item.name, label: entry.label, img: item.img, spellUuid: item.uuid, casterUuid: actor?.uuid ?? null,
+        mental: !!system.mentalEffect, entries, statuses, save,
+        repeatSave: save ? entry.repeatSave : 'none', timing: entry.timing, saveTiming: entry.saveTiming,
+        saveApCost: entry.saveApCost, saveStatuses: (system.statusEffects ?? []).map(status => status.statusId).filter(Boolean),
+        remaining, stackable: entry.stackable, concentration: entry.concentration, drainToCaster: entry.drainToCaster,
+        endsEffects: entry.endsEffects, onEnter: entry.onEnter,
+        endStatuses: entry.endsEffects
+          ? (system.statusEffects ?? []).filter(status => status.trigger !== 'ongoing' && status.statusId).map(status => status.statusId) : [],
+        outsideMinutes: entry.outsideMinutes, outsideFormula: entry.outsideFormula, pendingSeconds: 0,
+      },
+    });
+  }
+  return payloads;
+}
+
+/** The button attribute that carries after-effects (empty without any). */
+export function ongoingAttribute(payloads) {
+  return payloads?.length ? ` data-ongoing="${encodeURIComponent(JSON.stringify(payloads))}"` : '';
+}
+
+/** @param {string|undefined} text */
+export function parseOngoingAttribute(text) {
+  if (!text) return [];
+  try {
+    return JSON.parse(decodeURIComponent(text));
+  } catch (error) {
+    return [];
+  }
+}
+
+/** Put one after-effect on a creature. Returns the chat line. */
+export async function applyOngoing(defender, data) {
+  if (!defender.isOwner) {
+    if (requestGmAction('applyOngoing', { defenderUuid: defender.uuid, data })) return line(format('Requested', { name: escape(data.name) }));
+    return line(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
+  }
+  const name = data.label ? `${data.name}: ${data.label}` : data.name;
+  if (data.mental && defender.system.mentalImmunity) return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
+  if (!data.stackable) {
+    const old = defender.effects.filter(effect => getOngoing(effect)?.name === data.name && getOngoing(effect)?.label === data.label);
+    if (old.length) await defender.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
+  }
+  await defender.createEmbeddedDocuments('ActiveEffect', [{ name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data } } }]);
+  const length = data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining });
+  return line(format('Applied', { name: escape(name), target: escape(defender.name), length }));
+}
+registerGmRelayAction('applyOngoing', async ({ defenderUuid, data }) => {
+  const defender = await fromUuid(defenderUuid);
+  if (defender) await applyOngoing(defender, data);
+});
+
+/** Put on every after-effect of this trigger (and saving throw). Returns the chat lines. */
+export async function applyOngoingGroup(payloads, trigger, savingThrowIndex, defender) {
+  let html = '';
+  for (const payload of payloads ?? []) {
+    if (payload.trigger !== trigger || (trigger === 'save' && payload.savingThrowIndex !== savingThrowIndex)) continue;
+    html += await applyOngoing(defender, payload.data);
+  }
+  return html;
+}
+
+/** The bonus of the creature's best tested attribute or skill. */
+function bestSaveBonus(actor, save) {
+  const values = Object.entries(save.testAttributes ?? {}).filter(([, on]) => on).map(([key]) => actor.system.attributes?.[key]?.mod ?? 0);
+  values.push(...(save.testSkills ?? []).map(skill => getActorSkillLevel(actor, skill)));
+  return values.length ? Math.max(...values) : 0;
+}
+
+/** The DC of one repeated save: the cast's, or the caster's new roll of a contest. */
+async function repeatDc(save) {
+  if (save.contestBonus === null || save.contestBonus === undefined) return save.dc;
+  return (await new Roll(`1d20 + ${save.contestBonus}`).evaluate()).total;
+}
+
+/** What a repeated save tests, for the Vorteil/Nachteil keys. */
+function saveOptions(actor, data) {
+  return {
+    testAttributes: data.save.testAttributes, testSkills: data.save.testSkills, statuses: data.saveStatuses ?? [],
+    fromSpell: true, spellName: data.name, getSkillLevel: skill => getActorSkillLevel(actor, skill),
+  };
+}
+
+/** The mode of a repeated save nobody chooses one for. */
+function autoSaveMode(actor, data) {
+  return automaticRollMode(actor, saveScore(actor, saveOptions(actor, data)));
+}
+
+/** A repeated saving throw with its chat output; mode null = automatic. */
+async function rollRepeatSave(actor, data, mode = null) {
+  // "special": a repeated save is not a new spell seen (Zauber-Gedächtnis).
+  const stub = { type: 'spell', name: data.name, actor: null, system: { spellType: 'systemless', systemlessCategory: 'special', damages: [], attackRoll: {} } };
+  const result = await resolveAndRollSavingThrow(actor, stub, data.save, 0, 0, mode ?? autoSaveMode(actor, data), false, await repeatDc(data.save));
+  return {
+    success: result.success,
+    html: `${line(`${escape(result.saveLabel)} (${escape(result.best.label)}) ${game.i18n.localize('SKSK.Spell.Roll.Vs')} DC ${result.dc}: ${result.outcome}`)}${await result.roll.render()}${result.luckHTML}`,
+  };
+}
+
+/** The same save without chat output or triggers, for the many ticks of a time jump. */
+function quickSave(actor, data) {
+  const d20 = () => Math.ceil(CONFIG.Dice.randomUniform() * 20);
+  const mode = autoSaveMode(actor, data);
+  const natural = mode === 'advantage' ? Math.max(d20(), d20()) : mode === 'disadvantage' ? Math.min(d20(), d20()) : d20();
+  const save = data.save;
+  const dc = save.contestBonus === null || save.contestBonus === undefined ? save.dc : d20() + save.contestBonus;
+  if (natural === 20) return true;
+  if (natural === 1) return false;
+  return natural + bestSaveBonus(actor, save) + (actor.system.saveBonusVsMagic ?? 0) >= dc;
+}
+
+/** The text of a save button on the turn-start card. */
+function saveButtonLabel(data, apCost = 0) {
+  const { label, dc, contestBonus } = data.save;
+  const key = contestBonus === null || contestBonus === undefined ? 'SaveButton' : 'SaveButtonContest';
+  return `${format(key, { save: escape(label), dc })}${apCost ? ` – ${apCost} AP` : ''}`;
+}
+
+/**
+ * Roll what one tick deals.
+ * @return {Promise<{entries: Array<object>, rolls: Roll[]}>}
+ */
+async function rollTick(data, success, outside = false) {
+  const entries = [];
+  const rolls = [];
+  for (const entry of data.entries) {
+    const share = outcomeShare(entry.onSave, success);
+    if (!share) continue;
+    const roll = await new Roll(outside && data.outsideFormula ? data.outsideFormula : entry.formula).evaluate();
+    rolls.push(roll);
+    const amount = Math.ceil(Math.floor(roll.total * (entry.factor ?? 1)) * share);
+    if (amount <= 0) continue;
+    const { damageType, ignoresBarrier, school, negativeLifeShare, manaShare, barrier } = entry;
+    const type = damageType === SPELL_BARRIER ? 'barrier' : damageType === SPELL_MANA_RESTORE ? 'manaRestore'
+      : damageType === SPELL_MANA_LOSS ? 'manaLoss' : damageType;
+    entries.push({
+      damageType: type, amount,
+      ...(ignoresBarrier ? { ignoresBarrier } : {}), ...(school ? { school } : {}), ...(barrier ? { barrier } : {}),
+      ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}),
+      ...(data.drainToCaster ? { drainPercent: 100, drainMana: true } : {}),
+    });
+  }
+  return { entries, rolls };
+}
+
+/** The flat magic damage reduction of the creature comes off every tick. */
+function reduceByMagic(actor, entries) {
+  let budget = computeMagicDamageReduction(actor);
+  return entries.map(entry => {
+    if (NO_REDUCTION.includes(entry.damageType) || budget <= 0) return entry;
+    const used = Math.min(budget, entry.amount);
+    budget -= used;
+    return { ...entry, amount: entry.amount - used };
+  }).filter(entry => entry.amount > 0);
+}
+
+async function applyEntries(actor, data, entries) {
+  if (!entries.length) return [];
+  const caster = data.casterUuid ? await fromUuid(data.casterUuid) : null;
+  const { lines } = await applyResolvedDamageEntries(actor, caster, entries, null, null, 0, { noSpecials: true, noMitigation: true, attackKind: 'spell' });
+  return lines.filter(Boolean);
+}
+
+async function giveStatuses(actor, data, times) {
+  const lines = [];
+  for (const { statusId, stacks } of data.statuses ?? []) {
+    const total = Math.min(99, stacks * times);
+    if (total <= 0) continue;
+    if (statusId === 'wound') {
+      lines.push(await applyWounds(actor, total));
+      continue;
+    }
+    if (isStatusBlocked(actor, statusId)) continue;
+    await increaseStatusStacks(actor, statusId, total);
+    const name = getStatusEffectDefinitions().find(def => def.id === statusId)?.name ?? statusId;
+    lines.push(line(`${game.i18n.format('SKSK.Spell.StatusEffectApplied', { name, target: actor.name })}${total > 1 ? ` (×${total})` : ''}`));
+  }
+  return lines;
+}
+
+/** End an after-effect, together with what its spell put on the creature if it says so. */
+async function endOngoing(actor, effect, data) {
+  await effect.delete();
+  if (!data.endsEffects) return;
+  for (const statusId of data.endStatuses ?? []) {
+    if (getStatusStacks(actor, statusId) > 0) await setStatusStacks(actor, statusId, 0);
+  }
+  const spellEffects = actor.effects.filter(other => other.origin === data.spellUuid && !getOngoing(other));
+  if (spellEffects.length) await actor.deleteEmbeddedDocuments('ActiveEffect', spellEffects.map(other => other.id));
+}
+
+/** Damage and statuses of one tick, by the outcome of its save (null: it has none). */
+async function dealTick(actor, data, success) {
+  const { entries, rolls } = await rollTick(data, success);
+  const lines = [];
+  for (const roll of rolls) lines.push(await roll.render());
+  lines.push(...await applyEntries(actor, data, reduceByMagic(actor, entries)));
+  if (success !== true) lines.push(...await giveStatuses(actor, data, 1));
+  return lines;
+}
+
+const tickHeading = (name, actor) => line(`<strong>${format('Tick', { name: escape(name), target: escape(actor.name) })}</strong>`);
+const endedLine = (name, actor) => line(format('Ended', { name: escape(name), target: escape(actor.name) }));
+
+/**
+ * One after-effect at one moment of a turn; returns the lines of the turn card (empty: nothing happened). A save due at
+ * the start of the own turn (or bought with AP) is offered as a button, every other one is rolled here.
+ */
+async function tickEffect(actor, effect, phase) {
+  const data = foundry.utils.deepClone(getOngoing(effect));
+  const ownTurnStart = phase === 'turnStart';
+  const damageNow = data.timing === phase;
+  const bought = data.saveTiming === 'ap';
+  const endSaveNow = data.repeatSave === 'end' && (bought ? ownTurnStart : (data.saveTiming || data.timing) === phase);
+  if (!damageNow && !endSaveNow) return [];
+
+  const lines = [tickHeading(effect.name, actor)];
+  const pending = { effectId: effect.id, name: effect.name, data };
+  let waiting = false;
+  if (damageNow) {
+    if (data.remaining !== null) data.remaining -= 1;
+    if (data.repeatSave === 'each' && ownTurnStart) {
+      lines.push(await offerPendingSave(actor, 'ongoingTick', pending, { label: saveButtonLabel(data) }));
+      waiting = true;
+    } else {
+      let success = null;
+      if (data.repeatSave === 'each') {
+        const save = await rollRepeatSave(actor, data);
+        success = save.success;
+        lines.push(save.html);
+      }
+      lines.push(...await dealTick(actor, data, success));
+    }
+  }
+  const expired = data.remaining !== null && data.remaining <= 0;
+  let ended = expired && !waiting;
+  if (endSaveNow && !expired) {
+    if (ownTurnStart) {
+      const apCost = bought ? data.saveApCost : 0;
+      lines.push(await offerPendingSave(actor, 'ongoingEnd', pending, { label: saveButtonLabel(data, apCost), apCost }));
+    } else {
+      const save = await rollRepeatSave(actor, data);
+      lines.push(save.html);
+      ended = save.success;
+    }
+  }
+  if (damageNow) await effect.update({ 'flags.sksk.ongoing.remaining': data.remaining });
+  if (ended) {
+    await endOngoing(actor, effect, data);
+    lines.push(endedLine(effect.name, actor));
+  }
+  return lines;
+}
+
+// The save that decides a tick: it is dealt once it is rolled.
+registerPendingSaveKind('ongoingTick', {
+  suggest: (actor, { data }) => recommendSaveMode(actor, saveOptions(actor, data)),
+  resolve: async (actor, { effectId, name, data }, mode) => {
+    const save = await rollRepeatSave(actor, data, mode);
+    const lines = [tickHeading(name, actor), save.html, ...await dealTick(actor, data, save.success)];
+    const effect = actor.effects.get(effectId);
+    if (effect && data.remaining !== null && data.remaining <= 0) {
+      await endOngoing(actor, effect, data);
+      lines.push(endedLine(name, actor));
+    }
+    return { html: lines.join(''), done: true };
+  },
+});
+
+// The save that ends the after-effect.
+registerPendingSaveKind('ongoingEnd', {
+  suggest: (actor, { data }) => recommendSaveMode(actor, saveOptions(actor, data)),
+  resolve: async (actor, { effectId, name, data }, mode) => {
+    const effect = actor.effects.get(effectId);
+    if (!effect) return { html: '', done: true };
+    const save = await rollRepeatSave(actor, data, mode);
+    const lines = [tickHeading(name, actor), save.html];
+    if (save.success) {
+      await endOngoing(actor, effect, data);
+      lines.push(endedLine(name, actor));
+    }
+    return { html: lines.join(''), done: save.success };
+  },
+});
+
+/**
+ * Everything that ticks at this moment of a creature's turn: its own after-effects and, at the start of its turn, those
+ * it cast on others with "start of the caster's turn".
+ * @param {Actor} actor
+ * @param {"turnStart"|"turnEnd"} phase
+ * @param {Combat|null} [combat]
+ * @return {Promise<string[]>}   One HTML section per after-effect.
+ */
+export async function handleOngoingTurn(actor, phase, combat = game.combat) {
+  const sections = [];
+  const run = async (target, moment, filter = () => true) => {
+    for (const effect of target.effects.filter(effect => getOngoing(effect) && filter(getOngoing(effect)))) {
+      const lines = await tickEffect(target, effect, moment);
+      if (lines.length) sections.push(lines.join(''));
+    }
+  };
+  await run(actor, phase);
+  if (phase !== 'turnStart') return sections;
+  const others = new Map((combat?.combatants ?? []).filter(c => c.actor).map(c => [c.actor.uuid, c.actor]));
+  for (const target of others.values()) {
+    await run(target, 'casterTurnStart', data => data.timing === 'casterTurnStart' && data.casterUuid === actor.uuid);
+  }
+  return sections;
+}
+
+/**
+ * One tick of the after-effect that lies in a spell's area, for a creature standing in it (helpers/spellArea.mjs). A
+ * save that would end it only spares the creature this tick.
+ * @param {object} [options]
+ * @param {boolean} [options.offer=false]   The creature's turn starts: it rolls the save from the card.
+ * @return {Promise<string>}   The section of the turn card.
+ */
+export async function tickAreaPayload(actor, data, name, { offer = false } = {}) {
+  if (data.mental && actor.system.mentalImmunity) return '';
+  const lines = [tickHeading(name, actor)];
+  if (data.save && offer) {
+    lines.push(await offerPendingSave(actor, 'areaTick', { name, data }, { label: saveButtonLabel(data) }));
+    return lines.join('');
+  }
+  let success = null;
+  if (data.save) {
+    const save = await rollRepeatSave(actor, data);
+    success = save.success;
+    lines.push(save.html);
+  }
+  lines.push(...await dealTick(actor, data, success));
+  return lines.join('');
+}
+
+registerPendingSaveKind('areaTick', {
+  suggest: (actor, { data }) => recommendSaveMode(actor, saveOptions(actor, data)),
+  resolve: async (actor, { name, data }, mode) => {
+    const save = await rollRepeatSave(actor, data, mode);
+    return { html: [tickHeading(name, actor), save.html, ...await dealTick(actor, data, save.success)].join(''), done: true };
+  },
+});
+
+/** Every creature an after-effect can sit on: all world actors and the unlinked tokens of the active Scene. */
+export function getActorsInPlay() {
+  const actors = new Map(game.actors.map(actor => [actor.uuid, actor]));
+  for (const token of canvas.scene?.tokens ?? []) {
+    if (token.actor && !token.actorLink) actors.set(token.actor.uuid, token.actor);
+  }
+  return [...actors.values()];
+}
+
+/** A caster who lost Concentration: the after-effects bound to it end everywhere. */
+export async function endConcentrationOngoing(caster, actors) {
+  for (const actor of actors) {
+    for (const effect of actor.effects.filter(effect => getOngoing(effect)?.concentration && getOngoing(effect).casterUuid === caster.uuid)) {
+      await endOngoing(actor, effect, getOngoing(effect));
+      await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="sksk-chat-card sksk-action-card">${line(format('Ended', { name: escape(effect.name), target: escape(actor.name) }))}</div>`,
+      });
+    }
+  }
+}
+
+/** All ticks of a passage of world time for one after-effect, applied in one go. Returns the lines. */
+async function advanceEffect(actor, effect, seconds) {
+  const data = foundry.utils.deepClone(getOngoing(effect));
+  const plan = planElapsed({ seconds, pending: data.pendingSeconds, outsideMinutes: data.outsideMinutes, remaining: data.remaining });
+  if (!plan.ticks && !plan.expired) {
+    await effect.update({ 'flags.sksk.ongoing.pendingSeconds': plan.pending, 'flags.sksk.ongoing.remaining': plan.remaining });
+    return [];
+  }
+  const totals = new Map();
+  let ticks = 0;
+  let statusTimes = 0;
+  let ended = plan.expired;
+  while (ticks < plan.ticks) {
+    ticks += 1;
+    const success = data.repeatSave === 'each' ? quickSave(actor, data) : null;
+    const { entries } = await rollTick(data, success, data.outsideMinutes > 0);
+    for (const entry of reduceByMagic(actor, entries)) {
+      const { amount, ...rest } = entry;
+      const key = JSON.stringify(rest);
+      totals.set(key, { ...rest, amount: (totals.get(key)?.amount ?? 0) + amount });
+    }
+    if (success !== true) statusTimes += 1;
+    if (data.repeatSave === 'end' && quickSave(actor, data)) {
+      ended = true;
+      break;
+    }
+  }
+  const lines = [line(`<strong>${format('Elapsed', { name: escape(effect.name), target: escape(actor.name), ticks })}</strong>`)];
+  lines.push(...await applyEntries(actor, data, [...totals.values()]));
+  lines.push(...await giveStatuses(actor, data, statusTimes));
+  if (ended) {
+    await endOngoing(actor, effect, data);
+    lines.push(line(format('Ended', { name: escape(effect.name), target: escape(actor.name) })));
+  } else {
+    await effect.update({ 'flags.sksk.ongoing.pendingSeconds': plan.pending, 'flags.sksk.ongoing.remaining': plan.remaining });
+  }
+  return lines;
+}
+
+/**
+ * World time passed outside of Combat.
+ * @param {number} seconds
+ * @param {Actor[]} actors
+ */
+export async function advanceOngoingByTime(seconds, actors) {
+  for (const actor of actors) {
+    for (const effect of actor.effects.filter(effect => getOngoing(effect))) {
+      const lines = await advanceEffect(actor, effect, seconds);
+      if (!lines.length) continue;
+      const owners = game.users.filter(user => !user.isGM && actor.testUserPermission(user, 'OWNER')).map(user => user.id);
+      await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="sksk-chat-card sksk-action-card">${lines.join('')}</div>`,
+        whisper: [...ChatMessage.getWhisperRecipients('GM').map(user => user.id), ...owners],
+      });
+    }
+  }
+}
