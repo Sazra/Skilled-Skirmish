@@ -21,6 +21,8 @@ import {
 } from './weaponProperties.mjs';
 import { grantSkillUsageFp, grantSkillUsageFp as grantSkillUsageFpReal, formatSkillFpGrantLine } from './skillFp.mjs';
 import { grantHeroPointOnCritical } from './heroPoints.mjs';
+import { noteBreak, holdsConcealment } from './spellLinks.mjs';
+import { tryMirror } from './spellSpecials.mjs';
 import {
   resolveClickDefender, renderApplyDamageButton, applyResolvedDamageEntries, halveDamageEntries, recordHitEvaluation,
   getCritDamageRule, multiplyCritDamage, critDamageNote,
@@ -754,6 +756,7 @@ export function stripRerollButton(html) {
  */
 async function evaluateHitAgainstDefender({
   defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp = false, autoHit = false, defenseBonus = 0, lineProjectile = false, noHeroPoint = false,
+  isArea = false,
 }) {
   // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll - the spell
   // hits, never critically (nothing was rolled).
@@ -832,11 +835,15 @@ async function evaluateHitAgainstDefender({
   // Schwere Hand/Raufbold: a target with that status is always hit.
   const attackKind = classifyAttack({ comparisonType, killSkillKey, damageDice });
   const statusAutoHit = comparisonType === 'armorClass' ? findAttackStatusAutoHit(attacker, defender, attackKind) : null;
-  const hit = statusAutoHit ? true : failureIgnored ? false : (defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure');
+  // Spiegelbild: the attack may go to a duplicate - then nothing happens to the creature itself.
+  const mirror = defender
+    ? await tryMirror(defender, { total: chosenTotal, criticalType, isMagic: comparisonType === 'magicResistance', isArea, succeeds: resolveCheckSuccess })
+    : { redirected: false, html: '' };
+  const hit = mirror.redirected ? false : statusAutoHit ? true : failureIgnored ? false : (defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure');
   let assassinated = false;
-  let extraHTML = defenderFlanks
+  let extraHTML = mirror.html + (defenderFlanks
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.FlankingDefenseBonus', { bonus: FLANKING_AC_BONUS, defender: defender.name })}</div>`
-    : '';
+    : '');
   // Gottes Hammer (100 Glaube): the hit is critical.
   if (hit && damageDice.some(die => die.faithStrike?.crit) && criticalType !== 'success') {
     criticalType = 'success';
@@ -954,7 +961,10 @@ async function evaluateHitAgainstDefender({
   const keptOnRangedMiss = (attacker?.system?.concealmentKeptOnRangedMiss ?? 0) > 0 && attackKind === 'rangedWeapon';
   // Andauernde Tarnung: remember whether this attack on the defender came out of concealment.
   if (attacker) await noteConcealedAttack(attacker, defender, getStatusStacks(attacker, 'concealed') > 0);
-  const concealed = !!attacker && getStatusStacks(attacker, 'concealed') > 0;
+  let concealed = !!attacker && getStatusStacks(attacker, 'concealed') > 0;
+  // An invisibility of a spell counts its actions (a spell attack was counted with the cast).
+  const attackKey = `${game.combat?.round ?? 0}.${game.combat?.turn ?? 0}/${rollA}/${rollB}`;
+  if (concealed && (comparisonType === 'magicResistance' ? holdsConcealment(attacker) : await noteBreak(attacker, 'attack', 0, attackKey))) concealed = false;
   if ((concealed || hasTargetedConcealment(attacker)) && !attacker.system.concealmentNeverBreaksOnAttack && !keepsConcealment
     && (hit || !(attacker.system.concealmentBreaksOnlyOnHit || keptOnRangedMiss))) {
     if (concealed) await setStatusStacks(attacker, 'concealed', 0);
@@ -1035,7 +1045,9 @@ async function evaluateHitAgainstDefender({
     ? (damageDice.find(d => d.stunStacks)?.stunStacks ?? 0)
     : 0;
 
-  return { hit, criticalType, critBlocked: critEffectsBlocked, line, fpHTML, title, stunStacks, usedEffectIds: marked.effectIds, statusApplications, assassinated };
+  return {
+    mirrored: mirror.redirected,
+    hit, criticalType, critBlocked: critEffectsBlocked, line, fpHTML, title, stunStacks, usedEffectIds: marked.effectIds, statusApplications, assassinated };
 }
 
 /**
@@ -1140,18 +1152,19 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     }
   }
 
-  const { hit, criticalType: manualCrit, critBlocked: manualCritBlocked, line, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
+  const { hit, mirrored, criticalType: manualCrit, critBlocked: manualCritBlocked, line, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
     defender: evalDefender, attacker, mode,
     rollA, rollB, critA, critB,
     comparisonType: button.dataset.comparisonType, damageDice, killSkillKey,
     noFp: button.dataset.noFp === 'true', defenseBonus: manualParry.bonus, lineProjectile: button.dataset.lineProjectile === 'true',
+    isArea: button.dataset.isArea === 'true',
   });
   const markerHTML = await consumeMarkerEffects(evalDefender, usedEffectIds);
 
   // Remember the outcome on the roll's own message, so that message's Apply
   // Damage button can deal a missed spell's half damage - see
   // damageApplication.mjs#applyDamageFromChat.
-  if (evalDefender) {
+  if (evalDefender && !mirrored) {
     const messageId = button.closest('[data-message-id]')?.dataset.messageId;
     await recordHitEvaluation(messageId ? game.messages.get(messageId) : null, evalDefender.uuid, button.dataset.comparisonType, hit, hit && manualCrit === 'success' && !manualCritBlocked);
   }
@@ -1478,8 +1491,8 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     : { bonus: 0, html: '' };
   reactionHTML += parry.html;
 
-  const { hit, criticalType: hitCrit, critBlocked, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
-    defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit, defenseBonus: parry.bonus, lineProjectile, noHeroPoint,
+  const { hit, mirrored, criticalType: hitCrit, critBlocked, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
+    defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit, defenseBonus: parry.bonus, lineProjectile, noHeroPoint, isArea,
   });
   const parried = parry.bonus > 0 && !hit;
   const restrainedPercent = Number(attacker?.system?.unarmedDamagePercentVsRestrained) || 0;
@@ -1505,6 +1518,10 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   // This runs where the defender can be written to (the owner, or the GM via the relay).
   if (stunStacks) damageHTML += await applyCritStun(defender, stunStacks, true);
   damageHTML += await applyAttackStatuses(defender, statusApplications, true, attacker);
+  if (mirrored) {
+    // The duplicate took it: no damage, no half damage, no reactions to a miss.
+    return { title, line, fpHTML, damageHTML, hitDefender: defender, critical: false };
+  }
   if (hit) {
     if (damageEntries.length || techniqueItemUuid || wounds) {
       const { lines } = await applyResolvedDamageEntries(defender, attacker, appliedEntries, killSkillKey, techniqueItemUuid, wounds, { critical: hit && hitCrit === 'success' && !critBlocked });

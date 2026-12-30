@@ -43,6 +43,8 @@ export const METAMAGIC_TYPES = [
   'chantless', 'noSave',
   // The quick casting of an ability (Seher, chosen in the cast dialog): param = AP * 100 + rounds of duration (0 = unchanged).
   'quick',
+  // Further targets paid with extra Mana (data/spell.mjs#rules.targets): param = how many.
+  'targets',
 ];
 
 const CODE_BASE = 100000;
@@ -216,7 +218,7 @@ export function applyMetamagic(data, codes, actor, env = {}) {
 
   // The order matters: level/element/DC first, then the dice, then the
   // multiplications, then the costs of the parts that were saved.
-  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'quick', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'noSave'];
+  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'quick', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'targets', 'noSave'];
   const sorted = [...rules].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
 
   for (const { type, param } of sorted) {
@@ -479,6 +481,15 @@ export function applyMetamagic(data, codes, actor, env = {}) {
         const percent = chantlessSurchargePercent(saved, free);
         if (percent) addPercent(percent);
         note(type, free && saved > 0 ? 'Free' : 'Applied', { saved, percent });
+        break;
+      }
+      case 'targets': {
+        const rule = data.rules?.targets ?? {};
+        const mana = (rule.extraMana ?? 0) * param;
+        const ap = (rule.extraAp ?? 0) * param;
+        data.manaCost = (data.manaCost ?? 0) + mana;
+        data.apCost = (data.apCost ?? 0) + ap;
+        note(type, ap ? 'AppliedAp' : 'Applied', { count: param, mana, ap });
         break;
       }
       case 'noSave': {

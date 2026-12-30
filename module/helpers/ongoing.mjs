@@ -108,7 +108,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         repeatSave: save ? entry.repeatSave : 'none', timing: entry.timing, saveTiming: entry.saveTiming,
         saveApCost: entry.saveApCost, saveStatuses: (system.statusEffects ?? []).map(status => status.statusId).filter(Boolean),
         remaining, stackable: entry.stackable, concentration: entry.concentration, drainToCaster: entry.drainToCaster,
-        endsEffects: entry.endsEffects, onEnter: entry.onEnter,
+        endsEffects: entry.endsEffects, endOnSuccess: entry.endOnSuccess, onEnter: entry.onEnter,
         endStatuses: entry.endsEffects
           ? (system.statusEffects ?? []).filter(status => status.trigger !== 'ongoing' && status.statusId).map(status => status.statusId) : [],
         outsideMinutes: entry.outsideMinutes, outsideFormula: entry.outsideFormula, pendingSeconds: 0,
@@ -353,6 +353,7 @@ async function tickEffect(actor, effect, phase) {
   const lines = [tickHeading(effect.name, actor)];
   const pending = { effectId: effect.id, name: effect.name, data };
   let waiting = false;
+  let passed = false;
   if (damageNow) {
     if (data.remaining !== null) data.remaining -= 1;
     if (data.repeatSave === 'each' && ownTurnStart) {
@@ -365,11 +366,12 @@ async function tickEffect(actor, effect, phase) {
         success = save.success;
         lines.push(save.html);
       }
+      passed = success === true && !!data.endOnSuccess;
       lines.push(...await dealTick(actor, data, success));
     }
   }
   const expired = data.remaining !== null && data.remaining <= 0;
-  let ended = expired && !waiting;
+  let ended = (expired && !waiting) || passed;
   if (endSaveNow && !expired) {
     if (ownTurnStart) {
       const apCost = bought ? data.saveApCost : 0;
@@ -392,8 +394,9 @@ registerPendingSaveKind('ongoingTick', {
     const save = await rollRepeatSave(actor, data, mode);
     const lines = [tickHeading(name, actor), save.html, ...await dealTick(actor, data, save.success)];
     const effect = actor.effects.get(effectId);
-    if (effect && data.remaining !== null && data.remaining <= 0) {
-      lines.push(endedLine(name, actor), ...await endOngoing(actor, effect, data, { expired: true }));
+    const passed = !!data.endOnSuccess && save.success;
+    if (effect && (passed || (data.remaining !== null && data.remaining <= 0))) {
+      lines.push(endedLine(name, actor), ...await endOngoing(actor, effect, data, { expired: !passed }));
     }
     return { html: lines.join(''), done: true };
   },
@@ -544,6 +547,10 @@ async function advanceEffect(actor, effect, seconds) {
       totals.set(key, { ...rest, amount: (totals.get(key)?.amount ?? 0) + amount });
     }
     if (success !== true) statusTimes += 1;
+    if (success === true && data.endOnSuccess) {
+      ended = true;
+      break;
+    }
     if (data.repeatSave === 'end' && quickSave(actor, data)) {
       ended = true;
       break;

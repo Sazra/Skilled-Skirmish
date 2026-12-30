@@ -436,6 +436,10 @@ export async function applyRest(actor, options) {
     manaRegenerationAccumulator += (newMana - mana.value);
   }
 
+  // Nickerchen: after an Anpassungspause (or longer) the spell may give its Pause again.
+  if (tier === 'anpassung' || tier === 'genesung') {
+    if (actor.getFlag('sksk', 'napUses')) await actor.unsetFlag('sksk', 'napUses');
+  }
   // A Pause of at least the Erholungspause tier (the longer tiers include it) sets the Unsterbliche Wut DC back.
   if (tier && actor.system.lifeSaveUses > 0) updates['system.lifeSaveUses'] = 0;
 

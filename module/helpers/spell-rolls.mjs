@@ -43,10 +43,14 @@ import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative, effectiveManaAlternative } from './customResources.mjs';
 import { renderChargeReturnButtons } from './chargeReturn.mjs';
 import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup } from './damageApplication.mjs';
+import { addSpellImmunity, noteBreak } from './spellLinks.mjs';
+import { getMirror, noteMemory, renderConjureButton, renderSimulacrumButtons, renderNapButton, renderSplashButton } from './spellSpecials.mjs';
+import { extraTargets, lineCount } from './spellLinkRules.mjs';
+import { isAreaSpell as hasAreaShape } from './reactions.mjs';
 import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ongoing.mjs';
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
-import { renderAreaButton } from './spellArea.mjs';
+import { renderAreaButton, placeSpellAreaFromChat } from './spellArea.mjs';
 import {
   computeFormulaMana, promptHealAmount, treatmentCap, renderTreatmentButton, renderCreateButton, checkDailyUses, recordDailyUse,
 } from './spellTreatment.mjs';
@@ -559,7 +563,8 @@ async function promptVariableUpkeep(item) {
  */
 export async function setSpellSustaining(item, sustaining = !item.system.sustaining) {
   const update = { 'system.sustaining': sustaining };
-  if (sustaining && item.system.upkeepVariable) {
+  // An Unterhalt worked out at cast time (rules.upkeepFormula) is not asked again.
+  if (sustaining && item.system.upkeepVariable && !item.system.rules?.upkeepFormula) {
     const amount = await promptVariableUpkeep(item);
     if (amount === null) return false;
     update['system.variableUpkeepPaid'] = amount;
@@ -812,10 +817,23 @@ async function postSpellChatCard(item, parts, flavor = item.name) {
  * @param {number} [manaPaid=0]   The Mana the cast cost (resource triggers of the attack roll can refund it).
  * @return {Promise<string[]>}
  */
-async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0, paidOvercharge = null, ritualCast = false) {
+async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0, paidOvercharge = null, ritualCast = false, lineNumber = 1) {
   const actor = item.actor;
   const system = item.system;
   const parts = [];
+  const rules = system.rules ?? {};
+  // A spell held by Concentration.
+  if (actor && system.castingMethods?.concentration && !actor.system.concentrationBlocked && getStatusStacks(actor, 'concentration') <= 0) {
+    await setStatusStacks(actor, 'concentration', 1);
+  }
+  // What the damage of this spell does to a Concentration.
+  const concentrationRule = rules.concentrationDisadvantage || rules.concentrationAutoFail || rules.concentrationFailFormula || rules.breakConcentrationFormula
+    ? { concentration: {
+      ...(rules.concentrationDisadvantage ? { disadvantage: true } : {}), ...(rules.concentrationAutoFail ? { autoFail: true } : {}),
+      ...(rules.concentrationFailFormula ? { formula: rules.concentrationFailFormula, type: rules.concentrationFailType } : {}),
+      ...(rules.breakConcentrationFormula ? { breakFormula: rules.breakConcentrationFormula } : {}),
+    } }
+    : {};
   // Mächtige Rituale: a Ritual takes effect with the highest Überladung (its cost was only the chosen one).
   if ((ritualCast || system.castingMethods?.ritual) && (Number(actor?.system?.ritualMaxOvercharge) || 0) > 0) {
     overchargeCount = Math.max(overchargeCount, computeMaxOverchargeCount(actor));
@@ -905,7 +923,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc, maximize);
     // Grüntalisman: part of the damage comes back to the caster.
     const drain = Math.max(system.drainPercent ?? 0, applyTech ? plan?.drain ?? 0 : 0);
-    Object.assign(entry, reflectFlag, schoolFlag, drain ? { drainPercent: drain } : {},
+    Object.assign(entry, reflectFlag, schoolFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
       damage.negativeLifeShare ? { negativeLifeShare: damage.negativeLifeShare } : {}, damage.manaShare ? { manaShare: damage.manaShare } : {});
     let fullHTML = html;
     if (applyTech) {
@@ -1107,6 +1125,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     unconditionalDamageEntries.push(entry, ...extras);
   }
   parts.push(renderApplyDamageButton(actor, unconditionalDamageEntries, null, takeTechniqueEffect()));
+  // A share of the damage for everyone around the target (Gedankenstachel with Schatteninfusion).
+  parts.push(renderSplashButton(item, rolledTotal));
 
   // 10b. "Es kann mehr Mana gezahlt werden" - damage entries whose trigger
   // is "extraCost" (see data/spell.mjs#damages.extraCostIndex), gated on
@@ -1177,9 +1197,14 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
 
   // 12b. A saving throw an extra-cost step makes necessary, with no damage
   // or effect of its own tied to it: still shown as a plain save button.
+  // Saves that only belong to an after-effect are rolled with it.
+  const repeatSaves = new Set((system.ongoing ?? []).filter(entry => entry.repeatSave !== 'none').map(entry => entry.repeatSaveIndex));
+  const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
+    .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
-    if (save.extraCostIndex === null || save.extraCostIndex === undefined) continue;
-    if (saveIndexes.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
+    if (saveIndexes.has(idx) || repeatSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
+    // A save that decides an effect only a paid step brings has no button without that step.
+    if ((save.extraCostIndex === null || save.extraCostIndex === undefined) && decidesSomething(idx)) continue;
     parts.push(`<div class="sksk-roll-saves">${await renderSavingThrowButton(save, idx, item, 0, (castFx.dcBonus[idx] ?? 0) + ocDc)}</div>`);
   }
 
@@ -1192,13 +1217,20 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     extraTimes: normalizeExtraCostCounts(system, extraCostCounts).slice(0, extraCostTier).reduce((sum, times) => sum + times, 0),
   }));
   parts.push(renderCreateButton(item));
+  parts.push(renderConjureButton(item), renderSimulacrumButtons(item), renderNapButton(item));
+  // Several lines (Schattendorn): each further one is placed and rolled on its own.
+  const lineTotal = lineCount(rules.lines, overchargeCount);
+  if (actor && lineNumber < lineTotal) {
+    parts.push(renderLineButton(item, { overcharge: overchargeCount, extraCostTier, extraCostCounts, variableMana, element, ritualCast, line: lineNumber + 1 }, lineTotal));
+  }
 
   // 14. The area on the map (helpers/spellArea.mjs): a template that targets who is in it and carries the
   // after-effects of the area.
   if (actor) {
     const ranges = computeOverchargedRanges(computeEffectiveRanges(system, extraCostTier, extraCostCounts, variableMana, actor), effectiveOvercharge, oc);
     const area = ranges.find(range => AREA_INDICATORS.includes(range.indicator));
-    if (area) {
+    // A further line was placed before it was rolled.
+    if (area && lineNumber === 1) {
       parts.push(renderAreaButton(item, {
         indicator: area.indicator, distance: area.distance + getElementalAirRangeBonus(actor), width: area.width,
         payloads: payloads.filter(payload => payload.trigger === 'area'),
@@ -1332,10 +1364,15 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     const healing = ['woundDamage', 'cauterization'].includes(system.treatment?.kind);
     const cap = healing ? treatmentCap(item, actor, overchargeCount) : null;
     if (system.manaFormula) {
-      const computed = computeFormulaMana(item, actor);
+      const computed = await computeFormulaMana(item, actor);
       if (!computed) return;
       variableMana = computed.mana;
       costLines = computed.lines;
+      if (computed.upkeep !== null) {
+        // Several Simulacra are kept up together.
+        const held = system.rules?.simulacrum && system.sustaining ? system.variableUpkeepPaid ?? 0 : 0;
+        await item.update({ 'system.variableUpkeepPaid': held + computed.upkeep });
+      }
     } else if (variableMana === null || variableMana === undefined) {
       if (healing) {
         const amount = await promptHealAmount(item, actor, cap);
@@ -1413,6 +1450,22 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     indexes.push(encodeMetamagic('chantless', offTurn && (spell.rpCost ?? 0) > 0 ? 1 : 0));
   };
 
+  // Further targets paid with extra Mana (rules.targets): counted from the current targets.
+  const addTargets = (indexes) => {
+    if (!actor || abilityOptions) return;
+    const rule = createVariantItem(item, indexes).system.rules?.targets;
+    const chosen = [...(game.user.targets ?? [])].filter(token => token.actor && token.actor !== actor).length;
+    let extra = extraTargets(rule, chosen);
+    if (rule?.max > 0) extra = Math.min(extra, Math.max(0, rule.max - Math.max(1, rule.included)));
+    if (extra > 0) indexes.push(encodeMetamagic('targets', extra));
+  };
+  // A way of casting the caster cannot use right now (system.castingMethodBlocked).
+  const blockedMethod = (spell) => Object.entries(spell.castingMethods ?? {})
+    .find(([key, used]) => used && (actor?.system.castingMethodBlocked?.[key] ?? 0) > 0)?.[0];
+  const warnBlocked = (key) => ui.notifications.warn(game.i18n.format('SKSK.SpellSpecial.MethodBlocked', {
+    method: game.i18n.localize(CONFIG.SKSK.castingMethods?.[key] ?? key), name: actor.name,
+  }));
+
   // 1. Heading, 2. Magic school (an ability shows its own name instead).
   const parts = [formatRollCardHeading(abilityOptions?.name ?? item.name)];
   const schoolLabel = abilityOptions ? '' : resolveSpellSchoolLabel(system);
@@ -1431,7 +1484,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       found.indexes.unshift(...situational);
       if (chosenVariant !== null) found.indexes.unshift(chosenVariant);
       addChantless(found.indexes);
+      addTargets(found.indexes);
       const castItem = createVariantItem(item, found.indexes);
+      const blocked = blockedMethod(castItem.system);
+      if (blocked) return warnBlocked(blocked);
       const cast = await resolveCastElement(castItem, elementPick);
       const castOvercharge = overchargeCount + (castItem.system.metaOvercharge ?? 0);
       const castCtx = { ...ctx, overchargeCount: castOvercharge, element: cast.element, variants: found.indexes };
@@ -1441,6 +1497,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
         break;
       }
       totalMana += paid.manaCost;
+      await noteBreak(actor, 'spell');
       const markerHTML = await consumeVariantMarkers(actor, found.markerIds);
       const entry = [`<div class="sksk-multicast-heading">${game.i18n.format('SKSK.Spell.Roll.MultiCastNumber', { number, total: castCount })}</div>`, renderVariantLines(item, found.indexes), markerHTML, cast.html, ...paid.parts];
       if (!paid.deferred) {
@@ -1464,7 +1521,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   found.indexes.unshift(...situational);
   if (chosenVariant !== null) found.indexes.unshift(chosenVariant);
   addChantless(found.indexes);
+  addTargets(found.indexes);
   const castItem = createVariantItem(item, found.indexes);
+  const blocked = abilityOptions ? null : blockedMethod(castItem.system);
+  if (blocked) return warnBlocked(blocked);
   const cast = await resolveCastElement(castItem, elementPick);
   ctx.element = cast.element;
   ctx.variants = found.indexes;
@@ -1473,6 +1533,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   ctx.overchargeCount = overchargeCount;
   const paid = abilityOptions ? await payAbilityCast(abilityOptions) : await paySpellCast(castItem, ctx);
   if (paid.aborted) return;
+  // An invisibility may end with this spell.
+  if (actor && !abilityOptions) await noteBreak(actor, 'spell');
   parts.push(...costLines, ...paid.parts);
   if (actor && !abilityOptions) parts.push(await recordDailyUse(actor, item));
   if (freeCast) parts.push(await payFreeCast(actor, freeCast, item));
@@ -1671,7 +1733,7 @@ async function paySpellCast(item, ctx) {
           return { aborted: true, parts: [], deferred: false, manaCost: 0 };
         }
         if (paidNow) {
-          await actor.update({ 'system.actionPoints.value': ap - paidNow });
+          await actor.update({ 'system.actionPoints.value': ap - paidNow }, { skskSpell: true });
           parts.push(formatSkillFpGrantLine(await checkReflexActionTrigger(actor)));
         }
 
@@ -2075,7 +2137,10 @@ export async function resolveAndRollSavingThrow(rollingActor, casterItem, save, 
   const damageMalus = casterItem.type === 'spell' && !casterItem.system.attackRoll?.enabled
     && (casterItem.system.damages ?? []).some(damage => damage.trigger === 'save' && (damage.savingThrowIndex ?? 0) === saveIndex)
     ? Math.max(0, Number(casterItem.actor?.system?.spellDamageSaveMalus) || 0) : 0;
-  const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus}`, rollingActor, best.attributeKey), rollingActor);
+  // Spiegelbild: a spell without an attack roll aimed at a creature with duplicates.
+  const mirrorBonus = casterItem.type === 'spell' && casterItem.actor !== rollingActor && !casterItem.system.attackRoll?.enabled
+    && !hasAreaShape(casterItem.system) && getMirror(rollingActor) ? 5 : 0;
+  const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus + mirrorBonus}`, rollingActor, best.attributeKey), rollingActor);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
   const { roll, doubleCritical } = result;
   // Magische Erfahrung: a critical failure of a save (or contest) against a spell is a normal roll.
@@ -2281,6 +2346,21 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     appliedHTML += await applySpellEffectGroup(itemUuid, 'save', saveIndex, actor, extraCostTier, extraCostCounts, element, variants)
       + await applyOngoingGroup(ongoing, 'save', saveIndex, actor);
   }
+  const rules = item.system.rules ?? {};
+  if (r.success && rules.immunityMinutes > 0) await addSpellImmunity(actor, item.name, rules.immunityMinutes);
+  // Bezaubernd: a contest lost badly turns the spell on its caster.
+  if (r.success && r.isContest && rules.reverseMargin > 0 && item.actor && item.actor !== actor && r.roll.total - r.dc >= rules.reverseMargin) {
+    appliedHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.SpellLink.Reversed', { name: foundry.utils.escapeHTML(item.actor.name) })}</div>`;
+    const data = { itemUuid, group: 'save', savingThrowIndex: saveIndex, defenderUuid: item.actor.uuid, extraCostTier, extraCostCounts, element, variants, ongoing: [], casterUuid: actor.uuid };
+    if (item.actor.isOwner) await postSpellEffect(data);
+    else requestGmAction('applySpellEffect', data);
+  }
+  // Changed memories: the caster's roll is noted for the later Aura roll; the target sees nothing of it.
+  if (!r.success && r.isContest && rules.memory) {
+    const data = { casterName: item.actor?.name ?? '', spellName: item.name, targetUuid: actor.uuid, total: r.dc };
+    if (game.user.isGM) await noteMemory(data);
+    else requestGmAction('noteMemory', data);
+  }
   // Full, half or no damage, for the creature that rolled. A negated spell (Magiebann) does nothing.
   const entries = r.success && negatedHTML ? [] : entriesForSave(damage, r.success);
   const technique = !r.success && techniqueItemUuid ? { itemUuid: techniqueItemUuid } : null;
@@ -2361,13 +2441,13 @@ export async function applySpellEffectFromChat(itemUuid, group, extraCostTier = 
   return postSpellEffect(data);
 }
 
-async function postSpellEffect({ itemUuid, group, defenderUuid, extraCostTier, extraCostCounts, element, variants, ongoing }) {
+async function postSpellEffect({ itemUuid, group, defenderUuid, extraCostTier, extraCostCounts, element, variants, ongoing, savingThrowIndex = null, casterUuid = null }) {
   const item = await fromUuid(itemUuid);
   const defender = await fromUuid(defenderUuid);
   if (!defender) return;
 
-  const html = await applySpellEffectGroup(itemUuid, group, null, defender, extraCostTier, extraCostCounts, element, variants)
-    + await applyOngoingGroup(ongoing, group, null, defender);
+  const html = await applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier, extraCostCounts, element, variants, { casterUuid })
+    + await applyOngoingGroup(ongoing, group, savingThrowIndex, defender);
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor: defender }),
     flavor: item?.name ?? '',
@@ -2387,6 +2467,29 @@ async function postSpellEffect({ itemUuid, group, defenderUuid, extraCostTier, e
  * @return {Promise<*>}
  */
 registerGmRelayAction('applySpellEffect', postSpellEffect);
+
+/** The button for the next line of a spell with several (data/spell.mjs#rules.lines). */
+function renderLineButton(item, params, total) {
+  const range = (item.system.ranges ?? []).find(entry => entry.indicator === 'line');
+  const payload = encodeURIComponent(JSON.stringify(params));
+  return `<button type="button" class="sksk-roll-hit-eval" data-action="spellLine" data-item-uuid="${item.uuid}" data-variants="${variantAttribute(item)}"
+    data-params="${payload}" data-shape="line" data-distance="${range?.distance ?? 0}" data-width="${range?.width ?? ''}">
+    ${game.i18n.format('SKSK.SpellSpecial.NextLine', { number: params.line, total })}
+  </button>`;
+}
+
+/** Place the next line on the map and roll the spell's effect for it. */
+export async function spellLineFromChat(button, params, variants = []) {
+  const realItem = await fromUuid(button.dataset.itemUuid);
+  if (!realItem?.actor?.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
+  const item = createVariantItem(realItem, variants);
+  if (Number(button.dataset.distance) > 0) await placeSpellAreaFromChat(button);
+  const { overcharge = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, ritualCast = false, line = 2 } = params;
+  const parts = [formatRollCardHeading(item.name),
+    `<div class="sksk-roll-line">${game.i18n.format('SKSK.SpellSpecial.Line', { number: line, total: lineCount(item.system.rules.lines, overcharge) })}</div>`,
+    ...(await renderSpellEffectParts(item, overcharge, extraCostTier, extraCostCounts, variableMana, element, 0, null, ritualCast, line))];
+  return postSpellChatCard(item, parts);
+}
 
 /** "For X AP again": the button that repeats the effect of a cast (data/spell.mjs#retrigger). */
 function renderRetriggerButton(item, params) {

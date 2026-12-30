@@ -212,4 +212,160 @@
     <input type="text" name="system.drainPercent" value="{{system.drainPercent}}" data-dtype="Number" title="{{localize 'SKSK.Spell.DrainPercentHint'}}" />
   </div>
 
+  <details class="sksk-spell-rules">
+    <summary>{{localize 'SKSK.SpellRules.Title'}}</summary>
+    <div class="grid grid-3col">
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.endsOnDamage" {{checked system.rules.endsOnDamage}} />
+          {{localize 'SKSK.SpellRules.EndsOnDamage'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.ImmunityMinutes'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.immunityMinutes" value="{{system.rules.immunityMinutes}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.ReverseMargin'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.reverseMargin" value="{{system.rules.reverseMargin}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.breaksOnAttack" {{checked system.rules.breaksOnAttack}} />
+          {{localize 'SKSK.SpellRules.BreaksOnAttack'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.breaksOnSpell" {{checked system.rules.breaksOnSpell}} />
+          {{localize 'SKSK.SpellRules.BreaksOnSpell'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.BreaksOnAp'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.breaksOnAp" value="{{system.rules.breaksOnAp}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.BreakCount'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.breakCount" value="{{system.rules.breakCount}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.halveStealth" {{checked system.rules.halveStealth}} />
+          {{localize 'SKSK.SpellRules.HalveStealth'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.TargetsIncluded'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.targets.included" value="{{system.rules.targets.included}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.TargetsExtraMana'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.targets.extraMana" value="{{system.rules.targets.extraMana}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.TargetsExtraAp'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.targets.extraAp" value="{{system.rules.targets.extraAp}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.TargetsMin'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.targets.min" value="{{system.rules.targets.min}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.TargetsMax'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.targets.max" value="{{system.rules.targets.max}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.concentrationDisadvantage" {{checked system.rules.concentrationDisadvantage}} />
+          {{localize 'SKSK.SpellRules.ConcentrationDisadvantage'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.concentrationAutoFail" {{checked system.rules.concentrationAutoFail}} />
+          {{localize 'SKSK.SpellRules.ConcentrationAutoFail'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.ConcentrationFailFormula'}}</label>
+        <input type="text" name="system.rules.concentrationFailFormula" value="{{system.rules.concentrationFailFormula}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.ConcentrationFailType'}}</label>
+        <input type="text" name="system.rules.concentrationFailType" value="{{system.rules.concentrationFailType}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.BreakConcentrationFormula'}}</label>
+        <input type="text" name="system.rules.breakConcentrationFormula" value="{{system.rules.breakConcentrationFormula}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.SplashPercent'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.splashPercent" value="{{system.rules.splashPercent}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.SplashRadius'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.splashRadius" value="{{system.rules.splashRadius}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.SplashType'}}</label>
+        <input type="text" name="system.rules.splashType" value="{{system.rules.splashType}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.memory" {{checked system.rules.memory}} />
+          {{localize 'SKSK.SpellRules.Memory'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.simulacrum" {{checked system.rules.simulacrum}} />
+          {{localize 'SKSK.SpellRules.Simulacrum'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label casting-method-option">
+          <input type="checkbox" name="system.rules.simulacrumManaRegen" {{checked system.rules.simulacrumManaRegen}} />
+          {{localize 'SKSK.SpellRules.SimulacrumManaRegen'}}
+        </label>
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.MirrorCount'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.mirrorCount" value="{{system.rules.mirrorCount}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.MirrorValue'}}</label>
+        <input type="text" name="system.rules.mirrorValue" value="{{system.rules.mirrorValue}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.MirrorBonus'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.mirrorBonus" value="{{system.rules.mirrorBonus}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.NapMinutes'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.napMinutes" value="{{system.rules.napMinutes}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.NapUses'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.rules.napUses" value="{{system.rules.napUses}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.Conjure'}}</label>
+        <textarea name="system.rules.conjure" rows="3">{{system.rules.conjure}}</textarea>
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.ConjureNote'}}</label>
+        <textarea name="system.rules.conjureNote" rows="3">{{system.rules.conjureNote}}</textarea>
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.Lines'}}</label>
+        <input type="text" name="system.rules.lines" value="{{system.rules.lines}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.SpellRules.UpkeepFormula'}}</label>
+        <input type="text" name="system.rules.upkeepFormula" value="{{system.rules.upkeepFormula}}" />
+      </div>
+    </div>
+  </details>
+
 </section>

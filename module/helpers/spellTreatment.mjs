@@ -23,29 +23,49 @@ const encode = data => encodeURIComponent(JSON.stringify(data));
 /* -------------------------------------------- */
 
 /**
- * The Mana of a spell whose cost is computed (data/spell.mjs#manaFormula): from the caster, or with "@targetLevel" from
- * the level of every targeted creature.
- * @return {{mana: number, lines: string[]}|null}   null: a target is needed and none is chosen.
+ * The Mana (and Unterhalt) of a "?" spell that is worked out from a formula (data/spell.mjs#manaFormula/rules.upkeepFormula):
+ * "@targetLevel" and "@targetWil" come from every targeted creature, "@weight" (kg) and "@km" are asked for.
+ * @return {Promise<{mana: number, upkeep: number|null, lines: string[]}|null>}   null: a value is missing.
  */
-export function computeFormulaMana(item, actor) {
-  const formula = item.system.manaFormula;
-  if (!formula.includes('@targetLevel')) return { mana: evaluateResourceFormula(formula, actor), lines: [] };
-  const targets = [...(game.user.targets ?? [])].map(token => token.actor).filter(target => target && target !== actor);
+export async function computeFormulaMana(item, actor) {
+  const formulas = [item.system.manaFormula, item.system.rules?.upkeepFormula ?? ''];
+  const uses = token => formulas.some(formula => formula.includes(token));
+  const asked = {};
+  for (const [token, key, label] of [['@weight', 'weight', 'WeightAmount'], ['@km', 'km', 'DistanceAmount']]) {
+    if (!uses(token)) continue;
+    const value = await foundry.applications.api.DialogV2.prompt({
+      window: { title: escape(item.name) },
+      content: `<div class="form-group"><label>${L(label)}</label><input type="number" name="value" value="1" min="0" step="any" autofocus /></div>`,
+      ok: { callback: (event, button) => Number(button.form.elements.value.value) },
+      rejectClose: false,
+    });
+    if (value === null || value === undefined || Number.isNaN(value)) return null;
+    asked[key] = Math.ceil(value);
+  }
+  const perTarget = uses('@targetLevel') || uses('@targetWil');
+  const targets = perTarget ? [...(game.user.targets ?? [])].map(token => token.actor).filter(target => target && target !== actor) : [null];
   if (!targets.length) {
     ui.notifications.warn(L('NeedTarget', { name: item.name }));
     return null;
   }
   let mana = 0;
+  let upkeep = 0;
   const lines = [];
   for (const target of targets) {
-    const level = target.system.resources?.level?.value ?? 1;
-    const cost = evaluateResourceFormula(tierFormula(formula, level), actor, { targetLevel: level });
+    const level = target?.system.resources?.level?.value ?? 1;
+    const wil = target?.system.attributes?.wil?.value ?? 0;
+    const values = { ...asked, targetLevel: level, targetWil: wil };
+    const cost = evaluateResourceFormula(tierFormula(item.system.manaFormula, level), actor, values);
     mana += cost;
-    lines.push(line(L('TargetCost', { name: escape(target.name), level, mana: cost })));
-    const hours = item.system.castHoursPerLevel;
-    if (hours > 0) lines.push(line(L('CastingTime', { hours: hours * level })));
+    if (formulas[1]) upkeep += evaluateResourceFormula(formulas[1], actor, values);
+    if (uses('@targetLevel')) {
+      lines.push(line(L('TargetCost', { name: escape(target.name), level, mana: cost })));
+      const hours = item.system.castHoursPerLevel;
+      if (hours > 0) lines.push(line(L('CastingTime', { hours: hours * level })));
+    } else if (uses('@targetWil')) lines.push(line(L('TargetWilCost', { name: escape(target.name), wil, mana: cost })));
   }
-  return { mana, lines };
+  if (formulas[1]) lines.push(line(L('ComputedUpkeep', { upkeep })));
+  return { mana, upkeep: formulas[1] ? upkeep : null, lines };
 }
 
 /** The most one cast of a healing treatment can heal, or null without a limit. */

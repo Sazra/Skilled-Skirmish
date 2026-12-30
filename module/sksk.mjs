@@ -9,12 +9,17 @@ import { rollWeaponSaveFromChat } from './helpers/weaponAttack.mjs';
 import { devourEscapeFromChat } from './helpers/devour.mjs';
 import { reviveDeadFromChat } from './helpers/deathAbilities.mjs';
 import { fpTransferFromChat } from './helpers/fpTransfer.mjs';
-import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat, retriggerSpellFromChat } from './helpers/spell-rolls.mjs';
+import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat, retriggerSpellFromChat, setSpellSustaining, spellLineFromChat } from './helpers/spell-rolls.mjs';
 import { resolvePendingSave } from './helpers/pendingSaves.mjs';
 import { chooseGenericRollMode as chooseSaveMode } from './helpers/criticalRolls.mjs';
 import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay, registerCasterBoundHooks } from './helpers/ongoing.mjs';
 import { treatFromChat, createItemsFromChat } from './helpers/spellTreatment.mjs';
 import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
+import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks } from './helpers/spellLinks.mjs';
+import {
+  conjureFromChat, createSimulacrumFromChat, repairSimulacrumFromChat, memoryAuraFromChat, finishNapFromChat, splashFromChat,
+  registerSpellSpecialHooks,
+} from './helpers/spellSpecials.mjs';
 
 /** "1,2,1" (a chat button's data-extra-counts) -> [1, 2, 1]. */
 function parseExtraCounts(text) {
@@ -274,6 +279,8 @@ Hooks.once('ready', async function () {
   registerSelfEffectEndHook();
   registerHoldDamageHooks();
   registerSpellAreaHooks();
+  registerSpellLinkHooks();
+  registerSpellSpecialHooks();
   registerCasterBoundHooks();
 
   // Aktiver Manakern (see helpers/statusEffects.mjs#activateActiveManaCore/
@@ -337,6 +344,7 @@ Hooks.once('ready', async function () {
     if (game.user.id !== game.users.activeGM?.id) return;
     if (!(effect.parent instanceof Actor) || !effect.statuses.has('concentration')) return;
     endConcentrationOngoing(effect.parent, getActorsInPlay());
+    endConcentrationLinks(effect.parent);
     removeConcentrationAreas(effect.parent.uuid);
   });
 
@@ -569,6 +577,19 @@ Hooks.once('ready', async function () {
     if (!button) return;
     event.preventDefault();
     retriggerSpellFromChat(button.dataset.itemUuid, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants));
+  });
+  // The buttons of the special spell rules (helpers/spellSpecials.mjs, spellLinks.mjs).
+  const spellActions = {
+    conjureWeapon: conjureFromChat, simulacrumCreate: createSimulacrumFromChat, simulacrumRepair: repairSimulacrumFromChat,
+    memoryAura: memoryAuraFromChat, finishNap: finishNapFromChat, spellSplash: splashFromChat,
+    spellSustain: button => sustainFromChat(button, setSpellSustaining),
+    spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
+  };
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));
+    if (!button) return;
+    event.preventDefault();
+    spellActions[button.dataset.action](button);
   });
   document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action="placeSpellArea"]');

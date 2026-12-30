@@ -313,6 +313,13 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Selbstheilung zu Zugbeginn: Zuschlag auf die Heilung je Zug (1 = doppelt; Blutbestie)', key: 'system.turnRegenHealBonus' },
           { label: 'Selbstheilung zu Zugbeginn: Zuschlag auf die Kosten (1 = doppelt)', key: 'system.turnRegenCostBonus' },
           { label: 'Keine Magie wirkbar (Zahl über 0 = an; Blutbestie)', key: 'system.spellcastingBlocked' },
+          { label: 'Wirkweise Vokal gesperrt (Zahl über 0 = an; Stille)', key: 'system.castingMethodBlocked.vocal' },
+          { label: 'Wirkweise Runenzeichen gesperrt', key: 'system.castingMethodBlocked.runes' },
+          { label: 'Wirkweise Bewegung gesperrt', key: 'system.castingMethodBlocked.movement' },
+          { label: 'Wirkweise Opfer gesperrt', key: 'system.castingMethodBlocked.sacrifice' },
+          { label: 'Wirkweise Medium gesperrt', key: 'system.castingMethodBlocked.medium' },
+          { label: 'Wirkweise Ritual gesperrt (Gedankenstachel)', key: 'system.castingMethodBlocked.ritual' },
+          { label: 'Wirkweise Konzentration gesperrt (Gedankenstachel)', key: 'system.castingMethodBlocked.concentration' },
           ...Object.entries(CONFIG.SKSK.attributes).map(([key, labelKey]) => ({
             label: `Natürlicher Modifikator zählt zusätzlich (1 = doppelt): ${game.i18n.localize(labelKey)}`, key: `system.naturalModifierBonus.${key}`,
           })),

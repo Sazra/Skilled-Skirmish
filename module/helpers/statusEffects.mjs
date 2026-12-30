@@ -1,4 +1,5 @@
 import { postActionChatCard } from './actions.mjs';
+import { checkSpellLinks } from './spellLinks.mjs';
 import { techniqueCooldownStart } from './techniqueCooldown.mjs';
 import { onTechniqueExpired, handleTechniqueTurnEnd } from './techniqueActions.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
@@ -1621,8 +1622,8 @@ async function handleUnstableTurnStart(actor) {
  *   with disadvantage (Magiestörend weapons) - it cancels an advantage preset.
  * @return {Promise<void>}
  */
-export async function checkConcentration(actor, damage, { disadvantage = false } = {}) {
-  if (damage <= 0 || getStatusStacks(actor, 'concentration') <= 0) return;
+export async function checkConcentration(actor, damage, { disadvantage = false, autoFail = false } = {}) {
+  if (damage <= 0 || getStatusStacks(actor, 'concentration') <= 0) return false;
 
   const dc = Math.max(5, Math.floor(damage / 2));
   // A GM can flag this Concentration instance to bypass Spezial-Boni on its
@@ -1638,7 +1639,7 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
   const checkMode = disadvantage ? (autoMode === 'advantage' ? 'neutral' : 'disadvantage') : autoMode;
   const result = await evaluateD20WithMode(formula, actor.getRollData(), checkMode);
   const { roll, criticalType, doubleCritical } = result;
-  const success = resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(actor, criticalType);
+  const success = !autoFail && (resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(actor, criticalType));
 
   // A failed check breaks Concentration outright - if a spell (see
   // helpers/spell-rolls.mjs#rollSpellItem) was still being paid off, in AP
@@ -1659,7 +1660,7 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
   const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
     : criticalType === 'failure' ? 'SKSK.Spell.Roll.CriticalFailure'
     : success ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure';
-  const outcome = game.i18n.localize(outcomeKey);
+  const outcome = game.i18n.localize(autoFail ? 'SKSK.SpellLink.AutoFail' : outcomeKey);
   // Its own dedicated rate only while a Combat is active (isCombatActive) -
   // outside of Combat this counts as a plain "skillCheck", same as a
   // manually rolled Concentration check (helpers/skillRolls.mjs#
@@ -1683,6 +1684,7 @@ export async function checkConcentration(actor, damage, { disadvantage = false }
     ${luckHTML}
   `;
   await postActionChatCard(actor, getStatusEffectName('concentration'), roll, 0, extraHTML, criticalType);
+  return !success;
 }
 
 /**
@@ -2207,6 +2209,8 @@ export function handleActiveEffectReminder(actor) {
 export async function handleCombatTurnStart(actor, round) {
   // Saving throws offered on an earlier turn card are over (helpers/pendingSaves.mjs).
   await clearPendingSaves(actor);
+  // Spell effects that have run out (helpers/spellLinks.mjs).
+  await checkSpellLinks();
   // Momentum (Kinetiker): the distance moved is counted anew every turn.
   if ((actor.system.momentum ?? 0) > 0) await actor.update({ 'system.momentum': 0 });
   // Wiedergeburt des Phönix: a dead one comes back before its turn goes on.

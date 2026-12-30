@@ -1120,6 +1120,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.turnRegenHealBonus = new fields.NumberField({ required: true, nullable: false, initial: 0 });
     schema.turnRegenCostBonus = new fields.NumberField({ required: true, nullable: false, initial: 0 });
     schema.spellcastingBlocked = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Ways of casting the creature cannot use (above 0 = blocked): Stille, Gedankenstachel.
+    schema.castingMethodBlocked = new fields.SchemaField(Object.fromEntries(
+      ['vocal', 'runes', 'movement', 'sacrifice', 'medium', 'ritual', 'concentration']
+        .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
     schema.naturalModifierBonus = new fields.SchemaField(Object.fromEntries(
       Object.keys(CONFIG.SKSK.attributes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));

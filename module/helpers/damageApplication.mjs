@@ -2,7 +2,7 @@ import { offerProtection, rewardProtection, hasForeignGuardian, splitGuardable }
 import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
-  applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
+  applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
   checkConcentration, damageDealtFrom, getStatusInstancesTotal, getAttackBlockingStatus, getStatusEffectName, isCycleInverted, isStatusBlocked,
 } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
@@ -10,6 +10,9 @@ import {
   resolveSpellStatusStacks, isSpellFoundryEffectActive, replaceElementPlaceholders, getSpellDurationMultiplier, getSpellSchool,
 } from './spells.mjs';
 import { createVariantItem } from './spellVariants.mjs';
+import { isSpellImmune, linkSpellEffects, endCharmLinks } from './spellLinks.mjs';
+import { needsSpellLink } from './spellLinkRules.mjs';
+import { casterValue, wakeSleeper } from './spellSpecials.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { MAGIC_HOLD_STATUSES, applyMinimumDuration, reducedHealing } from './package11Rules.mjs';
 import {
@@ -117,7 +120,7 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration } = entry;
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
@@ -125,8 +128,8 @@ export function mergeDamageEntries(entries) {
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
     const { biteResource } = entry;
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -248,7 +251,7 @@ export async function applyTechniqueEffectBundle(itemUuid, defender) {
  *   by it on the copy that lands on the defender.
  * @return {Promise<string>}
  */
-export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier = 0, extraCostCounts = [], element = null, variants = []) {
+export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], { casterUuid = null } = {}) {
   const realItem = itemUuid ? await fromUuid(itemUuid) : null;
   if (!realItem) return '';
   // The cast's active Varianten (helpers/spellVariants.mjs) may have added
@@ -262,6 +265,12 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   // event on its own, so the field can stay unset in storage.
   const matches = (entry) => entry.trigger === group && (group !== 'save' || (entry.savingThrowIndex ?? 0) === savingThrowIndex);
   const lines = [];
+  const rules = item.system.rules ?? {};
+  if (isSpellImmune(defender, item.name)) {
+    return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectImmune', { name: item.name, target: defender.name })}</div>`;
+  }
+  // What the spell put on the creature, to take it back later (helpers/spellLinks.mjs).
+  const linked = { effects: [], statuses: [], casterUuid };
   for (const [index, entry] of (item.system.statusEffects ?? []).entries()) {
     if (!matches(entry) || !entry.statusId) continue;
     const stacks = resolveSpellStatusStacks(item.system, index, extraCostTier, extraCostCounts);
@@ -278,6 +287,7 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
       continue;
     }
     await increaseStatusStacks(defender, entry.statusId, stacks);
+    linked.statuses.push({ id: entry.statusId, stacks });
     // Festhalten: the DC to get free comes from the spell, worked out for its caster.
     if (entry.statusId === 'restrained' && item.system.restrainedEscapeDc) {
       const dc = evaluateResourceFormula(item.system.restrainedEscapeDc, realItem.actor);
@@ -329,7 +339,19 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     if (defender === realItem.actor && effectData.system?.changes) {
       effectData.system.changes = [...effectData.system.changes, { key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }];
     }
+    // Spiegelbild: the duplicates and their AC/MR, worked out for the caster.
+    if (rules.mirrorCount > 0) {
+      const value = casterValue(rules.mirrorValue, realItem.actor) + rules.mirrorBonus;
+      foundry.utils.setProperty(effectData, 'flags.sksk.mirror', { count: rules.mirrorCount, ac: value, mr: value });
+      const old = defender.effects.filter(effect => effect.getFlag('sksk', 'mirror')).map(effect => effect.id);
+      if (old.length) await defender.deleteEmbeddedDocuments('ActiveEffect', old);
+    }
+    // Nickerchen: who still sleeps after the minutes gets a Pause.
+    if (rules.napMinutes > 0) {
+      foundry.utils.setProperty(effectData, 'flags.sksk.nap', { itemUuid: item.uuid, name: item.name, at: game.time.worldTime, minutes: rules.napMinutes, uses: rules.napUses });
+    }
     const created = await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
+    if (created?.length) linked.effects.push(...created.map(effect => effect.id));
     if (!created?.length) {
       lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectImmune', { name: entry.name || item.name, target: defender.name })}</div>`);
       continue;
@@ -341,6 +363,7 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     }
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectApplied', { name: entry.name || item.name, target: defender.name })}</div>`);
   }
+  if (needsSpellLink(item.system)) await linkSpellEffects(item, defender, linked);
   return lines.join('');
 }
 
@@ -891,7 +914,31 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // naturally excluded without any extra guard.
   // Magiestörend (Antimagic): the attacked creature has disadvantage on its
   // Concentration check.
-  await checkConcentration(defender, damageDealt, { disadvantage: entries.some(entry => entry.antimagic) || (attacker?.system?.concentrationDisadvantageOnHit ?? 0) > 0 });
+  // A spell may make the check harder or fail it outright, and punish a failed one (Mentaler Stoß).
+  const mental = entries.map(entry => entry.concentration).find(Boolean) ?? {};
+  // Gedankenstachel: a concentrating target loses the Concentration and takes more.
+  if (mental.breakFormula && getStatusStacks(defender, 'concentration') > 0 && defender.isOwner) {
+    await setStatusStacks(defender, 'concentration', 0);
+    if (defender.system.pendingSpell?.apCost || defender.system.pendingSpell?.roundsRemaining) {
+      await defender.update({ 'system.pendingSpell': { itemId: '', apCost: 0, roundsRemaining: 0 } });
+    }
+    const roll = await new Roll(mental.breakFormula).evaluate();
+    const more = await applyResolvedDamageEntries(defender, attacker, [{ damageType: 'mental', amount: roll.total }], killSkillKey, null, 0, { noSpecials: true, noMitigation: true, attackKind: 'spell' });
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.SpellLink.ConcentrationBroken', { total: roll.total })}</div>`, ...more.lines);
+  }
+  const broken = await checkConcentration(defender, damageDealt, {
+    disadvantage: !!mental.disadvantage || entries.some(entry => entry.antimagic) || (attacker?.system?.concentrationDisadvantageOnHit ?? 0) > 0,
+    autoFail: !!mental.autoFail,
+  });
+  if (broken && mental.formula) {
+    const roll = await new Roll(mental.formula).evaluate();
+    const more = await applyResolvedDamageEntries(defender, attacker, [{ damageType: mental.type, amount: roll.total }], killSkillKey, null, 0, { noSpecials: true, noMitigation: true, attackKind: 'spell' });
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.SpellLink.ConcentrationDamage', { formula: mental.formula, total: roll.total })}</div>`, ...more.lines);
+  }
+  if (damageDealt > 0 && defender.isOwner) {
+    await endCharmLinks(attacker, defender);
+    await wakeSleeper(defender);
+  }
 
   const isDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
   if (isDead && !wasAlreadyDead) {

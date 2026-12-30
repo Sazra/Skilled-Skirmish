@@ -17,6 +17,8 @@ export default class SKSKWeapon extends SKSKItemBase {
     const schema = super.defineSchema();
 
     schema.weight = new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 });
+    // Own damage dice instead of the Weapon Model's (conjured weapons, helpers/spellSpecials.mjs).
+    schema.diceOverride = new fields.StringField({ required: true, blank: true, initial: "" });
     // Price in gold - see data/item.mjs#price.
     schema.price = new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 });
     // Weapons are always equippable, unlike the generic Item type.
@@ -262,7 +264,7 @@ export default class SKSKWeapon extends SKSKItemBase {
     const flexibleTwoHanded = this.effectiveProperties.some(entry => entry.property === 'flexible')
       && (!this.heldOneHanded || this.weaponType === 'bow') && this.resolvedModel?.twoHandedDiceFormula;
     const baseDiceFormula = flexibleTwoHanded ? this.resolvedModel.twoHandedDiceFormula : this.resolvedModel?.diceFormula;
-    const diceFormula = combineDiceFormulas(baseDiceFormula, this.resolvedAmmunitionModel?.diceFormula);
+    const diceFormula = this.diceOverride || combineDiceFormulas(baseDiceFormula, this.resolvedAmmunitionModel?.diceFormula);
     this.formula = diceFormula ? `${diceFormula} + ${flatBonus}` : `${flatBonus}`;
   }
 }

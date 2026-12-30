@@ -562,6 +562,8 @@ export default class SKSKSpell extends SKSKItemBase {
       saveApCost: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 1, min: 0 }),
       // Its end also takes away the statuses and effects this spell put on the creature.
       endsEffects: new fields.BooleanField({ initial: false }),
+      // With repeatSave "each": a passed save also ends it (Illusionärer Tod).
+      endOnSuccess: new fields.BooleanField({ initial: false }),
       stackable: new fields.BooleanField({ initial: false }),
       // Ends when the caster loses Concentration.
       concentration: new fields.BooleanField({ initial: false }),
@@ -606,6 +608,46 @@ export default class SKSKSpell extends SKSKItemBase {
     // Metamagie: the rule this spell stands for when it changes the NEXT spell
     // its caster casts, whatever that is (see helpers/metamagic.mjs). Blank for
     // an ordinary spell.
+    // Special behaviour that only some spells have (helpers/spellLinks.mjs, spellSpecials.mjs). Every value has a default,
+    // so that a variant may change it through "rules.…".
+    const number = (initial = 0) => new fields.NumberField({ required: true, nullable: false, initial, min: 0 });
+    const text = (initial = "") => new fields.StringField({ required: true, blank: true, initial });
+    const flag = () => new fields.BooleanField({ initial: false });
+    schema.rules = new fields.SchemaField({
+      // A charm: damage by the caster or an ally ends it.
+      endsOnDamage: flag(),
+      // Once it ends (or the save succeeds) the creature is immune to this spell for so long.
+      immunityMinutes: number(),
+      // A contest lost by this much turns the spell on the caster (0 = never).
+      reverseMargin: number(),
+      // An invisibility: an attack, a spell or an action of so many AP ends it, after "breakCount" such actions.
+      breaksOnAttack: flag(), breaksOnSpell: flag(), breaksOnAp: number(), breakCount: number(1),
+      // Unerkannt: the other stealth bonuses from spells count half while it holds.
+      halveStealth: flag(),
+      // Further targets for extra Mana (and AP) each, beyond the "included" ones of the base cost.
+      targets: new fields.SchemaField({ included: number(), extraMana: number(), extraAp: number(), min: number(), max: number() }),
+      // Damage of this spell: disadvantage on the Concentration check, or it fails by itself; extra damage when it fails.
+      concentrationDisadvantage: flag(), concentrationAutoFail: flag(),
+      concentrationFailFormula: text(), concentrationFailType: text("dark"),
+      // Damage a target takes on top while it concentrates, which also ends the Concentration.
+      breakConcentrationFormula: text(),
+      // A share of this spell's damage for everyone around the target (a button on the card).
+      splashPercent: number(), splashRadius: number(), splashType: text("dark"),
+      // A failed contest notes the caster's roll for the later Aura roll against it.
+      memory: flag(),
+      simulacrum: flag(), simulacrumManaRegen: flag(),
+      // Duplicates that may take an attack: how many, their AC/MR (a formula of the caster) and a flat bonus on it.
+      mirrorCount: number(), mirrorValue: text(), mirrorBonus: number(),
+      // Whoever still sleeps after so many minutes gets a Pause, this often until the next Anpassungspause.
+      napMinutes: number(), napUses: number(1),
+      // Weapons the spell conjures ("label | dice | damage type | properties | number" per line) and their note.
+      conjure: text(), conjureNote: text(),
+      // Lines per Überladung ("1,2,4,8"): each one is placed and rolled on its own.
+      lines: text(),
+      // Unterhalt worked out for the target (as manaFormula).
+      upkeepFormula: text(),
+    });
+
     schema.metamagic = new fields.StringField({
       required: true, blank: true, initial: "",
       choices: ["", "distance", "raise", "element", "hinder", "silent", "secure", "immobile", "extend", "overcharge", "double", "strengthen", "maximize", "transcend", "hateful"]

@@ -6,6 +6,7 @@ import { chantlessPossible, chantlessSavedAp, chantlessSurchargePercent, isChant
 import { findQuickCast } from './fateRules.mjs';
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
+import { SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
 
@@ -109,7 +110,9 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
   // Barrier is scaled only by its own entry's attribute/skill bonuses - the
   // general damage bonuses (damage type, school, Elementarist, ...) are for damage.
   if ([SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType)) {
-    return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor);
+    // Gunst counts into the scaling here as well.
+    const gunst = actor && spellSystem && isScaled(damage) ? computeSpellPatronDamageBonus(spellSystem, actor, damage) : 0;
+    return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor) + gunst;
   }
   const lehrenBonus = spellSystem
     ? computeLehrenTargetBonus(actor, 'damageBonus', { skillKey: spellSystem.magicSchool ?? null, kind: 'spell' })
@@ -133,7 +136,7 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
     }
   }
   const patronBonus = actor && spellSystem
-    ? computeSpellPatronDamageBonus(spellSystem, actor, damage.damageType)
+    ? computeSpellPatronDamageBonus(spellSystem, actor, damage)
     : 0;
   // The Elementarist ability's own Feuer-Ladungen bonus (helpers/
   // elementalChargeEffects.mjs) - general "extra damage", not scoped to
@@ -150,13 +153,23 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
  * Simple/Advanced, each required combinedSkills entry for Combined (any one
  * matching applies the bonus once - computePatronDamageBonus's own result is
  * either 0 or a fixed value, so Math.max never double-counts), Magiekontrolle
- * for Systemless.
+ * for Systemless. An entry that scales also counts a Patron of the school's own element (Trickkunst: Mental/Dunkel).
+ * The bonus counts once.
  * @param {object} spellSystem
  * @param {Actor} actor
- * @param {string} damageType
+ * @param {object} damage   The damage entry.
  * @return {number}
  */
-function computeSpellPatronDamageBonus(spellSystem, actor, damageType) {
+function computeSpellPatronDamageBonus(spellSystem, actor, damage) {
+  const own = computeSpellPatronSkillBonus(spellSystem, actor, damage.damageType);
+  const school = spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced' ? spellSystem.magicSchool : null;
+  if (!school || !isScaled(damage)) return own;
+  return Math.max(own, ...(SCHOOL_ELEMENTS[school] ?? []).map(element => computePatronDamageBonus(actor, { damageType: element })));
+}
+
+const isScaled = damage => !!(damage.attributeBonuses?.length || damage.skillBonuses?.length);
+
+function computeSpellPatronSkillBonus(spellSystem, actor, damageType) {
   if (spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced') {
     return computePatronDamageBonus(actor, { skillKey: spellSystem.magicSchool, damageType });
   }

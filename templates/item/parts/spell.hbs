@@ -1083,6 +1083,7 @@
       </div>
       <div class="casting-methods">
         <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.endsEffects" {{checked og.endsEffects}} /> {{localize 'SKSK.Ongoing.EndsEffects'}}</label>
+        {{#if (eq og.repeatSave "each")}}<label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.endOnSuccess" {{checked og.endOnSuccess}} /> {{localize 'SKSK.Ongoing.EndOnSuccess'}}</label>{{/if}}
         <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.concentration" {{checked og.concentration}} /> {{localize 'SKSK.Ongoing.Concentration'}}</label>
         <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.stackable" {{checked og.stackable}} /> {{localize 'SKSK.Ongoing.Stackable'}}</label>
         <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.drainToCaster" {{checked og.drainToCaster}} /> {{localize 'SKSK.Ongoing.Drain'}}</label>
