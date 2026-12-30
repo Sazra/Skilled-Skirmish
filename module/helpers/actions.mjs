@@ -1,3 +1,5 @@
+import { renderOnHitSaveButton } from './spell-rolls.mjs';
+import { gainedMana } from './deathRules.mjs';
 import { getActorSkillLevel } from "./skills.mjs";
 import { getMartialArtsAttacks } from './shapeRules.mjs';
 import { RANGED_WEAPON_TYPES } from "../data/weapon.mjs";
@@ -405,6 +407,9 @@ export async function rollWeaponItem(item, options = {}) {
       addSaveDamage(plan, damageEntries);
     }
     if (fpGroup) for (const entry of damageEntries) entry.fpGroup = fpGroup;
+    // The scythe of Tod's Sense: a kill with it gives Life and Mana back.
+    const scythe = item.getFlag?.('sksk', 'scythe');
+    if (scythe) for (const entry of damageEntries) entry.reaper = true;
     applyButtonIndex = parts.length;
     // With a saving throw (Herzschuss) the target's save decides what is applied.
     parts.push(savePlan
@@ -420,6 +425,10 @@ export async function rollWeaponItem(item, options = {}) {
     parts.push(renderApplyDamageButton(actor, [], item.system.weaponType, techniqueEffect, null, allWounds));
     parts.push(renderTechniqueSavingThrowHTML(technique));
   }
+
+  // The scythe: the target of a hit saves against the Qual of the spell behind it.
+  const scytheSpell = item.getFlag?.('sksk', 'scythe') ? await fromUuid(item.getFlag('sksk', 'scythe').spellUuid) : null;
+  if (scytheSpell) parts.push(await renderOnHitSaveButton(scytheSpell));
 
   if (targetSave) {
     const targets = [...(game.user.targets ?? [])].map(token => token.actor).filter(target => target && target !== actor);
@@ -955,7 +964,7 @@ export async function rollMeditation(actor, { count = 1, noCharges = false, apCo
   const total = Math.floor(((rolls.reduce((sum, r) => sum + r.total, 0) + count * (Number(actor.system.meditationManaBonus) || 0)) * manaFactor + manaExtra) * factor);
 
   const mana = actor.system.mana;
-  const newValue = Math.min(mana.max, mana.value + total);
+  const newValue = Math.min(mana.max, mana.value + gainedMana(actor, total));
   const restored = newValue - mana.value;
   await actor.update({
     ...spendActionPoints(actor, totalAp),

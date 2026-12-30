@@ -181,6 +181,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         rows: [
           { label: 'Natural Material Bonus', key: 'system.naturalMaterialBonus.bonus' },
           { label: 'Rettungswürfe gegen Zauber (flat)', key: 'system.saveBonusVsMagic' },
+          { label: 'Alle Rettungswürfe (flat)', key: 'system.saveBonusAll' },
           { label: 'Passive Wahrnehmung (flat)', key: 'system.passivePerceptionBonus' },
           { label: 'Aurastabilität: Bonus (negativ = verringert, temporär oder dauerhaft)', key: 'system.auraStability.bonus' },
           { label: 'Aurastabilität: darf blockiert werden (Schalter, Runenaura)', key: 'system.auraStability.canBlock' },
@@ -469,6 +470,12 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Angreifer-Willenskraftwurf: Reichweite in Metern als Formel (Überschreiben)', key: 'system.attackWardRange' },
           { label: 'Kann durch Magie nicht festgehalten oder versteinert werden (Überschreiben: true)', key: 'system.magicHoldImmunity' },
           { label: 'Erhaltene Heilung um so viele Prozent verringert', key: 'system.healingReceivedReduction' },
+          { label: 'Jede Heilung um so viele Punkte verringert (Fluch der Heilungsreduzierung)', key: 'system.healingReductionFlat' },
+          { label: 'Heilung wird zu Schaden (Fluch des Verfalls; Zahl über 0 = an)', key: 'system.healingHarms' },
+          { label: 'Jeder Managewinn wird halbiert (Fluch der Manabremse; Zahl über 0 = an)', key: 'system.manaGainHalved' },
+          { label: 'Alles, was Mana kostet, um so viele Prozent teurer (Fluch der Manaverschwendung)', key: 'system.manaCostIncreasePercent' },
+          { label: 'Nichts, was Mana kostet, kann benutzt werden (Fluch der Sperre; Zahl über 0 = an)', key: 'system.manaBlocked' },
+          { label: 'Schmerzunempfindlich: immun gegen Schmerz, Qual und Pein (Zahl über 0 = an)', key: 'system.painImmunity' },
           { label: 'Faktor auf jeden Gewinn an Fertigkeitspunkten (Addieren 1 = doppelt)', key: 'system.skillFpGainMultiplier' },
           { label: 'Charisma-Modifikator zählt doppelt in Charismawürfen (Zahl über 0 = an; andere Attribute entsprechend)', key: 'system.attributeModDoubled.cha' },
           { label: 'Zauber über der eigenen Schulstufe: so viel Prozent weniger Mana', key: 'system.aboveLevelSpellManaPercent' },
@@ -478,6 +485,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Fernkampfwaffen: Prozent mehr Reichweite', key: 'system.rangedWeaponRangePercent' },
           { label: 'Fernkampfwaffen: Faktor auf den Schaden eines kritischen Treffers (Überschreiben, z.B. 2)', key: 'system.weaponCritDamageMultiplier' },
           { label: 'Zusatzschaden: jeder Fernkampfwaffenangriff (Formel)', key: 'system.extraDamage.rangedWeapons' },
+          { label: 'Zusatzschaden: jeder Nahkampfangriff, mit Waffe oder waffenlos (Formel)', key: 'system.extraDamage.meleeWeapons' },
           ...Object.keys(CONFIG.SKSK.skills.weapons).flatMap(key => {
             const skill = game.i18n.localize(getSkillLabel(key));
             return [

@@ -3,6 +3,7 @@
  * changed memories, Simulacra, ending a Nickerchen and damage that splashes around the target. The card carries a
  * button for each.
  */
+import { manaPrice } from './deathRules.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getActorsInPlay } from './ongoing.mjs';
 import { conjureAttributes, mirrorThreshold, parseConjure } from './spellLinkRules.mjs';
@@ -84,6 +85,10 @@ async function removeConjured(actor, filter = () => true) {
 /** A conjured weapon lasts a minute: ten rounds of its Combat, or 60 seconds of world time. */
 export async function expireConjured(actors = getActorsInPlay()) {
   for (const actor of actors) {
+    // The scythe of Tod's Sense stays as long as the spell holds.
+    const scythes = actor.items.filter(item => item.type === 'weapon' && item.getFlag('sksk', 'scythe')
+      && !actor.effects.some(effect => effect.origin === item.getFlag('sksk', 'scythe').spellUuid && !effect.duration?.expired));
+    if (scythes.length) await actor.deleteEmbeddedDocuments('Item', scythes.map(item => item.id));
     await removeConjured(actor, item => {
       const flag = item.getFlag('sksk', 'conjured');
       if (flag.combat && game.combat?.id === flag.combat) return game.combat.round - flag.round >= 10;
@@ -233,7 +238,9 @@ export async function repairSimulacrumFromChat(element) {
     if (caster.system.actionPoints.value < 6) return ui.notifications.warn(game.i18n.localize('SKSK.Ongoing.NoAp'));
     await caster.update({ 'system.actionPoints.value': caster.system.actionPoints.value - 6 }, { skskSpell: true });
   }
-  await payManaCost(caster, amount * 4);
+  const price = manaPrice(caster, amount * 4);
+  if (price === null) return;
+  await payManaCost(caster, price);
   const payload = { uuid: target.uuid, amount };
   if (target.isOwner) await healActor(payload);
   else if (!requestGmAction('healSimulacrum', payload)) return noPermission();

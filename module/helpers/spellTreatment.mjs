@@ -356,4 +356,5 @@ export async function recordDailyUse(actor, item) {
 export async function resetDailySpellState(actor) {
   await actor.unsetFlag('sksk', 'spellUses');
   await actor.unsetFlag('sksk', 'deathWardAt');
+  await actor.unsetFlag('sksk', 'deathEnergy');
 }

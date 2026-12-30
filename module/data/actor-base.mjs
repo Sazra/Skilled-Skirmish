@@ -1651,6 +1651,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.magicHoldImmunity = new fields.BooleanField({ initial: false });
     // Silbertalisman: received healing is lowered by this many percent (the part taken away rounded up).
     schema.healingReceivedReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 100 });
+    // Death magic curses (helpers/deathRules.mjs): fixed points off every healing, healing that harms, Mana gains halved,
+    // Mana costs raised by a percentage, no use of Mana at all; and immunity to pain (Schmerz, Qual, Pein).
+    for (const key of ['healingReductionFlat', 'healingHarms', 'manaGainHalved', 'manaCostIncreasePercent', 'manaBlocked', 'painImmunity']) {
+      schema[key] = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    }
     // Transzendentes Wachstum: every gain of skill points counts this many times.
     schema.skillFpGainMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     // State (Kultivierung der Gesetze, apps/cultivation.mjs): maximum Mana and Life bought with Himmelsmacht.
@@ -1893,6 +1898,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     });
     // A flat bonus to saving throws against spells (Runenaura: +2), helpers/spell-rolls.mjs#resolveAndRollSavingThrow.
     schema.saveBonusVsMagic = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Flat bonus on every saving throw (Untoter Champion).
+    schema.saveBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // A flat bonus to the passive Perception (helpers/attributes.mjs#computePassivePerception).
     schema.passivePerceptionBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
 

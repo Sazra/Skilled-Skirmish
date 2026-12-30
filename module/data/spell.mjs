@@ -605,7 +605,8 @@ export default class SKSKSpell extends SKSKItemBase {
       label: new fields.StringField({ required: true, blank: true, initial: "" }),
       where: new fields.StringField({ required: true, blank: false, initial: "temporary", choices: ["card", "temporary"] }),
       // roll: its damage entries and saving throw. move: place the area anew. mode: choose the mode of the area.
-      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode"] }),
+      // attack: the attack of the cast again (Vampirische Berührung); scythe: conjure the scythe of Tod's Sense.
+      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe"] }),
       apCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       rpCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       // Fewer AP from this skill level on (Investitur: Reflexe 3 -> 1 AP).
@@ -709,6 +710,42 @@ export default class SKSKSpell extends SKSKItemBase {
       enchantMinutes: number(), enchantOverchargeMinutes: number(),
       // A check the caster rolls from the card: d20 + attribute modifier + skill level against a DC.
       checkLabel: text(), checkDc: number(), checkAttribute: text(), checkSkill: text(),
+      // Death magic (helpers/curses.mjs, helpers/deathSpells.mjs).
+      // A curse: its after-effect can be broken or redirected with Zauberkontrolle (at this Mana, times 1 + paid
+      // extra-cost tier) and the save is repeated after a Genesungspause.
+      curse: flag(), curseBreakMana: number(), curseRedirectMana: number(),
+      // Pain (Schmerz, Qual, Pein): creatures that feel no pain are not affected.
+      pain: flag(),
+      // Hexfluch: an attribute is chosen at cast, and the target takes extra necrotic damage (helpers/curses.mjs); a new
+      // one may be laid for so many RP when the target dies.
+      hex: flag(), chooseAttribute: flag(), recurseRp: number(),
+      // Pein: the damage per tick drops by 1d4 every so many days, down to this much; then Concentration is possible again.
+      decayDays: number(), decayMin: number(),
+      // Only living creatures (not undead or constructs) are hurt or healed by it.
+      livingOnly: flag(),
+      // Trockenheit: double damage to plants and water beings.
+      doubleVsPlantsWater: flag(),
+      // Verwesende Waffe: each hit takes this much off the target's healing for a round.
+      healCut: number(),
+      // The effects of the cast (trigger "unconditional") go onto the caster by themselves (Vampirische Berührung).
+      selfEffects: flag(),
+      // Vampirische Berührung: the damage of the cast also rides on every unarmed attack while it lasts.
+      enchantSelf: flag(),
+      // Nekrotischer Puls: undead are healed by this many times the damage.
+      undeadHeal: number(),
+      // Ring des Todes: the save is rolled against the caster's attack roll; Negative Life only on a failed save.
+      contestIsAttack: flag(), negativeLifeOnFail: flag(),
+      // Tod: the save adds all tested attributes and is rolled against the value of this attribute of the caster; a
+      // failed save kills (not the immune, who only take the damage).
+      saveSum: flag(), dcAttributeValue: text(), killOnFail: flag(),
+      // Auslöschung ("extinction") and Tod allem ("all"): a list of those in the area, confirmed before they die.
+      massKill: text(),
+      // Rache der Toten: damage to the maximum Life and Mana, paid with as much Mana.
+      revenge: flag(),
+      // Dunkler Strom: healing the caster cannot use comes off the Negative Life of the damaged.
+      drainOverflow: flag(),
+      // Energie des Todes, Verfluchte Magie, Untoter Champion, Tod's Sense, Pein.
+      energy: flag(), cursedCast: flag(), champion: flag(), scythe: flag(), saveAfterHit: flag(),
     });
 
     schema.metamagic = new fields.StringField({

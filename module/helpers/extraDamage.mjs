@@ -16,6 +16,7 @@
  *   of the rolled amount (rounded up).
  * - weapons: every weapon attack, Martial Arts excluded.
  * - rangedWeapons: every ranged weapon attack (Bow/Feuerwaffe, or a weapon used over more than melee distance).
+ * - meleeWeapons: every weapon or Martial Arts attack that is not a ranged one.
  * - infusionWeapons: every attack with a weapon that has the Infusion property.
  * - spells: every spell's damage (Systemless spells included).
  * - weaponSkills.<skill>: every weapon attack with a weapon of that skill (Meister-Fähigkeit of the weapon masters).
@@ -57,6 +58,7 @@ export function buildExtraDamageSchema(fields) {
     weaponsAll: text(),
     weapons: text(),
     rangedWeapons: text(),
+    meleeWeapons: text(),
     infusionWeapons: text(),
     spells: text(),
     weaponSkills: group(Object.keys(CONFIG.SKSK.skills.weapons)),
@@ -98,10 +100,10 @@ function matchingKeys(ctx) {
   if (ctx.kind === 'weapon') {
     keys.push({ key: `${ROOT}.weapons`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: false });
     if (ctx.infusion) keys.push({ key: `${ROOT}.infusionWeapons`, halve: false });
-    if (ctx.ranged) keys.push({ key: `${ROOT}.rangedWeapons`, halve: false });
+    keys.push({ key: `${ROOT}.${ctx.ranged ? 'rangedWeapons' : 'meleeWeapons'}`, halve: false });
     if (ctx.skillKey) keys.push({ key: `${ROOT}.weaponSkills.${ctx.skillKey}`, halve: false });
   } else if (ctx.kind === 'martialArts') {
-    keys.push({ key: `${ROOT}.martialArts`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: true });
+    keys.push({ key: `${ROOT}.martialArts`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: true }, { key: `${ROOT}.meleeWeapons`, halve: false });
   } else if (ctx.kind === 'spell') {
     keys.push({ key: `${ROOT}.spells`, halve: false });
     if (ctx.school) keys.push({ key: `${ROOT}.schools.${ctx.school}`, halve: false });

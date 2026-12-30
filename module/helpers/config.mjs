@@ -121,6 +121,11 @@ SKSK.predefinedStatusEffects = [
     nameKey: 'SKSK.StatusEffect.Dehydrated.Name', descriptionKey: 'SKSK.StatusEffect.Dehydrated.Description',
   },
   {
+    id: 'dryAgony', img: 'icons/svg/degen.svg',
+    nameKey: 'SKSK.StatusEffect.DryAgony.Name', descriptionKey: 'SKSK.StatusEffect.DryAgony.Description',
+    keyChanges: [{ key: 'system.attributeBonuses.con.modifier', mode: 2, value: '-1' }],
+  },
+  {
     id: 'dazed', img: 'icons/svg/daze.svg',
     nameKey: 'SKSK.StatusEffect.Dazed.Name', descriptionKey: 'SKSK.StatusEffect.Dazed.Description',
   },

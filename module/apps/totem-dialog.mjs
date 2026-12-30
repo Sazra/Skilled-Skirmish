@@ -1,3 +1,4 @@
+import { manaPrice } from '../helpers/deathRules.mjs';
 import { grantSkillUsageFp } from '../helpers/skillFp.mjs';
 import { getSkillLabel } from '../helpers/skills.mjs';
 import { postActionChatCard } from '../helpers/actions.mjs';
@@ -208,8 +209,10 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     if (combatActive && ap < 2) return ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughAP'));
     // A creature with a fixed totem cost (Ulfsark) pays that.
     if (this.actor.system.totemManaCostPerRound > 0) entry.manaCostPerRound = this.actor.system.totemManaCostPerRound;
+    const price = manaPrice(this.actor, entry.manaCostPerRound);
+    if (price === null) return;
     const mana = this.actor.system.mana.value;
-    if (mana < entry.manaCostPerRound) return ui.notifications.warn(game.i18n.localize('SKSK.TotemDialog.NotEnoughMana'));
+    if (mana < price) return ui.notifications.warn(game.i18n.localize('SKSK.TotemDialog.NotEnoughMana'));
 
     await syncTotemAttributeEffect(this.actor, entry);
     if (effect) await effect.update({ disabled: false });
@@ -217,7 +220,7 @@ export class SKSKTotemDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.actor.update({
       'system.totems': totems,
       ...(combatActive ? { 'system.actionPoints.value': ap - 2 } : {}),
-      'system.mana.value': mana - entry.manaCostPerRound,
+      'system.mana.value': mana - price,
     });
 
     await addTotemTalent(this.actor, totems[index], index);

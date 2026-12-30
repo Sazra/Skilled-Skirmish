@@ -207,7 +207,7 @@ export default class SKSKWeapon extends SKSKItemBase {
     // See helpers/materials.mjs - the material grants an automatic attack
     // and damage bonus, and its mana capacity for every 0.1kg of this
     // weapon's weight.
-    const materialBonus = resolveMaterialBonus(this);
+    const materialBonus = this.parent?.getFlag?.('sksk', 'scythe')?.materialBonus ?? resolveMaterialBonus(this);
     this.materialAttackBonus = materialBonus;
     this.materialDamageBonus = materialBonus;
     this.totalManaCapacity = computeTotalManaCapacity(this);

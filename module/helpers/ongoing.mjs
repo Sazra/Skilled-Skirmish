@@ -20,6 +20,8 @@ import { outcomeShare, planElapsed } from './ongoingRules.mjs';
 import { parseChangeLines } from './spellRules.mjs';
 import { saveScore, recommendSaveMode, automaticRollMode } from './rollRecommendation.mjs';
 import { registerPendingSaveKind, offerPendingSave } from './pendingSaves.mjs';
+import { isPainImmune, curseButtons, applyDecay, breakBlockedConcentration } from './curses.mjs';
+import { isSpellImmune } from './spellLinks.mjs';
 
 const NO_REDUCTION = ['barrier', 'manaRestore', 'manaLoss', 'life'];
 
@@ -44,14 +46,17 @@ export function getOngoing(effect) {
  * @param {number} [options.extraCostTier=0]
  * @param {number[]} [options.extraCostCounts=[]]
  * @param {number} [options.rolled=0]   The damage the cast itself rolled ("@rolled").
+ * @param {string} [options.choice='']   The attribute chosen at cast (Hexfluch): "[attribute]" in a change key.
  * @return {Array<{index: number, trigger: string, savingThrowIndex: number, data: object}>}
  */
-export function buildOngoingPayloads(item, { damages, overcharge = 0, overchargePercent = 0, overchargeBonus = 0, dcBonus = {}, extraCostTier = 0, extraCostCounts = [], rolled = 0 } = {}) {
+export function buildOngoingPayloads(item, { damages, overcharge = 0, overchargePercent = 0, overchargeBonus = 0, dcBonus = {}, extraCostTier = 0, extraCostCounts = [], rolled = 0, choice = '' } = {}) {
   const system = item.system;
   const actor = item.actor;
   const rollData = { ...(actor?.getRollData() ?? {}), rolled };
   const overchargeFactor = overcharge > 0 ? (100 + overchargePercent * overcharge) / 100 : 1;
   const school = system.spellType === 'systemless' ? null : getSpellSchool(system);
+  const rules = system.rules ?? {};
+  const values = { rolled, tier: extraCostTier, overcharge };
   const payloads = [];
   for (const [index, entry] of (system.ongoing ?? []).entries()) {
     const gate = entry.extraCostIndex;
@@ -69,6 +74,8 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         // Perfektionierte Heilung: healing dice show their maximum.
         ...(damage.damageType === 'life' && (Number(actor?.system?.healingMaximized) || 0) > 0 ? { maximize: true } : {}),
         ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...(school ? { school } : {}),
+        ...(rules.undeadHeal ? { undeadHeal: rules.undeadHeal } : {}), ...(rules.pain ? { pain: true } : {}),
+        ...(rules.livingOnly ? { livingOnly: true } : {}),
         ...(damage.damageType === SPELL_BARRIER ? {
           barrier: { stackable: !!damage.barrierStackable, value: damage.barrierDuration ?? 0, units: damage.barrierDurationUnit ?? 'rounds', name: item.name, origin: item.uuid },
         } : {}),
@@ -96,8 +103,20 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
     let remaining = null;
     if (String(entry.rounds ?? '').trim()) {
       const factor = (system.metaDurationMultiplier ?? 1) * (actor ? getSpellDurationMultiplier(actor, getSpellSchool(system)) : 1);
-      const base = actor ? evaluateResourceFormula(entry.rounds, actor, { rolled }) : Math.floor(Number(entry.rounds) || 0);
+      const base = actor ? evaluateResourceFormula(entry.rounds, actor, values) : Math.floor(Number(entry.rounds) || 0);
       remaining = Math.max(1, Math.floor(base * factor + 1e-9));
+    }
+
+    // A curse (helpers/curses.mjs): what breaking it costs and the save it is repeated with.
+    let curse = null;
+    if (rules.curse) {
+      const curseSave = system.savingThrows?.[entry.savingThrowIndex ?? 0];
+      curse = {
+        breakMana: (rules.curseBreakMana ?? 0) * (1 + extraCostTier), redirectMana: (rules.curseRedirectMana ?? 0) * (1 + extraCostTier),
+        dc: curseSave ? computeSavingThrowValue(curseSave, actor, 0, dcBonus[entry.savingThrowIndex ?? 0] ?? 0, system) : 0,
+        testAttributes: curseSave?.testAttributes ?? {}, testSkills: curseSave?.testSkills ?? [],
+        immunityMinutes: rules.immunityMinutes ?? 0, hex: !!rules.hex, recurseRp: rules.recurseRp ?? 0,
+      };
     }
 
     payloads.push({
@@ -115,9 +134,11 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         outsideMinutes: entry.outsideMinutes, outsideFormula: entry.outsideFormula, pendingSeconds: 0,
         group: entry.group, casterBound: entry.casterBound, expireStatusId: entry.expireStatusId,
         changes: parseChangeLines(entry.changes).map(change => ({
-          key: change.key,
-          value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor) : 0)),
+          key: change.key.replace('[attribute]', choice || 'str'),
+          value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor, values) : 0)),
         })),
+        ...(curse ? { curse } : {}), ...(rules.pain ? { pain: true } : {}), ...(choice ? { attribute: choice } : {}),
+        ...(rules.decayDays > 0 ? { decay: { days: rules.decayDays, min: rules.decayMin ?? 0, reduction: 0, since: null } } : {}),
       },
     });
   }
@@ -147,15 +168,21 @@ export async function applyOngoing(defender, data) {
   }
   const name = data.label ? `${data.name}: ${data.label}` : data.name;
   if (data.mental && defender.system.mentalImmunity) return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
+  if ((data.pain && isPainImmune(defender)) || (data.curse && isSpellImmune(defender, data.name))) {
+    return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
+  }
+  if (data.decay) data = { ...data, decay: { ...data.decay, since: game.time.worldTime } };
   if (!data.stackable) {
     const same = other => other && (data.group ? other.group === data.group : other.name === data.name && other.label === data.label);
     const old = defender.effects.filter(effect => same(getOngoing(effect)));
     if (old.length) await defender.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
   }
   const changes = (data.changes ?? []).map(({ key, value }) => ({ key, type: 'add', value, phase: 'initial', priority: 20 }));
-  await defender.createEmbeddedDocuments('ActiveEffect', [{
+  const [created] = await defender.createEmbeddedDocuments('ActiveEffect', [{
     name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data } }, ...(changes.length ? { system: { changes } } : {}),
   }]);
+  if (changes.length) await breakBlockedConcentration(defender);
+  if (data.curse && created) return line(format('Applied', { name: escape(name), target: escape(defender.name), length: data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining }) })) + curseButtons(defender, created);
   const length = data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining });
   return line(format('Applied', { name: escape(name), target: escape(defender.name), length }));
 }
@@ -220,7 +247,7 @@ function quickSave(actor, data) {
   const dc = save.contestBonus === null || save.contestBonus === undefined ? save.dc : d20() + save.contestBonus;
   if (natural === 20) return true;
   if (natural === 1) return false;
-  return natural + bestSaveBonus(actor, save) + (actor.system.saveBonusVsMagic ?? 0) >= dc;
+  return natural + bestSaveBonus(actor, save) + (actor.system.saveBonusVsMagic ?? 0) + (actor.system.saveBonusAll ?? 0) >= dc;
 }
 
 /** The text of a save button on the turn-start card. */
@@ -242,9 +269,11 @@ async function rollTick(data, success, outside = false) {
     if (!share) continue;
     const roll = await new Roll(outside && data.outsideFormula ? data.outsideFormula : entry.formula).evaluate({ maximize: !!entry.maximize });
     rolls.push(roll);
-    const amount = Math.ceil(Math.floor(roll.total * (entry.factor ?? 1)) * share);
+    let amount = Math.ceil(Math.floor(roll.total * (entry.factor ?? 1)) * share);
+    // Pein: weaker with every period that passed, never below its minimum.
+    if (data.decay?.reduction && amount > 0) amount = Math.max(data.decay.min, amount - data.decay.reduction);
     if (amount <= 0) continue;
-    const { damageType, ignoresBarrier, school, negativeLifeShare, manaShare, barrier } = entry;
+    const { damageType, ignoresBarrier, school, negativeLifeShare, manaShare, barrier, undeadHeal, pain, livingOnly } = entry;
     const type = damageType === SPELL_BARRIER ? 'barrier' : damageType === SPELL_MANA_RESTORE ? 'manaRestore'
       : damageType === SPELL_MANA_LOSS ? 'manaLoss' : damageType;
     entries.push({
@@ -252,6 +281,7 @@ async function rollTick(data, success, outside = false) {
       ...(ignoresBarrier ? { ignoresBarrier } : {}), ...(school ? { school } : {}), ...(barrier ? { barrier } : {}),
       ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}),
       ...(data.drainToCaster ? { drainPercent: 100, drainMana: true } : {}),
+      ...(undeadHeal ? { undeadHeal } : {}), ...(pain ? { pain } : {}), ...(livingOnly ? { livingOnly } : {}),
     });
   }
   return { entries, rolls };
@@ -341,6 +371,9 @@ async function tickEffect(actor, effect, phase) {
   const bought = data.saveTiming === 'ap';
   const endSaveNow = data.repeatSave === 'end' && (bought ? ownTurnStart : (data.saveTiming || data.timing) === phase);
   if (!damageNow && !endSaveNow) return [];
+  const decayed = ownTurnStart ? await applyDecay(actor, effect, data) : [];
+  // A curse that only changes values does nothing at a turn.
+  if (!endSaveNow && !data.entries.length && !data.statuses?.length && data.remaining === null) return decayed;
   if (await casterIsDown(data)) {
     await endOngoing(actor, effect, data);
     return [endedLine(effect.name, actor)];
@@ -351,7 +384,7 @@ async function tickEffect(actor, effect, phase) {
     return [];
   }
 
-  const lines = [tickHeading(effect.name, actor)];
+  const lines = [tickHeading(effect.name, actor), ...decayed];
   const pending = { effectId: effect.id, name: effect.name, data };
   let waiting = false;
   let passed = false;
@@ -550,7 +583,15 @@ async function advanceEffect(actor, effect, seconds) {
     await endOngoing(actor, effect, data);
     return [line(format('Ended', { name: escape(effect.name), target: escape(actor.name) }))];
   }
+  // Pein: outside of Combat no turns pass for it - only the body getting used to it.
+  if (data.decay) return applyDecay(actor, effect, data);
+  // An after-effect that only changes values just runs out.
+  if (!data.entries.length && !data.statuses?.length && data.remaining === null) return [];
   const plan = planElapsed({ seconds, pending: data.pendingSeconds, outsideMinutes: data.outsideMinutes, remaining: data.remaining });
+  if (!data.entries.length && !data.statuses?.length && !plan.expired) {
+    await effect.update({ 'flags.sksk.ongoing.pendingSeconds': plan.pending, 'flags.sksk.ongoing.remaining': plan.remaining });
+    return [];
+  }
   if (!plan.ticks && !plan.expired) {
     await effect.update({ 'flags.sksk.ongoing.pendingSeconds': plan.pending, 'flags.sksk.ongoing.remaining': plan.remaining });
     return [];

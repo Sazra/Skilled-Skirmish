@@ -4,6 +4,7 @@
  * (and may heal the owner). Called from helpers/damageApplication.mjs#applyResolvedDamageEntries.
  */
 
+import { gainedMana } from './deathRules.mjs';
 import { onActorDied } from './deathAbilities.mjs';
 import { releaseDevoured } from './devour.mjs';
 import { isAbilityAvailable, holdsAbilityList } from './abilityChoice.mjs';
@@ -162,7 +163,7 @@ export async function runResourceTriggers(actor, event, amount, context = {}) {
       // comes back, the resource only gets what is left.
       if (trigger.refundMana && trigger.effect === 'gain' && context.manaPaid > 0 && points > 0) {
         const mana = actor.system.mana;
-        const refunded = Math.max(0, Math.min(points, context.manaPaid, mana.max - mana.value));
+        const refunded = gainedMana(actor, Math.max(0, Math.min(points, context.manaPaid, mana.max - mana.value)));
         if (refunded > 0) {
           await actor.update({ 'system.mana.value': mana.value + refunded });
           points -= refunded;

@@ -1,8 +1,12 @@
+import { adjustHealing, entriesForCreature } from './deathRules.mjs';
+import { isPainImmune, hexDice, recurseButtons } from './curses.mjs';
+import { getActorCreatureCategories } from './weaponProperties.mjs';
+import { gainedMana } from './deathRules.mjs';
 import { offerProtection, rewardProtection, hasForeignGuardian, splitGuardable } from './guardAlly.mjs';
 import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
-  applyLifeChange, negativeLifeOverflowHTML, getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
+  applyLifeChange, postCurseLine, negativeLifeOverflowHTML, getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
   checkConcentration, damageDealtFrom, getStatusInstancesTotal, getAttackBlockingStatus, getStatusEffectName, isCycleInverted, isStatusBlocked,
 } from './statusEffects.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
@@ -124,7 +128,7 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near, healCut, undeadHeal } = entry;
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
@@ -132,8 +136,8 @@ export function mergeDamageEntries(entries) {
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
     const { biteResource } = entry;
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}|${healCut ?? 0}|${undeadHeal ?? 0}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...(healCut ? { healCut } : {}), ...(undeadHeal ? { undeadHeal } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -537,13 +541,41 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const hitDiceLines = [];
   // Lufthammer: more damage on a target close to the caster.
   entries = entries.map(entry => nearEntry(entry, defender));
+  // Death spells (helpers/deathRules.mjs): what the creature is decides what reaches it.
+  const deathLines = [];
+  const creature = getActorCreatureCategories(defender);
+  const reached = entriesForCreature(entries, { categories: creature, painImmune: isPainImmune(defender), waterBeing: isActorSkillUnlocked(defender, 'waterAbsorption') });
+  entries = reached.entries;
+  if (reached.spared) {
+    deathLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.DeathSpell.Unaffected', { name: foundry.utils.escapeHTML(defender.name) })}</div>`);
+  }
+  // Nekrotischer Puls: the undead are healed by a multiple instead.
+  let undeadHealing = 0;
+  if (creature.has('undead')) {
+    for (const entry of entries.filter(entry => entry.undeadHeal > 0)) undeadHealing += entry.amount * entry.undeadHeal;
+    entries = entries.filter(entry => !(entry.undeadHeal > 0));
+  }
+  // Hexfluch: extra necrotic damage on a hit of the curser or a Death spell.
+  const hex = !options.noSpecials ? hexDice(defender, attacker, entries, killSkillKey) : '';
+  if (hex) {
+    const roll = await new Roll(hex).evaluate();
+    entries = [...entries, { damageType: 'necrotic', amount: roll.total, school: 'death' }];
+    deathLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Curse.HexDamage', { dice: hex })}</div>`, await roll.render());
+  }
   if (entries.some(entry => entry.damageType === 'hitDice' || entry.damageType === 'negativeLife')) {
     const resolved = [];
     for (const entry of entries) {
       if (entry.damageType === 'negativeLife') {
         // A heal of Negative Life: it refills the buffer up to its maximum.
         const buffer = defender.system.negativeLife;
-        const healed = Math.max(0, Math.min(buffer.max, buffer.value + entry.amount) - buffer.value);
+        // Heilungsreduzierung and Verfall also reach the healing of Negative Life.
+        const healing = adjustHealing(defender.system, entry.amount);
+        if (healing.harms && healing.amount) {
+          await applyLifeChange(defender, -healing.amount, { cost: true });
+          await postCurseLine(defender, 'HealingHarms', { amount: healing.amount });
+          continue;
+        }
+        const healed = Math.max(0, Math.min(buffer.max, buffer.value + healing.amount) - buffer.value);
         if (healed > 0) await defender.update({ 'system.negativeLife.value': buffer.value + healed });
         hitDiceLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ResourceUse.NegativeLifeHealed', { name: defender.name, amount: healed })}</div>`);
         continue;
@@ -651,7 +683,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let healTotal = 0;
   let drained = 0;
   let lifeDamage = 0;
-  const lines = [...pacifiedLines, ...protectionLines, ...hitDiceLines, ...burnLines, ...mitigationLines];
+  const lines = [...pacifiedLines, ...protectionLines, ...deathLines, ...hitDiceLines, ...burnLines, ...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
   // What else the damage takes: Negative Life and Mana, as shares of what reaches the Life, or Mana loss of its own.
@@ -666,13 +698,18 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.
   // Instant death does nothing to a creature immune to it (Untoter), except from Life magic.
   // Dem Tod trotzen: an instant death can be answered with the ability - the creature then falls to 1 Life.
-  if (!defender.system.instantDeathImmunity && entries.some(entry => entry.damageType === 'kill')) {
+  // Undead and constructs do not die instantly to a Death spell.
+  const lifeless = creature.has('undead') || creature.has('construct');
+  if (!defender.system.instantDeathImmunity && entries.some(entry => entry.damageType === 'kill' && !(entry.school === 'death' && lifeless))) {
     await offerLifeSaveAbility(defender);
     if (defender.system.instantDeathImmunity && defender.system.life.value > 1) await defender.update({ 'system.life.value': 1 });
   }
   const instantDeathImmune = !!defender.system.instantDeathImmunity;
-  const kills = entries.filter(entry => entry.damageType === 'kill' && !(instantDeathImmune && entry.school !== 'life'));
-  if (instantDeathImmune && entries.some(entry => entry.damageType === 'kill' && entry.school !== 'life')) {
+  const unharmed = entry => (instantDeathImmune && entry.school !== 'life') || (entry.school === 'death' && lifeless);
+  const kills = entries.filter(entry => entry.damageType === 'kill' && !unharmed(entry));
+  // Tod: who dies takes no damage on top.
+  if (kills.length) entries = entries.filter(entry => !entry.skipIfKilled);
+  if (entries.some(entry => entry.damageType === 'kill' && unharmed(entry))) {
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.KillImmune', { name: defender.name })}</div>`);
   }
   // Weapon property notes (Riesenfäller, Abreißend) and the damage a
@@ -849,7 +886,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   if (manaRestores.length) {
     const total = manaRestores.reduce((sum, restore) => sum + restore.amount, 0);
     const mana = defender.system.mana;
-    const restored = Math.max(0, Math.min(mana.max, mana.value + total) - mana.value);
+    const restored = Math.max(0, Math.min(mana.max, mana.value + gainedMana(defender, total)) - mana.value);
     if (restored > 0) await defender.update({ 'system.mana.value': mana.value + restored });
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaRestore.Applied', { name: defender.name, amount: restored })}</div>`);
   }
@@ -883,7 +920,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   }
 
   // Silbertalisman: received healing is lowered.
-  healTotal = reducedHealing(healTotal, defender.system.healingReceivedReduction);
+  healTotal = reducedHealing(healTotal + undeadHealing, defender.system.healingReceivedReduction);
   const netDelta = healTotal - lifeDamage;
   // Unsterbliche Wut: damage of an attack that would take the Life to 0 lets the defender roll a life save first.
   if (netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation && !(defender.system.deathWard > 0)) lines.push(...await tryLifeSave(defender, netDelta));
@@ -911,7 +948,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     const gained = Math.min(taken, manaDrained);
     if (gained > 0 && attacker?.isOwner && attacker !== defender) {
       const pool = attacker.system.mana;
-      await attacker.update({ 'system.mana.value': Math.min(pool.max, pool.value + gained) });
+      await attacker.update({ 'system.mana.value': Math.min(pool.max, pool.value + gainedMana(attacker, gained)) });
       lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Ongoing.ManaDrained', { name: foundry.utils.escapeHTML(attacker.name), amount: gained })}</div>`);
     }
   }
@@ -931,8 +968,27 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Grüntalisman: the attacker gets back a share of what was taken (never more than the damage that arrived).
   const returned = reducedHealing(Math.min(drained, damageDealt), attacker?.system?.healingReceivedReduction);
   if (returned > 0 && attacker?.isOwner && attacker !== defender) {
-    await applyLifeChange(attacker, returned);
-    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Talisman.Drained', { name: attacker.name, amount: returned })}</div>`);
+    const { lifeDelta: gotBack } = await applyLifeChange(attacker, returned);
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Talisman.Drained', { name: attacker.name, amount: Math.max(0, gotBack) })}</div>`);
+    // Dunkler Strom: what the caster cannot use comes off the Negative Life of the damaged.
+    const excess = returned - Math.max(0, gotBack);
+    if (excess > 0 && gotBack >= 0 && entries.some(entry => entry.drainOverflow) && !(attacker.system.healingHarms > 0)) {
+      const buffer = defender.system.negativeLife;
+      const taken = Math.min(Math.max(0, buffer.value), excess);
+      if (taken > 0) await defender.update({ 'system.negativeLife.value': buffer.value - taken });
+      lines.push(`<div class="sksk-roll-line">${defender.type === 'npc'
+        ? game.i18n.format('SKSK.Ongoing.NpcNegativeLife', { name: foundry.utils.escapeHTML(defender.name) })
+        : game.i18n.format('SKSK.Ongoing.NegativeLife', { name: foundry.utils.escapeHTML(defender.name), amount: taken })}</div>`);
+    }
+  }
+  // Verwesende Waffe: the hit takes something off the healing for a round (every hit stacks).
+  const healCut = entries.reduce((sum, entry) => sum + (entry.amount > 0 ? entry.healCut ?? 0 : 0), 0);
+  if (healCut > 0 && !inverted) {
+    await defender.createEmbeddedDocuments('ActiveEffect', [{
+      name: game.i18n.format('SKSK.Curse.HealCut', { amount: healCut }), img: 'icons/svg/degen.svg', duration: { value: 1, units: 'rounds' },
+      system: { changes: [{ key: 'system.healingReductionFlat', type: 'add', value: String(healCut), phase: 'initial', priority: 20 }] },
+    }]);
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Curse.HealCutApplied', { name: foundry.utils.escapeHTML(defender.name), amount: healCut })}</div>`);
   }
   // Resource triggers (data/abilityResources.mjs): the defender took damage, the attacker dealt it.
   if (damageDealt > 0) {
@@ -1005,6 +1061,19 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, killSkillKey, 'kill')));
     }
     lines.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.AttackRoll.KillConfirmed', { defender: defender.name })}</strong></div>`);
+    // Tod's Sense: a kill with the scythe gives Life and Mana back.
+    if (entries.some(entry => entry.reaper) && attacker?.isOwner && attacker !== defender) {
+      const gain = Math.max(0, (defender.system.resources?.level?.value ?? 0) * (attacker.system.attributes?.wil?.mod ?? 0));
+      if (gain) {
+        const mana = attacker.system.mana;
+        await attacker.update({ 'system.mana.value': Math.min(mana.max, mana.value + gainedMana(attacker, gain)) });
+        await applyLifeChange(attacker, gain);
+        lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.DeathSpell.Reaped', { name: foundry.utils.escapeHTML(attacker.name), amount: gain })}</div>`);
+      }
+    }
+    // Hexfluch: another one may be cursed.
+    const recurse = recurseButtons(defender);
+    if (recurse) lines.push(recurse);
     if (attacker && attacker !== defender) lines.push(await restoreConcealmentOnKill(attacker, defender));
     // Resource triggers: the killed creature's level (a level 0 creature gives nothing).
     if (attacker && attacker !== defender) lines.push(...await triggerResources(attacker, 'kill', defender.system.resources?.level?.value ?? 0));
@@ -1481,7 +1550,7 @@ export function critDamageNote(factor) {
  * @param {string} defenderUuid
  * @return {{comparisonType: string, hit: boolean, critical?: boolean}|null}
  */
-function getRecordedHitEvaluation(messageId, defenderUuid) {
+export function getRecordedHitEvaluation(messageId, defenderUuid) {
   const message = messageId ? game.messages.get(messageId) : null;
   return message?.getFlag('sksk', 'hitEvaluations')?.[hitEvaluationKey(defenderUuid)] ?? null;
 }

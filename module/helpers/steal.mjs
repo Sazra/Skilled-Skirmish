@@ -7,6 +7,7 @@
  * Both creatures carry a marker (flags.sksk.steal) that undoes its own side when it ends; attributes and skill
  * levels are changes of that effect itself.
  */
+import { gainedMana } from './deathRules.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { payPlainAbility } from './abilityRolls.mjs';
 import { postActionChatCard } from './actions.mjs';
@@ -88,7 +89,7 @@ async function applySteal({ thiefUuid, targetUuid, kind, key, points, pool, roun
     taken = stolenAmount(pool, target.system.mana.value);
     given = stolenAmount(taken, thief.system.mana.max - thief.system.mana.value);
     if (taken) await target.update({ 'system.mana.value': target.system.mana.value - taken });
-    if (given) await thief.update({ 'system.mana.value': thief.system.mana.value + given });
+    if (given) await thief.update({ 'system.mana.value': thief.system.mana.value + gainedMana(thief, given) });
   }
   const thing = thingLabel(kind, key);
   if (!taken) return [line(game.i18n.format('SKSK.Steal.Nothing', { name: esc(target.name), thing: esc(thing) }))];

@@ -1,3 +1,4 @@
+import { manaCostWith } from './deathRules.mjs';
 import { findSpellPrice } from './variantRules.mjs';
 import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, isActorSkillUnlocked, resolveBonusSkill } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
@@ -57,7 +58,10 @@ function sumBonuses(attributeBonuses, skillBonuses, actor) {
  * @return {number}
  */
 export function computeSavingThrowValue(savingThrow, actor, overchargeCount = 0, extraDcBonus = 0, spellSystem = null) {
-  return (savingThrow.baseValue ?? 0) + overchargeCount + extraDcBonus
+  // Tod: rolled against the value of an attribute of the caster.
+  const attribute = spellSystem?.rules?.dcAttributeValue;
+  const base = attribute ? actor?.system.attributes?.[attribute]?.value ?? 0 : savingThrow.baseValue ?? 0;
+  return base + overchargeCount + extraDcBonus
     + sumBonuses(savingThrow.attributeBonuses, savingThrow.skillBonuses, actor)
     + (actor ? getElementalDarkSaveDcBonus(actor) : 0)
     + computeSaveDcBonusFor(actor, spellSystem);
@@ -1122,7 +1126,9 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
     cost = Math.floor(cost * (100 + oc.manaPercent * overchargeCount) / 100) + oc.manaFlat * overchargeCount;
   }
 
-  return { cost, increased };
+  // Fluch der Manaverschwendung: everything that costs Mana costs more, after every other change of the price.
+  const raised = manaCostWith(actor?.system, cost);
+  return { cost: raised, increased: increased || raised > cost };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { manaPrice } from './deathRules.mjs';
 import { getCombatStyleName } from './combatStyles.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
 import { techniqueCooldownStart } from './techniqueCooldown.mjs';
@@ -149,6 +150,9 @@ async function payTechniqueCost(actor, item) {
       }
     }
   }
+  const price = manaPrice(actor, manaCost);
+  if (price === null) return null;
+  manaCost = price;
   const mana = actor.system.mana.value;
   if (mana < manaCost) {
     // Schnelle Meditation: what can't be paid comes off the result.

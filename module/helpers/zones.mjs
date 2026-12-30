@@ -3,6 +3,7 @@
  * zone is an effect on the owner that moves with it. Whoever starts a turn inside it (the owner too) gets what it says:
  * new Action Points, the round's entry of its table. Spells cast inside may roll more damage dice.
  */
+import { gainedMana } from './deathRules.mjs';
 import { payPlainAbility, evaluateAbilityFormula } from './abilityRolls.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { computePassiveManaRegenPerSegment } from './rest.mjs';
@@ -127,7 +128,7 @@ export async function handleZoneTurnStart(actor) {
     if (!entry) continue;
     if (entry.manaRegen) {
       const mana = actor.system.mana;
-      const gain = Math.max(0, Math.min(mana.max - mana.value, computePassiveManaRegenPerSegment(actor)));
+      const gain = Math.max(0, Math.min(mana.max - mana.value, gainedMana(actor, computePassiveManaRegenPerSegment(actor))));
       if (gain) await actor.update({ 'system.mana.value': mana.value + gain });
       lines.push(line(L('SKSK.Zone.Mana', { name: esc(effect.name), amount: gain })));
     }

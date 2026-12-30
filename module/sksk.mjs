@@ -15,6 +15,8 @@ import { chooseGenericRollMode as chooseSaveMode } from './helpers/criticalRolls
 import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay, registerCasterBoundHooks } from './helpers/ongoing.mjs';
 import { treatFromChat, createItemsFromChat } from './helpers/spellTreatment.mjs';
 import { cardActionFromChat, spellCheckFromChat } from './helpers/spellActions.mjs';
+import { deathSpellActions } from './helpers/deathSpells.mjs';
+import { curseBreakFromChat, curseRedirectFromChat } from './helpers/curses.mjs';
 import { enchantFromChat } from './helpers/weaponEnchant.mjs';
 import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
@@ -588,6 +590,7 @@ Hooks.once('ready', async function () {
     spellCardAction: cardActionFromChat, spellCheck: spellCheckFromChat, spellTransfer: transferFromChat, enchantWeapon: enchantFromChat,
     spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
   };
+  Object.assign(spellActions, deathSpellActions, { curseBreak: curseBreakFromChat, curseRedirect: curseRedirectFromChat });
   document.addEventListener('click', (event) => {
     const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));
     if (!button) return;

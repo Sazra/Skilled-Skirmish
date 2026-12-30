@@ -1,3 +1,4 @@
+import { manaPrice } from '../helpers/deathRules.mjs';
 import { grantSkillUsageFp, formatSkillFpGrantText } from '../helpers/skillFp.mjs';
 import { postActionChatCard } from '../helpers/actions.mjs';
 import { isCombatActive } from '../helpers/statusEffects.mjs';
@@ -78,13 +79,15 @@ export class SKSKSourceDialog extends HandlebarsApplicationMixin(ApplicationV2) 
       ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughAP'));
       return false;
     }
+    const price = manaPrice(actor, manaCost);
+    if (price === null) return false;
     const mana = actor.system.mana.value;
-    if (mana < manaCost) {
+    if (mana < price) {
       ui.notifications.warn(game.i18n.localize('SKSK.SourceDialog.NotEnoughMana'));
       return false;
     }
     const apUpdate = combatActive ? { 'system.actionPoints.value': ap - apCost } : {};
-    await actor.update({ ...apUpdate, 'system.mana.value': mana - manaCost });
+    await actor.update({ ...apUpdate, 'system.mana.value': mana - price });
     return true;
   }
 

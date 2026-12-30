@@ -1,3 +1,4 @@
+import { gainedMana, manaPrice } from './deathRules.mjs';
 import { useGroupRallyAbility } from './groupRally.mjs';
 import { useAreaStatusAbility } from './areaStatus.mjs';
 import { usePrimeAttackAbility } from './primedAttack.mjs';
@@ -115,7 +116,9 @@ export async function payAbilityCost(actor, apCost, rpCost, manaCost, resourceCo
     }
   }
 
-  let remainingManaCost = manaCost;
+  const price = manaPrice(actor, manaCost);
+  if (price === null) return null;
+  let remainingManaCost = price;
   const spends = [];
   for (const { index, resource } of getManaAlternativeResources(actor, 'abilities')) {
     if (remainingManaCost <= 0) break;
@@ -558,7 +561,7 @@ async function useInspirationAbility(actor, item, ability, use) {
   } else if (use.kind === 'mana') {
     roll = await new Roll(`${dice}d${dieSize}`, actor.getRollData()).evaluate();
     const regen = Math.max(0, computePassiveManaRegenPerSegment(actor));
-    const total = roll.total + dice * regen;
+    const total = gainedMana(actor, roll.total + dice * regen);
     const mana = actor.system.mana;
     const restored = Math.max(0, Math.min(mana.max, mana.value + total) - mana.value);
     if (restored > 0) await actor.update({ 'system.mana.value': mana.value + restored });
@@ -1017,7 +1020,7 @@ async function useResourceAbility(actor, item, ability) {
     }
     if (use.kind === 'resourceToMana') {
       const mana = actor.system.mana;
-      const restored = Math.max(0, Math.min(mana.max, mana.value + amount) - mana.value);
+      const restored = Math.max(0, Math.min(mana.max, mana.value + gainedMana(actor, amount)) - mana.value);
       if (restored > 0) await actor.update({ 'system.mana.value': mana.value + restored });
       resultHTML = rollHTML + line(game.i18n.format('SKSK.ResourceUse.ResourceToMana', { ...values, spent, amount: restored }));
     } else {

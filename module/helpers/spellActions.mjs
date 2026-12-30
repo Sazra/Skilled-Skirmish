@@ -10,7 +10,8 @@ import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import { isActorsOwnTurn, isCombatActive } from './statusEffects.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode } from './criticalRolls.mjs';
-import { postSpellActionCard } from './spell-rolls.mjs';
+import { postSpellActionCard, postSpellAttackCard } from './spell-rolls.mjs';
+import { conjureScythe } from './deathSpells.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.SpellAction.${key}`, data) : game.i18n.localize(`SKSK.SpellAction.${key}`));
 const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -49,7 +50,7 @@ export function getTemporaryActions(actor) {
   const result = [];
   for (const { effect, item, area } of bySpell.values()) {
     for (const [index, action] of (item.system.actions ?? []).entries()) {
-      if (action.where !== 'temporary' || (action.kind !== 'roll' && !area)) continue;
+      if (action.where !== 'temporary' || (['move', 'mode'].includes(action.kind) && !area)) continue;
       result.push({
         effectId: effect.id, index, spell: item.name, img: item.img, label: action.label || item.name,
         cost: actionCostLabel(costOf(actor, action)), note: action.note,
@@ -102,6 +103,13 @@ export async function useTemporaryAction(actor, effectId, index) {
     if (!(await moveArea(actor, effect, max))) return;
     const paid = await payAction(actor, action);
     return post(actor, item, line(L('Moved', { name: escape(actor.name) })) + (paid ? line(paid) : ''));
+  }
+  if (action.kind === 'attack' || action.kind === 'scythe') {
+    if (!canPay(actor, action)) return;
+    const paid = await payAction(actor, action);
+    if (paid === null) return;
+    if (action.kind === 'attack') return postSpellAttackCard(item, castOf(item), paid);
+    return post(actor, item, await conjureScythe(actor, item) + (paid ? line(paid) : ''));
   }
   return rollAction(actor, item, action, index, castOf(item));
 }

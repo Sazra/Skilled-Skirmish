@@ -5,6 +5,7 @@
  * Modified (metamagic) spells cannot be written. The widget sits in the extras bar (templates/actor/parts/extras-bar.hbs).
  * Opt-in via the switch system.spellbookEnabled (an Active Effect key, or the GM tab).
  */
+import { manaPrice } from './deathRules.mjs';
 import { payManaCost } from './statusEffects.mjs';
 import { computeSpellManaCost } from './spells.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
@@ -82,6 +83,7 @@ export async function writeSpell(actor) {
   if (!spell) return;
 
   const cost = computeSpellbookWriteCost(spell, actor);
+  if (manaPrice(actor, cost) === null) return;
   await payManaCost(actor, cost);
   const entries = foundry.utils.deepClone(actor._source.system.spellbook?.entries ?? []);
   entries.push({ spellId: spell.id, name: spell.name });

@@ -53,7 +53,7 @@ export async function enchantFromChat(element) {
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rangePercent, rangeMin, bodyPercent }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0 }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -62,14 +62,14 @@ async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, 
   const old = getEnchants(target, weaponId).filter(effect => effect.flags.sksk.enchant.spell === name).map(effect => effect.id);
   if (old.length) await target.deleteEmbeddedDocuments('ActiveEffect', old);
   await target.createEmbeddedDocuments('ActiveEffect', [{
-    name: `${name} (${where})`, img, origin: itemUuid, duration: { value: minutes, units: 'minutes' },
+    name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
     system: { changes: [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin } } },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: target }),
-    content: `<div class="sksk-chat-card sksk-action-card">${line(L('Applied', { name: escape(name), where: escape(where), target: escape(target.name), minutes }))}${range ? line(range) : ''}</div>`,
+    content: `<div class="sksk-chat-card sksk-action-card">${line(L(rounds ? 'AppliedRounds' : 'Applied', { name: escape(name), where: escape(where), target: escape(target.name), minutes, rounds }))}${range ? line(range) : ''}</div>`,
   });
 }
 registerGmRelayAction('enchantWeapon', putEnchant);
@@ -87,7 +87,10 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
     const lines = [];
     for (const [damageType, total] of evaluated.amounts) {
       const amount = percentOf(total, enchant.percent ?? 100);
-      result.entries.push({ damageType, amount, ...entryFlags });
+      result.entries.push({
+        damageType, amount, ...entryFlags,
+        ...(enchant.drainPercent > 0 ? { drainPercent: enchant.drainPercent } : {}), ...(enchant.healCut > 0 ? { healCut: enchant.healCut } : {}),
+      });
       const label = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
       lines.push(line(`${label}: <strong>${amount}</strong>${(enchant.percent ?? 100) < 100 ? ` (${enchant.percent} %)` : ''}`));
     }

@@ -1,3 +1,4 @@
+import { manaPrice } from './deathRules.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { isCombatActive } from './statusEffects.mjs';
 
@@ -294,8 +295,10 @@ export async function togglePathAbility(actor, item, index) {
   // normally, mirroring helpers/technique-rolls.mjs#payTechniqueCost.
   const ap = actor.system.actionPoints.value;
   if (combatActive && ap < entry.apCost) return ui.notifications.warn(game.i18n.localize('SKSK.SoulPath.NotEnoughAP'));
+  const price = manaPrice(actor, entry.manaCost);
+  if (price === null) return;
   const mana = actor.system.mana.value;
-  if (mana < entry.manaCost) return ui.notifications.warn(game.i18n.localize('SKSK.SoulPath.NotEnoughMana'));
+  if (mana < price) return ui.notifications.warn(game.i18n.localize('SKSK.SoulPath.NotEnoughMana'));
 
   const effectId = await ensureEntryEffect(item, 'pathAbilities', index, entry.name);
   const effect = actor.effects.get(effectId);
@@ -305,7 +308,7 @@ export async function togglePathAbility(actor, item, index) {
   updated[index] = { ...updated[index], active: true, roundsRemaining: entry.durationRounds };
   await item.update({ 'system.pathAbilities': updated });
   const apUpdate = combatActive ? { 'system.actionPoints.value': ap - entry.apCost } : {};
-  await actor.update({ ...apUpdate, 'system.mana.value': mana - entry.manaCost });
+  await actor.update({ ...apUpdate, 'system.mana.value': mana - price });
 
   return postActionChatCard(actor, game.i18n.format('SKSK.SoulPath.PathAbilityActivated', { name: entry.name }), null, 0);
 }

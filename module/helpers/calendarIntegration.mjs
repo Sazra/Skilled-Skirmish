@@ -1,3 +1,4 @@
+import { gainedMana } from './deathRules.mjs';
 import { countActiveSummons } from './summoning.mjs';
 import { advanceOngoingByTime } from './ongoing.mjs';
 import { advanceAreasByTime } from './spellArea.mjs';
@@ -157,7 +158,7 @@ async function tickRegenForElapsedTime(seconds) {
 async function applyNaturalManaRegen(actor, segments) {
   const mana = actor.system.mana;
   if (!mana || mana.value >= mana.max) return;
-  const gained = Math.min(mana.max - mana.value, segments * Math.max(0, computePassiveManaRegenPerSegment(actor)));
+  const gained = Math.min(mana.max - mana.value, gainedMana(actor, segments * Math.max(0, computePassiveManaRegenPerSegment(actor))));
   if (gained <= 0) return;
   const update = { 'system.mana.value': mana.value + gained };
   // Counts for Manaregeneration's own FP like every other passive regeneration.

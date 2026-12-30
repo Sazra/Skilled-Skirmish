@@ -758,7 +758,7 @@ export function stripRerollButton(html) {
  */
 async function evaluateHitAgainstDefender({
   defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp = false, autoHit = false, defenseBonus = 0, lineProjectile = false, noHeroPoint = false,
-  isArea = false,
+  isArea = false, attackerFp = null,
 }) {
   // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll - the spell
   // hits, never critically (nothing was rolled).
@@ -773,7 +773,15 @@ async function evaluateHitAgainstDefender({
   }
   // An extra attack granted by a spell's Überladen (see data/spell.mjs#
   // overcharge.effect) gives no FP of its own.
-  const grantSkillUsageFp = noFp ? async () => null : grantSkillUsageFpReal;
+  // One weapon attack against several targets gives the attacker each kind of FP once: attackerFp collects what was
+  // granted already, "none" says another client granted it.
+  const grantSkillUsageFp = noFp ? async () => null : async (actor, skill, trigger, amount) => {
+    if (actor === attacker && attackerFp) {
+      if (attackerFp === 'none' || attackerFp.has(`${skill}.${trigger}`)) return null;
+      attackerFp.add(`${skill}.${trigger}`);
+    }
+    return grantSkillUsageFpReal(actor, skill, trigger, amount);
+  };
   let chosenTotal = rollA;
   let criticalType = critA;
   let labelKey = 'RollA';
@@ -1389,8 +1397,14 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   // Only the chosen targets count for a series of attacks (Kratz-Fu).
   const report = (defender, hit) => { if (!caught.includes(defender)) onOutcome?.(defender, hit); };
   let relayedCount = 0;
+  // A weapon attack against several targets: the attacker's FP only once, also for a kill.
+  const several = comparisonType === 'armorClass' && defenders.length > 1;
+  const granted = new Set();
+  const fpGroup = several && !damageEntries.some(entry => entry.fpGroup) ? foundry.utils.randomID() : null;
   for (const [position, defender] of defenders.entries()) {
-    const defenderEntries = damageStep && position ? reduceDamageEntries(damageEntries, damageStep * position) : damageEntries;
+    const stepped = damageStep && position ? reduceDamageEntries(damageEntries, damageStep * position) : damageEntries;
+    const defenderEntries = fpGroup ? stepped.map(entry => ({ ...entry, fpGroup })) : stepped;
+    const attackerFp = !several ? null : relayedCount ? 'none' : granted;
     if (!defender.isOwner) {
       // The GM resolves it; whether it hit is only estimated here (no reactions of the defender).
       report(defender, autoHit || estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType));
@@ -1398,13 +1412,14 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
         defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, mode,
         rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB,
         comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0, onHit,
+        ...(several && position > 0 ? { attackerFp: 'none' } : {}),
       }) ? 1 : 0;
       continue;
     }
     const resolveArgs = {
       mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0, onHit,
     };
-    const result = await resolveAndApplyOneAttack(defender, attacker, resolveArgs);
+    const result = await resolveAndApplyOneAttack(defender, attacker, { ...resolveArgs, attackerFp });
     report(defender, !!result.hit);
     blocks.push(formatRollCardHeading(result.title) + result.line + result.fpHTML + result.damageHTML + renderMissForceHit(attacker, result, resolveArgs) + renderCritFollowUp(attacker, result, resolveArgs) + renderDefenderReactions(attacker, result, resolveArgs));
   }
@@ -1454,7 +1469,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   const {
     mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries, techniqueItemUuid,
     noFp = false, wounds = 0, attackBonus = 0, isArea = false, noReactions = false, autoHit = false, lineProjectile = false, noHeroPoint = false,
-    onHit = null,
+    onHit = null, attackerFp = null,
   } = args;
 
   // Pff, Reaktionen: the creatures this attacker attacks cannot react.
@@ -1499,7 +1514,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   reactionHTML += parry.html;
 
   const { hit, mirrored, criticalType: hitCrit, critBlocked, line: evaluationLine, fpHTML, title, stunStacks, usedEffectIds, statusApplications, assassinated } = await evaluateHitAgainstDefender({
-    defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit, defenseBonus: parry.bonus, lineProjectile, noHeroPoint, isArea,
+    defender, attacker, mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, noFp, autoHit, defenseBonus: parry.bonus, lineProjectile, noHeroPoint, isArea, attackerFp,
   });
   const parried = parry.bonus > 0 && !hit;
   const restrainedPercent = Number(attacker?.system?.unarmedDamagePercentVsRestrained) || 0;

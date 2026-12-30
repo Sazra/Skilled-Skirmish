@@ -1,3 +1,6 @@
+import { offerCurseRepeats } from './curses.mjs';
+import { healRevengeDamage } from './deathSpells.mjs';
+import { gainedMana } from './deathRules.mjs';
 import {
   getActorSkillLevel, isActorSkillUnlocked, getTrainedSkillLevel, findSkillDefinition, computeSkillBonusTotals,
 } from './skills.mjs';
@@ -187,7 +190,7 @@ function computeSkillLevelUpXpTotal(actor) {
  * calendarIntegration.mjs), so a Pause adds only what it gives on top and plain waiting adds nothing.
  */
 function computeRestMana(actor, segments, tier) {
-  return restManaGain({ segments, baseRate: computePassiveManaRegenPerSegment(actor), isPause: !!tier, clock: isCalendariaActive() });
+  return gainedMana(actor, restManaGain({ segments, baseRate: computePassiveManaRegenPerSegment(actor), isPause: !!tier, clock: isCalendariaActive() }));
 }
 
 /** What this Pause gives back and therefore costs in food (helpers/survival.mjs#planSurvivalPause takes it). */
@@ -656,6 +659,12 @@ export async function applyRest(actor, options) {
   if (tier === 'genesung') {
     const marks = actor.effects.filter(effect => effect.getFlag('sksk', 'maxNegativeHeal'));
     if (marks.length) await actor.deleteEmbeddedDocuments('ActiveEffect', marks.map(effect => effect.id));
+  }
+  // A Genesungspause: the save against a curse again, and part of Rache der Toten heals.
+  if (tier === 'genesung') {
+    const revenge = await healRevengeDamage(actor, Math.max(actor.system.resources.level.value, actor.system.attributes?.con?.baseMod ?? 0));
+    if (revenge) lines.push(revenge);
+    lines.push(...await offerCurseRepeats(actor));
   }
   if (restSettlesDay(tier)) await resetDailySpellState(actor);
   if (survival) {

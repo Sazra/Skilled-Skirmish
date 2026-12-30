@@ -1,3 +1,4 @@
+import { gainedMana, isManaBlocked, manaPrice } from './deathRules.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
 import { isChannelRunning } from './channel.mjs';
 import {
@@ -42,7 +43,7 @@ import { registerRune } from './runes.mjs';
 import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative, effectiveManaAlternative } from './customResources.mjs';
 import { renderChargeReturnButtons } from './chargeReturn.mjs';
-import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup, actorDistance } from './damageApplication.mjs';
+import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup, actorDistance, getRecordedHitEvaluation } from './damageApplication.mjs';
 import { addSpellImmunity, noteBreak } from './spellLinks.mjs';
 import { getMirror, noteMemory, renderConjureButton, renderSimulacrumButtons, renderNapButton, renderSplashButton } from './spellSpecials.mjs';
 import { extraTargets, lineCount } from './spellLinkRules.mjs';
@@ -52,10 +53,11 @@ import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { renderAreaButton, placeSpellAreaFromChat } from './spellArea.mjs';
 import { renderCardActions, renderCheckButton } from './spellActions.mjs';
-import { renderEnchantButton } from './weaponEnchant.mjs';
+import { renderEnchantButton, putEnchant } from './weaponEnchant.mjs';
 import { targetCount } from './spellActionRules.mjs';
 import { rangedBlocked } from './rangedBlock.mjs';
 import { renderTransferButton } from './spellLinks.mjs';
+import { renderDeathButtons, revengeTarget, renderRevengeButton, pickCurse } from './deathSpells.mjs';
 import {
   computeFormulaMana, promptHealAmount, treatmentCap, renderTreatmentButton, renderCreateButton, checkDailyUses, recordDailyUse,
 } from './spellTreatment.mjs';
@@ -276,7 +278,8 @@ export async function chooseSpellCastOptions(actor, item) {
 
   // A "?" Mana cost: ask for the base amount right here too (otherwise
   // rollSpellItem asks on its own).
-  const isVariable = !!item.system.manaCostVariable && !item.system.manaFormula;
+  const isVariable = !!item.system.manaCostVariable && !item.system.manaFormula
+    && !item.system.rules?.revenge && !item.system.rules?.cursedCast;
   const variableDefault = Math.max(1, item.system.variableManaPaid || 1);
   const variableFieldHTML = isVariable
     ? `<div class="form-group">
@@ -717,8 +720,8 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
  * @param {Actor} actor   The caster.
  * @return {Promise<{roll: Roll, total: number}>}
  */
-async function rollContestCasterRoll(save, actor, dcBonus = 0) {
-  const bonus = computeSavingThrowBonusSum(save, actor) + dcBonus;
+async function rollContestCasterRoll(save, actor, dcBonus = 0, spellSystem = null) {
+  const bonus = (spellSystem?.rules?.contestIsAttack && actor ? computeSpellAttackBonus(spellSystem, actor) : computeSavingThrowBonusSum(save, actor)) + dcBonus;
   const roll = await new Roll(`1d20 + ${bonus}`, actor?.getRollData()).evaluate();
   return { roll, total: roll.total };
 }
@@ -746,7 +749,7 @@ async function rollContestCasterRoll(save, actor, dcBonus = 0) {
 async function renderSavingThrowButton(save, index, item, overchargeCount = 0, dcBonus = 0) {
   const label = save.label || game.i18n.format('SKSK.Spell.SavingThrow.Numbered', { number: index + 1 });
   if (save.contest) {
-    const casterRoll = await rollContestCasterRoll(save, item.actor, dcBonus);
+    const casterRoll = await rollContestCasterRoll(save, item.actor, dcBonus, item.system);
     const rollHTML = await casterRoll.roll.render();
     return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.ContestCasterRoll', { label })}</div>${rollHTML}
     <button type="button" class="sksk-roll-save" data-action="rollSavingThrow"
@@ -797,7 +800,7 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     itemUuid: item.uuid, name: item.name, img: item.img, formula: `${formula}[${first.damageType}]`, damageType: first.damageType,
     minutes: (rules.enchantMinutes || 1) + (rules.enchantOverchargeMinutes || 0) * overchargeCount,
     rangePercent: (rules.enchantRangePercent || 0) * level, rangeMin: (rules.enchantRangeMin || 0) * level,
-    bodyPercent: rules.enchantBodyPercent || 0,
+    bodyPercent: rules.enchantBodyPercent || 0, healCut: rules.healCut || 0,
   });
 }
 
@@ -882,11 +885,18 @@ export async function postSpellActionCard(item, index, cast = {}, paid = '') {
  * @param {number} [manaPaid=0]   The Mana the cast cost (resource triggers of the attack roll can refund it).
  * @return {Promise<string[]>}
  */
-async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0, paidOvercharge = null, ritualCast = false, lineNumber = 1) {
+async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, manaPaid = 0, paidOvercharge = null, ritualCast = false, lineNumber = 1, attackOnly = false) {
   const actor = item.actor;
   const system = item.system;
   const parts = [];
   const rules = system.rules ?? {};
+  // Hexfluch: the attribute the target gets Disadvantage on.
+  const attributeChoice = actor && rules.chooseAttribute && !attackOnly ? await promptAttribute(item) : '';
+  // What the Death spells mark their damage with (helpers/damageApplication.mjs).
+  const deathFlags = {
+    ...(rules.pain ? { pain: true } : {}), ...(rules.livingOnly ? { livingOnly: true } : {}),
+    ...(rules.drainOverflow ? { drainOverflow: true } : {}), ...(rules.doubleVsPlantsWater ? { doubleVsPlantsWater: true } : {}),
+  };
   // A spell held by Concentration.
   if (actor && system.castingMethods?.concentration && !actor.system.concentrationBlocked && getStatusStacks(actor, 'concentration') <= 0) {
     await setStatusStacks(actor, 'concentration', 1);
@@ -993,7 +1003,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc, maximize);
     // Grüntalisman: part of the damage comes back to the caster.
     const drain = Math.max(system.drainPercent ?? 0, applyTech ? plan?.drain ?? 0 : 0);
-    Object.assign(entry, reflectFlag, schoolFlag, nearFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
+    Object.assign(entry, deathFlags, damage.trigger === 'attack' ? { attack: true } : {}, rules.killOnFail && damage.trigger === 'save' ? { skipIfKilled: true } : {},
+      reflectFlag, schoolFlag, nearFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
       damage.negativeLifeShare ? { negativeLifeShare: damage.negativeLifeShare } : {}, damage.manaShare ? { manaShare: damage.manaShare } : {});
     let fullHTML = html;
     if (applyTech) {
@@ -1006,7 +1017,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (entry.damageType !== 'life') rolledTotal += entry.amount;
     dealtTypes.add(entry.damageType);
     const extra = await rollExtraDamage(actor, { kind: 'spell', damageType: entry.damageType, school: extraSchool }, {
-      entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag }, used: usedEffects,
+      entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag, ...deathFlags }, used: usedEffects,
       attackContext: conditionalContext([entry.damageType]), maximize,
     });
     let planHTML = '';
@@ -1054,7 +1065,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   if (targets > 0) parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.TargetCount', { count: targets })}</div>`);
   // What the temporary actions of this cast are rolled with later (helpers/spellActions.mjs).
   const cast = { overcharge: effectiveOvercharge, element, variableMana, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])), extraCostTier, extraCostCounts };
-  if (actor && lineNumber === 1 && (system.actions ?? []).some(action => action.where === 'temporary' && action.kind === 'roll')) {
+  if (actor && lineNumber === 1 && (system.actions ?? []).some(action => action.where === 'temporary' && ['roll', 'attack'].includes(action.kind))) {
     await item.setFlag?.('sksk', 'actionCast', cast);
   }
 
@@ -1183,7 +1194,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // 10. Schaden - save-triggered damage, grouped by savingThrowIndex: rolled here, with one saving-throw button per
   // index above it (filled in below, once every direct damage of the cast is rolled) that applies effects and
   // after-effects and offers the full or half damage. A blank/null savingThrowIndex counts as 0.
-  const saveIndexesWithDamage = [...new Set(
+  const saveIndexesWithDamage = attackOnly ? [] : [...new Set(
     damages.filter(d => d.trigger === 'save').map(d => d.savingThrowIndex ?? 0)
   )];
   const saveBlocks = new Map();
@@ -1196,13 +1207,14 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       parts.push(html);
       rolledEntries.push({ ...entry, onSave: damage.onSave ?? 'none' }, ...extras.map(extra => ({ ...extra, onSave: damage.onSave ?? 'none' })));
     }
+    if (rules.killOnFail) rolledEntries.push({ damageType: 'kill', amount: 1, school: 'death', onSave: 'none' });
     const techniqueEffect = takeTechniqueEffect();
     saveBlocks.set(idx, { slot, entries: rolledEntries, techniqueEffect });
     parts.push(renderApplyDamageButton(actor, entriesForSave(rolledEntries, false), null, techniqueEffect, null, 0, idx));
   }
 
   const unconditionalDamageEntries = [];
-  for (const damage of damages.filter(d => d.trigger === 'unconditional')) {
+  for (const damage of damages.filter(d => !attackOnly && d.trigger === 'unconditional')) {
     const { html, entry, extras } = await rollDamageWithTechnique(damage);
     parts.push(html);
     unconditionalDamageEntries.push(entry, ...extras);
@@ -1235,12 +1247,13 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
   }
   parts.push(renderApplyDamageButton(actor, extraCostDamageEntries, null, takeTechniqueEffect()));
+  if (attackOnly) return parts;
 
   // What the after-effects do, frozen with this cast's values.
   const payloads = buildOngoingPayloads(item, {
     damages: resolveSpellDamages(system.damages, element, system), overcharge: effectiveOvercharge,
     overchargePercent: oc.damagePercent, overchargeBonus: effectiveOvercharge > 0 ? evaluateResourceFormula(oc.bonusFormula, actor) * effectiveOvercharge : 0, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])),
-    extraCostTier, extraCostCounts, rolled: rolledTotal,
+    extraCostTier, extraCostCounts, rolled: rolledTotal, choice: attributeChoice,
   });
   // A spell held by Concentration: losing it ends them.
   if (actor && payloads.some(payload => payload.data.concentration) && getStatusStacks(actor, 'concentration') <= 0) {
@@ -1269,6 +1282,9 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   for (const payload of payloads) if (payload.trigger === 'save') saveIndexes.add(payload.savingThrowIndex);
   const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
   for (const index of actionSaves) saveIndexes.delete(index);
+  // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
+  if (rules.scythe || rules.revenge) saveIndexes.clear();
+  if (saveIndexes.size && rules.saveAfterHit) parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.DeathSpell.SaveAfterHit')}</div>`);
   for (const idx of saveIndexes) {
     if (!isSavingThrowActive(system, idx, extraCostTier)) continue;
     const block = saveBlocks.get(idx);
@@ -1287,14 +1303,30 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
+    if (rules.scythe || rules.revenge) break;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
     if ((save.extraCostIndex === null || save.extraCostIndex === undefined) && decidesSomething(idx)) continue;
     parts.push(`<div class="sksk-roll-saves">${await renderSavingThrowButton(save, idx, item, 0, (castFx.dcBonus[idx] ?? 0) + ocDc)}</div>`);
   }
 
-  // 13. Status/Foundry effects and after-effects applied unconditionally.
-  parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads));
+  // 13. Status/Foundry effects and after-effects applied unconditionally - those of a spell on its caster by themselves.
+  if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.flags?.sksk?.variants ?? []));
+  else parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads));
+  // Vampirische Berührung: its damage rides on the unarmed attacks while it lasts.
+  if (actor && rules.enchantSelf) await enchantCaster(item, actor, damages, { overcharge: effectiveOvercharge, extraCostTier, extraCostCounts });
+  // Rache der Toten, the buttons of the other Death spells and the curse Verfluchte Magie holds ready.
+  const revenge = actor && rules.revenge ? item.getFlag?.('sksk', 'revenge') : null;
+  if (revenge) parts.push(renderRevengeButton(item, revenge.amount, fromUuidSync(revenge.targetUuid) ?? { name: '?' }));
+  parts.push(renderDeathButtons(item, { steps: normalizeExtraCostCounts(system, extraCostCounts).slice(0, extraCostTier).reduce((sum, times) => sum + times, 0) }));
+  if (actor && rules.cursedCast) {
+    const picked = item.getFlag?.('sksk', 'cursedPick');
+    const curse = picked ? actor.items.get(picked.curseId) : null;
+    if (curse) {
+      await actor.setFlag('sksk', 'cursedNext', picked);
+      parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.DeathSpell.CursedReady', { curse: foundry.utils.escapeHTML(curse.name), ap: curse.system.apCost ?? 0 })}</div>`);
+    }
+  } else if (actor) parts.push(await renderCursedNext(item, actor, attacksEnabled || damageRolled || saveIndexes.size > 0));
 
   // 13b. What the spell does besides damage and statuses, and what it creates (helpers/spellTreatment.mjs).
   parts.push(renderTreatmentButton(item, {
@@ -1337,6 +1369,69 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   }
 
   return parts;
+}
+
+/** Hexfluch: which attribute the cursed creature has Disadvantage on. */
+async function promptAttribute(item) {
+  const options = Object.entries(CONFIG.SKSK.attributes).map(([key, label]) => `<option value="${key}">${game.i18n.localize(label)}</option>`).join('');
+  const picked = await foundry.applications.api.DialogV2.prompt({
+    window: { title: foundry.utils.escapeHTML(item.name) },
+    content: `<div class="form-group"><label>${game.i18n.localize('SKSK.DeathSpell.Attribute')}</label><select name="attribute">${options}</select></div>`,
+    ok: { callback: (event, ok) => ok.form.elements.attribute.value },
+    rejectClose: false,
+  });
+  return picked || 'str';
+}
+
+/** Vampirische Berührung: the damage of this cast, frozen, on the body of its caster. */
+async function enchantCaster(item, actor, damages, { overcharge, extraCostTier, extraCostCounts }) {
+  const system = item.system;
+  const counts = normalizeExtraCostCounts(system, extraCostCounts);
+  const terms = [];
+  for (const damage of damages) {
+    const paid = damage.trigger === 'extraCost' && extraCostTier >= (damage.extraCostIndex ?? 0) + 1;
+    if (damage.trigger !== 'attack' && !paid) continue;
+    const bonus = paid ? 0 : computeDamageBonus(damage, actor, system);
+    for (let n = 0; n < (paid ? counts[damage.extraCostIndex ?? 0] || 1 : 1); n++) terms.push(bonus ? `${damage.formula} + ${bonus}` : damage.formula);
+  }
+  if (!terms.length) return;
+  const rounds = (evaluateResourceFormula(system.ongoing?.[0]?.rounds || system.rules?.areaRounds || '5', actor) || 5) + overcharge;
+  await putEnchant({
+    targetUuid: actor.uuid, weaponId: null, itemUuid: item.uuid, name: item.name, img: item.img, formula: terms.join(' + '),
+    damageType: damages.find(damage => damage.trigger === 'attack')?.damageType ?? 'necrotic', rounds, bodyPercent: 100, drainPercent: system.drainPercent ?? 0,
+  });
+}
+
+/** The curse Verfluchte Magie laid on the next spell: a button that applies it without a save. */
+async function renderCursedNext(item, actor, harmful) {
+  const picked = actor.getFlag('sksk', 'cursedNext');
+  if (!picked || !harmful || ['life', 'light'].includes(getSpellSchool(item.system))) return '';
+  const curse = actor.items.get(picked.curseId);
+  await actor.unsetFlag('sksk', 'cursedNext');
+  if (!curse) return '';
+  const choice = curse.system.rules?.chooseAttribute ? await promptAttribute(curse) : '';
+  const payloads = buildOngoingPayloads(curse, { damages: resolveSpellDamages(curse.system.damages, null, curse.system), choice })
+    .map(payload => ({ ...payload, trigger: 'attack' }));
+  return `<div class="sksk-roll-line">${game.i18n.format('SKSK.DeathSpell.CursedApply', { curse: foundry.utils.escapeHTML(curse.name) })}</div>`
+    + renderSpellEffectApplyButtonHTML(curse, 'attack', 0, [], null, payloads);
+}
+
+/** A temporary action that attacks again with what the cast paid for (Vampirische Berührung). */
+export async function postSpellAttackCard(item, cast = {}, paid = '') {
+  const { overcharge = 0, element = null, extraCostTier = 0, extraCostCounts = [], variableMana = null } = cast;
+  const parts = [formatRollCardHeading(item.name)];
+  if (paid) parts.push(`<div class="sksk-roll-line">${paid}</div>`);
+  parts.push(...await renderSpellEffectParts(item, overcharge, extraCostTier, extraCostCounts, variableMana, element, 0, 0, false, 1, true));
+  return postSpellChatCard(item, parts, item.name);
+}
+
+/** The saving throw a hit with the weapon of a spell asks for (the scythe of Tod's Sense: Qual). */
+export async function renderOnHitSaveButton(item) {
+  const system = item.system;
+  if (!system.savingThrows?.[0]) return '';
+  const payloads = buildOngoingPayloads(item, { damages: resolveSpellDamages(system.damages, null, system) })
+    .filter(payload => payload.trigger === 'save' && payload.savingThrowIndex === 0);
+  return renderSpellEffectSaveButtonHTML(item, 0, 0, 0, 0, [], null, ongoingAttribute(payloads));
 }
 
 /**
@@ -1453,7 +1548,19 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (actor && !abilityOptions && system.manaCostVariable) {
     const healing = ['woundDamage', 'cauterization'].includes(system.treatment?.kind);
     const cap = healing ? treatmentCap(item, actor, overchargeCount) : null;
-    if (system.manaFormula) {
+    if (system.rules?.revenge) {
+      // Rache der Toten: as much Mana as the damage against the targeted creature.
+      const revenge = revengeTarget(item, actor);
+      if (!revenge) return;
+      variableMana = revenge.amount;
+      await item.setFlag('sksk', 'revenge', { targetUuid: revenge.target.uuid, amount: revenge.amount });
+    } else if (system.rules?.cursedCast) {
+      // Verfluchte Magie: the Mana of the chosen curse is paid with the cast.
+      const curse = await pickCurse(actor);
+      if (!curse) return;
+      variableMana = curse.system.manaCost ?? 0;
+      await item.setFlag('sksk', 'cursedPick', { curseId: curse.id });
+    } else if (system.manaFormula) {
       const computed = await computeFormulaMana(item, actor);
       if (!computed) return;
       variableMana = computed.mana;
@@ -1717,7 +1824,7 @@ async function payAbilityCast(options) {
 export function canCastSpellMultiple(item) {
   if (!item?.actor || isCombatActive() || item.system.metamagic) return false;
   // Uses per day and a cost by target level are settled once per cast.
-  if (item.system.createItems?.perDay || item.system.manaFormula) return false;
+  if (item.system.createItems?.perDay || item.system.manaFormula || item.system.rules?.revenge || item.system.rules?.cursedCast) return false;
   return ['ap', 'minutes', 'hours', 'days'].includes(item.system.apCostUnit ?? 'ap');
 }
 
@@ -1752,6 +1859,12 @@ async function paySpellCast(item, ctx) {
   // payment, no chat card, no Mana spent) - see the plan's own confirmed
   // design choice.
   const offTurn = actor && !isActorsOwnTurn(actor);
+
+  // Fluch der Sperre: nothing that costs Mana can be cast - checked before anything is paid.
+  if (actor && !ctx.freeMana && altResourceIndex < 0 && !isCycleInverted(actor) && isManaBlocked(actor.system)
+    && manaPrice(actor, computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana, ritualCast).cost) === null) {
+    return { aborted: true, parts: [], deferred: false, manaCost: 0 };
+  }
 
   if (actor) {
     // 3. AP/RP cost (or ritual minutes/downtime line).
@@ -1852,7 +1965,7 @@ async function paySpellCast(item, ctx) {
     const inverted = isCycleInverted(actor);
     if (inverted && manaCost > 0) {
       const mana = actor.system.mana;
-      const restored = Math.max(0, Math.min(mana.max, mana.value + manaCost) - mana.value);
+      const restored = Math.max(0, Math.min(mana.max, mana.value + gainedMana(actor, manaCost)) - mana.value);
       if (restored) await actor.update({ 'system.mana.value': mana.value + restored });
       parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.InvertedMana', { amount: restored })}</div>`);
     }
@@ -1915,7 +2028,7 @@ async function paySpellCast(item, ctx) {
       const gain = computeManaGainOnCast(actor, system) + regeneration.mana;
       if (gain > 0) {
         const mana = actor.system.mana;
-        const restored = Math.max(0, Math.min(mana.max, mana.value + gain) - mana.value);
+        const restored = Math.max(0, Math.min(mana.max, mana.value + gainedMana(actor, gain)) - mana.value);
         if (restored > 0) await actor.update({ 'system.mana.value': mana.value + restored });
         parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.ManaGainOnCast', { amount: restored })}</div>`);
       }
@@ -2218,11 +2331,21 @@ export async function resolveAndRollSavingThrow(rollingActor, casterItem, save, 
       best = { label: game.i18n.localize(getSkillLabel(skillKey)), value: level, attributeKey: null };
     }
   }
+  // Tod: every tested attribute adds up instead of the best one.
+  if (casterItem.system.rules?.saveSum) {
+    const tested = Object.entries(save.testAttributes ?? {}).filter(([, enabled]) => enabled).map(([key]) => key);
+    best = {
+      label: tested.map(key => game.i18n.localize(CONFIG.SKSK.attributeAbbreviations[key]).toUpperCase()).join(' + '),
+      value: tested.reduce((sum, key) => sum + (rollingActor.system.attributes?.[key]?.[modField] ?? 0), 0),
+      attributeKey: tested[0] ?? null,
+    };
+  }
   best ??= { label: '', value: 0, attributeKey: null };
 
   const dc = contestTotal ?? computeSavingThrowValue(save, casterItem.actor, overchargeCount, dcBonus, casterItem.system);
   // Saves against a spell get the flat bonus of the key system.saveBonusVsMagic (Runenaura).
-  const magicBonus = casterItem.type === 'spell' ? (rollingActor.system.saveBonusVsMagic ?? 0) : 0;
+  const magicBonus = (casterItem.type === 'spell' ? (rollingActor.system.saveBonusVsMagic ?? 0) : 0)
+    + (rollingActor.system.saveBonusAll ?? 0);
   // Magischer Scharfschütze: a spell without an attack roll whose damage a save decides gives the target a malus on that roll.
   const damageMalus = casterItem.type === 'spell' && !casterItem.system.attackRoll?.enabled
     && (casterItem.system.damages ?? []).some(damage => damage.trigger === 'save' && (damage.savingThrowIndex ?? 0) === saveIndex)
@@ -2391,7 +2514,7 @@ async function renderSpellEffectSaveButtonHTML(item, savingThrowIndex, overcharg
   if (!save) return '';
   const label = save.label || game.i18n.format('SKSK.Spell.SavingThrow.Numbered', { number: savingThrowIndex + 1 });
   if (save.contest) {
-    const casterRoll = await rollContestCasterRoll(save, item.actor, dcBonus);
+    const casterRoll = await rollContestCasterRoll(save, item.actor, dcBonus, item.system);
     const rollHTML = await casterRoll.roll.render();
     return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.ContestCasterRoll', { label })}</div>${rollHTML}
     <button type="button" class="sksk-roll-hit-eval" data-action="rollSpellEffectSave"
@@ -2435,6 +2558,9 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   const actor = resolveClickRoller();
   if (!actor) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.NoCharacter'));
   if (isBeyondNearRange(item, actor)) return;
+  if (item.system.rules?.saveAfterHit && getRecordedHitEvaluation(messageId, actor.uuid)?.hit === false) {
+    return ui.notifications.info(game.i18n.localize('SKSK.DeathSpell.NotHit'));
+  }
 
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
     testAttributes: save.testAttributes, testSkills: save.testSkills, disadvantageStatuses: save.disadvantageStatuses,
@@ -2467,7 +2593,8 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     else requestGmAction('noteMemory', data);
   }
   // Full, half or no damage, for the creature that rolled. A negated spell (Magiebann) does nothing.
-  const entries = r.success && negatedHTML ? [] : entriesForSave(damage, r.success);
+  let entries = r.success && negatedHTML ? [] : entriesForSave(damage, r.success);
+  if (r.success && rules.negativeLifeOnFail) entries = entries.map(({ negativeLifeShare, ...entry }) => entry);
   const technique = !r.success && techniqueItemUuid ? { itemUuid: techniqueItemUuid } : null;
   if (entries.length || technique) {
     if (r.success && damage.some(entry => entry.onSave === 'half')) appliedHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Ongoing.HalfDamage')}</div>`;

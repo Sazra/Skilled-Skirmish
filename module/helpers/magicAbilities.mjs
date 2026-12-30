@@ -9,6 +9,7 @@
  * The ability's own cost, charges and cooldown are paid as usual (abilityRolls.mjs#payPlainAbility).
  */
 
+import { gainedMana, manaPrice } from './deathRules.mjs';
 import { postActionChatCard, rollRegeneration, rollMeditation } from './actions.mjs';
 import { payAbilityCost, onceAbilityCostLines, payPlainAbility, renderAbilityNote, evaluateAbilityFormula } from './abilityRolls.mjs';
 import { findResource, changeResource, parseCures } from './resourceUse.mjs';
@@ -184,7 +185,7 @@ export async function useConsumeAllAbility(actor, item, ability) {
   let resultHTML = `<div class="sksk-roll-line">${L('SKSK.MagicAbility.Consumed', { name: esc(actor.name), points, resource: esc(row.found.name) })}</div>`;
   if (row.type === 'mana') {
     const mana = actor.system.mana;
-    const got = Math.max(0, Math.min(mana.max, mana.value + gained) - mana.value);
+    const got = Math.max(0, Math.min(mana.max, mana.value + gainedMana(actor, gained)) - mana.value);
     if (got > 0) await actor.update({ 'system.mana.value': mana.value + got });
     resultHTML += `<div class="sksk-roll-line">${L('SKSK.AttackResources.ManaGained', { name: esc(actor.name), amount: got })}</div>`;
   } else {
@@ -378,6 +379,7 @@ export async function useSacrificeManaAbility(actor, item, ability) {
   const perDie = Math.max(1, Math.floor(evaluateAbilityFormula(ability.resourceUse.rate || '10', actor)));
   const mana = Math.max(0, Math.floor(actor.system.mana?.value ?? 0));
   if (mana < perDie) return ui.notifications.warn(L('SKSK.MagicAbility.SacrificeNoMana', { amount: perDie }));
+  if (manaPrice(actor, mana) === null) return;
   const charges = actor.system.meditationCharges;
   const dice = Math.min(Math.floor(mana / perDie), Math.max(0, charges.max - charges.value));
   const costLines = await payPlainAbility(actor, ability);

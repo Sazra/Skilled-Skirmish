@@ -1,3 +1,4 @@
+import { adjustHealing, gainedMana, manaCostWith, isManaBlocked } from './deathRules.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { checkSpellLinks } from './spellLinks.mjs';
 import { techniqueCooldownStart } from './techniqueCooldown.mjs';
@@ -130,6 +131,7 @@ export async function ensurePredefinedStatusEffects() {
     name: game.i18n.localize(def.nameKey),
     img: def.img,
     description: game.i18n.localize(def.descriptionKey),
+    ...(def.keyChanges ? { keyChanges: def.keyChanges.map(row => ({ ...row })) } : {}),
   }));
 
   let changed = seeded.length > 0;
@@ -319,6 +321,16 @@ function clampResourceChange(value, max, delta) {
 export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffered = false } = {}) {
   if (!delta) return { lifeDelta: 0, negativeLifeDelta: 0 };
   if (!cost && isCycleInverted(actor)) delta = -delta;
+  // Heilungsreduzierung and Verfall (helpers/deathRules.mjs): every healing passes here.
+  if (!cost && delta > 0) {
+    const healing = adjustHealing(actor.system, delta);
+    if (healing.reducedBy) await postCurseLine(actor, 'HealingReduced', { amount: healing.reducedBy });
+    if (healing.harms && healing.amount) {
+      await postCurseLine(actor, 'HealingHarms', { amount: healing.amount });
+      delta = -healing.amount;
+    } else delta = healing.amount;
+    if (!delta) return { lifeDelta: 0, negativeLifeDelta: 0 };
+  }
   // Dem Tod trotzen: whatever damage would take the Life to 0 (poison, Wounds ...) - asked once; an attack's damage was
   // asked about already (helpers/lifeSave.mjs#tryLifeSave).
   // Schutz gegen den Tod: 1 Life stays and the protection is used up.
@@ -362,6 +374,14 @@ export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffe
     });
   }
   return { lifeDelta, negativeLifeDelta };
+}
+
+/** A short note that a curse changed something (helpers/deathRules.mjs). */
+export async function postCurseLine(actor, key, data = {}) {
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="sksk-chat-card sksk-action-card"><div class="sksk-roll-line">${game.i18n.format(`SKSK.Curse.${key}`, { name: foundry.utils.escapeHTML(actor.name), ...data })}</div></div>`,
+  });
 }
 
 /** Zyklus umkehren: damage heals, healing harms, spells give Mana. */
@@ -1514,8 +1534,8 @@ async function handleCustomTurnStart(actor) {
       const newValue = clampResourceChange(mana.value, mana.max, manaChange);
       const applied = newValue - mana.value;
       if (applied) {
-        await actor.update({ 'system.mana.value': newValue });
-        descriptionLines.push(game.i18n.format('SKSK.StatusEffect.TurnStartManaGain', { amount: applied, status: statusName }));
+        await actor.update({ 'system.mana.value': mana.value + gainedMana(actor, applied) });
+        descriptionLines.push(game.i18n.format('SKSK.StatusEffect.TurnStartManaGain', { amount: gainedMana(actor, applied), status: statusName }));
       }
     } else if (manaChange < 0) {
       const { manaPaid, lifeDelta, negativeLifeDelta } = await payManaCost(actor, -manaChange);
@@ -1809,8 +1829,8 @@ async function handleTotemTurnStart(actor) {
   const deactivatedNames = [];
   for (const entry of totems) {
     if (!entry.active) { updated.push(entry); continue; }
-    const cost = entry.manaCostPerRound ?? 0;
-    if (mana >= cost) {
+    const cost = manaCostWith(actor.system, entry.manaCostPerRound ?? 0);
+    if (mana >= cost && !(cost > 0 && isManaBlocked(actor.system))) {
       mana -= cost;
       updated.push(entry);
     } else {
@@ -1852,7 +1872,7 @@ async function handleElementalChargeTurnStart(actor) {
   const manaGen = getElementalNatureManaGen(actor);
   if (manaGen > 0) {
     const oldValue = actor.system.mana.value;
-    const newValue = Math.min(actor.system.mana.max, oldValue + manaGen);
+    const newValue = Math.min(actor.system.mana.max, oldValue + gainedMana(actor, manaGen));
     if (newValue !== oldValue) {
       await actor.update({ 'system.mana.value': newValue });
       lines.push(game.i18n.format('SKSK.StatusEffect.ElementalChargeManaGen', { amount: newValue - oldValue }));
@@ -1874,7 +1894,7 @@ async function handleManaRegenTurnStart(actor) {
   const amount = actor.system.manaRegenTurnStart ?? 0;
   if (amount <= 0) return [];
   const mana = actor.system.mana;
-  const newValue = clampResourceChange(mana.value, mana.max, amount);
+  const newValue = clampResourceChange(mana.value, mana.max, gainedMana(actor, amount));
   if (newValue === mana.value) return [];
   await actor.update({ 'system.mana.value': newValue });
   return [game.i18n.format('SKSK.StatusEffect.TurnStartManaRegen', { amount: newValue - mana.value })];
@@ -1887,7 +1907,14 @@ async function handleManaRegenTurnStart(actor) {
  * @return {Promise<string[]>}   Description lines for the Life gained.
  */
 async function handleLifeRegenTurnStart(actor) {
-  const amount = actor.system.lifeRegenTurnStart ?? 0;
+  let amount = Math.max(0, actor.system.lifeRegenTurnStart ?? 0);
+  // Untoter Champion: dice plus the Constitution modifier.
+  for (const effect of actor.effects ?? []) {
+    const dice = effect.disabled ? 0 : effect.flags?.sksk?.champion?.regenDice ?? 0;
+    if (!dice) continue;
+    const roll = await new Roll(`${dice}d4 + ${actor.system.attributes?.con?.mod ?? 0}`).evaluate();
+    amount += Math.max(0, roll.total);
+  }
   if (amount <= 0) return [];
   const { lifeDelta } = await applyLifeChange(actor, amount);
   return lifeDelta > 0 ? [game.i18n.format('SKSK.StatusEffect.TurnStartLifeRegen', { amount: lifeDelta })] : [];
@@ -1902,7 +1929,8 @@ async function handleLifeRegenTurnStart(actor) {
  */
 async function handleRoundCostTurnStart(actor) {
   const lines = [];
-  const manaCost = Math.max(0, actor.system.manaCostPerRound ?? 0);
+  // Manaverschwendung raises running costs too; under Sperre the Life is not taken instead.
+  const manaCost = isManaBlocked(actor.system) ? 0 : manaCostWith(actor.system, Math.max(0, actor.system.manaCostPerRound ?? 0));
   let lifeCost = Math.max(0, actor.system.lifeCostPerRound ?? 0);
   if (manaCost > 0) {
     // What the Mana cannot pay comes off the Life instead.
@@ -1941,8 +1969,8 @@ async function handleSpellUpkeepTurnStart(actor) {
   const deactivatedNames = [];
   const itemUpdates = [];
   for (const item of spells) {
-    const cost = item.system.manaCostVariable ? (item.system.variableManaPaid ?? 0) : (item.system.manaCost ?? 0);
-    if (mana >= cost) {
+    const cost = manaCostWith(actor.system, item.system.manaCostVariable ? (item.system.variableManaPaid ?? 0) : (item.system.manaCost ?? 0));
+    if (mana >= cost && !(cost > 0 && isManaBlocked(actor.system))) {
       mana -= cost;
     } else {
       itemUpdates.push({ _id: item.id, 'system.sustaining': false });

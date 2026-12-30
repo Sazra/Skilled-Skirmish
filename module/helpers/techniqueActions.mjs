@@ -4,6 +4,7 @@
  * spell that consumes it, and what a hit does to the target.
  */
 
+import { gainedMana } from './deathRules.mjs';
 import { resolveAutomation, flag, splitPair, splitConversion, stanceDurationFactor, multiplies } from './techniqueRules.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { getStatusStacks, setStatusStacks, increaseStatusStacks, applyLifeChange, applyCauterization, isCombatActive, isStatusBlocked, getStatusEffectDefinitions } from './statusEffects.mjs';
@@ -189,7 +190,7 @@ export async function runImmediate(actor, item, use) {
   }
   if (spec.restoreMana) {
     const mana = actor.system.mana;
-    const amount = Math.max(0, Math.min(mana.max - mana.value, value('restoreMana')));
+    const amount = Math.max(0, Math.min(mana.max - mana.value, gainedMana(actor, value('restoreMana'))));
     if (amount) await actor.update({ 'system.mana.value': mana.value + amount });
     lines.push(line(L('SKSK.Technique.Auto.Mana', { amount })));
   }

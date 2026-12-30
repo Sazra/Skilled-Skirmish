@@ -9,6 +9,7 @@
  * The attack asks which to use when it is made with Shift held (helpers/actions.mjs).
  */
 
+import { gainedMana } from './deathRules.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
 import { chooseFaithStrike, getFaithStrikeResource } from './faithStrike.mjs';
 import { getStatusStacks, setStatusStacks, applyLifeChange } from './statusEffects.mjs';
@@ -86,7 +87,7 @@ async function chooseStanceResources(actor) {
     await changeResource(actor, cfg.damageResource, -damagePoints);
     result.damageBonus = damagePoints * cfg.damagePerPoint * factor;
     result.lines.push(`<div class="sksk-roll-line">${L('SKSK.AttackResources.UsedDamage', { name, resource: foundry.utils.escapeHTML(damage.name), points: damagePoints, bonus: result.damageBonus })}</div>`);
-    const mana = Math.min(damagePoints * (cfg.manaPerDamagePoint ?? 0), Math.max(0, actor.system.mana.max - actor.system.mana.value));
+    const mana = Math.min(gainedMana(actor, damagePoints * (cfg.manaPerDamagePoint ?? 0)), Math.max(0, actor.system.mana.max - actor.system.mana.value));
     if (mana > 0) {
       await actor.update({ 'system.mana.value': actor.system.mana.value + mana });
       result.lines.push(`<div class="sksk-roll-line">${L('SKSK.AttackResources.ManaGained', { name, amount: mana })}</div>`);
