@@ -1,6 +1,7 @@
 {
     "SKSK": {
         "Treatment": {
+            "HealCap": "Höchstens {max} je Wirken.",
             "Kind": {
                 "none": "—",
                 "cureStatus": "Zustände heilen",
@@ -11,6 +12,8 @@
                 "revive": "Wiederbeleben"
             },
             "Sheet": {
+                "MaxPerCast": "Höchstens je Wirken (Formel)",
+                "MaxPerCastHint": "Nur Wund- und kauterisierte Wunden; jede Überladung hebt das Maximum um denselben Betrag. Leer = ohne Grenze.",
                 "Title": "Behandlung, berechnete Kosten und Erschaffenes",
                 "Kind": "Behandlung",
                 "Statuses": "Status-IDs",

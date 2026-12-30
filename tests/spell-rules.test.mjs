@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tierFormula, planCure, overchargedAmount, parseList, parseChangeLines } from '../module/helpers/spellRules.mjs';
+import { tierFormula, planCure, healCap, parseList, parseChangeLines } from '../module/helpers/spellRules.mjs';
 
 const REVIVE = '12: 200 * @targetLevel; 24: 400 * @targetLevel; : 20000 + 5000 * (@targetLevel - 25)';
 
@@ -20,11 +20,10 @@ test('planCure takes the listed statuses in order', () => {
   assert.deepEqual(planCure(['severe'], id => have[id], 1), []);
 });
 
-test('overchargedAmount grows like the Mana of the Überladung', () => {
-  assert.equal(overchargedAmount(10, 20, 0), 10);
-  assert.equal(overchargedAmount(10, 20, 1), 12);
-  assert.equal(overchargedAmount(4, 20, 1), 5);
-  assert.equal(overchargedAmount(10, 20, 3), 16);
+test('healCap adds the limit once more for every Überladung', () => {
+  assert.equal(healCap(16, 0), 16);
+  assert.equal(healCap(16, 1), 32);
+  assert.equal(healCap(8, 3), 32);
 });
 
 test('parseList and parseChangeLines', () => {

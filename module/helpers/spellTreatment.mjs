@@ -8,7 +8,7 @@ import { getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusInstan
 import { isDeadCreature } from './specialRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
-import { planCure, parseList, overchargedAmount, tierFormula } from './spellRules.mjs';
+import { planCure, parseList, healCap, tierFormula } from './spellRules.mjs';
 
 const DAY = 86400;
 
@@ -48,15 +48,22 @@ export function computeFormulaMana(item, actor) {
   return { mana, lines };
 }
 
+/** The most one cast of a healing treatment can heal, or null without a limit. */
+export function treatmentCap(item, actor, overcharge = 0) {
+  const formula = item.system.treatment?.maxPerCast;
+  return formula ? healCap(evaluateResourceFormula(formula, actor), overcharge) : null;
+}
+
 /** Ask how much Wound damage to heal; the targeted creature's total is suggested. */
-export async function promptHealAmount(item, actor) {
+export async function promptHealAmount(item, actor, cap = null) {
   const target = resolveClickDefender(actor);
   const kind = item.system.treatment.kind;
   const suggested = target ? woundTotal(target, kind) : 0;
   const value = await foundry.applications.api.DialogV2.prompt({
     window: { title: escape(item.name) },
     content: `<div class="form-group"><label>${L(kind === 'cauterization' ? 'CauterizationAmount' : 'WoundAmount')}</label>
-      <input type="number" name="amount" value="${suggested || 1}" min="1" step="1" autofocus /></div>`,
+      <input type="number" name="amount" value="${cap === null ? suggested || 1 : Math.min(cap, suggested || 1)}" min="1"
+        ${cap === null ? '' : `max="${cap}"`} step="1" autofocus /></div>${cap === null ? '' : `<p>${L('HealCap', { max: cap })}</p>`}`,
     ok: { callback: (event, button) => Number(button.form.elements.amount.value) },
     rejectClose: false,
   });
@@ -73,15 +80,14 @@ export async function promptHealAmount(item, actor) {
  * @param {Item} item   The spell as cast.
  * @param {object} cast
  * @param {number} cast.mana   The base Mana of a "?" cost spell.
- * @param {number} cast.overcharge
- * @param {number} cast.overchargePercent   Mana per Überladung in percent.
  * @param {number} cast.extraTimes   How often the extra cost steps were paid.
  */
-export function renderTreatmentButton(item, { mana = 0, overcharge = 0, overchargePercent = 0, extraTimes = 0 } = {}) {
+export function renderTreatmentButton(item, { mana = 0, extraTimes = 0 } = {}) {
   const rule = item.system.treatment;
   if (!rule?.kind || !item.actor) return '';
   const byDamage = rule.kind === 'woundDamage' || rule.kind === 'cauterization';
-  const amount = byDamage ? overchargedAmount(Math.floor(mana / (rule.manaPerPoint || 1)), overchargePercent, overcharge) : 0;
+  // Überladen only costs more here and raises the limit of a cast (treatmentCap).
+  const amount = byDamage ? Math.floor(mana / (rule.manaPerPoint || 1)) : 0;
   if (byDamage && amount <= 0) return '';
   const data = {
     kind: rule.kind, statuses: rule.statuses, count: rule.count + rule.perExtra * extraTimes, amount,

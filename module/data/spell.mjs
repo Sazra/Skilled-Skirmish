@@ -146,8 +146,8 @@ export default class SKSKSpell extends SKSKItemBase {
     // (unit "rp" - see rpCost below for the different, additive-RP case).
     // Minutes drains all of the caster's AP every Combat round for
     // apCost*10 rounds (see helpers/spell-rolls.mjs#rollSpellItem/
-    // handlePendingSpellTurnStart); hours/days are pure downtime - no AP
-    // cost, no Combat-round tie-in at all. Only ever affects Ritualism's
+    // handlePendingSpellTurnStart), outside Combat it takes effect at once;
+    // hours/days are pure downtime - no AP cost, no Combat-round tie-in. Only ever affects Ritualism's
     // own "hours spent" FP once a "Ritual" casting-method spell resolves
     // (see helpers/spells.mjs#computeRitualHours) for non-"ap" units. Unit
     // "rp" makes apCost a pure Reaction Point cost instead - such a spell
@@ -336,6 +336,8 @@ export default class SKSKSpell extends SKSKItemBase {
       perExtra: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       // woundDamage/cauterization: the Mana per healed point.
       manaPerPoint: new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0.1 }),
+      // Formula: the most one cast heals (woundDamage/cauterization), empty = no limit; every Überladung adds it again.
+      maxPerCast: new fields.StringField({ required: true, blank: true, initial: '' }),
       // revive: levels of Exhaustion it leaves, and whether all resources come back.
       exhaustion: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       fullRestore: new fields.BooleanField({ initial: false }),

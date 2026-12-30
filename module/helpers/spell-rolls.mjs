@@ -48,7 +48,7 @@ import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { renderAreaButton } from './spellArea.mjs';
 import {
-  computeFormulaMana, promptHealAmount, renderTreatmentButton, renderCreateButton, checkDailyUses, recordDailyUse,
+  computeFormulaMana, promptHealAmount, treatmentCap, renderTreatmentButton, renderCreateButton, checkDailyUses, recordDailyUse,
 } from './spellTreatment.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { recordSpellSave } from './spellNegation.mjs';
@@ -1188,7 +1188,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
 
   // 13b. What the spell does besides damage and statuses, and what it creates (helpers/spellTreatment.mjs).
   parts.push(renderTreatmentButton(item, {
-    mana: variableMana ?? system.variableManaPaid ?? 0, overcharge: overchargeCount, overchargePercent: oc.manaPercent,
+    mana: variableMana ?? system.variableManaPaid ?? 0,
     extraTimes: normalizeExtraCostCounts(system, extraCostCounts).slice(0, extraCostTier).reduce((sum, times) => sum + times, 0),
   }));
   parts.push(renderCreateButton(item));
@@ -1330,6 +1330,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   let costLines = [];
   if (actor && !abilityOptions && system.manaCostVariable) {
     const healing = ['woundDamage', 'cauterization'].includes(system.treatment?.kind);
+    const cap = healing ? treatmentCap(item, actor, overchargeCount) : null;
     if (system.manaFormula) {
       const computed = computeFormulaMana(item, actor);
       if (!computed) return;
@@ -1337,12 +1338,16 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       costLines = computed.lines;
     } else if (variableMana === null || variableMana === undefined) {
       if (healing) {
-        const amount = await promptHealAmount(item, actor);
+        const amount = await promptHealAmount(item, actor, cap);
         variableMana = amount === null ? null : Math.ceil(amount * system.treatment.manaPerPoint);
       } else variableMana = await promptVariableMana(item);
       if (variableMana === null) return;
     }
     variableMana = Math.max(0, Math.floor(Number(variableMana)) || 0);
+    if (cap !== null && variableMana > Math.ceil(cap * system.treatment.manaPerPoint)) {
+      variableMana = Math.ceil(cap * system.treatment.manaPerPoint);
+      costLines = [`<div class="sksk-roll-line">${game.i18n.format('SKSK.Treatment.HealCap', { max: cap })}</div>`];
+    }
     if (variableMana !== system.variableManaPaid) await item.update({ 'system.variableManaPaid': variableMana });
   } else {
     variableMana = null;
@@ -1561,7 +1566,7 @@ export function canCastSpellMultiple(item) {
   if (!item?.actor || isCombatActive() || item.system.metamagic) return false;
   // Uses per day and a cost by target level are settled once per cast.
   if (item.system.createItems?.perDay || item.system.manaFormula) return false;
-  return ['ap', 'hours', 'days'].includes(item.system.apCostUnit ?? 'ap');
+  return ['ap', 'minutes', 'hours', 'days'].includes(item.system.apCostUnit ?? 'ap');
 }
 
 /**
@@ -1606,7 +1611,8 @@ async function paySpellCast(item, ctx) {
         ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.RitualBlockedOffTurn'));
         return { aborted: true, parts: [], deferred: false, manaCost: 0 };
       }
-      if (system.apCostUnit === 'minutes') {
+      // Rounds only pass in Combat: outside of it a ritual of minutes takes effect at once, like one of hours.
+      if (system.apCostUnit === 'minutes' && isCombatActive()) {
         if (actor.system.concentrationBlocked) {
           ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.ConcentrationBlocked', { name: actor.name }));
           return { aborted: true, parts: [], deferred: false, manaCost: 0 };

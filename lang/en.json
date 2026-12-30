@@ -1,6 +1,7 @@
 {
   "SKSK": {
         "Treatment": {
+            "HealCap": "At most {max} per cast.",
             "Kind": {
                 "none": "—",
                 "cureStatus": "Cure statuses",
@@ -11,6 +12,8 @@
                 "revive": "Revive"
             },
             "Sheet": {
+                "MaxPerCast": "Most per cast (formula)",
+                "MaxPerCastHint": "Wound and cauterized Wound damage only; every Überladung raises the limit by the same amount. Empty = no limit.",
                 "Title": "Treatment, computed cost and created items",
                 "Kind": "Treatment",
                 "Statuses": "Status ids",

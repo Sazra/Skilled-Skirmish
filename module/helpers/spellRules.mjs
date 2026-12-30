@@ -41,9 +41,9 @@ export function planCure(ids, stacksOf, count) {
   return plan;
 }
 
-/** Überladen raises what a paid amount heals the way it raises its Mana (rounded up). */
-export function overchargedAmount(amount, percent, count) {
-  return amount + Math.ceil(amount * Math.max(0, percent) * Math.max(0, count) / 100 - 1e-9);
+/** The most one cast heals: every Überladung adds the limit once more. */
+export function healCap(limit, overcharge) {
+  return Math.max(0, Math.floor(limit)) * (1 + Math.max(0, overcharge));
 }
 
 /** "a, b" or one per line. */
