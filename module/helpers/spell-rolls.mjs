@@ -1381,7 +1381,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
   for (const index of actionSaves) saveIndexes.delete(index);
   // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
-  if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || triggered) saveIndexes.clear();
+  // Schwächendes Licht asks its save with the spell it empowers (below), not with its own cast.
+  if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || triggered) saveIndexes.clear();
   // A weapon spell that burns on every hit (Brennende Waffe) is saved against with the hit, not with the cast.
   if (damages.some(damage => damage.trigger === 'enchant')) for (const index of cauterSaves) saveIndexes.delete(index);
   // The save of each projectile stands with its attack.
@@ -1406,7 +1407,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
-    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || held || triggered) break;
+    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || held || triggered) break;
     if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.

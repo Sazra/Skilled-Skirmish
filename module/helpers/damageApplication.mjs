@@ -31,7 +31,7 @@ import { applyTargetPlan } from './techniqueActions.mjs';
 import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { shareOf } from './ongoingRules.mjs';
-import { getBarrierTotal, getBarrierLayers, setLayerAmounts, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
+import { getBarrierShields, setShieldAmounts, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
 import { soakLayers, parseStatusBonus } from './lightRules.mjs';
 import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
@@ -134,7 +134,7 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near, healCut, undeadHeal } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near, healCut, undeadHeal, weaknessPerStack, targetAcShare, statusBonus } = entry;
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
@@ -142,8 +142,8 @@ export function mergeDamageEntries(entries) {
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
     const { biteResource } = entry;
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}|${healCut ?? 0}|${undeadHeal ?? 0}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...(healCut ? { healCut } : {}), ...(undeadHeal ? { undeadHeal } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}|${healCut ?? 0}|${undeadHeal ?? 0}|${weaknessPerStack ?? 0}|${targetAcShare ?? 0}|${statusBonus ?? ''}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...(healCut ? { healCut } : {}), ...(undeadHeal ? { undeadHeal } : {}), ...(weaknessPerStack ? { weaknessPerStack } : {}), ...(targetAcShare ? { targetAcShare } : {}), ...(statusBonus ? { statusBonus } : {}), ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -373,7 +373,8 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
       }
     }
     // Schwächendes Licht: so many d20 of the creature have Nachteil (helpers/lightSpells.mjs counts them).
-    if (rules.d20Charges) {
+    // Only on what the save puts on, not on the marker of the caster.
+    if (rules.d20Charges && entry.trigger === 'save') {
       const cap = realItem.getFlag('sksk', 'chargeCap') || Infinity;
       const charges = Math.min(cap, Math.floor(evaluateResourceFormula(rules.d20Charges, realItem.actor)));
       if (charges > 0) {
@@ -713,11 +714,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
   }
 
-  // Barrier shields Life: every damage entry (after Resistance/Weakness/
-  // Immunity/Absorption) drains the defender's Barrier first, only what it
-  // couldn't absorb reaches Life - unless the entry is flagged
-  // ignoresBarrier (a Weapon/Spell with that switch on), which goes straight
-  // to Life. The ATTACKER's own barrierDamageBonus (percent, Active-Effect
+  // Barrier shields Life: every damage entry runs into the defender's Barrier first
+  // (with the Barrier's own Resistance/Weakness/Immunity), only what it couldn't
+  // absorb reaches the creature's defenses and Life - unless the entry is flagged
+  // ignoresBarrier (a Weapon/Spell with that switch on), which skips it. The ATTACKER's own barrierDamageBonus (percent, Active-Effect
   // target) makes its damage drain Barrier faster: each point of damage
   // costs (1 + bonus/100) Barrier points, rounded up per entry.
   // barrierDamageBonusByType adds to it for entries of that damage type.
@@ -726,13 +726,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const fateFactor = options.critical ? getFateBattleFactor(attacker, defender) : 1;
   // Zyklus umkehren: damage heals and healing harms - no Barrier in the way, no statuses or Wounds from the hit.
   const inverted = isCycleInverted(defender);
-  // Barrier of spells has the defenses of its caster and stands in front of the creature's own.
-  const shields = inverted ? [] : getBarrierLayers(defender).filter(layer => layer.profile)
-    .map(layer => ({ id: layer.effect.id, amount: layer.amount, profile: layer.profile }));
+  // A Barrier has the defenses of whoever granted it and stands in front of the creature's own.
+  const shields = inverted ? [] : await getBarrierShields(defender);
   const shieldStart = shields.reduce((sum, layer) => sum + layer.amount, 0);
   let shieldBlocked = false;
-  const barrierStart = inverted ? 0 : getBarrierTotal(defender) - shieldStart;
-  let barrierValue = barrierStart;
   let barrierAbsorbed = 0;
   let healTotal = 0;
   let drained = 0;
@@ -858,7 +855,20 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     // spells (reflectable entries) and manual damage (no weapon skill) are magical.
     const nonMagical = !!killSkillKey && !entry.reflectable && !entry.magical && !attacker?.system?.magicalAttacks;
     let budget = nonMagical ? reductionBudgets.weapon : reductionBudgets.magic;
-    // Such a Barrier takes every damage type it is not immune to - also what would heal the creature behind it, which
+    // What the damage did counts for drain, reflection, statuses and FP - also the part a Barrier took.
+    const countDamage = (dealt) => {
+      if (entry.drainPercent > 0) drained += Math.floor(dealt * entry.drainPercent / 100);
+      if (entry.reflectable && !inverted) reflectEntries.push({ damageType, amount: dealt });
+      if (!killSkillKey && (entry.reflectable || entry.school)) spellDamageTypes.add(damageType);
+      hurtTypes.add(damageType);
+      if (entry.silvered) hurtTypes.add('silvered');
+    };
+    const grantResistanceFp = async (dealt) => {
+      if (inverted) return;
+      lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(defender, `${damageType}Resistance`, 'damageTaken', dealt)));
+    };
+    let soakedDamage = 0;
+    // A Barrier takes every damage type it is not immune to - also what would heal the creature behind it, which
     // gets no healing while the Barrier holds. Only what gets through is measured by the creature's own defenses.
     if (!ignoresBarrier && shields.some(layer => layer.amount > 0) && amount > 0) {
       // The flat reduction of armor / magic comes off first, as without such a Barrier (what would heal is not reduced).
@@ -869,11 +879,20 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
         amount -= used;
       }
       budget = null;
-      const soaked = soakLayers(shields, damageType, amount, entryBarrierFactor, entry.weaknessPerStack);
+      // Schlacht des Schicksals counts against the Barrier too.
+      const factor = heals ? 1 : fateFactor;
+      const soaked = soakLayers(shields, damageType, amount * factor, entryBarrierFactor, entry.weaknessPerStack, nonMagical);
       barrierAbsorbed += soaked.absorbed;
       shieldBlocked ||= soaked.blocked;
-      amount = soaked.left;
-      if (amount <= 0) continue;
+      soakedDamage = heals ? 0 : soaked.absorbed;
+      amount = Math.ceil(soaked.left / factor);
+      if (amount <= 0) {
+        if (soakedDamage > 0) {
+          countDamage(soakedDamage);
+          await grantResistanceFp(soakedDamage);
+        }
+        continue;
+      }
     }
     const defended = weakness > 0
       ? { amount: Math.floor(amount * (1 + weakness)), healing: false, outcome: 'weakened' }
@@ -882,29 +901,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     const { healing, outcome } = defended;
     const adjusted = healing ? defended.amount : defended.amount * fateFactor;
     if (damageType === 'fire' && entry.fireKey) fireTaken.set(entry.fireKey, (fireTaken.get(entry.fireKey) ?? 0) + (healing ? 0 : adjusted));
-    if (!healing && entry.drainPercent > 0) drained += Math.floor(adjusted * entry.drainPercent / 100);
-    if (entry.reflectable && !healing && adjusted > 0 && !inverted) reflectEntries.push({ damageType, amount: adjusted });
-    if (!killSkillKey && (entry.reflectable || entry.school) && !healing && adjusted > 0) spellDamageTypes.add(damageType);
-    if (!healing && adjusted > 0) {
-      hurtTypes.add(damageType);
-      if (entry.silvered) hurtTypes.add('silvered');
-    }
-    if (healing) {
-      healTotal += adjusted;
-    } else if (ignoresBarrier || barrierValue <= 0) {
-      lifeDamage += adjusted;
-    } else {
-      const needed = Math.ceil(adjusted * entryBarrierFactor);
-      if (barrierValue >= needed) {
-        barrierValue -= needed;
-        barrierAbsorbed += adjusted;
-      } else {
-        const absorbed = Math.floor(barrierValue / entryBarrierFactor);
-        barrierValue = 0;
-        barrierAbsorbed += absorbed;
-        lifeDamage += adjusted - absorbed;
-      }
-    }
+    const dealt = soakedDamage + (healing ? 0 : adjusted);
+    if (dealt > 0) countDamage(dealt);
+    if (healing) healTotal += adjusted;
+    else lifeDamage += adjusted;
     const reached = lifeDamage - lifeBefore;
     negativeLifeLoss += shareOf(reached, entry.negativeLifeShare);
     takeMana(shareOf(reached, entry.manaShare), entry.drainMana);
@@ -922,9 +922,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       const outcomeKey = healing ? 'SKSK.AttackRoll.DamageAbsorbedIntoHealing' : 'SKSK.AttackRoll.DamageApplied';
       lines.push(`<div class="sksk-roll-line">${game.i18n.format(outcomeKey, { type: typeLabel, amount: adjusted })}</div>`);
     }
-    if (!healing && adjusted > 0 && !inverted) {
-      lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(defender, `${damageType}Resistance`, 'damageTaken', adjusted)));
-    } else if (healing && adjusted > 0 && attacker) {
+    if (dealt > 0) await grantResistanceFp(dealt);
+    if (healing && adjusted > 0 && attacker) {
       // Healer's own "healedCreature" FP trigger: the defender's Absorption
       // turned this entry into healing instead of damage - credited to
       // whoever caused it (the attacker), not the defender, scaled by the
@@ -951,15 +950,14 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   if (defender.type !== 'npc') for (const note of heresyNotes) lines.push(`<div class="sksk-roll-line">${note}</div>`);
 
   const shieldLeft = shields.reduce((sum, layer) => sum + layer.amount, 0);
-  if (shieldLeft !== shieldStart) await setLayerAmounts(defender, shields);
   if (shieldBlocked) lines.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Light.BarrierBlocked')}</div>`);
-  if (barrierValue !== barrierStart || shieldLeft !== shieldStart) {
-    await reduceBarrier(defender, barrierStart - barrierValue, { plain: true });
+  if (shieldLeft !== shieldStart) {
+    await setShieldAmounts(defender, shields);
     // NPCs again report only the qualitative outcome, never the real amounts.
     lines.push(defender.type === 'npc'
       ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.NpcBarrierAbsorbed')}</div>`
-      : `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.BarrierAbsorbed', { amount: barrierAbsorbed, remaining: barrierValue + shieldLeft })}</div>`);
-    if (barrierValue + shieldLeft === 0) {
+      : `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.BarrierAbsorbed', { amount: barrierAbsorbed, remaining: shieldLeft })}</div>`);
+    if (shieldLeft === 0) {
       lines.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.BarrierBroken')}</div>`);
     }
   }

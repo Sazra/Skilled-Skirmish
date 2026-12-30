@@ -21,9 +21,13 @@
  * - Damage drains the layers first (a non-stackable one, else the stackable
  *   ones with the shortest remaining duration first), the manual pool last.
  *
- * A layer a spell granted carries the defenses of its caster (helpers/barrierProfile.mjs); damage runs into those layers
- * before the defenses of the creature itself apply (helpers/damageApplication.mjs).
+ * Every Barrier has the defenses of whoever granted it (helpers/barrierProfile.mjs): a layer keeps those of the caster or
+ * user of its source, the manual pool has the actor's own. Damage runs into the Barrier before the defenses of the
+ * creature itself apply (helpers/damageApplication.mjs).
  */
+
+/** Loaded when needed: it reaches into the whole system, this file must stay importable on its own. */
+const profileBuilder = async () => (await import('./barrierProfile.mjs')).buildDefenseProfile;
 
 /** Flag path of a layer's own data. */
 const FLAG = 'barrier';
@@ -177,6 +181,18 @@ async function pruneBarrierLayers(actor) {
 }
 
 /**
+ * Who granted a Barrier: the actor named as its origin, or the one who has the source item; else the receiver.
+ * @param {Actor} actor
+ * @param {string|null} origin
+ * @return {Actor}
+ */
+function granterOf(actor, origin) {
+  const source = origin ? fromUuidSync(origin, { strict: false }) : null;
+  if (source?.documentName === 'Actor') return source;
+  return source?.actor ?? actor;
+}
+
+/**
  * Grant Barrier to an actor, following the stacking rules at the top of this
  * file.
  * @param {Actor} actor
@@ -185,7 +201,8 @@ async function pruneBarrierLayers(actor) {
  * @param {boolean} [grant.stackable=false]
  * @param {{value?: number, units?: string}|null} [grant.duration=null]   null/value 0 = unlimited.
  * @param {string} [grant.name]   The source (spell/technique name) for the effect's name.
- * @param {string|null} [grant.origin]   The source item's uuid.
+ * @param {string|null} [grant.origin]   The source item's (or granting actor's) uuid.
+ * @param {object|null} [grant.profile]   The defenses the Barrier has; else those of the origin (see granterOf).
  * @return {Promise<{outcome: "added"|"stacked"|"replaced"|"rejected", line: string}>}
  */
 export async function grantBarrier(actor, { amount, stackable = false, duration = null, name = '', origin = null, source = '', profile = null }) {
@@ -195,6 +212,7 @@ export async function grantBarrier(actor, { amount, stackable = false, duration 
   const durationLabel = formatBarrierDuration(duration);
   const wrap = (text) => `<div class="sksk-roll-line sksk-roll-barrier">${text}</div>`;
   if (!(amount > 0)) return { outcome: 'rejected', line: '' };
+  profile ??= (await profileBuilder())(granterOf(actor, origin));
 
   await pruneBarrierLayers(actor);
   const layers = getBarrierLayers(actor);
@@ -223,60 +241,42 @@ export async function grantBarrier(actor, { amount, stackable = false, duration 
 }
 
 /**
- * Take an amount of Barrier away from an actor (damage soaked): layers first
- * (a non-stackable one, else the stackable ones that run out soonest), the
- * manual pool last. Emptied layers are removed.
+ * Every Barrier of an actor as damage meets it, in the order it is used up: the layers (a non-stackable one first, else
+ * the stackable ones that run out soonest), the manual pool (id null) last. A layer without stored defenses and the
+ * manual pool have the actor's own.
  * @param {Actor} actor
- * @param {number} amount
- * @param {{plain?: boolean}} [options]   plain: only the layers without the defenses of a caster (and the manual pool).
- * @return {Promise<void>}
+ * @return {Promise<Array<{id: string|null, amount: number, profile: object}>>}
  */
-export async function reduceBarrier(actor, amount, { plain = false } = {}) {
-  let left = Math.max(0, Math.floor(Number(amount) || 0));
-  if (!left) return;
-  const hadBarrier = getBarrierTotal(actor) > 0;
-  const layers = getBarrierLayers(actor).filter(layer => !plain || !layer.profile).sort((a, b) => {
+export async function getBarrierShields(actor) {
+  const layers = getBarrierLayers(actor).sort((a, b) => {
     if (a.stackable !== b.stackable) return a.stackable ? 1 : -1;
     if (a.seconds === b.seconds) return 0;
     return a.seconds < b.seconds ? -1 : 1;
   });
-  const updates = [];
-  const removals = [];
-  for (const layer of layers) {
-    if (left <= 0) break;
-    const take = Math.min(layer.amount, left);
-    left -= take;
-    const rest = layer.amount - take;
-    if (rest > 0) {
-      updates.push({
-        _id: layer.effect.id,
-        name: layer.effect.name.replace(/\(\d+\)\s*$/, `(${rest})`),
-        [`flags.sksk.${FLAG}.amount`]: rest,
-      });
-    } else {
-      removals.push(layer.effect.id);
-    }
-  }
-  if (updates.length) await actor.updateEmbeddedDocuments('ActiveEffect', updates);
-  if (removals.length) await actor.deleteEmbeddedDocuments('ActiveEffect', removals);
-  if (left > 0) {
-    const manual = actor.system.barrier?.value ?? 0;
-    await actor.update({ 'system.barrier.value': Math.max(0, manual - left) });
-  }
-  // The Barrier is used up by damage: remembered for Lebende Rüstung (helpers/livingBarrier.mjs).
-  if (hadBarrier && getBarrierTotal(actor) === 0) await actor.setFlag('sksk', 'barrierDepleted', true);
+  const manual = actor.system.barrier?.value ?? 0;
+  if (!layers.length && !(manual > 0)) return [];
+  const own = (await profileBuilder())(actor);
+  const shields = layers.map(layer => ({ id: layer.effect.id, amount: layer.amount, profile: layer.profile ?? own }));
+  if (manual > 0) shields.push({ id: null, amount: manual, profile: own });
+  return shields;
 }
 
 /**
- * Write what damage left of the layers with their own defenses; emptied ones are removed.
+ * Write what damage left of the Barrier; emptied layers are removed.
  * @param {Actor} actor
- * @param {Array<{id: string, amount: number}>} layers
+ * @param {Array<{id: string|null, amount: number}>} shields   From getBarrierShields.
  * @return {Promise<void>}
  */
-export async function setLayerAmounts(actor, layers) {
+export async function setShieldAmounts(actor, shields) {
+  const hadBarrier = getBarrierTotal(actor) > 0;
   const updates = [];
   const removals = [];
-  for (const { id, amount } of layers) {
+  let manual = null;
+  for (const { id, amount } of shields) {
+    if (id === null) {
+      if (amount !== actor.system.barrier?.value) manual = amount;
+      continue;
+    }
     const effect = actor.effects.get(id);
     if (!effect || effect.getFlag('sksk', FLAG)?.amount === amount) continue;
     if (amount > 0) updates.push({ _id: id, name: effect.name.replace(/\(\d+\)\s*$/, `(${amount})`), [`flags.sksk.${FLAG}.amount`]: amount });
@@ -284,7 +284,9 @@ export async function setLayerAmounts(actor, layers) {
   }
   if (updates.length) await actor.updateEmbeddedDocuments('ActiveEffect', updates);
   if (removals.length) await actor.deleteEmbeddedDocuments('ActiveEffect', removals);
-  if (removals.length && getBarrierTotal(actor) === 0) await actor.setFlag('sksk', 'barrierDepleted', true);
+  if (manual !== null) await actor.update({ 'system.barrier.value': Math.max(0, manual) });
+  // The Barrier is used up by damage: remembered for Lebende Rüstung (helpers/livingBarrier.mjs).
+  if (hadBarrier && getBarrierTotal(actor) === 0) await actor.setFlag('sksk', 'barrierDepleted', true);
 }
 
 /**

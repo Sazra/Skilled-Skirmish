@@ -95,3 +95,11 @@ test('a barrier of a caster with life absorption stops life and takes death magi
   assert.equal(layers[0].amount, 10);
   assert.deepEqual(soakLayers(layers, 'death', 25), { left: 15, absorbed: 10, blocked: false });
 });
+
+test('a barrier also has the defenses against non-magical attacks', () => {
+  const profile = { nonMagicalImmune: ['blunt'], resist: { sharp: 2 }, nonMagicalResist: { sharp: 3 } };
+  assert.equal(profileFraction(profile, 'blunt'), 1);
+  assert.equal(profileFraction(profile, 'blunt', 1, true), 0);
+  assert.equal(profileFraction(profile, 'sharp'), 0.8);
+  assert.equal(profileFraction(profile, 'sharp', 1, true), 0.5);
+});

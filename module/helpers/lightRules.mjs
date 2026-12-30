@@ -17,12 +17,15 @@ export function temporaryExcess(values) {
  * How much of a damage type gets at a Barrier that carries the defenses of its caster.
  * @param {{immune?: string[], resist?: Object<string, number>, weak?: Object<string, number>}} profile
  * @param {string} type
+ * @param {number} [perStack]     What one instance of a Weakness counts.
+ * @param {boolean} [nonMagical]  A non-magical attack (some defenses are only against those).
  * @return {number}   0 = blocked, 1 = as rolled.
  */
-export function profileFraction(profile, type, perStack = 1) {
+export function profileFraction(profile, type, perStack = 1, nonMagical = false) {
   if (type === 'aether') return 1;
-  if (profile?.immune?.includes(type)) return 0;
-  const resistance = Math.min(99, (profile?.resist?.[type] ?? 0) * 10);
+  if (profile?.immune?.includes(type) || (nonMagical && profile?.nonMagicalImmune?.includes(type))) return 0;
+  const level = (profile?.resist?.[type] ?? 0) + (nonMagical ? profile?.nonMagicalResist?.[type] ?? 0 : 0);
+  const resistance = Math.min(99, level * 10);
   return Math.max(0, 1 + (profile?.weak?.[type] ?? 0) * Math.max(1, perStack) - resistance / 100);
 }
 
@@ -35,13 +38,13 @@ export function profileFraction(profile, type, perStack = 1) {
  * @return {{left: number, absorbed: number, blocked: boolean}}   left: raw damage that gets through; blocked: an
  *   immunity stopped it.
  */
-export function soakLayers(layers, type, raw, factor = 1, perStack = 1) {
+export function soakLayers(layers, type, raw, factor = 1, perStack = 1, nonMagical = false) {
   let left = raw;
   let absorbed = 0;
   for (const layer of layers) {
     if (left <= 0) break;
     if (!(layer.amount > 0)) continue;
-    const share = profileFraction(layer.profile, type, perStack);
+    const share = profileFraction(layer.profile, type, perStack, nonMagical);
     if (share <= 0) return { left: 0, absorbed, blocked: true };
     const hit = Math.floor(left * share);
     const needed = Math.ceil(hit * factor);
