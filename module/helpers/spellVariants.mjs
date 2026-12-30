@@ -138,8 +138,11 @@ function findMarkerEffects(actor, condition) {
   if (!key) return [];
   return [...actor.appliedEffects].filter(effect => (condition.kind === 'status'
     ? effect.statuses?.has(condition.key)
-    : normalize(effect.name) === key));
+    : normalize(effect.name) === key || countsAs(effect, key)));
 }
+
+/** An effect may stand in for another one (flags.sksk.countsAs: Wasserreservoir counts as "Wasser sammeln"). */
+const countsAs = (effect, name) => splitList(effect.flags?.sksk?.countsAs).includes(normalize(name));
 
 /**
  * Which of a spell's variants are active for its caster right now.
@@ -233,13 +236,20 @@ function findEnhancements(item) {
     try { source = fromUuidSync(effect.origin); } catch (error) { source = null; }
     if (source?.documentName === 'Item' && source.type === 'spell') sources.set(effect.origin, source);
   }
+  // Standing in for a spell's marker: that spell's "next" variants apply as well.
+  for (const effect of effects) {
+    for (const name of splitList(effect.flags?.sksk?.countsAs)) {
+      const spell = actor.items.find(other => other.type === 'spell' && normalize(other.name) === name);
+      if (spell) sources.set(spell.uuid, spell);
+    }
+  }
   for (const [uuid, source] of sources) {
     for (const [index, variant] of (source.system.variants ?? []).entries()) {
       if (variant.scope !== 'next') continue;
       const conditions = variant.conditions ?? [];
       const matches = conditions.length
         ? conditions.map(condition => findMarkerEffects(actor, condition))
-        : [effects.filter(effect => effect.origin === uuid)];
+        : [effects.filter(effect => effect.origin === uuid || countsAs(effect, source.name))];
       if (matches.some(found => !found.length)) continue;
       const markers = matches.flat();
       if (matchesEnhancementFilter(variant.filter, item)) {

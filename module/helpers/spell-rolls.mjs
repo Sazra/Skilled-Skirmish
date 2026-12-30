@@ -24,6 +24,7 @@ import {
   getChoiceVariants, promptVariantChoice,
 } from './spellVariants.mjs';
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
+import { circleCastRounds, parseHelperLevels } from './waterRules.mjs';
 import {
   applyD20Malus, canCastMovementSpell, getStatusStacks, setStatusStacks, payManaCost, applyLifeChange, negativeLifeOverflowHTML, isAttackForbidden,
   isActorsOwnTurn, isCombatActive, isCycleInverted,
@@ -831,6 +832,7 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     bodyPercent: rules.enchantBodyPercent || 0, healCut: rules.healCut || 0,
     heavyBonus: rules.heavyArmorBonus ? Math.max(0, Math.floor(evaluateResourceFormula(rules.heavyArmorBonus, actor))) : 0,
     onHit: (system.statusEffects ?? []).some(entry => entry.trigger === 'save' && entry.statusId === 'cauterization'),
+    hitBonus: rules.enchantHit ? Math.max(0, Math.floor(evaluateResourceFormula(rules.enchantHit, actor))) : 0,
   });
 }
 
@@ -1957,6 +1959,17 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   return postSpellChatCard(item, parts, abilityOptions?.name ?? item.name);
 }
 
+/** The water magic levels of the circle's helpers (Tsunami); null if closed. */
+async function promptHelperLevels(item) {
+  const text = await foundry.applications.api.DialogV2.prompt({
+    window: { title: item.name },
+    content: `<div class="form-group"><label>${game.i18n.localize('SKSK.Water.Helpers')}</label><input type="text" name="helpers" placeholder="10, 8" autofocus /></div>`,
+    ok: { callback: (event, button) => button.form.elements.helpers.value },
+    rejectClose: false,
+  });
+  return text === null || text === undefined ? null : parseHelperLevels(text);
+}
+
 /**
  * Pay the resource points of a free cast (rollSpellItem's freeCast) once the cast itself is paid.
  * @param {Actor} actor
@@ -2039,6 +2052,17 @@ async function paySpellCast(item, ctx) {
   // design choice.
   const offTurn = actor && !isActorsOwnTurn(actor);
 
+  // Puppenspieler: the Mana is the Magic Resistance of the one target, nothing changes it.
+  let targetMr = null;
+  if (actor && system.rules?.manaFromTargetMr) {
+    const targets = [...(game.user.targets ?? [])].map(token => token.actor).filter(other => other && other !== actor);
+    if (targets.length !== 1) {
+      ui.notifications.warn(game.i18n.format('SKSK.Water.NeedTarget', { name: item.name }));
+      return { aborted: true, parts: [], deferred: false, manaCost: 0 };
+    }
+    targetMr = Math.max(0, targets[0].system.magicResistance ?? 0);
+  }
+
   // Fluch der Sperre: nothing that costs Mana can be cast - checked before anything is paid.
   if (actor && !ctx.freeMana && altResourceIndex < 0 && !isCycleInverted(actor) && isManaBlocked(actor.system)
     && manaPrice(actor, computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana, ritualCast).cost) === null) {
@@ -2055,13 +2079,23 @@ async function paySpellCast(item, ctx) {
         ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.RitualBlockedOffTurn'));
         return { aborted: true, parts: [], deferred: false, manaCost: 0 };
       }
+      // Tsunami: every mage of the circle shortens the casting, in rounds.
+      let circle = null;
+      if (system.apCostUnit === 'minutes' && system.rules?.castTimeSkill) {
+        const helpers = await promptHelperLevels(item);
+        if (helpers === null) return { aborted: true, parts: [], deferred: false, manaCost: 0 };
+        circle = circleCastRounds(system.apCost, [getActorSkillLevel(actor, system.rules.castTimeSkill), ...helpers]);
+        parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Water.CastTime', {
+          saved: circle.saved, minutes: Math.floor(circle.rounds / ROUNDS_PER_MINUTE), rounds: circle.rounds % ROUNDS_PER_MINUTE,
+        })}</div>`);
+      }
       // Rounds only pass in Combat: outside of it a ritual of minutes takes effect at once, like one of hours.
       if (system.apCostUnit === 'minutes' && isCombatActive()) {
         if (actor.system.concentrationBlocked) {
           ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.ConcentrationBlocked', { name: actor.name }));
           return { aborted: true, parts: [], deferred: false, manaCost: 0 };
         }
-        const totalRounds = Math.max(1, system.apCost) * ROUNDS_PER_MINUTE;
+        const totalRounds = circle?.rounds ?? Math.max(1, system.apCost) * ROUNDS_PER_MINUTE;
         await actor.update({ 'system.pendingSpell': { itemId: item.id, apCost: 0, roundsRemaining: totalRounds, overchargeCount, ritual: ritualCast, extraCostTier, extraCostCounts, variableMana: variableMana ?? 0, element: ctx.element ?? '', variants: ctx.variants ?? [] } });
         await setStatusStacks(actor, 'concentration', 1);
         parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.RitualMinutesStarted', { minutes: system.apCost, rounds: totalRounds })}</div>`);
@@ -2130,9 +2164,9 @@ async function paySpellCast(item, ctx) {
 
     // 4. Mana cost.
     const manaResult = computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana, ritualCast);
-    manaCost = ctx.freeMana ? 0 : manaResult.cost;
+    manaCost = ctx.freeMana ? 0 : targetMr ?? manaResult.cost;
     // Hitzewirken: the warmth around the caster pays a part.
-    if (manaCost > 0) {
+    if (manaCost > 0 && targetMr === null) {
       const drawn = await useHeatDraw(item, manaCost);
       manaCost = drawn.cost;
       parts.push(drawn.line);

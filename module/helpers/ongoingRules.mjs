@@ -80,7 +80,7 @@ export function metresPerUnit(units) {
 }
 
 /** The range indicators that cover an area on the map. */
-export const AREA_INDICATORS = ['radius', 'sphere', 'cone', 'line', 'square', 'cuboid'];
+export const AREA_INDICATORS = ['radius', 'sphere', 'cone', 'line', 'square', 'cuboid', 'ring'];
 
 /** Opening angle of a cone and width of a line. */
 export const CONE_ANGLE = 60;
@@ -101,6 +101,11 @@ export function areaShape(indicator, distance, pixelsPerMetre, width = null) {
   if (indicator === 'cone') return { type: 'cone', x: 0, y: 0, radius: size, angle: CONE_ANGLE, rotation: 0 };
   if (indicator === 'line') {
     return { type: 'line', x: 0, y: 0, length: size, width: Math.max(1, Math.round((width > 0 ? width : LINE_WIDTH_METRES) * pixelsPerMetre)), rotation: 0 };
+  }
+  // A ring wall: the radius is its middle line, the width its thickness.
+  if (indicator === 'ring') {
+    const half = Math.max(1, Math.round((width > 0 ? width : LINE_WIDTH_METRES) * pixelsPerMetre / 2));
+    return { type: 'ring', x: 0, y: 0, radius: size, innerWidth: half, outerWidth: half };
   }
   if (indicator === 'square' || indicator === 'cuboid') {
     const side = indicator === 'cuboid' ? Math.max(1, Math.round(Math.cbrt(distance) * pixelsPerMetre)) : size;

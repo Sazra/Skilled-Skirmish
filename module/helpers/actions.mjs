@@ -52,7 +52,7 @@ import {
 } from "./damageReroll.mjs";
 import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects, evaluateExtraFormula } from "./extraDamage.mjs";
-import { rollEnchantDamage } from "./weaponEnchant.mjs";
+import { rollEnchantDamage, enchantHitBonus } from "./weaponEnchant.mjs";
 import { rangedBlocked } from "./rangedBlock.mjs";
 import { applyDamageFactor, applyExtraDamageDice } from "./damagePercent.mjs";
 import { computeConditionalHitBonus, consumeTargetHitBonus } from "./attackBonus.mjs";
@@ -294,7 +294,8 @@ export async function rollWeaponItem(item, options = {}) {
     });
     conditionalContext.markFactor = plan?.markFactor ?? null;
     const attackBonus = computeWeaponAttackBonus(actor, item, { distant }) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
-      + computeConditionalHitBonus(actor, conditionalContext) + computeInfusionHitBonus(actor, item) + (resourceUse?.attackBonus ?? 0);
+      + computeConditionalHitBonus(actor, conditionalContext) + computeInfusionHitBonus(actor, item) + (resourceUse?.attackBonus ?? 0)
+      + enchantHitBonus(actor, item.id);
     attackBlockIndex = parts.length;
     if (autoHit) {
       // Durchschuss: no attack roll, the attack always hits.
@@ -702,7 +703,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   });
   conditionalContext.markFactor = plan?.markFactor ?? null;
   const attackBonus = computeMartialArtsAttackBonus(actor, attack) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
-    + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0) + hitBonus;
+    + computeConditionalHitBonus(actor, conditionalContext) + (resourceUse?.attackBonus ?? 0) + hitBonus + enchantHitBonus(actor, null);
   // Schallender Schlag: a primed unarmed attack hits without a roll and deals more damage.
   const primed = followUp || options.extraStrike ? null : await consumePrimedAttack(actor, 'unarmed');
   const autoHit = !!primed?.autoHit || !!plan?.autoHit;

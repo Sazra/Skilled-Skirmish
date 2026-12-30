@@ -13,6 +13,8 @@ import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode } from './criticalRolls.mjs';
 import { postSpellActionCard, postSpellAttackCard, rollSpellItem } from './spell-rolls.mjs';
 import { conjureScythe } from './deathSpells.mjs';
+import { getActorsInPlay, getOngoing } from './ongoing.mjs';
+import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.SpellAction.${key}`, data) : game.i18n.localize(`SKSK.SpellAction.${key}`));
 const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -110,6 +112,7 @@ export async function useTemporaryAction(actor, effectId, index) {
     return action.manaCost ? ` ${action.manaCost} Mana.` : '';
   };
   if (action.kind === 'mode') return chooseMode(actor, item, effect, action);
+  if (action.kind === 'control') return controlCreature(actor, item, action, spend);
   if (action.kind === 'move') {
     const max = action.moveDistance ? evaluateResourceFormula(action.moveDistance, actor) : 0;
     // Paid once the area stands: a cancelled or too far placement costs nothing.
@@ -193,6 +196,43 @@ async function chooseMode(actor, item, effect, action) {
   const label = modes.find(mode => mode.id === picked)?.label ?? L('Stopped');
   return post(actor, item, line(L('ModeSet', { mode: escape(label) })) + line(paid));
 }
+
+/**
+ * Puppenspieler: an action of the creature held by the spell. The caster pays AP or RP, the creature its own AP, and it
+ * may get an effect (Stillhalten).
+ */
+async function controlCreature(actor, item, action, spend) {
+  const target = getActorsInPlay().find(other => other.effects.some(effect => getOngoing(effect)?.spellUuid === item.uuid
+    && getOngoing(effect).casterUuid === actor.uuid));
+  if (!target) return ui.notifications.warn(game.i18n.format('SKSK.Water.NoControlled', { name: item.name }));
+  const targetAp = isCombatActive() ? action.targetApCost : 0;
+  if (targetAp > target.system.actionPoints.value) return ui.notifications.warn(game.i18n.format('SKSK.Water.NoTargetAp', { target: target.name }));
+  if (!canPay(actor, action)) return;
+  const paid = await payAction(actor, action);
+  if (paid === null) return;
+  const request = { targetUuid: target.uuid, ap: targetAp, itemUuid: item.uuid, effectId: action.targetEffectId };
+  if (target.isOwner) await applyControl(request);
+  else requestGmAction('controlCreature', request);
+  return post(actor, item, line(`${escape(action.label)}: ${escape(target.name)}`) + (action.note ? line(escape(action.note)) : '')
+    + (targetAp ? line(game.i18n.format('SKSK.Water.ControlPaid', { target: escape(target.name), ap: targetAp })) : '')
+    + line(paid + (spend ? await spend() : '')));
+}
+
+async function applyControl({ targetUuid, ap, itemUuid, effectId }) {
+  const target = await fromUuid(targetUuid);
+  if (!target) return;
+  if (ap) await target.update({ 'system.actionPoints.value': Math.max(0, target.system.actionPoints.value - ap) });
+  const item = effectId ? await fromUuid(itemUuid) : null;
+  const source = item?.effects.get(effectId)?.toObject();
+  if (!source) return;
+  delete source._id;
+  source.origin = itemUuid;
+  source.transfer = false;
+  const old = target.effects.filter(effect => effect.origin === itemUuid && effect.name === source.name).map(effect => effect.id);
+  if (old.length) await target.deleteEmbeddedDocuments('ActiveEffect', old);
+  await target.createEmbeddedDocuments('ActiveEffect', [source]);
+}
+registerGmRelayAction('controlCreature', applyControl);
 
 /* ---------------------------------------- Card buttons ---------------------------------------- */
 

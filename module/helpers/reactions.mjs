@@ -26,7 +26,7 @@ const REDIRECT_RANGE = 2;
 const REDIRECT_CHECK = { attribute: 'con', dc: 15 };
 
 /** Spell range indicators that make a spell an area effect (Umleitung can't redirect those). */
-const AREA_INDICATORS = new Set(['radius', 'sphere', 'cuboid', 'cone', 'line', 'square']);
+const AREA_INDICATORS = new Set(['radius', 'sphere', 'cuboid', 'cone', 'line', 'square', 'ring']);
 
 /**
  * @param {object} spellSystem

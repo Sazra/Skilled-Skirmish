@@ -7,7 +7,8 @@
  * The caster of an area with temporary actions gets an effect that lists them in the Actions window.
  */
 import { areaShape, metresPerUnit, planElapsed } from './ongoingRules.mjs';
-import { tickAreaPayload, ongoingAttribute, parseOngoingAttribute } from './ongoing.mjs';
+import { tickAreaPayload, ongoingAttribute, parseOngoingAttribute, releaseHeld, getActorsInPlay } from './ongoing.mjs';
+import { wallsOnPath, tokenCentre } from './walls.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getStatusStacks } from './statusEffects.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
@@ -60,6 +61,7 @@ function areaSettings(item, cast = {}) {
     ...(rules.sustainOnCast ? { sustainBound: true } : {}),
     ...(rules.centreRadius > 0 ? { centre: rules.centreRadius } : {}),
     ...(rules.construct === 'storm' && item.actor ? { storm: stormData(item) } : {}),
+    ...(rules.crossingWall ? { wall: true } : {}), ...(rules.areaCarries ? { carries: true } : {}),
   };
   if (!inside.length && !aura.length && !Object.keys(modes).length && !grant && !Object.keys(earth).length
     && !fire.light && !fire.sideBand && !fire.follow && !fire.drains && !fire.blast) return null;
@@ -195,12 +197,13 @@ export async function placeSelfAura(item, payloads, radius) {
   return sendArea(data);
 }
 
-async function createArea({ sceneId, region, payloads, area = null, placement = null, grantId = null, mode = null, remaining = undefined, heat = [], attachment = null, selfAura = false, itemUuid = null }) {
+async function createArea({ sceneId, region, payloads, area = null, placement = null, grantId = null, mode = null, remaining = undefined, heat = [], attachment = null, selfAura = false, itemUuid = null, group: kept = null }) {
   const scene = game.scenes.get(sceneId);
   if (!scene) return;
   delete region._id;
   const scale = scene.grid.size / (scene.grid.distance * metresPerUnit(scene.grid.units));
-  const group = foundry.utils.randomID();
+  // A moved area keeps its group: what it holds on creatures stays with it.
+  const group = kept ?? foundry.utils.randomID();
   const zones = heat.map(entry => ({
     zone: { ...entry.zone, group: entry.tied ? group : null }, shape: padShape(region.shapes[0], (entry.padding ?? 0) * scale),
   }));
@@ -223,6 +226,7 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     group, selfAura, itemUuid: itemUuid ?? area?.itemUuid ?? first?.spellUuid ?? null,
     follow: area?.follow ?? 0, drains: !!area?.drains, blast: area?.blast ?? null,
     ...(area?.sustainBound ? { sustainBound: true } : {}), ...(area?.centre ? { centre: area.centre } : {}), ...(area?.storm ? { storm: area.storm } : {}),
+    ...(area?.wall ? { wall: true } : {}), ...(area?.carries ? { carries: true } : {}),
   };
   // With modes the entries' labels name one mode each (Kontrolliere die Winde): the area keeps the spell's name.
   const labelled = first?.label && !area?.modeList?.length;
@@ -314,11 +318,24 @@ export async function moveArea(caster, effect, maxMetres = 0) {
     create: {
       sceneId: scene.id, region, payloads: data.payloads, area: data.area, placement: data.placement,
       grantId: effect.id, mode: data.mode, remaining: old ? areaOf(old)?.remaining ?? null : null, heat: data.heat ?? [],
+      group: old && areaOf(old)?.carries ? areaOf(old).group : null,
     },
   };
+  if (old && areaOf(old)?.carries) {
+    const from = old.shapes[0];
+    const to = region.shapes[0];
+    request.carry = { group: areaOf(old).group, dx: to.x - from.x, dy: to.y - from.y };
+  }
   if (game.user.isGM) await replaceArea(request);
   else if (!requestGmAction('replaceSpellArea', request)) return false;
   return { metres: moved };
+}
+
+/** The creatures an area holds are taken along when it moves. */
+async function carryHeld(scene, { group, dx, dy }) {
+  const updates = scene.tokens.filter(token => token.actor?.effects.some(effect => effect.getFlag('sksk', 'heldBy') === group))
+    .map(token => ({ _id: token.id, x: Math.round(token._source.x + dx), y: Math.round(token._source.y + dy) }));
+  if (updates.length) await scene.updateEmbeddedDocuments('Token', updates, { skskCarried: true });
 }
 
 /** Feuerwand: lowered for one round. */
@@ -362,7 +379,7 @@ export async function detonate(itemUuid) {
 }
 registerGmRelayAction('detonateSpell', ({ itemUuid }) => detonate(itemUuid));
 
-async function replaceArea({ casterUuid, effectId, create }) {
+async function replaceArea({ casterUuid, effectId, create, carry = null }) {
   const caster = await fromUuid(casterUuid);
   const effect = caster?.effects.get(effectId);
   if (!effect) return;
@@ -370,7 +387,9 @@ async function replaceArea({ casterUuid, effectId, create }) {
   const oldIds = effect.getFlag('sksk', 'spellActions').regionIds.filter(id => scene.regions.has(id));
   // The effect first learns its new Regions, then the old ones go.
   await createArea(create);
+  if (carry && oldIds.length) await scene.updateEmbeddedDocuments('Region', oldIds.map(id => ({ _id: id, 'flags.sksk.area.replaced': true })));
   if (oldIds.length) await scene.deleteEmbeddedDocuments('Region', oldIds);
+  if (carry) await carryHeld(scene, carry);
 }
 registerGmRelayAction('replaceSpellArea', replaceArea);
 
@@ -410,6 +429,7 @@ async function tickToken(region, token, data, moment) {
   const combat = game.combat;
   const area = areaOf(region);
   if (data.centreOnly && !inCentre(region, token)) return '';
+  if (data.outerOnly && inCentre(region, token)) return '';
   // Lowered for this round; an aura does not burn its own caster.
   if (combat && area.lowered === combat.round) return '';
   if (area.selfAura && token.actor.uuid === area.casterUuid) return '';
@@ -425,7 +445,8 @@ async function tickToken(region, token, data, moment) {
   if (data.centreEntries && Math.hypot(centre.x - shape.x, centre.y - shape.y) <= region.parent.grid.size / 2) {
     data = { ...data, entries: data.centreEntries };
   }
-  const key = `${data.onEnter ? token.id : `${token.id}-${moment}`}${data.centreOnly ? '-centre' : ''}`;
+  // Every entry of the area acts once a round on its own.
+  const key = `${data.onEnter || data.timing === 'enter' ? token.id : `${token.id}-${moment}`}-${data.slot ?? 0}${data.centreOnly ? '-centre' : ''}`;
   if (combat && areaOf(region).hit?.[key] === combat.round) return '';
   if (combat) await region.setFlag('sksk', `area.hit.${key}`, combat.round);
   // Inferno: the damage follows the temperature of the spot.
@@ -434,6 +455,8 @@ async function tickToken(region, token, data, moment) {
     if (amount <= 0) return '';
     data = { ...data, entries: [{ formula: String(amount), factor: 1, damageType: 'fire', onSave: 'none' }] };
   }
+  // What holds and what pulls needs to know its area and its middle.
+  data = { ...data, areaGroup: area.group, ...(data.pull > 0 ? { areaPull: { sceneId: region.parent.id, tokenId: token.id, x: shape.x, y: shape.y } } : {}) };
   return tickAreaPayload(token.actor, data, region.name, { offer: moment === 'turnStart' });
 }
 
@@ -524,8 +547,22 @@ export async function handleAreaRounds(actor) {
 
 /** The areas with "beim Betreten" a token stands in. */
 function enterRegions(token) {
-  return (token.parent?.regions.filter(region => areaOf(region)?.payloads.some(data => data.onEnter)) ?? [])
+  return (token.parent?.regions.filter(region => areaOf(region)?.payloads.some(data => data.onEnter || data.timing === 'enter')) ?? [])
     .filter(region => token.testInsideRegion(region));
+}
+
+/** Entries that act on whoever moves in. */
+const actsOnEntry = data => data.onEnter || data.timing === 'enter';
+
+/** A creature that left an area loses what only held inside it. */
+async function releaseLeft(token) {
+  const groups = new Set(token.actor?.effects.map(effect => effect.getFlag('sksk', 'heldBy')).filter(Boolean));
+  for (const group of groups) {
+    if (token.parent.regions.some(region => areaOf(region)?.group === group && !areaOf(region).ring && token.testInsideRegion(region))) continue;
+    for (const section of await releaseHeld(token.actor, group)) {
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: token.actor }), content: `<div class="sksk-chat-card sksk-action-card">${section}</div>` });
+    }
+  }
 }
 
 /** Creatures moving into an area that acts on entry (only in Combat, by the active GM's client). */
@@ -534,11 +571,16 @@ export function registerSpellAreaHooks() {
   Hooks.on('deleteRegion', async region => {
     // The rings and tied zones of temperature end with their area.
     const main = region.getFlag('sksk', 'area');
-    if (main?.group && !main.ring && game.user.id === game.users.activeGM?.id) {
+    if (main?.group && !main.ring && !main.replaced && game.user.id === game.users.activeGM?.id) {
       const scene = region.parent;
       const ids = scene.regions.filter(other => other.id !== region.id
         && (areaOf(other)?.group === main.group || heatOf(other)?.group === main.group)).map(other => other.id);
       if (ids.length) await scene.deleteEmbeddedDocuments('Region', ids);
+    }
+    // The area is gone: what it held on creatures goes too.
+    if (main?.group && !main.ring && !main.replaced && game.user.id === game.users.activeGM?.id
+      && !game.scenes.some(scene => scene.regions.some(other => other.id !== region.id && areaOf(other)?.group === main.group && !areaOf(other).ring))) {
+      for (const actor of getActorsInPlay()) await releaseHeld(actor, main.group);
     }
     const casterUuid = region.getFlag('sksk', 'area')?.casterUuid;
     if (!casterUuid || game.user.id !== game.users.activeGM?.id) return;
@@ -552,6 +594,7 @@ export function registerSpellAreaHooks() {
   });
   Hooks.on('preUpdateToken', (token, changes, options) => {
     if (!(('x' in changes) || ('y' in changes))) return;
+    options.skskMoveFrom = { ...tokenCentre(token), uuid: token.uuid };
     options.skskInAreas = enterRegions(token).map(region => region.id);
     options.skskInCentres = enterRegions(token).filter(region => areaOf(region).centre && inCentre(region, token)).map(region => region.id);
   });
@@ -576,14 +619,22 @@ export function registerSpellAreaHooks() {
     }
   });
   Hooks.on('updateToken', async (token, changes, options) => {
-    if (game.user.id !== game.users.activeGM?.id || !game.combat?.started) return;
-    if (!options.skskInAreas || !token.actor) return;
+    if (game.user.id !== game.users.activeGM?.id || !(('x' in changes) || ('y' in changes)) || !token.actor) return;
+    await releaseLeft(token);
+    if (!game.combat?.started || !options.skskInAreas || options.skskCarried) return;
     const fresh = enterRegions(token).filter(region => !options.skskInAreas.includes(region.id)
       || (areaOf(region).centre && inCentre(region, token) && !(options.skskInCentres ?? []).includes(region.id)));
+    // A wall is also passed by who ends up beyond it.
+    const from = options.skskMoveFrom;
+    if (from?.uuid === token.uuid) {
+      for (const region of wallsOnPath(token.parent, from, tokenCentre(token), token._source.elevation ?? 0)) {
+        if (!options.skskInAreas.includes(region.id) && !fresh.some(other => other.id === region.id)) fresh.push(region);
+      }
+    }
     for (const region of fresh) {
       // Already inside, now in the middle: only what belongs to the middle is new.
       const middleOnly = options.skskInAreas.includes(region.id);
-      for (const data of areaOf(region).payloads.filter(data => data.onEnter && (!middleOnly || data.centreOnly))) {
+      for (const data of areaOf(region).payloads.filter(data => actsOnEntry(data) && (!middleOnly || data.centreOnly))) {
         const section = await tickToken(region, token, data, 'enter');
         if (section) {
           await ChatMessage.create({

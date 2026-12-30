@@ -242,7 +242,7 @@ export default class SKSKSpell extends SKSKItemBase {
       distance: new fields.NumberField({ required: true, nullable: false, initial: 10, min: 0 }),
       indicator: new fields.StringField({
         required: true, blank: false, initial: "projectile",
-        choices: ["self", "touch", "targeted", "sight", "hearing", "projectile", "line", "radius", "sphere", "cuboid", "cone", "square"]
+        choices: ["self", "touch", "targeted", "sight", "hearing", "projectile", "line", "radius", "sphere", "cuboid", "cone", "square", "ring"]
       }),
       // Only used by a spell with a "?" Mana cost (manaCostVariable): extra
       // metres (m³ for a cuboid) per Mana of the base amount chosen at cast
@@ -574,7 +574,8 @@ export default class SKSKSpell extends SKSKItemBase {
       zone: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "side"] }),
       // When it ticks: at the start/end of the affected creature's turn, or at the start of the caster's.
       timing: new fields.StringField({
-        required: true, blank: false, initial: "turnStart", choices: ["turnStart", "turnEnd", "casterTurnStart"]
+        required: true, blank: false, initial: "turnStart", // "enter" never ticks at a turn: only whoever moves into (or through) the area takes it.
+        choices: ["turnStart", "turnEnd", "casterTurnStart", "enter"]
       }),
       // How many ticks (a formula of the caster); blank = until it is removed.
       rounds: new fields.StringField({ required: true, blank: true, initial: "10" }),
@@ -602,6 +603,17 @@ export default class SKSKSpell extends SKSKItemBase {
       expireStatusId: new fields.StringField({ required: true, blank: true, initial: "" }),
       // An area ("area" trigger) also ticks for whoever moves into it (once per round, shared with the turn tick).
       onEnter: new fields.BooleanField({ initial: false }),
+      // Switched off until a variant switches it on ("ongoing.1.disabled" = false, "Wasser sammeln").
+      disabled: new fields.BooleanField({ initial: false }),
+      // An area: a creature that fails the save (or has none) is pulled so many metres towards its middle; "outerOnly":
+      // not those that are in the middle already.
+      pull: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      outerOnly: new fields.BooleanField({ initial: false }),
+      // What it gives lasts only while the creature stays in the area; a passed save ends it.
+      hold: new fields.BooleanField({ initial: false }),
+      // The item effect of the spell a failed save puts on the creature, and a note for the chat.
+      failEffectId: new fields.StringField({ required: true, blank: true, initial: "" }),
+      failNote: new fields.StringField({ required: true, blank: true, initial: "" }),
       // An area with modes: this entry only acts while that mode is chosen; only creatures with one of these statuses.
       areaMode: new fields.StringField({ required: true, blank: true, initial: "" }),
       onlyStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -621,7 +633,10 @@ export default class SKSKSpell extends SKSKItemBase {
       where: new fields.StringField({ required: true, blank: false, initial: "temporary", choices: ["card", "temporary"] }),
       // roll: its damage entries and saving throw. move: place the area anew. mode: choose the mode of the area.
       // attack: the attack of the cast again (Vampirische Berührung); scythe: conjure the scythe of Tod's Sense.
-      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe", "cast", "reinforce", "lower", "explode"] }),
+      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe", "cast", "reinforce", "lower", "explode", "control"] }),
+      // "control": the AP it costs the controlled creature and the item effect it gets (Puppenspieler).
+      targetApCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      targetEffectId: new fields.StringField({ required: true, blank: true, initial: "" }),
       // Mana the action costs on top, once per round only, and the spell a "cast" action casts for free.
       manaCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       oncePerRound: new fields.BooleanField({ initial: false }),
@@ -712,6 +727,8 @@ export default class SKSKSpell extends SKSKItemBase {
       // A weapon spell: range +percent per level of the school (at least so many metres per level), and the share of the
       // extra damage when it is cast on the body (Kampfkunst); 0 = not on the body.
       enchantRangePercent: number(), enchantRangeMin: number(), enchantBodyPercent: number(),
+      // A hit bonus of the weapon spell (a formula of the caster, Fließende Waffe).
+      enchantHit: text(),
       // Halved Mana once each: with this skill at level 1, and when a Patron of the caster has this element.
       halveManaSkill: text(), halveManaElement: text(),
       // Its effect counts double on a creature without light or heavy armor.
@@ -795,6 +812,16 @@ export default class SKSKSpell extends SKSKItemBase {
       // Earth magic (helpers/earthSpells.mjs).
       // Difficult terrain: the area costs this many times the movement (2 = double).
       areaTerrain: number(),
+      // Water magic. Further values ("key:value, ...") the cast adds to the spell's effect ("Wasser sammeln").
+      effectChanges: text(),
+      // A casting of minutes: every mage of the circle shortens it by twice their level in this skill, in rounds.
+      castTimeSkill: text(),
+      // A wall: ranged attacks through it have Nachteil, fire through it is halved, and passing it counts as entering.
+      crossingWall: flag(),
+      // Moving the area takes along the creatures it holds.
+      areaCarries: flag(),
+      // The Mana cost is the Magic Resistance of the target, for the cast and for every repeated save.
+      manaFromTargetMr: flag(),
       // A round area that does not take its own caster (Erschütterung).
       excludeCaster: flag(),
       // Each projectile has its own saving throw buttons (Steinprojektil).

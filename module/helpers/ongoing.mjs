@@ -5,7 +5,9 @@
  */
 import { applyResolvedDamageEntries } from './damageApplication.mjs';
 import { computeMagicDamageReduction } from './defense.mjs';
-import { getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, isStatusBlocked } from './statusEffects.mjs';
+import { getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, isStatusBlocked, getStatusEffect, setRestrainedConfig } from './statusEffects.mjs';
+import { pullOffset } from './waterRules.mjs';
+import { tokenCentre } from './walls.mjs';
 import {
   computeDamageBonus, computeSavingThrowValue, computeSavingThrowBonusSum, resolveSpellStatusStacks, getSpellSchool,
   getSpellDurationMultiplier, SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS,
@@ -17,7 +19,7 @@ import { applyWounds } from './wounds.mjs';
 import { resolveAndRollSavingThrow } from './spell-rolls.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { tallySave } from './earthRules.mjs';
-import { outcomeShare, planElapsed } from './ongoingRules.mjs';
+import { outcomeShare, planElapsed, metresPerUnit } from './ongoingRules.mjs';
 import { parseChangeLines } from './spellRules.mjs';
 import { saveScore, recommendSaveMode, automaticRollMode } from './rollRecommendation.mjs';
 import { registerPendingSaveKind, offerPendingSave } from './pendingSaves.mjs';
@@ -63,7 +65,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
   const payloads = [];
   for (const [index, entry] of (system.ongoing ?? []).entries()) {
     const gate = entry.extraCostIndex;
-    if (gate !== null && gate !== undefined && extraCostTier < gate + 1) continue;
+    if (entry.disabled || (gate !== null && gate !== undefined && extraCostTier < gate + 1)) continue;
     const own = (row) => row.trigger === 'ongoing' && (row.ongoingIndex ?? 0) === index;
 
     const entries = (damages ?? []).filter(own).map(damage => {
@@ -145,6 +147,15 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         zone: entry.zone, heatDivisor: entry.heatDivisor, resistSkill: entry.resistSkill,
         ...(centreEntries ? { centreEntries } : {}), ...(rules.dispelMana > 0 ? { dispelMana: rules.dispelMana } : {}),
         ...(entry.centreOnly ? { centreOnly: true } : {}),
+        // Areas of the water magic: a pull, what only holds inside, an effect of the spell for a failed save.
+        slot: index,
+        ...(entry.pull > 0 ? { pull: entry.pull } : {}), ...(entry.outerOnly ? { outerOnly: true } : {}), ...(entry.hold ? { hold: true } : {}),
+        ...(entry.failEffectId ? { failEffectId: entry.failEffectId } : {}), ...(entry.failNote ? { failNote: entry.failNote } : {}),
+        // A restraint of the spell that is escaped from (its DC, for AP or at the start of the turn).
+        ...(system.restrainedEscapeDc && statuses.some(status => status.statusId === 'restrained')
+          ? { escape: { dc: actor ? evaluateResourceFormula(system.restrainedEscapeDc, actor) : 0, apCost: rules.escapeApCost ?? 0 } } : {}),
+        // Puppenspieler: every repeated save costs the caster the Magic Resistance of the creature.
+        ...(rules.manaFromTargetMr ? { saveMana: true } : {}),
         ...(rules.saveTally > 0 ? { tally: { need: rules.saveTally, passed: 0, failed: 0, status: rules.tallyStatus } } : {}),
         changes: parseChangeLines(entry.changes).map(change => ({
           key: change.key.replace('[attribute]', choice || 'str'),
@@ -363,6 +374,7 @@ const isDown = actor => (actor.system.life?.value ?? 0) <= 0 || actor.statuses.h
  */
 export async function endOngoing(actor, effect, data, { expired = false } = {}) {
   await effect.delete();
+  if (data.saveMana) await endCasterEffects(data);
   const lines = expired && data.expireStatusId ? await giveStatuses(actor, { statuses: [{ statusId: data.expireStatusId, stacks: 1 }] }, 1) : [];
   if (!data.endsEffects) return lines;
   for (const statusId of data.endStatuses ?? []) {
@@ -386,9 +398,104 @@ async function dealTick(actor, data, success) {
   const lines = [];
   for (const roll of rolls) lines.push(await roll.render());
   lines.push(...await applyEntries(actor, data, reduceByMagic(actor, entries)));
-  if (success !== true) lines.push(...await giveStatuses(actor, data, 1, key));
+  if (success !== true) {
+    lines.push(...await holdingStatuses(actor, data, key));
+    lines.push(...await failedSave(actor, data, success));
+    lines.push(...await pullCreature(actor, data));
+  } else if (data.hold) lines.push(...await releaseHeld(actor, data.areaGroup));
   return lines;
 }
+
+/** The statuses of a tick; those of a holding area do not pile up and are noted, a restraint gets its escape DC. */
+async function holdingStatuses(actor, data, key) {
+  const had = new Set((data.statuses ?? []).map(status => status.statusId).filter(id => getStatusStacks(actor, id) > 0));
+  const given = data.hold ? { ...data, statuses: (data.statuses ?? []).filter(status => !had.has(status.statusId)) } : data;
+  const lines = await giveStatuses(actor, given, 1, key);
+  for (const { statusId } of given.statuses ?? []) {
+    if (had.has(statusId) || !(getStatusStacks(actor, statusId) > 0)) continue;
+    if (statusId === 'restrained' && data.escape?.dc > 0) {
+      await setRestrainedConfig(actor, { dc: data.escape.dc, timing: data.escape.apCost > 0 ? 'apCost' : 'start', apCost: data.escape.apCost });
+    }
+    if (data.hold && data.areaGroup) await getStatusEffect(actor, statusId)?.setFlag('sksk', 'heldBy', data.areaGroup);
+  }
+  return lines;
+}
+
+/** A failed save: the spell's item effect on the creature (Wasserwand: slowed) and its note. */
+async function failedSave(actor, data, success) {
+  if (success !== false) return [];
+  const lines = data.failNote ? [line(escape(data.failNote))] : [];
+  if (!data.failEffectId) return lines;
+  const spell = await fromUuid(data.spellUuid);
+  const effect = spell?.effects.get(data.failEffectId);
+  if (!effect) return lines;
+  const source = effect.toObject();
+  delete source._id;
+  source.origin = data.spellUuid;
+  source.transfer = false;
+  if (data.hold && data.areaGroup) source.flags = foundry.utils.mergeObject(source.flags ?? {}, { sksk: { heldBy: data.areaGroup } });
+  const old = actor.effects.filter(other => other.origin === data.spellUuid && other.name === source.name).map(other => other.id);
+  if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old);
+  await actor.createEmbeddedDocuments('ActiveEffect', [source]);
+  lines.push(line(game.i18n.format('SKSK.Spell.EffectApplied', { name: escape(source.name), target: escape(actor.name) })));
+  return lines;
+}
+
+/** A pull towards the middle of the area (Flutsturm, Reißende Ströme): the token is moved there. */
+async function pullCreature(actor, data) {
+  const pull = data.areaPull;
+  if (!(data.pull > 0) || !pull) return [];
+  const scene = game.scenes.get(pull.sceneId);
+  const token = scene?.tokens.get(pull.tokenId);
+  if (!token) return [];
+  const scale = scene.grid.size / (scene.grid.distance * metresPerUnit(scene.grid.units));
+  const { dx, dy } = pullOffset(tokenCentre(token), pull, data.pull * scale);
+  if (!dx && !dy) return [];
+  await token.update({ x: Math.round(token._source.x + dx), y: Math.round(token._source.y + dy) });
+  return [line(game.i18n.format('SKSK.Water.Pulled', { name: escape(actor.name), metres: Math.round(Math.hypot(dx, dy) / scale * 10) / 10 }))];
+}
+
+/** What an area holds on a creature goes (it left, the area went, or it passed the save). */
+export async function releaseHeld(actor, group) {
+  if (!group) return [];
+  const held = actor.effects.filter(effect => effect.getFlag('sksk', 'heldBy') === group);
+  if (!held.length) return [];
+  const names = held.map(effect => effect.name).join(', ');
+  await actor.deleteEmbeddedDocuments('ActiveEffect', held.map(effect => effect.id));
+  return [line(game.i18n.format('SKSK.Water.Released', { name: escape(actor.name), effects: escape(names) }))];
+}
+
+/**
+ * Puppenspieler: the Mana for one repeated save. Without enough of it the spell ends.
+ * @return {Promise<{ended: boolean, lines: string[]}>}
+ */
+async function paySaveMana(actor, effect, data) {
+  if (!data.saveMana) return { ended: false, lines: [] };
+  const caster = data.casterUuid ? await fromUuid(data.casterUuid) : null;
+  const cost = Math.max(0, actor.system.magicResistance ?? 0);
+  if (!caster || caster.system.mana.value < cost) {
+    const lines = [line(game.i18n.format('SKSK.Water.NoSaveMana', { caster: escape(caster?.name ?? '?'), name: escape(effect.name) }))];
+    lines.push(...await endOngoing(actor, effect, data));
+    return { ended: true, lines };
+  }
+  if (caster.isOwner) await caster.update({ 'system.mana.value': caster.system.mana.value - cost });
+  else requestGmAction('paySaveMana', { casterUuid: caster.uuid, cost });
+  return { ended: false, lines: [line(game.i18n.format('SKSK.Water.SaveMana', { caster: escape(caster.name), mana: cost }))] };
+}
+registerGmRelayAction('paySaveMana', async ({ casterUuid, cost }) => {
+  const caster = await fromUuid(casterUuid);
+  if (caster) await caster.update({ 'system.mana.value': Math.max(0, caster.system.mana.value - cost) });
+});
+
+/** Puppenspieler over: the caster's own effects of the spell go as well. */
+async function endCasterEffects(data) {
+  const caster = data.casterUuid ? await fromUuid(data.casterUuid) : null;
+  if (!caster) return;
+  if (!caster.isOwner) return void requestGmAction('endPuppet', { casterUuid: data.casterUuid, spellUuid: data.spellUuid });
+  const own = caster.effects.filter(effect => effect.origin === data.spellUuid && !getOngoing(effect)).map(effect => effect.id);
+  if (own.length) await caster.deleteEmbeddedDocuments('ActiveEffect', own);
+}
+registerGmRelayAction('endPuppet', ({ casterUuid, spellUuid }) => endCasterEffects({ casterUuid, spellUuid }));
 
 const tickHeading = (name, actor) => line(`<strong>${format('Tick', { name: escape(name), target: escape(actor.name) })}</strong>`);
 const endedLine = (name, actor) => line(format('Ended', { name: escape(name), target: escape(actor.name) }));
@@ -463,6 +570,9 @@ async function tickEffect(actor, effect, phase) {
       const apCost = bought ? data.saveApCost : 0;
       lines.push(await offerPendingSave(actor, 'ongoingEnd', pending, { label: saveButtonLabel(data, apCost), apCost }));
     } else {
+      const paid = await paySaveMana(actor, effect, data);
+      lines.push(...paid.lines);
+      if (paid.ended) return lines;
       const save = await rollRepeatSave(actor, data);
       lines.push(save.html);
       const concluded = await concludeEndSave(actor, effect, data, save.success);
@@ -497,8 +607,10 @@ registerPendingSaveKind('ongoingEnd', {
     const effect = actor.effects.get(effectId);
     if (!effect) return { html: '', done: true };
     const current = foundry.utils.deepClone(getOngoing(effect)) ?? data;
+    const paid = await paySaveMana(actor, effect, current);
+    if (paid.ended) return { html: [tickHeading(name, actor), ...paid.lines].join(''), done: true };
     const save = await rollRepeatSave(actor, current, mode);
-    const lines = [tickHeading(name, actor), save.html];
+    const lines = [tickHeading(name, actor), ...paid.lines, save.html];
     const concluded = await concludeEndSave(actor, effect, current, save.success);
     lines.push(...concluded.lines);
     if (concluded.ended) lines.push(endedLine(name, actor), ...await endOngoing(actor, effect, current));

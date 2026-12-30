@@ -13,6 +13,7 @@
  */
 
 import { attackContextOf, getAbilityAttackAdvantage, abilitiesBlockDisadvantage } from './conditions.mjs';
+import { wallBetween } from './walls.mjs';
 import { hasCompanionNear, packLeaderScore } from './companions.mjs';
 import { getAllyTokens } from './tokenDistance.mjs';
 
@@ -200,6 +201,8 @@ export function recommendAttackMode(attacker, { comparisonType = 'armorClass', k
   // Ranged attacks (Windböen, Investitur des Windes): weapons, and spells with a line or projectile.
   const rangedWeapon = damageDice.some(die => die.ranged);
   if (rangedWeapon || lineProjectile) score += sum(system?.rangedAttackAdvantage, defender?.system?.attackedAdvantageRanged);
+  // Wasserwand: a ranged attack through it has Nachteil.
+  if ((rangedWeapon || lineProjectile) && wallBetween(attacker, defender)) score -= 1;
   if (rangedWeapon) score += sum(system?.rangedWeaponAttackAdvantage, defender?.system?.attackedAdvantageRangedWeapons);
   // Unglaubliche Gewandheit: no Vorteil against the defender - what would give one counts for nothing.
   if (defender?.system?.attackedNoAdvantage > 0 && score > 0) score = 0;

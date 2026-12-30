@@ -99,7 +99,7 @@ export const METAMAGIC_ELEMENTS_ADVANCED = ['electricity', 'acid', 'poison', 'pi
 
 const RAISE_DICE_SINGLE = { 2: 2, 3: 3, 4: 7, 5: 10, 6: 13, 7: 17, 8: 22, 9: 28, 10: 35 };
 const RAISE_DICE_MULTI = { 2: 2, 3: 3, 4: 5, 5: 7, 6: 9, 7: 12, 8: 15, 9: 18, 10: 22 };
-const AREA_INDICATORS = new Set(['radius', 'sphere', 'cuboid', 'cone', 'line', 'square']);
+const AREA_INDICATORS = new Set(['radius', 'sphere', 'cuboid', 'cone', 'line', 'square', 'ring']);
 const DIRECT_INDICATORS = new Set(['targeted', 'touch', 'projectile']);
 
 /**

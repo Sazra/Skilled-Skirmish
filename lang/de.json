@@ -1,5 +1,18 @@
 {
     "SKSK": {
+        "Water": {
+            "Pulled": "{name} wird {metres} m zur Mitte gezogen.",
+            "Released": "{name} ist nicht mehr betroffen: {effects}.",
+            "SaveMana": "{caster} zahlt {mana} Mana für den Rettungswurf.",
+            "NoSaveMana": "{caster} kann den Rettungswurf nicht mehr bezahlen: {name} endet.",
+            "NeedTarget": "Wähle für {name} genau ein Ziel aus.",
+            "NoControlled": "Niemand steht gerade unter {name}.",
+            "NoTargetAp": "{target} hat nicht genug AP.",
+            "ControlPaid": "{target} zahlt {ap} AP.",
+            "Helpers": "Wassermagiestufen der Helfer im Zirkel",
+            "CastTime": "Wirkzeit um {saved} Runden verkürzt: {minutes} Minuten und {rounds} Runden.",
+            "WallFire": "Der Feuerschaden durch die Wasserwand ist halbiert."
+        },
         "Earth": {
             "Mines": "Fallen aus diesem Zauber: {count}",
             "PlaceTrap": "Falle setzen",
@@ -4496,7 +4509,8 @@
                 "Cone": "Kegel",
                 "Square": "Quadrat",
                 "Sphere": "Kugel",
-                "Cuboid": "Quader"
+                "Cuboid": "Quader",
+                "Ring": "Ring"
             },
             "CastingMethod": {
                 "Vocal": "Vokal",

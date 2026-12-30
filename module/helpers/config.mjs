@@ -449,6 +449,7 @@ SKSK.rangeIndicators = {
   cuboid: 'SKSK.Spell.RangeIndicator.Cuboid',
   cone: 'SKSK.Spell.RangeIndicator.Cone',
   square: 'SKSK.Spell.RangeIndicator.Square',
+  ring: 'SKSK.Spell.RangeIndicator.Ring',
 };
 
 // How a spell can be cast; a spell may use multiple of these at once.

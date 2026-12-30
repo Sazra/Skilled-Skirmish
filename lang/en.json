@@ -1,5 +1,18 @@
 {
   "SKSK": {
+        "Water": {
+          "Pulled": "{name} is pulled {metres} m towards the middle.",
+          "Released": "{name} is no longer affected: {effects}.",
+          "SaveMana": "{caster} pays {mana} Mana for the saving throw.",
+          "NoSaveMana": "{caster} cannot pay for the saving throw: {name} ends.",
+          "NeedTarget": "Target exactly one creature for {name}.",
+          "NoControlled": "Nobody is under {name} right now.",
+          "NoTargetAp": "{target} does not have enough AP.",
+          "ControlPaid": "{target} pays {ap} AP.",
+          "Helpers": "Water magic levels of the helpers in the circle",
+          "CastTime": "Casting time shortened by {saved} rounds: {minutes} minutes and {rounds} rounds.",
+          "WallFire": "The fire damage through the water wall is halved."
+        },
         "Earth": {
             "Mines": "Traps from this spell: {count}",
             "PlaceTrap": "Set a trap",
@@ -4496,7 +4509,8 @@
         "Cone": "Cone",
         "Square": "Square",
         "Sphere": "Sphere",
-        "Cuboid": "Cuboid"
+        "Cuboid": "Cuboid",
+        "Ring": "Ring"
       },
       "CastingMethod": {
         "Vocal": "Vocal",

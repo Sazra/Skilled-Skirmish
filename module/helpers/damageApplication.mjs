@@ -1,4 +1,6 @@
 import { cauterize, cauterWounds, shieldSwallows, noteFireTaken } from './fireSpells.mjs';
+import { addEffectChanges } from './waterRules.mjs';
+import { wallBetween } from './walls.mjs';
 import { adjustHealing, entriesForCreature } from './deathRules.mjs';
 import { isPainImmune, hexDice, recurseButtons } from './curses.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
@@ -368,6 +370,12 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
         const element = /^system\.skillLevelBonus\.(\w+)Immunity$/.exec(change.key)?.[1];
         if (element && isActorSkillUnlocked(defender, `${element}Immunity`)) change.key = `system.skillLevelBonus.${element}Absorption`;
       }
+    }
+    // "Wasser sammeln": further values the cast adds to the effect.
+    const extraChanges = parseOverchargeChanges(rules.effectChanges);
+    if (extraChanges.length) {
+      effectData.system ??= {};
+      effectData.system.changes = addEffectChanges(effectData.system.changes, extraChanges);
     }
     // Windschild, Felsschild: the protection is double on a creature in simple clothing or none; Überladungen raise it.
     const perOvercharge = parseOverchargeChanges(rules.overchargeChanges);
@@ -760,6 +768,11 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   if (weakFire && await shieldSwallows(defender, weakFire.spellLevel)) {
     entries = entries.filter(entry => !(entry.damageType === 'fire' && entry.spellLevel > 0));
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Fire.ShieldSwallowed', { name: foundry.utils.escapeHTML(defender.name) })}</div>`);
+  }
+  // Wasserwand: fire that passes through it is halved (not the ticks of after-effects).
+  if (attacker && !options.noMitigation && entries.some(entry => entry.damageType === 'fire') && wallBetween(attacker, defender)) {
+    entries = entries.map(entry => (entry.damageType === 'fire' ? { ...entry, amount: Math.ceil(entry.amount / 2) } : entry));
+    lines.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Water.WallFire')}</div>`);
   }
   // What the fire of each cast did here (cauterized Wounds are measured by it).
   const fireTaken = new Map();
