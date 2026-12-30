@@ -355,7 +355,8 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     }
     // A spell's effect the caster puts on itself is magical (its weapon attacks count as magical for Körperlos etc.);
     // effects on others carry system.magicalAttacks by hand (a curse must not make the target's attacks magical).
-    if (defender === realItem.actor && effectData.system?.changes) {
+    // A mere marker (it only offers an action, Erhitze Metall) is not such an effect.
+    if (defender === realItem.actor && effectData.system?.changes && !effectData.flags?.sksk?.marker) {
       effectData.system.changes = [...effectData.system.changes, { key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }];
     }
     // Luftimmunität on a creature that has it already becomes absorption.

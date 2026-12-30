@@ -582,7 +582,7 @@ async function promptVariableUpkeep(item) {
 export async function setSpellSustaining(item, sustaining = !item.system.sustaining) {
   const update = { 'system.sustaining': sustaining };
   // An Unterhalt worked out at cast time (rules.upkeepFormula) is not asked again.
-  if (sustaining && item.system.upkeepVariable && !item.system.rules?.upkeepFormula) {
+  if (sustaining && item.system.upkeepVariable && !item.system.rules?.upkeepFormula && !(item.system.rules?.climate > 0)) {
     const amount = await promptVariableUpkeep(item);
     if (amount === null) return false;
     update['system.variableUpkeepPaid'] = amount;
@@ -1385,7 +1385,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   }
 
   // 13. Status/Foundry effects and after-effects applied unconditionally - those of a spell on its caster by themselves.
-  if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.flags?.sksk?.variants ?? []));
+  if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.variantIndexes ?? []));
   else parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads, cauterAttrs));
   // Vampirische Berührung: its damage rides on the unarmed attacks while it lasts.
   if (actor && rules.enchantSelf) await enchantCaster(item, actor, damages, { overcharge: effectiveOvercharge, extraCostTier, extraCostCounts });
@@ -1428,11 +1428,13 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const heat = templateHeat(item, { rolled: areaRolled || rolledTotal, overcharge: overchargeCount });
     // A further line was placed before it was rolled.
     // An action with its own template (Luftspeer's explosion, the gust of Investitur) places it itself.
-    if (area && lineNumber === 1 && !(system.actions ?? []).some(action => action.indicator)) {
+    if (area && area.distance > 0 && lineNumber === 1 && !(system.actions ?? []).some(action => action.indicator)) {
       // A wall grows by every Überladung.
       const grown = (value, step) => (value ? value + (step ?? 0) * overchargeCount : value);
+      // Verzögerte Explosion: from the first Überladung on the blast reaches 10 m further.
+      const blastGrowth = rules.blastDice && overchargeCount > 0 ? 10 : 0;
       parts.push(renderAreaButton(item, {
-        indicator: area.indicator, distance: grown(area.distance, rules.growLength) + getElementalAirRangeBonus(actor),
+        indicator: area.indicator, distance: grown(area.distance, rules.growLength) + blastGrowth + getElementalAirRangeBonus(actor),
         width: grown(area.width, rules.growWidth), payloads: payloads.filter(payload => payload.trigger === 'area'), heat,
         cast: { overcharge: overchargeCount, light: rules.lightRange > 0 ? ranges[rules.lightRange - 1]?.distance ?? 0 : 0 },
       }));

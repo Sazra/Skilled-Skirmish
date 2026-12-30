@@ -433,6 +433,12 @@ export async function handleAreaTurn(actor, phase) {
   return sections.filter(Boolean);
 }
 
+/** An area whose Unterhalt is being paid does not run out. */
+async function isSustained(area) {
+  const item = area.itemUuid ? await fromUuid(area.itemUuid) : null;
+  return !!item?.system.sustaining;
+}
+
 /**
  * At the caster's turn: its areas lose a round (also gone once its Concentration is), and those that act at this moment
  * hit everyone inside.
@@ -462,7 +468,7 @@ export async function handleAreaRounds(actor) {
       }
     }
     // The rings around an area go with it.
-    if (area.ring || area.remaining === null) continue;
+    if (area.ring || area.remaining === null || await isSustained(area)) continue;
     // Fackellicht: an enemy in the light costs one more round.
     let lost = 1;
     if (area.drains) {
@@ -549,7 +555,7 @@ export async function advanceAreasByTime(seconds) {
   for (const scene of game.scenes) {
     for (const region of [...scene.regions.filter(areaOf)]) {
       const area = areaOf(region);
-      if (area.ring || !scene.regions.has(region.id)) continue;
+      if (area.ring || !scene.regions.has(region.id) || await isSustained(area)) continue;
       const plan = planElapsed({ seconds, pending: area.pendingSeconds, remaining: area.remaining });
       if (plan.expired) await region.delete();
       else await region.update({ 'flags.sksk.area.remaining': plan.remaining, 'flags.sksk.area.pendingSeconds': plan.pending });
