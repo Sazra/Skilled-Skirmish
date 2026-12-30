@@ -32,6 +32,7 @@
             "Thorns": "{attacker} takes {amount} earth damage from {defender}'s Investiture.",
             "AutoFail": "Failed automatically.",
             "Recast": "Cast again for 1 AP",
+            "BuildTime": "Ritual: {minutes} minutes",
             "RecastAp": "Cast again for 1 AP"
         },
         "Fire": {

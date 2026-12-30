@@ -39,7 +39,9 @@ export function tokenOf(actor) {
 
 export function centreOf(token) {
   const size = token.parent.grid.size;
-  return { x: token.x + token.width * size / 2, y: token.y + token.height * size / 2, elevation: token.elevation };
+  // The stored position: while a Token is still animating its movement, `x`/`y` lag behind it.
+  const { x, y, width, height, elevation } = token._source ?? token;
+  return { x: x + width * size / 2, y: y + height * size / 2, elevation };
 }
 
 /** The temperature at a point of a Scene. */

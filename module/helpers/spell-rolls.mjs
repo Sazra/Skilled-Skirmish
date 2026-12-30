@@ -53,6 +53,7 @@ import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { renderAreaButton, placeSpellAreaFromChat, placeSelfAura } from './spellArea.mjs';
 import { renderEarthButtons, promptBuild, earthInvestiture } from './earthSpells.mjs';
+import { CONSTRUCT_KINDS } from './earthRules.mjs';
 import {
   heatVariantsReached, temperatureLine, templateHeat, placeCastHeat, cauterWounds, cauterize, isFireSpell, prepareHarvest,
   doHarvest, promptClimate, doClimate, markHeatDraw, useHeatDraw, livingFlameAfterCast, castFireShield,
@@ -962,10 +963,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // granted unconditionally, or by a paid extra-cost step.
   // Verzögerte Explosion: attack, damage and saves only happen when it goes off (postBlastCard).
   const held = !!rules.blastDice && !item.blast;
+  // A trap or Manaresonanz: damage, saves and Wounds come when the construct goes off (helpers/earthSpells.mjs).
+  const triggered = !!CONSTRUCT_KINDS[rules.construct]?.trap || !!rules.resonator;
   const damages = resolveSpellDamages(system.damages, element, system)
     .map(damage => ((damage.damageType === SPELL_BARRIER || damage.damageType === SPELL_MANA_RESTORE) && !['extraCost', 'ongoing'].includes(damage.trigger)
       ? { ...damage, trigger: 'unconditional' } : damage))
-    .filter(damage => !held || !['attack', 'save', 'unconditional'].includes(damage.trigger));
+    .filter(damage => !(held || triggered) || !['attack', 'save', 'unconditional'].includes(damage.trigger));
   // This spell's own Überladen rules (data/spell.mjs#overcharge): the
   // DC/range/damage scaling only applies in "scaling" mode (and with the
   // auto-effects switch on) - in "extraAttack" mode each Überladung is one
@@ -1357,7 +1360,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
   for (const index of actionSaves) saveIndexes.delete(index);
   // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
-  if (rules.scythe || rules.revenge || rules.cruelHand) saveIndexes.clear();
+  if (rules.scythe || rules.revenge || rules.cruelHand || triggered) saveIndexes.clear();
   // A weapon spell that burns on every hit (Brennende Waffe) is saved against with the hit, not with the cast.
   if (damages.some(damage => damage.trigger === 'enchant')) for (const index of cauterSaves) saveIndexes.delete(index);
   // The save of each projectile stands with its attack.
@@ -1382,7 +1385,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
-    if (rules.scythe || rules.revenge || rules.cruelHand || held) break;
+    if (rules.scythe || rules.revenge || rules.cruelHand || held || triggered) break;
     if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
@@ -1434,7 +1437,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const heat = templateHeat(item, { rolled: areaRolled || rolledTotal, overcharge: overchargeCount });
     // A further line was placed before it was rolled.
     // An action with its own template (Luftspeer's explosion, the gust of Investitur) places it itself.
-    if (area && area.distance > 0 && lineNumber === 1 && !(system.actions ?? []).some(action => action.indicator)) {
+    const placedByConstruct = (rules.construct && rules.construct !== 'storm') || rules.resonator;
+    if (area && area.distance > 0 && lineNumber === 1 && !placedByConstruct && !(system.actions ?? []).some(action => action.indicator)) {
       // A wall grows by every Überladung.
       const grown = (value, step) => (value ? value + (step ?? 0) * overchargeCount : value);
       // Verzögerte Explosion: from the first Überladung on the blast reaches 10 m further.
@@ -1703,6 +1707,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (actor && !abilityOptions && !(await checkDailyUses(actor, item))) return;
 
   let costLines = [];
+  let built = null;
   if (actor && !abilityOptions && system.rules?.climate > 0) {
     // Wärme kontrollieren: degrees and radius decide the Mana and the Unterhalt.
     const climate = await promptClimate(item);
@@ -1713,6 +1718,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   } else if (actor && !abilityOptions && system.rules?.buildCalculator) {
     const build = await promptBuild(item, ritualCast);
     if (!build) return;
+    built = build;
     variableMana = build.mana;
     await item.update({ 'system.variableManaPaid': build.mana });
     await item.setFlag('sksk', 'build', build);
@@ -1770,7 +1776,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // it). Only the plain "ap" unit has an AP amount to choose.
   let variableAp = null;
   if (actor && !abilityOptions && system.apCostVariable && system.apCostUnit === 'ap') {
-    variableAp = await promptVariableAp(item);
+    variableAp = built ? built.ap : await promptVariableAp(item);
     if (variableAp === null) return;
     if (variableAp !== system.variableApPaid) await item.update({ 'system.variableApPaid': variableAp });
   }
@@ -1805,7 +1811,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   castCount = !abilityOptions && !freeCast && canCastSpellMultiple(item)
     ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(castCount)) || 1))
     : 1;
-  const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast, apFree };
+  const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast, apFree,
+    ...(built?.ritual ? { apFree: true, apNote: game.i18n.format('SKSK.Earth.BuildTime', { minutes: built.minutes }) } : {}) };
   // Spruchlose Magie travels with the variants (helpers/metamagic.mjs "chantless"), so a pending cast keeps it. The AP saved
   // count against the casting time of the spell as cast (with its other variants).
   const addChantless = (indexes) => {

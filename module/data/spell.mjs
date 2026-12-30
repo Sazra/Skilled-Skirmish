@@ -828,6 +828,8 @@ export default class SKSKSpell extends SKSKItemBase {
       heavyArmorBonus: text(),
       // Passed and failed saves of its after-effect are counted up to this many; so many failed ones give the status.
       saveTally: number(), tallyStatus: text(),
+      // Creatures with immunity or absorption against this element are not affected at all (Fleisch zu Stein: earth).
+      immuneElement: text(),
       // Investitur der Erde: earth spells may be cast again for 1 AP.
       investiture: flag(),
       // Erbauen: a calculator for volume, material and ritual on the card.

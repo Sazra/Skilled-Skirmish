@@ -277,7 +277,8 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   const matches = (entry) => entry.trigger === group && (group !== 'save' || (entry.savingThrowIndex ?? 0) === savingThrowIndex);
   const lines = [];
   const rules = item.system.rules ?? {};
-  if (isSpellImmune(defender, item.name)) {
+  if (isSpellImmune(defender, item.name)
+    || (rules.immuneElement && ['Immunity', 'Absorption'].some(kind => isActorSkillUnlocked(defender, `${rules.immuneElement}${kind}`)))) {
     return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectImmune', { name: item.name, target: defender.name })}</div>`;
   }
   // What the spell put on the creature, to take it back later (helpers/spellLinks.mjs).
@@ -1124,7 +1125,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(...await applyHitBackDamage(defender, attacker, entries, reflectEntries, { wounded: woundingHit }));
   }
 
-  return { lines };
+  return { lines, damageDealt };
 }
 
 /**

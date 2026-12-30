@@ -32,6 +32,7 @@
             "Thorns": "{attacker} erleidet {amount} Erdschaden durch die Investitur von {defender}.",
             "AutoFail": "Automatisch misslungen.",
             "Recast": "Für 1 AP erneut wirken",
+            "BuildTime": "Ritual: {minutes} Minuten",
             "RecastAp": "Erneut gewirkt für 1 AP"
         },
         "Fire": {

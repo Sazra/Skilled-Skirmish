@@ -368,9 +368,10 @@ async function explosionRoll(formula, bonus) {
 
 /** Damage of an explosion on one creature. */
 async function damage(actor, attacker, amount, damageType) {
-  if (!(amount > 0)) return [];
-  const { lines } = await applyResolvedDamageEntries(actor, attacker, [{ damageType, amount, school: 'earth' }], null, null, 0, { noSpecials: true, attackKind: 'spell' });
-  return lines.filter(Boolean);
+  if (!(amount > 0)) return Object.assign([], { dealt: 0 });
+  const { lines, damageDealt } = await applyResolvedDamageEntries(actor, attacker, [{ damageType, amount, school: 'earth' }], null, null, 0, { noSpecials: true, attackKind: 'spell' });
+  // `dealt` tells whether the creature took anything at all (immunity, barrier).
+  return Object.assign(lines.filter(Boolean), { dealt: damageDealt });
 }
 
 /** The save against a Wound. */
@@ -431,8 +432,9 @@ async function manaResonance({ sceneId, itemUuid, overcharge, radius }) {
       const amount = (column?.system.life.value ?? 0) + bonus;
       const middle = regionCentre(construct.region);
       for (const token of tokensWithin({ x: middle.x / scale, y: middle.y / scale }, construct.sealRadius)) {
-        sections.push(line(`${escape(token.name)}: ${amount}`), ...await damage(token.actor, creator, amount, construct.damageType));
-        if (woundData && amount > 0) {
+        const taken = await damage(token.actor, creator, amount, construct.damageType);
+        sections.push(line(`${escape(token.name)}: ${amount}`), ...taken);
+        if (woundData && taken.dealt > 0) {
           const result = await woundSave(token.actor, item.name, woundData);
           sections.push(result.html, ...result.lines);
         }
@@ -454,8 +456,9 @@ async function manaResonance({ sceneId, itemUuid, overcharge, radius }) {
     for (const [uuid, token] of targets) {
       const amount = heldHere.has(uuid) && gripped ? gripped.total : area?.total ?? 0;
       if (!(amount > 0)) continue;
-      sections.push(line(`${escape(token.name)}: ${amount}`), ...await damage(token.actor, creator, amount, construct.damageType));
-      if (woundData) {
+      const taken = await damage(token.actor, creator, amount, construct.damageType);
+      sections.push(line(`${escape(token.name)}: ${amount}`), ...taken);
+      if (woundData && taken.dealt > 0) {
         const result = await woundSave(token.actor, item.name, woundData);
         sections.push(result.html, ...result.lines);
       }
@@ -471,8 +474,9 @@ async function manaResonance({ sceneId, itemUuid, overcharge, radius }) {
     const roll = await explosionRoll(area.storm.formula, bonus);
     sections.push(line(`<strong>${escape(area.storm.name)}</strong>`), await roll.render());
     for (const token of tokensWithin(middle, area.storm.radius)) {
-      sections.push(line(`${escape(token.name)}: ${roll.total}`), ...await damage(token.actor, creator, roll.total, area.storm.damageType));
-      if (woundData) {
+      const taken = await damage(token.actor, creator, roll.total, area.storm.damageType);
+      sections.push(line(`${escape(token.name)}: ${roll.total}`), ...taken);
+      if (woundData && taken.dealt > 0) {
         const result = await woundSave(token.actor, item.name, woundData);
         sections.push(result.html, ...result.lines);
       }
@@ -508,7 +512,7 @@ async function resonateStone(scene, centre, radius, scale) {
 /*  Traps                                       */
 /* -------------------------------------------- */
 
-const isFlying = token => (token.elevation ?? 0) > 0 || token.actor.statuses.has('fly') || token.actor.statuses.has('hover');
+const isFlying = token => (token._source.elevation ?? 0) > 0 || token.actor.statuses.has('fly') || token.actor.statuses.has('hover');
 
 /** A creature moved: the traps it crossed go off. */
 async function checkTraps(token, from) {
@@ -518,7 +522,7 @@ async function checkTraps(token, from) {
   const scale = pixelsPerMetre(scene);
   for (const region of constructRegions(scene).filter(region => constructOf(region).trap)) {
     const construct = constructOf(region);
-    const point = at => region.testPoint({ x: at.x, y: at.y, elevation: token.elevation });
+    const point = at => region.testPoint({ x: at.x, y: at.y, elevation: to.elevation });
     // Who already stands on it has to leave it first.
     if (!scene.regions.has(region.id) || point(from) || !pathPoints(from, to, scale / 2).some(point)) continue;
     const casterToken = scene.tokens.find(other => other.actor?.uuid === construct.casterUuid);
