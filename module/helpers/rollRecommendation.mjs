@@ -121,7 +121,7 @@ export function recommendSaveMode(actor, options = {}) {
 }
 
 /** The score behind recommendSaveMode. */
-export function saveScore(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [], spellName = '' } = {}) {
+export function saveScore(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [], spellName = '', disadvantageStatuses = '' } = {}) {
   let best = null;
   for (const [attributeKey, enabled] of Object.entries(testAttributes ?? {})) {
     if (!enabled) continue;
@@ -140,7 +140,9 @@ export function saveScore(actor, { testAttributes = {}, testSkills = [], modFiel
   const statusScore = sum(...[...new Set(statuses ?? [])].map(id => statusSaveScore(actor, id)));
   // Perfektes Gedächtnis: a spell saved against before.
   const memoryScore = fromSpell && remembersSpell(actor, spellName) ? 1 : 0;
-  return getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore;
+  // Sturm, Niederdrücken: creatures in the air are at Nachteil.
+  const airborne = String(disadvantageStatuses ?? '').split(',').map(id => id.trim()).some(id => id && actor?.statuses?.has(id)) ? -1 : 0;
+  return getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore + airborne;
 }
 
 /**
@@ -163,7 +165,7 @@ export function remembersSpell(actor, spellName) {
  *   advantage for certain attacks only (conditions, "attackAdvantage").
  * @return {"advantage"|"disadvantage"|null}
  */
-export function recommendAttackMode(attacker, { comparisonType = 'armorClass', killSkillKey = null, flanking = false, defender = null, damageDice = [] } = {}) {
+export function recommendAttackMode(attacker, { comparisonType = 'armorClass', killSkillKey = null, flanking = false, defender = null, damageDice = [], lineProjectile = false } = {}) {
   const system = attacker?.system;
   let score = (flanking ? 1 : 0) + sum(defender?.system?.attackedAdvantageAll);
   // Companions: Vorteil while a companion is near (Tierpartner), Nachteil for attacks against a pack leader's side (Rudelführer).
@@ -195,6 +197,10 @@ export function recommendAttackMode(attacker, { comparisonType = 'armorClass', k
       console.warn('sksk | ability no-disadvantage failed', error);
     }
   }
+  // Ranged attacks (Windböen, Investitur des Windes): weapons, and spells with a line or projectile.
+  const rangedWeapon = damageDice.some(die => die.ranged);
+  if (rangedWeapon || lineProjectile) score += sum(system?.rangedAttackAdvantage, defender?.system?.attackedAdvantageRanged);
+  if (rangedWeapon) score += sum(system?.rangedWeaponAttackAdvantage, defender?.system?.attackedAdvantageRangedWeapons);
   // Unglaubliche Gewandheit: no Vorteil against the defender - what would give one counts for nothing.
   if (defender?.system?.attackedNoAdvantage > 0 && score > 0) score = 0;
   return recommendationFromScore(score);

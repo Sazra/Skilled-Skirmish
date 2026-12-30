@@ -312,6 +312,8 @@ export default class SKSKSpell extends SKSKItemBase {
       // A fixed amount per Überladung added to every damage/healing roll (a formula of the caster, e.g. the Willpower
       // modifier "@attributes.wil.mod") - next to the percentage above.
       bonusFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // With "extraAttack": the saving throw DC and the ranges still grow per Überladung (Lufthammer).
+      keepDcRange: new fields.BooleanField({ initial: false }),
     });
 
     // Erhöhe (Metamagie) adds this many dice per level to the spell's dice instead of using its table (0 = table).
@@ -415,6 +417,8 @@ export default class SKSKSpell extends SKSKItemBase {
       // that fixed roll instead of a DC - see helpers/spell-rolls.mjs#
       // renderSavingThrowButton/resolveAndRollSavingThrow.
       contest: new fields.BooleanField({ initial: false }),
+      // Comma separated statuses of the creature that recommend Nachteil for this save ("fly,hover").
+      disadvantageStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
       attributeBonuses: new fields.ArrayField(new fields.SchemaField({
         attribute: new fields.StringField({ required: true, blank: false, initial: "wil" }),
         // true: the attribute's modifier: false: its full value.
@@ -463,11 +467,14 @@ export default class SKSKSpell extends SKSKItemBase {
       // at cast time is at least extraCostIndex + 1 (cumulative, so a higher
       // paid tier also includes every lower-indexed "extraCost" entry).
       // "ongoing": dealt by the after-effect number ongoingIndex (see "ongoing" below), once per tick.
+      // "action": dealt by the action number actionIndex (see "actions" below). "enchant": what the spell adds to a
+      // weapon it is cast on (helpers/weaponEnchant.mjs).
       trigger: new fields.StringField({
         required: true, blank: false, initial: "unconditional",
-        choices: ["attack", "save", "unconditional", "extraCost", "ongoing"]
+        choices: ["attack", "save", "unconditional", "extraCost", "ongoing", "action", "enchant"]
       }),
       ongoingIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      actionIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       ...outcomeFields(),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
@@ -515,6 +522,8 @@ export default class SKSKSpell extends SKSKItemBase {
       }),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       ongoingIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      // Only creatures up to this size get it: a size category, "caster" (the caster's own size) or blank for all.
+      maxSize: new fields.StringField({ required: true, blank: true, initial: "" }),
     }));
 
     // Zero or more freeform Active Effects this spell applies - each its
@@ -577,11 +586,40 @@ export default class SKSKSpell extends SKSKItemBase {
       expireStatusId: new fields.StringField({ required: true, blank: true, initial: "" }),
       // An area ("area" trigger) also ticks for whoever moves into it (once per round, shared with the turn tick).
       onEnter: new fields.BooleanField({ initial: false }),
+      // An area with modes: this entry only acts while that mode is chosen; only creatures with one of these statuses.
+      areaMode: new fields.StringField({ required: true, blank: true, initial: "" }),
+      onlyStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // "breathe": at the turn start the creature chooses to breathe (it takes the tick) or to hold its breath.
+      choice: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "breathe"] }),
       // The caster gets the Life (and Mana) taken.
       drainToCaster: new fields.BooleanField({ initial: false }),
       // Outside of Combat it only ticks every so many minutes (0 = every round), then with this formula (blank = as usual).
       outsideMinutes: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
       outsideFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+    }));
+
+    // Actions a spell grants (helpers/spellActions.mjs): a button on its card ("card") or an entry in the Actions
+    // window while the spell holds ("temporary": its effect or area carries it).
+    schema.actions = new fields.ArrayField(new fields.SchemaField({
+      label: new fields.StringField({ required: true, blank: true, initial: "" }),
+      where: new fields.StringField({ required: true, blank: false, initial: "temporary", choices: ["card", "temporary"] }),
+      // roll: its damage entries and saving throw. move: place the area anew. mode: choose the mode of the area.
+      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode"] }),
+      apCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      rpCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // Fewer AP from this skill level on (Investitur: Reflexe 3 -> 1 AP).
+      fastSkill: new fields.StringField({ required: true, blank: true, initial: "" }),
+      fastLevel: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      fastApCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // A template to place for it.
+      indicator: new fields.StringField({ required: true, blank: true, initial: "" }),
+      distance: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      // The modes of a "mode" action: "id=Label; id=Label".
+      modes: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // How far "move" may go (a formula of the caster, metres).
+      moveDistance: new fields.StringField({ required: true, blank: true, initial: "" }),
+      note: new fields.StringField({ required: true, blank: true, initial: "" }),
     }));
 
     // "For X AP again": a button on the chat card repeats the effect of the cast, without its Mana cost.
@@ -646,6 +684,30 @@ export default class SKSKSpell extends SKSKItemBase {
       lines: text(),
       // Unterhalt worked out for the target (as manaFormula).
       upkeepFormula: text(),
+      // How many creatures it may affect, and how many more per Überladung (card line).
+      targetLimit: number(), overchargeTargets: number(),
+      // Within so many metres of the caster: this much more damage, and only then a saving throw (Lufthammer).
+      nearRange: number(), nearBonus: number(),
+      // A weapon spell: range +percent per level of the school (at least so many metres per level), and the share of the
+      // extra damage when it is cast on the body (Kampfkunst); 0 = not on the body.
+      enchantRangePercent: number(), enchantRangeMin: number(), enchantBodyPercent: number(),
+      // Halved Mana once each: with this skill at level 1, and when a Patron of the caster has this element.
+      halveManaSkill: text(), halveManaElement: text(),
+      // Its effect counts double on a creature without light or heavy armor.
+      doubleUnarmored: flag(),
+      // Effects of the same group do not stack: a new one removes the others (the element shields).
+      shieldGroup: text(),
+      // An element immunity the creature already has becomes absorption.
+      upgradeImmunity: flag(),
+      // A button to pass the Concentration on to the creature that carries the effect (Fliegen).
+      transferConcentration: flag(),
+      // The area: rounds it lasts without after-effects (a formula; blank = until removed), a second circle around it
+      // (metres) for the effects flagged "aura", and its first mode.
+      areaRounds: text(), auraRadius: number(), areaMode: text(),
+      // A weapon spell lasts this many minutes, plus so many per Überladung.
+      enchantMinutes: number(), enchantOverchargeMinutes: number(),
+      // A check the caster rolls from the card: d20 + attribute modifier + skill level against a DC.
+      checkLabel: text(), checkDc: number(), checkAttribute: text(), checkSkill: text(),
     });
 
     schema.metamagic = new fields.StringField({

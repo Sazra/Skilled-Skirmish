@@ -301,6 +301,20 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // computeMovementSpeeds.
     // Percent every movement speed is reduced by, after all bonuses (status "Erschüttert": 50 = halved).
     schema.movementReductionPercent = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Every speed times this factor, rounded up (Rückenwind 2, Niederdrücken 0.25); the flying speed is at least
+    // flightSpeedMin (Fliegen).
+    schema.movementFactor = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
+    schema.flightSpeedMin = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Windschild and the like: AC only against ranged or only against melee weapon attacks.
+    schema.armorClassVsRanged = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.armorClassVsMelee = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Ranged attacks: Vorteil/Nachteil recommendations (weapons only against the creature; weapons and line/projectile
+    // spells of and against it) and not possible at all (1 = weapons, 2 = spells too).
+    schema.attackedAdvantageRangedWeapons = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.rangedAttackAdvantage = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.rangedWeaponAttackAdvantage = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.attackedAdvantageRanged = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.rangedAttacksBlocked = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.movementBonus = new fields.SchemaField(Object.fromEntries(
       ['walking', 'flying', 'hovering', 'swimming', 'climbing', 'digging']
         .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])

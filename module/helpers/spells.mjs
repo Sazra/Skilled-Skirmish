@@ -7,6 +7,8 @@ import { findQuickCast } from './fateRules.mjs';
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
+import { halvingFactor } from './spellActionRules.mjs';
+import { getPatronElements } from './patronEnemies.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
 
@@ -1054,6 +1056,12 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
     ? Math.max(0, Number(variableMana ?? spellSystem.variableManaPaid ?? 0) || 0)
     : (spellSystem.manaCost ?? 0);
   let cost = baseCost + computeExtraManaCostSum(spellSystem, extraCostTier, extraCostCounts);
+  // Windwaffe: halved once for the skill and once for a Patron of the element, before all other reductions.
+  const halving = spellSystem.rules ?? {};
+  cost *= halvingFactor(
+    !!halving.halveManaSkill && !!actor && getActorSkillLevel(actor, halving.halveManaSkill) >= 1,
+    !!halving.halveManaElement && !!actor && getPatronElements(actor).includes(halving.halveManaElement),
+  );
   // A spell declared free (Mana cost 0, e.g. Hasserfüllte Macht, which costs Life
   // instead) stays free - the minimum of 1 below is for reduced costs only.
   const freeSpell = cost <= 0;

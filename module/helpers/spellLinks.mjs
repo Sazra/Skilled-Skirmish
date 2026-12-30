@@ -240,6 +240,42 @@ export async function sustainFromChat(button, setSustaining) {
   if (!requestGmAction('answerSustain', data)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
+/** The card button that passes the Concentration on to the creature the spell lies on (Fliegen). */
+export function renderTransferButton(item) {
+  if (!item.system.rules?.transferConcentration || !item.actor) return '';
+  return `<button type="button" class="sksk-roll-hit-eval" data-action="spellTransfer" data-item-uuid="${item.uuid}">${L('Transfer')}</button>`;
+}
+
+/** The creatures (not the caster) the caster holds this spell on by Concentration. */
+const heldTargets = (itemUuid, caster) => getActorsInPlay().filter(actor => actor.uuid !== caster.uuid
+  && getSpellLinks(actor).some(link => link.itemUuid === itemUuid && link.casterUuid === caster.uuid && link.concentration));
+
+export async function transferFromChat(button) {
+  const itemUuid = button.dataset.itemUuid;
+  const item = await fromUuid(itemUuid);
+  const caster = item?.actor;
+  if (!caster?.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
+  if (getStatusStacks(caster, 'concentration') <= 0) return ui.notifications.warn(L('NotHeld', { name: item.name }));
+  const [target] = heldTargets(itemUuid, caster);
+  if (!target) return ui.notifications.warn(L('NoHolder', { name: item.name }));
+  const data = { itemUuid, casterUuid: caster.uuid, targetUuid: target.uuid };
+  if (game.user.isGM) return transferConcentration(data);
+  if (!requestGmAction('transferConcentration', data)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
+}
+
+async function transferConcentration({ itemUuid, casterUuid, targetUuid }) {
+  const [caster, target] = await Promise.all([fromUuid(casterUuid), fromUuid(targetUuid)]);
+  if (!caster || !target) return;
+  // The links change hands first: the caster giving up Concentration must not end them.
+  await setLinks(target, getSpellLinks(target).map(link => (link.itemUuid === itemUuid && link.casterUuid === casterUuid
+    ? { ...link, casterUuid: targetUuid } : link)));
+  if (getStatusStacks(target, 'concentration') <= 0) await setStatusStacks(target, 'concentration', 1);
+  await setStatusStacks(caster, 'concentration', 0);
+  const [link] = getSpellLinks(target).filter(entry => entry.itemUuid === itemUuid);
+  await card(target, `<div class="sksk-roll-line">${L('Transferred', { name: escape(link?.name ?? ''), target: escape(target.name) })}</div>`);
+}
+registerGmRelayAction('transferConcentration', transferConcentration);
+
 /** A linked effect was removed by hand: its statuses go with the last one. */
 export function registerSpellLinkHooks() {
   Hooks.on('deleteActiveEffect', async effect => {

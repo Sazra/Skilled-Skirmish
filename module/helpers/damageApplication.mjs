@@ -36,7 +36,11 @@ import { tryLifeSave, offerLifeSaveAbility } from './lifeSave.mjs';
 import { getFateBattleFactor } from './fateBattle.mjs';
 import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
-import { getSkillStacks, getActorSkillLevel } from './skills.mjs';
+import { getSkillStacks, getActorSkillLevel, isActorSkillUnlocked } from './skills.mjs';
+import { getActorSizeCategory } from './movement.mjs';
+import { getEquippedArmorSkillKeys } from './defense.mjs';
+import { exceedsSize } from './spellActionRules.mjs';
+import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
 import { absorbBiteWithResource, applyBiteHit, recordHurtTypes } from './bloodAbilities.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
 import { restoreConcealmentOnKill, isAssassinationKill } from './rogueAbilities.mjs';
@@ -275,6 +279,11 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     if (!matches(entry) || !entry.statusId) continue;
     const stacks = resolveSpellStatusStacks(item.system, index, extraCostTier, extraCostCounts);
     if (stacks === null || stacks <= 0) continue;
+    // Too big to be knocked prone and the like.
+    if (entry.maxSize && exceedsSize(getActorSizeCategory(defender), entry.maxSize, realItem.actor ? getActorSizeCategory(realItem.actor) : 'medium')) {
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.TooBig', { name: defender.name, status: getStatusEffectDefinitions().find(d => d.id === entry.statusId)?.name ?? entry.statusId })}</div>`);
+      continue;
+    }
     // A Wound rolls its own damage (helpers/wounds.mjs) instead of stacking.
     if (entry.statusId === 'wound') {
       lines.push(await applyWounds(defender, stacks));
@@ -338,6 +347,31 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     // effects on others carry system.magicalAttacks by hand (a curse must not make the target's attacks magical).
     if (defender === realItem.actor && effectData.system?.changes) {
       effectData.system.changes = [...effectData.system.changes, { key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }];
+    }
+    // Luftimmunität on a creature that has it already becomes absorption.
+    if (rules.upgradeImmunity) {
+      for (const change of effectData.system?.changes ?? []) {
+        const element = /^system\.skillLevelBonus\.(\w+)Immunity$/.exec(change.key)?.[1];
+        if (element && isActorSkillUnlocked(defender, `${element}Immunity`)) change.key = `system.skillLevelBonus.${element}Absorption`;
+      }
+    }
+    // Windschild: double on a creature in simple clothing or none.
+    if (rules.doubleUnarmored && !getEquippedArmorSkillKeys(defender).some(key => key !== 'shield')) {
+      for (const change of effectData.system?.changes ?? []) {
+        if (Number.isFinite(Number(change.value)) && change.value !== '') change.value = String(Number(change.value) * 2);
+      }
+    }
+    // Spells of one group do not stack (the element shields): the new one takes the place of the others.
+    if (rules.shieldGroup) {
+      const old = defender.effects.filter(effect => {
+        if (!effect.origin) return false;
+        try {
+          return fromUuidSync(effect.origin)?.system?.rules?.shieldGroup === rules.shieldGroup;
+        } catch {
+          return false;
+        }
+      }).map(effect => effect.id);
+      if (old.length) await defender.deleteEmbeddedDocuments('ActiveEffect', old);
     }
     // Spiegelbild: the duplicates and their AC/MR, worked out for the caster.
     if (rules.mirrorCount > 0) {
@@ -480,12 +514,29 @@ export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = 
  *   derived from the entries and killSkillKey (helpers/damageMitigation.mjs).
  * @return {Promise<{lines: string[]}>}
  */
+/** The metres between the tokens of two actors, or null without both on the scene. */
+export function actorDistance(actorA, actorB) {
+  const tokenA = actorA ? getActorToken(actorA) : null;
+  const tokenB = actorB ? getActorToken(actorB) : null;
+  return tokenA && tokenB ? measureTokenDistance(tokenA, tokenB) : null;
+}
+
+/** An entry with a bonus for targets close to the caster, resolved for this target. */
+function nearEntry(entry, defender) {
+  if (!entry.near) return entry;
+  const { near, ...rest } = entry;
+  const metres = actorDistance(fromUuidSync(near.casterUuid), defender);
+  return metres !== null && metres <= near.metres ? { ...rest, amount: rest.amount + near.bonus } : rest;
+}
+
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
   // Whether the defender already suffered Wounds before this hit (the Blutvortex burst asks).
   const woundedBefore = getStatusInstancesTotal(defender, 'wound') > 0;
   const woundingHit = wounds > 0;
   // A "hitDice" entry (a heal of hit dice, e.g. Seelenenergie): the defender's own Regeneration dice are rolled.
   const hitDiceLines = [];
+  // Lufthammer: more damage on a target close to the caster.
+  entries = entries.map(entry => nearEntry(entry, defender));
   if (entries.some(entry => entry.damageType === 'hitDice' || entry.damageType === 'negativeLife')) {
     const resolved = [];
     for (const entry of entries) {
@@ -1326,7 +1377,10 @@ registerGmRelayAction('applyDamage', handleApplyDamageRelay);
 export function halveDamageEntries(entries) {
   // A Barrier grant is not damage - it is never halved.
   return entries
-    .map(entry => (entry.damageType === 'barrier' || entry.damageType === 'manaRestore' || entry.damageType === 'kill' ? entry : { ...entry, amount: Math.ceil(entry.amount / 2) }))
+    .map(entry => (entry.damageType === 'barrier' || entry.damageType === 'manaRestore' || entry.damageType === 'kill' ? entry : {
+      ...entry, amount: Math.ceil(entry.amount / 2),
+      ...(entry.near ? { near: { ...entry.near, bonus: Math.ceil(entry.near.bonus / 2) } } : {}),
+    }))
     .filter(entry => entry.amount > 0);
 }
 

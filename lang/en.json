@@ -1,5 +1,27 @@
 {
   "SKSK": {
+        "SpellAction": {
+              "Trigger": "Action of the spell",
+              "Section": "Temporary actions",
+              "Mode": "Mode",
+              "Stopped": "Stopped",
+              "Paid": "{cost} paid.",
+              "Moved": "{name} moves the spell.",
+              "Gone": "This action no longer exists.",
+              "NoArea": "This spell's area is not on the current scene.",
+              "TooFar": "Too far: {metres} m, {max} m are allowed.",
+              "ModeSet": "Mode: {mode}"
+        },
+        "WeaponEnchant": {
+              "Trigger": "Weapon spell",
+              "Button": "Put on weapon",
+              "Body": "Body (all martial arts attacks, {percent} % extra damage)",
+              "BodyShort": "Body",
+              "Target": "Target of the spell",
+              "NoWeapon": "{name} has no equipped weapon.",
+              "Applied": "{name} lies on {where} of {target} ({minutes} min).",
+              "BodyRange": "The reach of the martial arts attacks grows by {metres} m."
+        },
         "SpellRules": {
             "DiceOverride": "Own damage dice (instead of model)",
             "DiceOverrideHint": "For conjured weapons: replaces the weapon model's dice.",
@@ -39,6 +61,10 @@
             "UpkeepFormula": "Upkeep (formula like the Mana formula)"
         },
         "SpellLink": {
+            "Transfer": "Pass the Concentration on to the target",
+            "NotHeld": "You hold no Concentration on {name}.",
+            "NoHolder": "{name} lies on no other creature (apply the effect first).",
+            "Transferred": "{target} now holds the Concentration on {name}.",
             "Ended": "{name} on {target} ends.",
             "ImmunityName": "Immune: {name}",
             "Gone": "This effect is already gone.",
@@ -174,6 +200,9 @@
             "UsesToday": "Cast today: {count} of {limit}."
         },
     "Ongoing": {
+      "Breathe": "Breathe in ({formula})",
+      "HoldBreath": "Hold your breath",
+      "HeldBreath": "{target} holds their breath.",
       "Section": "After-effect",
       "Add": "Add after-effect",
       "Name": "Name",
@@ -2614,6 +2643,8 @@
       "RecommendedShort": "recommended"
     },
     "AttackRoll": {
+      "ArmorVsRanged": "+{amount} AC against ranged attacks ({defender})",
+      "ArmorVsMelee": "+{amount} AC against melee attacks ({defender})",
       "ConeHits": "The cone also catches: {names}",
       "Attack": "Attack",
       "RollA": "Roll A",
@@ -4387,6 +4418,11 @@
         "Numbered": "Extra Cost {number}"
       },
       "Roll": {
+          "TargetCount": "Targets: up to {count}",
+          "Near": "Targets within {metres} m: +{bonus} damage and the saving throw.",
+          "TooFarForSave": "{name} is farther than {metres} m: no saving throw.",
+          "TooBig": "{name} is too big for {status}.",
+          "RangedBlocked": "Warning: ranged attacks are not possible here.",
           "InvertedMana": "Inverted cycle: the spell restores {amount} Mana.",
           "Unrecognizable": "Secret: the spell cannot be recognized or countered.",
         "Quick": "Quick cast ({ap} AP)",

@@ -96,6 +96,32 @@
           </ol>
         </section>
 
+        {{!-- What running spells offer (helpers/spellActions.mjs). --}}
+        {{#if temporaryActions.length}}
+        <section class="actions-section" data-section="temporary" data-category="magic">
+          <header class="actions-section-header" data-action="toggleSection">
+            <i class="fas fa-chevron-down chevron"></i> {{localize 'SKSK.SpellAction.Section'}}
+            <span class="edit-only section-controls"><a class="section-eye" data-action="toggleSectionHidden" title="{{localize 'SKSK.ActionsDialog.ToggleVisible'}}"><i class="fas fa-eye"></i><i class="fas fa-eye-slash"></i></a></span>
+          </header>
+          <ol class="actions-section-body">
+            {{#each temporaryActions as |entry|}}
+            <li class="action-entry" data-key="temporary:{{entry.spell}}:{{entry.index}}">
+              <span class="entry-icon"><img src="{{entry.img}}" alt="" /></span>
+              <span class="entry-main">
+                <span class="entry-name" title="{{entry.note}}">{{entry.label}}</span>
+                <span class="entry-sub">{{entry.spell}}</span>
+              </span>
+              {{#if entry.cost}}<span class="entry-costs"><span class="spell-cost-line">{{entry.cost}}</span></span>{{/if}}
+              <span class="entry-buttons">
+                <a class="edit-only entry-eye" data-action="toggleEntryHidden" title="{{localize 'SKSK.ActionsDialog.ToggleVisible'}}"><i class="fas fa-eye"></i><i class="fas fa-eye-slash"></i></a>
+                <button type="button" class="action-roll-button" data-action="useTemporary" data-effect-id="{{entry.effectId}}" data-index="{{entry.index}}" title="{{localize 'SKSK.Action.Use'}}"><i class="fas fa-wand-sparkles"></i></button>
+              </span>
+            </li>
+            {{/each}}
+          </ol>
+        </section>
+        {{/if}}
+
         <section class="actions-section" data-section="weapons" data-category="combat">
           <header class="actions-section-header" data-action="toggleSection">
             <i class="fas fa-chevron-down chevron"></i> {{localize 'SKSK.Action.Weapons'}}

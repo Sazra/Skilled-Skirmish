@@ -16,6 +16,7 @@ import { computeShieldArmorClass } from './defense.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { getEquippedArmorSkillKeys, computeSpellArmorClassBonus, computeHitBonusAgainst, getArmorClassParts } from './defense.mjs';
 import { adjustDefense } from './techniqueRules.mjs';
+import { weaponSpellRange } from './weaponReach.mjs';
 import {
   pickFlags, BONUS_FLAG_KEYS, getWeaponReach, getDistantAttackAttributes, getEquippedArmorWithProperty, getUnmetRequirements, isHeldOneHanded, isHeldTwoHanded,
 } from './weaponProperties.mjs';
@@ -277,7 +278,8 @@ export function computeWeaponRangeLabel(weaponItem, actor = null) {
     // Meister der Schießkunst: the range is the sight of the shooter.
     if (Number(actor?.system?.rangedWeaponRangeSight) > 0) return `(${game.i18n.localize('SKSK.WeaponProperty.RangeSight')})`;
     const percent = Number(actor?.system?.rangedWeaponRangePercent) || 0;
-    const range = Math.floor(((rangedEntry.value ?? 0) + (actor ? getElementalAirRangeBonus(actor) : 0)) * (1 + percent / 100));
+    const own = Math.floor(((rangedEntry.value ?? 0) + (actor ? getElementalAirRangeBonus(actor) : 0)) * (1 + percent / 100));
+    const range = own + weaponSpellRange(actor, weaponItem.system, own);
     return `(${range}m/${range * 2}m)`;
   }
 
@@ -645,7 +647,7 @@ export async function renderAttackPairHTML([rollA, rollB], comparisonType, actor
   // Berührung) are used up by this very roll, long before Evaluate is clicked.
   const suggestedMode = damageInfo.suggestedMode !== undefined
     ? damageInfo.suggestedMode
-    : (recommendAttackMode(actor, { comparisonType, killSkillKey, flanking, damageDice, defender: singleTargetedActor(actor) }) ?? '');
+    : (recommendAttackMode(actor, { comparisonType, killSkillKey, flanking, damageDice, lineProjectile, defender: singleTargetedActor(actor) }) ?? '');
   const rerollPayload = { blockId, bonus, comparisonType, damageDice, killSkillKey, flanking, label, attributeKeys, noFp, isArea, lineProjectile, suggestedMode, noCrit };
   const attributeRerollHTML = renderAttributeRerollButton(actor, attributeKeys, 'attack', rerollPayload);
   const rerollHTML = renderRerollButton(actor, 'attack', freeReroll ? { ...rerollPayload, free: true } : rerollPayload);
@@ -817,9 +819,13 @@ async function evaluateHitAgainstDefender({
   // Schild des Glaubens: more AC and MR against a Patronsfeind.
   const patronAc = defender && (Number(defender.system.acMrBonusVsPatronEnemy) || 0) && isPatronEnemy(defender, attacker)
     ? Number(defender.system.acMrBonusVsPatronEnemy) : 0;
+  // Windschild: AC only against ranged weapons, or only against melee (spells have to beat the MR).
+  const typedAc = defender && comparisonType === 'armorClass' && !damageDice.some(die => die.antimagic)
+    ? Number(damageDice.some(die => die.ranged) ? defender.system.armorClassVsRanged : defender.system.armorClassVsMelee) || 0
+    : 0;
   const unadjustedStat = defender
     ? (comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass)
-      + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr + shieldMr + defenseBonus + patronAc
+      + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr + shieldMr + defenseBonus + patronAc + typedAc
     : null;
   // A Technique against the AC or MR (Gongschlag, Eklipse).
   const defenseRule = damageDice.find(die => die.defense)?.defense ?? null;
@@ -858,6 +864,7 @@ async function evaluateHitAgainstDefender({
     extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Technique.Auto.DefenseAdjusted', { stat: statLabel, before: unadjustedStat, after: statValue })}</div>`;
   }
   if (patronAc) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Patron.DefenseBonus', { amount: patronAc, defender: defender.name })}</div>`;
+  if (typedAc) extraHTML += `<div class="sksk-roll-line">${game.i18n.format(damageDice.some(die => die.ranged) ? 'SKSK.AttackRoll.ArmorVsRanged' : 'SKSK.AttackRoll.ArmorVsMelee', { amount: typedAc, defender: defender.name })}</div>`;
   if (shieldMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.ShieldMagicResistance', { amount: shieldMr })}</div>`;
   if (ignoredMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.MagicResistanceIgnored', { amount: ignoredMr })}</div>`;
   if (!defender) {
@@ -1108,7 +1115,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     ? (button.dataset.suggestedMode || null)
     : recommendAttackMode(attacker, {
       comparisonType: button.dataset.comparisonType, killSkillKey: button.dataset.killSkill || null,
-      flanking: button.dataset.flanking === 'true', defender,
+      flanking: button.dataset.flanking === 'true', defender, lineProjectile: button.dataset.lineProjectile === 'true',
       damageDice: JSON.parse(decodeURIComponent(button.dataset.damageDice || '[]')),
     }));
   if (!mode) return;
@@ -1362,7 +1369,7 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   // Nothing left: the card keeps its buttons, so the attack can be turned on another creature.
   if (!defenders.length) return '';
 
-  const mode = autoHit ? 'neutral' : await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, damageDice, defender: defenders.length === 1 ? defenders[0] : null }));
+  const mode = autoHit ? 'neutral' : await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, damageDice, lineProjectile, defender: defenders.length === 1 ? defenders[0] : null }));
   if (!mode) return '';
 
   // The damage rerolls of the attacker's abilities (Zweihandwaffenkampf, Elementexperte):

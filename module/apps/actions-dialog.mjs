@@ -10,6 +10,7 @@ import { addHandSwitchInfo, toggleHeldOneHanded } from '../helpers/weaponPropert
 import { rollSkillFromSheet } from '../helpers/skillRolls.mjs';
 import { castSpellFromSheet } from '../helpers/spell-rolls.mjs';
 import { decorateSpellForDisplay } from '../helpers/spells.mjs';
+import { getTemporaryActions, useTemporaryAction } from '../helpers/spellActions.mjs';
 import { getActivatableAbilities } from '../helpers/abilityList.mjs';
 import { toggleClassSpeciesAbility, toggleTalentAbility } from '../helpers/abilityRolls.mjs';
 import { grantInspirationDie, consumeInspirationCharge, rollOwnInspirationDie } from '../helpers/inspiration.mjs';
@@ -24,7 +25,7 @@ const PREFS_KEY = 'sksk.actionsDialog';
 
 /** Where each section sits by default: the three zones (left column, right column, full-width bottom). */
 const DEFAULT_ZONES = {
-  left: ['combat', 'weapons', 'items'],
+  left: ['combat', 'temporary', 'weapons', 'items'],
   right: ['spells', 'abilities', 'skills'],
   bottom: ['misc'],
 };
@@ -149,6 +150,7 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
       toggleHeldOneHanded: SKSKActionsDialog.#onToggleHeldOneHanded,
       rollSkill: SKSKActionsDialog.#onRollSkill,
       castSpell: SKSKActionsDialog.#onCastSpell,
+      useTemporary: SKSKActionsDialog.#onUseTemporary,
       toggleClassSpeciesAbility: SKSKActionsDialog.#onToggleClassSpeciesAbility,
       toggleTalentAbility: SKSKActionsDialog.#onToggleTalentAbility,
       toggleSection: SKSKActionsDialog.#onToggleSection,
@@ -229,6 +231,7 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
     context.favoriteSkills = this.#getFavoriteSkills();
     context.favoriteSpells = this.#getFavoriteSpells();
     context.abilities = getActivatableAbilities(actor);
+    context.temporaryActions = getTemporaryActions(actor);
     return context;
   }
 
@@ -286,6 +289,7 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
       // A shape (Gestaltwandel) is an effect on the actor.
       { hook: 'createActiveEffect', id: Hooks.on('createActiveEffect', refreshIfOwnItem) },
       { hook: 'deleteActiveEffect', id: Hooks.on('deleteActiveEffect', refreshIfOwnItem) },
+      { hook: 'updateActiveEffect', id: Hooks.on('updateActiveEffect', refreshIfOwnItem) },
       { hook: 'renderApplicationV2', id: Hooks.on('renderApplicationV2', resyncIfActorSheet) },
       { hook: 'closeApplicationV2', id: Hooks.on('closeApplicationV2', resyncIfActorSheet) },
     ];
@@ -727,6 +731,10 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
   static async #onRollSkill(event, target) {
     event.preventDefault();
     await rollSkillFromSheet(this.actor, target.dataset.skill, event.shiftKey);
+  }
+
+  static async #onUseTemporary(event, target) {
+    await useTemporaryAction(this.actor, target.dataset.effectId, Number(target.dataset.index));
   }
 
   static async #onCastSpell(event, target) {

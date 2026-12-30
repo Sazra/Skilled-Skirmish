@@ -1,5 +1,27 @@
 {
     "SKSK": {
+        "SpellAction": {
+            "Trigger": "Aktion des Zaubers",
+            "Section": "Temporäre Aktionen",
+            "Mode": "Modus",
+            "Stopped": "Gestoppt",
+            "Paid": "{cost} bezahlt.",
+            "Moved": "{name} bewegt den Zauber.",
+            "Gone": "Diese Aktion gibt es nicht mehr.",
+            "NoArea": "Die Fläche dieses Zaubers liegt nicht auf der aktuellen Szene.",
+            "TooFar": "Zu weit: {metres} m, erlaubt sind {max} m.",
+            "ModeSet": "Modus: {mode}"
+        },
+        "WeaponEnchant": {
+            "Trigger": "Waffenzauber",
+            "Button": "Auf Waffe legen",
+            "Body": "Körper (alle Kampfkunstangriffe, {percent} % Extraschaden)",
+            "BodyShort": "Körper",
+            "Target": "Ziel des Zaubers",
+            "NoWeapon": "{name} hat keine ausgerüstete Waffe.",
+            "Applied": "{name} liegt auf {where} von {target} ({minutes} min).",
+            "BodyRange": "Die Reichweite der Kampfkunstangriffe erhöht sich um {metres} m."
+        },
         "SpellRules": {
             "DiceOverride": "Eigene Schadenswürfel (statt Modell)",
             "DiceOverrideHint": "Für beschworene Waffen: ersetzt die Würfel des Waffenmodells.",
@@ -39,6 +61,10 @@
             "UpkeepFormula": "Unterhalt (Formel wie Manaformel)"
         },
         "SpellLink": {
+            "Transfer": "Konzentration an das Ziel weitergeben",
+            "NotHeld": "Du hältst keine Konzentration auf {name}.",
+            "NoHolder": "{name} liegt auf keiner anderen Kreatur (erst den Effekt anwenden).",
+            "Transferred": "{target} hält jetzt selbst die Konzentration auf {name}.",
             "Ended": "{name} auf {target} endet.",
             "ImmunityName": "Immun: {name}",
             "Gone": "Dieser Effekt besteht nicht mehr.",
@@ -174,6 +200,9 @@
             "UsesToday": "Heute gewirkt: {count} von {limit}."
         },
     "Ongoing": {
+      "Breathe": "Einatmen ({formula})",
+      "HoldBreath": "Luft anhalten",
+      "HeldBreath": "{target} hält die Luft an.",
       "Section": "Nachwirkung",
       "Add": "Nachwirkung hinzufügen",
       "Name": "Bezeichnung",
@@ -2614,6 +2643,8 @@
             "RecommendedShort": "empfohlen"
         },
         "AttackRoll": {
+            "ArmorVsRanged": "+{amount} AC gegen Fernkampf ({defender})",
+            "ArmorVsMelee": "+{amount} AC gegen Nahkampf ({defender})",
             "ConeHits": "Der Kegel erfasst außerdem: {names}",
             "Attack": "Angriff",
             "RollA": "Wurf A",
@@ -4387,6 +4418,11 @@
                 "Numbered": "Extra-Kosten {number}"
             },
             "Roll": {
+                "TargetCount": "Ziele: bis zu {count}",
+                "Near": "Ziele bis {metres} m: +{bonus} Schaden und Rettungswurf.",
+                "TooFarForSave": "{name} ist weiter als {metres} m entfernt: kein Rettungswurf.",
+                "TooBig": "{name} ist zu groß für {status}.",
+                "RangedBlocked": "Achtung: Hier ist kein Fernkampf möglich.",
                 "InvertedMana": "Zyklus umkehren: Der Zauber füllt {amount} Mana auf.",
                 "Unrecognizable": "Geheimnis: Der Zauber ist nicht erkennbar und kann nicht gekontert werden.",
                 "Quick": "Schnell wirken ({ap} AP)",

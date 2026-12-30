@@ -91,6 +91,7 @@ export function computeMovementSpeeds(actor) {
     }
     const slowed = Math.min(100, Math.max(0, actor.system.movementReductionPercent ?? 0));
     if (slowed) for (const key of Object.keys(formSpeeds)) formSpeeds[key] = Math.floor(formSpeeds[key] * (100 - slowed) / 100);
+    applySpellSpeeds(actor, formSpeeds);
     return applyDazedMovementReduction(actor, formSpeeds);
   }
   const speeds = {};
@@ -197,10 +198,19 @@ export function computeMovementSpeeds(actor) {
   // A percent reduction of every speed (Active Effect key system.movementReductionPercent, status "Erschüttert").
   const reduction = Math.min(100, Math.max(0, actor.system.movementReductionPercent ?? 0));
   if (reduction) for (const key of Object.keys(speeds)) speeds[key] = Math.floor(speeds[key] * (100 - reduction) / 100);
+  applySpellSpeeds(actor, speeds);
 
   // Dazed reduces every type but Hovering, floored at half of what's
   // already been computed above - see helpers/statusEffects.mjs.
   return applyDazedMovementReduction(actor, speeds);
+}
+
+/** A minimum flying speed (Fliegen), then a factor on every speed, rounded up (Rückenwind, Niederdrücken). */
+function applySpellSpeeds(actor, speeds) {
+  const flight = Number(actor.system.flightSpeedMin) || 0;
+  if (flight > 0) speeds.flying = Math.max(speeds.flying ?? 0, flight);
+  const factor = Number(actor.system.movementFactor ?? 1);
+  if (factor !== 1) for (const key of Object.keys(speeds)) speeds[key] = Math.ceil(speeds[key] * factor - 1e-9);
 }
 
 /**

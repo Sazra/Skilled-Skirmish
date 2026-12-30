@@ -50,6 +50,8 @@ import {
 } from "./damageReroll.mjs";
 import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects, evaluateExtraFormula } from "./extraDamage.mjs";
+import { rollEnchantDamage } from "./weaponEnchant.mjs";
+import { rangedBlocked } from "./rangedBlock.mjs";
 import { applyDamageFactor, applyExtraDamageDice } from "./damagePercent.mjs";
 import { computeConditionalHitBonus, consumeTargetHitBonus } from "./attackBonus.mjs";
 import { noteStackAttack } from "./attackStack.mjs";
@@ -243,8 +245,16 @@ export async function rollWeaponItem(item, options = {}) {
   // The properties of this weapon that matter for hit evaluation/damage
   // application (see helpers/weaponProperties.mjs).
   const weaponFlags = buildWeaponFlags(item);
-  const damageDice = [{ damageType, dieSizes: getDamageDieSizes(item.system.formula), ...barrierFlag, ...weaponFlags.dice }];
+  // A ranged weapon attack: a ranged weapon, or one that is thrown at a distance.
+  const rangedAttack = RANGED_WEAPON_TYPES.includes(item.system.weaponType) || hasEffectiveProperty(item.system, 'ranged')
+    || (distant && hasEffectiveProperty(item.system, 'throwable'));
+  const damageDice = [{ damageType, dieSizes: getDamageDieSizes(item.system.formula), ...barrierFlag, ...weaponFlags.dice, ...(rangedAttack ? { ranged: true } : {}) }];
   applyFaithStrike(damageDice, resourceUse, noCrit);
+  // Tornado, Niederdrücken: no ranged attacks from or into there - a warning, not a block.
+  if (rangedAttack && rangedBlocked(actor, 1)) {
+    ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.RangedBlocked'));
+    parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.Roll.RangedBlocked')}</strong></div>`);
+  }
   // The "Verwundend" property (from the Model or the Material): a hit also
   // inflicts a Wound - rolled and added to the target's Wound status when the
   // damage is applied (see helpers/wounds.mjs#applyWounds).
@@ -367,6 +377,11 @@ export async function rollWeaponItem(item, options = {}) {
     const mainEntry = { damageType, amount: total, ...barrierFlag, ...weaponFlags.entry };
     damageEntries.push(mainEntry);
     rerollSpec = { entry: mainEntry, damageType, roll: pickedRoll, postAdjust: rollPostAdjust, attackContext: rerollContext, blockId: damageBlockId };
+    // A weapon spell on this weapon (helpers/weaponEnchant.mjs).
+    const enchant = actor ? await rollEnchantDamage(actor, item.id, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, maximize }) : { html: '', entries: [] };
+    if (enchant.html) parts.push(enchant.html);
+    if (reachHalving) for (const entry of enchant.entries) entry.amount = Math.floor(entry.amount / 2);
+    damageEntries.push(...enchant.entries);
     // Zusatzschaden from Active Effects (helpers/extraDamage.mjs) - its own
     // roll and entries, so defenses treat it separately.
     const extraDamage = await rollExtraDamage(actor, { kind: 'weapon', damageType, skillKey: item.system.weaponType, infusion: hasEffectiveProperty(item.system, 'infusion'), ranged: distant || RANGED_WEAPON_TYPES.includes(item.system.weaponType) }, { entryFlags: { ...barrierFlag, ...weaponFlags.entry }, used: usedEffects, attackContext: conditionalContext, maximize });
@@ -713,7 +728,11 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const damageEntries = [mainEntry];
   // Zusatzschaden from Active Effects (helpers/extraDamage.mjs).
   const usedEffects = new Set();
+  // A weapon spell on the body counts for every Kampfkunst attack (helpers/weaponEnchant.mjs).
+  const enchant = actor ? await rollEnchantDamage(actor, null, { entryFlags: { melee: true }, maximize }) : { html: '', entries: [] };
   const extraDamage = await rollExtraDamage(actor, { kind: 'martialArts', damageType: attack.damageType }, { entryFlags: { melee: true }, used: usedEffects, attackContext: conditionalContext, maximize });
+  extraDamage.html += enchant.html;
+  extraDamage.entries.push(...enchant.entries);
   damageEntries.push(...extraDamage.entries);
   // The further damage of a granted attack (Giftbiss: poison).
   const ownExtra = attack.extraFormula ? await evaluateExtraFormula(attack.extraFormula, actor.getRollData(), attack.damageType) : null;

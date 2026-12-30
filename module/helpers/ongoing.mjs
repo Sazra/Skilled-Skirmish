@@ -109,6 +109,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         saveApCost: entry.saveApCost, saveStatuses: (system.statusEffects ?? []).map(status => status.statusId).filter(Boolean),
         remaining, stackable: entry.stackable, concentration: entry.concentration, drainToCaster: entry.drainToCaster,
         endsEffects: entry.endsEffects, endOnSuccess: entry.endOnSuccess, onEnter: entry.onEnter,
+        areaMode: entry.areaMode, onlyStatuses: entry.onlyStatuses, choice: entry.choice,
         endStatuses: entry.endsEffects
           ? (system.statusEffects ?? []).filter(status => status.trigger !== 'ongoing' && status.statusId).map(status => status.statusId) : [],
         outsideMinutes: entry.outsideMinutes, outsideFormula: entry.outsideFormula, pendingSeconds: 0,
@@ -450,6 +451,17 @@ export async function handleOngoingTurn(actor, phase, combat = game.combat) {
 export async function tickAreaPayload(actor, data, name, { offer = false } = {}) {
   if (data.mental && actor.system.mentalImmunity) return '';
   const lines = [tickHeading(name, actor)];
+  // Breathing or holding the breath is the creature's own choice (Atmosphärenbruch); nobody choosing means holding it.
+  if (data.choice === 'breathe') {
+    if (!offer) return '';
+    const group = foundry.utils.randomID();
+    for (const breathe of [true, false]) {
+      lines.push(await offerPendingSave(actor, 'breathe', { name, data, breathe }, {
+        label: format(breathe ? 'Breathe' : 'HoldBreath', { formula: data.entries.map(entry => entry.formula).join(' + ') }), group,
+      }));
+    }
+    return lines.join('');
+  }
   if (data.save && offer) {
     lines.push(await offerPendingSave(actor, 'areaTick', { name, data }, { label: saveButtonLabel(data) }));
     return lines.join('');
@@ -463,6 +475,16 @@ export async function tickAreaPayload(actor, data, name, { offer = false } = {})
   lines.push(...await dealTick(actor, data, success));
   return lines.join('');
 }
+
+registerPendingSaveKind('breathe', {
+  noMode: true,
+  suggest: () => null,
+  resolve: async (actor, { name, data, breathe }, mode) => {
+    if (mode === null) return { html: '', done: true };
+    const lines = breathe ? await dealTick(actor, data, null) : [line(format('HeldBreath', { target: escape(actor.name) }))];
+    return { html: [tickHeading(name, actor), ...lines].join(''), done: true };
+  },
+});
 
 registerPendingSaveKind('areaTick', {
   suggest: (actor, { data }) => recommendSaveMode(actor, saveOptions(actor, data)),

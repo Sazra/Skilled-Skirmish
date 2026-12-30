@@ -42,7 +42,7 @@ import { registerRune } from './runes.mjs';
 import { getElementalAirRangeBonus } from './elementalChargeEffects.mjs';
 import { getManaAlternativeResources, computeManaAlternativeCoverage, payWithManaAlternative, effectiveManaAlternative } from './customResources.mjs';
 import { renderChargeReturnButtons } from './chargeReturn.mjs';
-import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup } from './damageApplication.mjs';
+import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup, actorDistance } from './damageApplication.mjs';
 import { addSpellImmunity, noteBreak } from './spellLinks.mjs';
 import { getMirror, noteMemory, renderConjureButton, renderSimulacrumButtons, renderNapButton, renderSplashButton } from './spellSpecials.mjs';
 import { extraTargets, lineCount } from './spellLinkRules.mjs';
@@ -51,6 +51,11 @@ import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ong
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { renderAreaButton, placeSpellAreaFromChat } from './spellArea.mjs';
+import { renderCardActions, renderCheckButton } from './spellActions.mjs';
+import { renderEnchantButton } from './weaponEnchant.mjs';
+import { targetCount } from './spellActionRules.mjs';
+import { rangedBlocked } from './rangedBlock.mjs';
+import { renderTransferButton } from './spellLinks.mjs';
 import {
   computeFormulaMana, promptHealAmount, treatmentCap, renderTreatmentButton, renderCreateButton, checkDailyUses, recordDailyUse,
 } from './spellTreatment.mjs';
@@ -775,6 +780,66 @@ async function postSpellChatCard(item, parts, flavor = item.name) {
   return ChatMessage.create(messageData);
 }
 
+/** A weapon spell's button: the extra damage (with the caster's scaling frozen in), reach and duration of this cast. */
+function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaledOvercharge, oc }) {
+  const system = item.system;
+  const rules = system.rules ?? {};
+  const rows = damages.filter(damage => damage.trigger === 'enchant');
+  if (!rows.length) return '';
+  const extra = scaledOvercharge > 0 ? evaluateResourceFormula(oc.bonusFormula, actor) * scaledOvercharge : 0;
+  const [first] = rows;
+  const formula = rows.map(damage => {
+    const bonus = computeDamageBonus(damage, actor, system) + extra;
+    return `${damage.formula}${bonus ? ` + ${bonus}` : ''}`;
+  }).join(' + ');
+  const level = system.magicSchool ? getActorSkillLevel(actor, system.magicSchool) : 0;
+  return renderEnchantButton({
+    itemUuid: item.uuid, name: item.name, img: item.img, formula: `${formula}[${first.damageType}]`, damageType: first.damageType,
+    minutes: (rules.enchantMinutes || 1) + (rules.enchantOverchargeMinutes || 0) * overchargeCount,
+    rangePercent: (rules.enchantRangePercent || 0) * level, rangeMin: (rules.enchantRangeMin || 0) * level,
+    bodyPercent: rules.enchantBodyPercent || 0,
+  });
+}
+
+/**
+ * The card of a spell's action (data/spell.mjs#actions): its damage and saving throw, with what the cast was made with.
+ * @param {Item} item
+ * @param {number} index
+ * @param {object} cast   Noted at cast time.
+ * @param {string} paid   The line about the AP paid.
+ */
+export async function postSpellActionCard(item, index, cast = {}, paid = '') {
+  const actor = item.actor;
+  const system = item.system;
+  const action = system.actions?.[index];
+  if (!action) return;
+  const { overcharge = 0, element = null, extraCostTier = 0, extraCostCounts = [], variableMana = null } = cast;
+  const oc = getCastOverchargeSettings(system, actor, !!system.castingMethods?.ritual);
+  const school = system.spellType === 'systemless' ? null : getSpellSchool(system);
+  const flags = actor && !isAbilitySpellCopy(item) ? { reflectable: true, ...(school ? { school } : {}) } : {};
+  const parts = [formatRollCardHeading(`${item.name}: ${action.label}`)];
+  if (paid) parts.push(`<div class="sksk-roll-line">${paid}</div>`);
+  if (action.note) parts.push(`<div class="sksk-roll-line">${foundry.utils.escapeHTML(action.note)}</div>`);
+  const rows = resolveSpellDamages(system.damages, element, system).filter(damage => damage.trigger === 'action' && (damage.actionIndex ?? 0) === index);
+  const entries = [];
+  for (const damage of rows) {
+    const { html, entry } = await renderDamageRoll(damage, actor, overcharge, system, null, {
+      name: item.name, uuid: item.uuid, mana: variableMana ?? system.manaCost ?? 0,
+    }, oc);
+    parts.push(html);
+    entries.push({ ...entry, ...flags, onSave: damage.onSave ?? 'none' });
+  }
+  const saveIndex = action.savingThrowIndex;
+  if (saveIndex !== null && saveIndex !== undefined && system.savingThrows?.[saveIndex]) {
+    if (entries.length) parts.push(renderApplyDamageButton(actor, entriesForSave(entries, false), null, null, null, 0, saveIndex));
+    const extra = entries.length ? ` data-damage="${encodeURIComponent(JSON.stringify(entries))}"` : '';
+    parts.push(await renderSpellEffectSaveButtonHTML(item, saveIndex, 0, cast.dcBonus?.[saveIndex] ?? 0, extraCostTier, extraCostCounts, element, extra));
+  } else if (entries.length) {
+    parts.push(renderApplyDamageButton(actor, entries.map(({ onSave, ...entry }) => entry), null, null));
+  }
+  return postSpellChatCard(item, parts, `${item.name}: ${action.label}`);
+}
+
 /**
  * Render every effect part of a spell - any attack rolls (and the damage
  * tied to each), any saving throws to request (and the damage/status
@@ -853,7 +918,9 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // more attack instead (see the attack section below).
   const oc = getCastOverchargeSettings(system, actor, ritualCast || !!system.castingMethods?.ritual);
   const effectiveOvercharge = system.overchargeAutoEffects !== false && oc.effect === 'scaling' ? overchargeCount : 0;
-  const ocDc = effectiveOvercharge * oc.dcBonus;
+  // "extraAttack" spells may still raise DC and range per Überladung (Lufthammer).
+  const rangeOvercharge = system.overchargeAutoEffects !== false && (oc.effect === 'scaling' || oc.keepDcRange) ? overchargeCount : 0;
+  const ocDc = rangeOvercharge * oc.dcBonus;
   // What the paid extra-cost steps change besides the cost: additional
   // attacks, saving-throw DCs (ranges: see the range line below).
   const castFx = computeExtraCostEffects(system, extraCostTier, extraCostCounts);
@@ -864,7 +931,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const attacksEnabled = attackCount > 0;
   const technique = actor ? await consumePrimedTechnique(actor, 'spell') : null;
   // Adlerauge: the next spell that attacks or harms hits by itself and deals the most its dice can.
-  const primed = actor && (attacksEnabled || damages.some(isHarmfulDamage)) ? await consumePrimedAttack(actor, 'spell') : null;
+  const primed = actor && (attacksEnabled || damages.some(damage => isHarmfulDamage(damage) && !['action', 'enchant'].includes(damage.trigger))) ? await consumePrimedAttack(actor, 'spell') : null;
   // A consumed Technique (Flare, Korona, Eklipse).
   const plan = technique?.plan ?? null;
   const autoHit = !!primed?.autoHit || !!plan?.autoHit;
@@ -898,6 +965,9 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const reflectFlag = actor && !isAbilitySpellCopy(item) ? { reflectable: true } : {};
   // The spell's magic school rides on its damage entries (resource triggers with a schools filter, Blutmal).
   const schoolFlag = extraSchool && !isAbilitySpellCopy(item) ? { school: extraSchool } : {};
+  // Lufthammer: more damage on a target close to the caster, checked when the damage is applied.
+  const nearFlag = rules.nearBonus > 0 && rules.nearRange > 0 && actor ? { near: { metres: rules.nearRange, bonus: rules.nearBonus, casterUuid: actor.uuid } } : {};
+  if (rules.nearRange > 0 && rules.nearBonus > 0) parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.Near', { metres: rules.nearRange, bonus: rules.nearBonus })}</div>`);
   // What the conditions of an ability's attackBonus (Kinetiker Momentum) see for this spell's attack.
   const conditionalContext = (damageTypes = []) => {
     if (!actor) return null;
@@ -923,7 +993,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc, maximize);
     // Grüntalisman: part of the damage comes back to the caster.
     const drain = Math.max(system.drainPercent ?? 0, applyTech ? plan?.drain ?? 0 : 0);
-    Object.assign(entry, reflectFlag, schoolFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
+    Object.assign(entry, reflectFlag, schoolFlag, nearFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
       damage.negativeLifeShare ? { negativeLifeShare: damage.negativeLifeShare } : {}, damage.manaShare ? { manaShare: damage.manaShare } : {});
     let fullHTML = html;
     if (applyTech) {
@@ -964,12 +1034,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const fullLabel = repeated.length ? `${tierLabel} (${repeated.join(', ')})` : tierLabel;
     parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Spell.Roll.ExtraCostActive', { label: fullLabel, amount: sum })}</strong></div>`);
   }
-  if (effectiveOvercharge > 0 && system.ranges?.length) {
+  if (rangeOvercharge > 0 && system.ranges?.length) {
     // The Elementarist ability's own Luft-Ladungen bonus (helpers/
     // elementalChargeEffects.mjs) applies on top of Überladen's own
     // percentage scaling, not before it.
     const airChargeBonus = actor ? getElementalAirRangeBonus(actor) : 0;
-    const rangeLabel = computeOverchargedRanges(computeEffectiveRanges(system, extraCostTier, extraCostCounts, variableMana, actor), effectiveOvercharge, oc)
+    const rangeLabel = computeOverchargedRanges(computeEffectiveRanges(system, extraCostTier, extraCostCounts, variableMana, actor), rangeOvercharge, oc)
       .map(r => formatRangeLabel(r, airChargeBonus))
       .join(', ');
     parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.OverchargeRanges', { ranges: rangeLabel })}</div>`);
@@ -978,6 +1048,14 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const durationOvercharge = paidOvercharge ?? overchargeCount;
   if (durationOvercharge > 0 && oc.durationText) {
     parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.Roll.OverchargeDuration')}:</strong> ${formatOverchargeDuration(oc.durationText, durationOvercharge)}</div>`);
+  }
+
+  const targets = targetCount(rules.targetLimit, rules.overchargeTargets, overchargeCount);
+  if (targets > 0) parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.TargetCount', { count: targets })}</div>`);
+  // What the temporary actions of this cast are rolled with later (helpers/spellActions.mjs).
+  const cast = { overcharge: effectiveOvercharge, element, variableMana, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])), extraCostTier, extraCostCounts };
+  if (actor && lineNumber === 1 && (system.actions ?? []).some(action => action.where === 'temporary' && action.kind === 'roll')) {
+    await item.setFlag?.('sksk', 'actionCast', cast);
   }
 
   if (actor && system.castingMethods?.ritual) {
@@ -990,6 +1068,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // multi-attack spells) - independent of any saving throws below, so a
   // spell may use both an attack roll and a save at once.
   if (attacksEnabled) {
+    // A hurricane stops spells with a line or projectile as well - a warning, not a block.
+    if (hasLineOrProjectile(system) && rangedBlocked(actor, 2)) {
+      ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.RangedBlocked'));
+      parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.Roll.RangedBlocked')}</strong></div>`);
+    }
     const attackDamages = damages.filter(d => d.trigger === 'attack');
     const damageDice = attackDamages.map(damage => ({
       damageType: damage.damageType, dieSizes: getDamageDieSizes(damage.formula), ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}),
@@ -1184,6 +1267,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
   }
   for (const payload of payloads) if (payload.trigger === 'save') saveIndexes.add(payload.savingThrowIndex);
+  const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
+  for (const index of actionSaves) saveIndexes.delete(index);
   for (const idx of saveIndexes) {
     if (!isSavingThrowActive(system, idx, extraCostTier)) continue;
     const block = saveBlocks.get(idx);
@@ -1202,7 +1287,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
-    if (saveIndexes.has(idx) || repeatSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
+    if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
     if ((save.extraCostIndex === null || save.extraCostIndex === undefined) && decidesSomething(idx)) continue;
     parts.push(`<div class="sksk-roll-saves">${await renderSavingThrowButton(save, idx, item, 0, (castFx.dcBonus[idx] ?? 0) + ocDc)}</div>`);
@@ -1218,6 +1303,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   }));
   parts.push(renderCreateButton(item));
   parts.push(renderConjureButton(item), renderSimulacrumButtons(item), renderNapButton(item));
+  if (actor) {
+    parts.push(renderCardActions(item, cast), renderCheckButton(item), renderTransferButton(item));
+    parts.push(renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaledOvercharge: effectiveOvercharge, oc }));
+  }
   // Several lines (Schattendorn): each further one is placed and rolled on its own.
   const lineTotal = lineCount(rules.lines, overchargeCount);
   if (actor && lineNumber < lineTotal) {
@@ -1227,10 +1316,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // 14. The area on the map (helpers/spellArea.mjs): a template that targets who is in it and carries the
   // after-effects of the area.
   if (actor) {
-    const ranges = computeOverchargedRanges(computeEffectiveRanges(system, extraCostTier, extraCostCounts, variableMana, actor), effectiveOvercharge, oc);
+    const ranges = computeOverchargedRanges(computeEffectiveRanges(system, extraCostTier, extraCostCounts, variableMana, actor), rangeOvercharge, oc);
     const area = ranges.find(range => AREA_INDICATORS.includes(range.indicator));
     // A further line was placed before it was rolled.
-    if (area && lineNumber === 1) {
+    // An action with its own template (Luftspeer's explosion, the gust of Investitur) places it itself.
+    if (area && lineNumber === 1 && !(system.actions ?? []).some(action => action.indicator)) {
       parts.push(renderAreaButton(item, {
         indicator: area.indicator, distance: area.distance + getElementalAirRangeBonus(actor), width: area.width,
         payloads: payloads.filter(payload => payload.trigger === 'area'),
@@ -2240,9 +2330,14 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
 
   const actor = resolveClickRoller();
   if (!actor) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.NoCharacter'));
+  const near = item.system.rules?.nearRange ?? 0;
+  if (near > 0 && item.actor && actor !== item.actor) {
+    const metres = actorDistance(item.actor, actor);
+    if (metres !== null && metres > near) return ui.notifications.info(game.i18n.format('SKSK.Spell.Roll.TooFarForSave', { name: actor.name, metres: near }));
+  }
 
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
-    testAttributes: save.testAttributes, testSkills: save.testSkills,
+    testAttributes: save.testAttributes, testSkills: save.testSkills, disadvantageStatuses: save.disadvantageStatuses,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
     fromSpell: getSpellSchool(item.system) !== 'special', spellName: item.name,
   }));

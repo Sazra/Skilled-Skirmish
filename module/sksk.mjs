@@ -14,8 +14,10 @@ import { resolvePendingSave } from './helpers/pendingSaves.mjs';
 import { chooseGenericRollMode as chooseSaveMode } from './helpers/criticalRolls.mjs';
 import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay, registerCasterBoundHooks } from './helpers/ongoing.mjs';
 import { treatFromChat, createItemsFromChat } from './helpers/spellTreatment.mjs';
+import { cardActionFromChat, spellCheckFromChat } from './helpers/spellActions.mjs';
+import { enchantFromChat } from './helpers/weaponEnchant.mjs';
 import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
-import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks } from './helpers/spellLinks.mjs';
+import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
 import {
   conjureFromChat, createSimulacrumFromChat, repairSimulacrumFromChat, memoryAuraFromChat, finishNapFromChat, splashFromChat,
   registerSpellSpecialHooks,
@@ -583,6 +585,7 @@ Hooks.once('ready', async function () {
     conjureWeapon: conjureFromChat, simulacrumCreate: createSimulacrumFromChat, simulacrumRepair: repairSimulacrumFromChat,
     memoryAura: memoryAuraFromChat, finishNap: finishNapFromChat, spellSplash: splashFromChat,
     spellSustain: button => sustainFromChat(button, setSpellSustaining),
+    spellCardAction: cardActionFromChat, spellCheck: spellCheckFromChat, spellTransfer: transferFromChat, enchantWeapon: enchantFromChat,
     spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
   };
   document.addEventListener('click', (event) => {

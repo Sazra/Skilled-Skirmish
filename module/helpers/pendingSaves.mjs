@@ -15,6 +15,7 @@ const kinds = {};
  * @param {(actor: Actor, data: object) => ("advantage"|"disadvantage"|null)} handler.suggest
  * @param {(actor: Actor, data: object, mode: string|null) => Promise<{html: string, done: boolean}>} handler.resolve
  *   mode null = nobody chose: the handler takes the automatic one.
+ * @param {boolean} [handler.noMode]   A plain choice: no Vorteil/Neutral/Nachteil is asked.
  */
 export function registerPendingSaveKind(kind, handler) {
   kinds[kind] = handler;
@@ -24,11 +25,12 @@ const stored = actor => actor.getFlag('sksk', 'pendingSaves') ?? {};
 
 /**
  * Offer a saving throw.
+ * @param {string|null} [group]   Choices of one group go together: taking one withdraws the others.
  * @return {Promise<string>}   The button for the card.
  */
-export async function offerPendingSave(actor, kind, data, { label, apCost = 0 }) {
+export async function offerPendingSave(actor, kind, data, { label, apCost = 0, group = null }) {
   const id = foundry.utils.randomID();
-  await actor.setFlag('sksk', `pendingSaves.${id}`, { kind, apCost, data });
+  await actor.setFlag('sksk', `pendingSaves.${id}`, { kind, apCost, data, ...(group ? { group } : {}) });
   return `<button type="button" class="sksk-roll-hit-eval" data-action="rollPendingSave" data-actor-uuid="${actor.uuid}" data-pending="${id}">${label}</button>`;
 }
 
@@ -49,7 +51,7 @@ export async function resolvePendingSave(actorUuid, id, chooseMode) {
   const entry = stored(actor)[id];
   const handler = kinds[entry?.kind];
   if (!handler) return ui.notifications.warn(game.i18n.localize('SKSK.Ongoing.SaveGone'));
-  const mode = await chooseMode(handler.suggest(actor, entry.data));
+  const mode = handler.noMode ? 'neutral' : await chooseMode(handler.suggest(actor, entry.data));
   if (!mode) return;
   if (!stored(actor)[id]) return ui.notifications.warn(game.i18n.localize('SKSK.Ongoing.SaveGone'));
 
@@ -59,6 +61,12 @@ export async function resolvePendingSave(actorUuid, id, chooseMode) {
     const points = actor.system.actionPoints.value;
     if (points < entry.apCost) return ui.notifications.warn(game.i18n.localize('SKSK.Ongoing.NoAp'));
     await actor.update({ 'system.actionPoints.value': points - entry.apCost });
+  }
+  // The other choices of the same group are gone with this one.
+  if (entry.group) {
+    for (const [other, open] of Object.entries(stored(actor))) {
+      if (open.group === entry.group) await actor.unsetFlag('sksk', `pendingSaves.${other}`);
+    }
   }
   const { html, done } = await handler.resolve(actor, entry.data, mode);
   if (done && entry.apCost) await actor.unsetFlag('sksk', `pendingSaves.${id}`);
