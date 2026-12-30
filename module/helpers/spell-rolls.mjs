@@ -2098,7 +2098,7 @@ async function paySpellCast(item, ctx) {
         const totalRounds = circle?.rounds ?? Math.max(1, system.apCost) * ROUNDS_PER_MINUTE;
         await actor.update({ 'system.pendingSpell': { itemId: item.id, apCost: 0, roundsRemaining: totalRounds, overchargeCount, ritual: ritualCast, extraCostTier, extraCostCounts, variableMana: variableMana ?? 0, element: ctx.element ?? '', variants: ctx.variants ?? [] } });
         await setStatusStacks(actor, 'concentration', 1);
-        parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.RitualMinutesStarted', { minutes: system.apCost, rounds: totalRounds })}</div>`);
+        parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.RitualMinutesStarted', { minutes: Math.ceil(totalRounds / ROUNDS_PER_MINUTE), rounds: totalRounds })}</div>`);
         deferred = true;
       } else {
         const unitLabel = game.i18n.localize(CONFIG.SKSK.apCostUnits[system.apCostUnit]);
