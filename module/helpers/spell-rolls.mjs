@@ -45,7 +45,11 @@ import { renderChargeReturnButtons } from './chargeReturn.mjs';
 import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup } from './damageApplication.mjs';
 import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ongoing.mjs';
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
+import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { renderAreaButton } from './spellArea.mjs';
+import {
+  computeFormulaMana, promptHealAmount, renderTreatmentButton, renderCreateButton, checkDailyUses, recordDailyUse,
+} from './spellTreatment.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { recordSpellSave } from './spellNegation.mjs';
 import {
@@ -263,7 +267,7 @@ export async function chooseSpellCastOptions(actor, item) {
 
   // A "?" Mana cost: ask for the base amount right here too (otherwise
   // rollSpellItem asks on its own).
-  const isVariable = !!item.system.manaCostVariable;
+  const isVariable = !!item.system.manaCostVariable && !item.system.manaFormula;
   const variableDefault = Math.max(1, item.system.variableManaPaid || 1);
   const variableFieldHTML = isVariable
     ? `<div class="form-group">
@@ -612,7 +616,10 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   // Mana restored or taken is rolled like damage, but none of the damage bonuses apply to it.
   const isLoss = damage.damageType === SPELL_MANA_LOSS;
   const isRestore = damage.damageType === SPELL_MANA_RESTORE || isLoss;
-  const bonus = computeDamageBonus(damage, actor, spellSystem);
+  // A fixed amount per Überladung (data/spell.mjs#overcharge.bonusFormula).
+  const perOvercharge = overchargeCount > 0 && !isBarrier && !isRestore
+    ? evaluateResourceFormula((ocSettings ?? getOverchargeSettings(spellSystem)).bonusFormula, actor) : 0;
+  const bonus = computeDamageBonus(damage, actor, spellSystem) + perOvercharge * overchargeCount;
   const formulaBase = bonus ? `${damage.formula} + ${bonus}` : damage.formula;
   // Zeitbruch and the like: a spell cast inside a zone may roll more damage dice.
   const zoneDice = spellSystem && !isBarrier && !isRestore ? await zoneBonusDice(actor, getSpellSchool(spellSystem), damage.damageType) : 0;
@@ -1129,7 +1136,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // What the after-effects do, frozen with this cast's values.
   const payloads = buildOngoingPayloads(item, {
     damages: resolveSpellDamages(system.damages, element, system), overcharge: effectiveOvercharge,
-    overchargePercent: oc.damagePercent, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])),
+    overchargePercent: oc.damagePercent, overchargeBonus: effectiveOvercharge > 0 ? evaluateResourceFormula(oc.bonusFormula, actor) * effectiveOvercharge : 0, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])),
     extraCostTier, extraCostCounts, rolled: rolledTotal,
   });
   // A spell held by Concentration: losing it ends them.
@@ -1178,6 +1185,13 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
 
   // 13. Status/Foundry effects and after-effects applied unconditionally.
   parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads));
+
+  // 13b. What the spell does besides damage and statuses, and what it creates (helpers/spellTreatment.mjs).
+  parts.push(renderTreatmentButton(item, {
+    mana: variableMana ?? system.variableManaPaid ?? 0, overcharge: overchargeCount, overchargePercent: oc.manaPercent,
+    extraTimes: normalizeExtraCostCounts(system, extraCostCounts).slice(0, extraCostTier).reduce((sum, times) => sum + times, 0),
+  }));
+  parts.push(renderCreateButton(item));
 
   // 14. The area on the map (helpers/spellArea.mjs): a template that targets who is in it and carries the
   // after-effects of the area.
@@ -1310,9 +1324,22 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // "?" as Mana cost: the caster chooses the base amount for this cast (the
   // Shift+Click dialog already asked; a plain click asks here). Closing the
   // prompt aborts the cast.
+  // A spell with a number of uses per day (the essences).
+  if (actor && !abilityOptions && !(await checkDailyUses(actor, item))) return;
+
+  let costLines = [];
   if (actor && !abilityOptions && system.manaCostVariable) {
-    if (variableMana === null || variableMana === undefined) {
-      variableMana = await promptVariableMana(item);
+    const healing = ['woundDamage', 'cauterization'].includes(system.treatment?.kind);
+    if (system.manaFormula) {
+      const computed = computeFormulaMana(item, actor);
+      if (!computed) return;
+      variableMana = computed.mana;
+      costLines = computed.lines;
+    } else if (variableMana === null || variableMana === undefined) {
+      if (healing) {
+        const amount = await promptHealAmount(item, actor);
+        variableMana = amount === null ? null : Math.ceil(amount * system.treatment.manaPerPoint);
+      } else variableMana = await promptVariableMana(item);
       if (variableMana === null) return;
     }
     variableMana = Math.max(0, Math.floor(Number(variableMana)) || 0);
@@ -1441,7 +1468,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   ctx.overchargeCount = overchargeCount;
   const paid = abilityOptions ? await payAbilityCast(abilityOptions) : await paySpellCast(castItem, ctx);
   if (paid.aborted) return;
-  parts.push(...paid.parts);
+  parts.push(...costLines, ...paid.parts);
+  if (actor && !abilityOptions) parts.push(await recordDailyUse(actor, item));
   if (freeCast) parts.push(await payFreeCast(actor, freeCast, item));
   // Resource triggers of the event "spellCast" (Mystiker: Yin/Yang, Nekromant: Heilung bei Todesmagie).
   if (actor && !paid.deferred) {
@@ -1531,6 +1559,8 @@ async function payAbilityCast(options) {
  */
 export function canCastSpellMultiple(item) {
   if (!item?.actor || isCombatActive() || item.system.metamagic) return false;
+  // Uses per day and a cost by target level are settled once per cast.
+  if (item.system.createItems?.perDay || item.system.manaFormula) return false;
   return ['ap', 'hours', 'days'].includes(item.system.apCostUnit ?? 'ap');
 }
 
@@ -2370,15 +2400,20 @@ export async function retriggerSpellFromChat(itemUuid, params, variants = []) {
   if (!actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
   const item = createVariantItem(realItem, variants);
   const rule = item.system.retrigger;
-  const offTurn = isCombatActive() && !isActorsOwnTurn(actor);
+  // Like casting: AP and RP only count in Combat.
+  const inCombat = isCombatActive();
+  const offTurn = inCombat && !isActorsOwnTurn(actor);
   const pool = offTurn ? 'reactionPoints' : 'actionPoints';
   const cost = offTurn && rule.rpCost > 0 ? rule.rpCost : rule.apCost;
-  const points = actor.system[pool].value;
-  if (points < cost) return ui.notifications.warn(game.i18n.localize(offTurn ? 'SKSK.Ongoing.NoRp' : 'SKSK.Ongoing.NoAp'));
-  await actor.update({ [`system.${pool}.value`]: points - cost });
+  if (inCombat) {
+    const points = actor.system[pool].value;
+    if (points < cost) return ui.notifications.warn(game.i18n.localize(offTurn ? 'SKSK.Ongoing.NoRp' : 'SKSK.Ongoing.NoAp'));
+    await actor.update({ [`system.${pool}.value`]: points - cost });
+  }
   const { overcharge = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, ritualCast = false } = params;
   const parts = [formatRollCardHeading(item.name),
-    `<div class="sksk-roll-line">${game.i18n.format(offTurn ? 'SKSK.Ongoing.RetriggeredRp' : 'SKSK.Ongoing.Retriggered', { cost })}</div>`];
+    `<div class="sksk-roll-line">${inCombat ? game.i18n.format(offTurn ? 'SKSK.Ongoing.RetriggeredRp' : 'SKSK.Ongoing.Retriggered', { cost })
+      : game.i18n.localize('SKSK.Action.FreeOutsideCombat')}</div>`];
   parts.push(...(await renderSpellEffectParts(item, overcharge, extraCostTier, extraCostCounts, variableMana, element, 0, null, ritualCast)));
   parts.push(renderRetriggerButton(item, params));
   return postSpellChatCard(item, parts);

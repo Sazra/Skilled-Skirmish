@@ -329,8 +329,10 @@ export async function rollWeaponItem(item, options = {}) {
       ? computeLehrenTargetBonus(actor, 'damageBonus', { skillKey: item.system.weaponType, kind: 'weapon' })
       : 0;
     const damageTypeBonus = actor?.system.damageBonus?.[damageType] ?? 0;
+    const melee = !distant && !RANGED_WEAPON_TYPES.includes(item.system.weaponType) && !hasEffectiveProperty(item.system, 'ranged');
     const allWeaponsDamageBonus = (actor?.system.damageBonusAll ?? 0)
-      + (actor?.system.weaponDamageBonus?.[item.system.weaponType] ?? 0);
+      + (actor?.system.weaponDamageBonus?.[item.system.weaponType] ?? 0)
+      + (melee ? actor?.system.meleeWeaponDamageBonus ?? 0 : 0);
     const patronDamageBonus = actor && !requirementsUnmet ? computePatronDamageBonus(actor, { skillKey: item.system.weaponType, damageType }) : 0;
     // The Elementarist ability's own Feuer-Ladungen bonus (helpers/
     // elementalChargeEffects.mjs) - general "extra damage", applies to

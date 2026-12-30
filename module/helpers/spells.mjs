@@ -895,7 +895,7 @@ export function computeOverchargedRanges(ranges, overchargeCount, settings = OVE
  */
 export const OVERCHARGE_DEFAULTS = {
   effect: 'scaling', manaPercent: 20, manaFlat: 0, apCost: 1, dcBonus: 1,
-  rangePercent: 20, rangeFlat: 0, damagePercent: 50, durationText: '',
+  rangePercent: 20, rangeFlat: 0, damagePercent: 50, durationText: '', bonusFormula: '',
 };
 
 /**

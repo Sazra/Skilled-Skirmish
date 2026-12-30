@@ -173,6 +173,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: game.i18n.localize('SKSK.Resource.RP'), key: 'system.reactionPoints.bonus' },
           { label: game.i18n.localize('SKSK.Resource.AC'), key: 'system.customArmorClassBonus' },
           { label: game.i18n.localize('SKSK.Resource.MR'), key: 'system.customMagicResistanceBonus' },
+          { label: 'Schaden aller Nahkampfwaffenangriffe (nicht geworfen, nicht Fernkampf, nicht Kampfkunst)', key: 'system.meleeWeaponDamageBonus' },
         ],
       },
       {
@@ -282,6 +283,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Angriffe auf dieses Ziel haben keinen Vorteil (Zahl über 0 = an)', key: 'system.attackedNoAdvantage' },
           { label: 'Immun gegen mentale Statuseffekte: Bezaubert, Angst (Schalter)', key: 'system.mentalImmunity' },
           { label: 'Immun gegen Soforttod (Schalter; Lebensmagie wirkt trotzdem)', key: 'system.instantDeathImmunity' },
+          { label: 'Schutz gegen den Tod: statt auf 0 Leben bleibt 1 Leben, dann endet der Effekt (Zahl über 0 = an)', key: 'system.deathWard' },
           { label: 'Zyklus umkehren: Schaden heilt, Heilung schadet, Zauber füllen Mana auf; keine Wunden und Status aus Treffern (Zahl über 0 = an)', key: 'system.invertedCycle' },
           { label: 'Zauber sind nicht erkennbar (Hinweis auf der Zauberkarte; Zahl über 0 = an)', key: 'system.spellsUnrecognizable' },
           { label: 'Mindestleben: Schaden kann das Leben nicht darunter senken (Zahl; der Effekt von Unsterbliche Wut setzt 1 bis zum nächsten Zug)', key: 'system.lifeFloor' },

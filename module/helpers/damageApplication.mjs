@@ -812,7 +812,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   healTotal = reducedHealing(healTotal, defender.system.healingReceivedReduction);
   const netDelta = healTotal - lifeDamage;
   // Unsterbliche Wut: damage of an attack that would take the Life to 0 lets the defender roll a life save first.
-  if (netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation) lines.push(...await tryLifeSave(defender, netDelta));
+  if (netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation && !(defender.system.deathWard > 0)) lines.push(...await tryLifeSave(defender, netDelta));
   const wasAlreadyDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
   const { lifeDelta, negativeLifeDelta } = await applyLifeChange(defender, netDelta, {
     lifeSaveOffered: netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation,

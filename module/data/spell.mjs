@@ -309,6 +309,46 @@ export default class SKSKSpell extends SKSKItemBase {
       rangeFlat: new fields.NumberField({ required: true, nullable: false, initial: 0 }),
       damagePercent: new fields.NumberField({ required: true, nullable: false, initial: 50, min: 0 }),
       durationText: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // A fixed amount per Überladung added to every damage/healing roll (a formula of the caster, e.g. the Willpower
+      // modifier "@attributes.wil.mod") - next to the percentage above.
+      bonusFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+    });
+
+    // Erhöhe (Metamagie) adds this many dice per level to the spell's dice instead of using its table (0 = table).
+    schema.raiseDicePerLevel = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+
+    // A computed cost of a "?" spell (helpers/spellTreatment.mjs#computeFormulaMana): a formula of the caster, or one
+    // with "@targetLevel" for every targeted creature; tiers "12: a; 24: b; : c". Blank = the caster chooses.
+    schema.manaFormula = new fields.StringField({ required: true, blank: true, initial: "" });
+    // The casting time of such a spell in hours per level of the target (shown on the card).
+    schema.castHoursPerLevel = new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 });
+
+    // What the spell does besides damage and statuses (helpers/spellTreatment.mjs), by a button on the cast card.
+    schema.treatment = new fields.SchemaField({
+      kind: new fields.StringField({
+        required: true, blank: true, initial: "",
+        choices: ["", "cureStatus", "woundDamage", "cauterization", "maxNegativeHeal", "deathWard", "revive"]
+      }),
+      // cureStatus: the statuses it can cure, strongest first. revive: the statuses it takes away.
+      statuses: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // cureStatus: how many stacks, plus perExtra for every paid extra cost step.
+      count: new fields.NumberField({ ...requiredInteger, initial: 1, min: 0 }),
+      perExtra: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // woundDamage/cauterization: the Mana per healed point.
+      manaPerPoint: new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0.1 }),
+      // revive: levels of Exhaustion it leaves, and whether all resources come back.
+      exhaustion: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      fullRestore: new fields.BooleanField({ initial: false }),
+    });
+
+    // Items the spell creates in the caster's inventory (essences), with a number of uses per day.
+    schema.createItems = new fields.SchemaField({
+      // Comma separated; with more than one the caster splits the count.
+      names: new fields.StringField({ required: true, blank: true, initial: "" }),
+      count: new fields.StringField({ required: true, blank: true, initial: "1" }),
+      weight: new fields.NumberField({ required: true, nullable: false, initial: 0.1, min: 0 }),
+      // A formula of the caster; blank = no limit.
+      perDay: new fields.StringField({ required: true, blank: true, initial: "" }),
     });
 
     // An element picked (or rolled) for every single cast, which the spell's
@@ -523,6 +563,14 @@ export default class SKSKSpell extends SKSKItemBase {
       stackable: new fields.BooleanField({ initial: false }),
       // Ends when the caster loses Concentration.
       concentration: new fields.BooleanField({ initial: false }),
+      // Of all after-effects with the same group only the newest stays on a creature (the pulse heals).
+      group: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Ends when the caster has no Life left, is unconscious or dead.
+      casterBound: new fields.BooleanField({ initial: false }),
+      // Changes its Active Effect carries while it lasts, "key = value" per line; "{formula}" is worked out at cast time.
+      changes: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // A status the creature gets when the after-effect runs out (Innere Kraft: Exhaustion).
+      expireStatusId: new fields.StringField({ required: true, blank: true, initial: "" }),
       // An area ("area" trigger) also ticks for whoever moves into it (once per round, shared with the turn tick).
       onEnter: new fields.BooleanField({ initial: false }),
       // The caster gets the Life (and Mana) taken.

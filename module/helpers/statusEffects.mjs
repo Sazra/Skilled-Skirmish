@@ -320,14 +320,16 @@ export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffe
   if (!cost && isCycleInverted(actor)) delta = -delta;
   // Dem Tod trotzen: whatever damage would take the Life to 0 (poison, Wounds ...) - asked once; an attack's damage was
   // asked about already (helpers/lifeSave.mjs#tryLifeSave).
-  if (!cost && !lifeSaveOffered && !(actor.system.lifeFloor > 0) && wouldReachZeroLife(actor.system.life.value, delta)) {
+  // Schutz gegen den Tod: 1 Life stays and the protection is used up.
+  const ward = !cost && (actor.system.deathWard ?? 0) > 0 && wouldReachZeroLife(actor.system.life.value, delta);
+  if (!cost && !lifeSaveOffered && !ward && !(actor.system.lifeFloor > 0) && wouldReachZeroLife(actor.system.life.value, delta)) {
     await offerLifeSaveAbility(actor);
   }
   const life = actor.system.life;
   let newLifeValue = clampResourceChange(life.value, life.max, delta);
   // Unsterbliche Wut: while system.lifeFloor is above 0 damage cannot take the Life below it (and so no Negative Life is drained).
   // A creature that is already below the floor (at 0) is not protected any more.
-  const wantedFloor = delta < 0 ? Math.max(0, Number(actor.system.lifeFloor) || 0) : 0;
+  const wantedFloor = delta < 0 ? Math.max(ward ? 1 : 0, Number(actor.system.lifeFloor) || 0) : 0;
   const floor = life.value >= wantedFloor ? wantedFloor : 0;
   if (floor > 0) newLifeValue = lifeAfterDamage(life.value, newLifeValue - life.value, floor);
   const lifeDelta = newLifeValue - life.value;
@@ -350,6 +352,14 @@ export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffe
   }
 
   if (Object.keys(updates).length) await actor.update(updates);
+  if (ward) {
+    const used = actor.effects.filter(effect => effect.getFlag('sksk', 'deathWard'));
+    if (used.length) await actor.deleteEmbeddedDocuments('ActiveEffect', used.map(effect => effect.id));
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="sksk-chat-card sksk-action-card"><div class="sksk-roll-line">${game.i18n.format('SKSK.Treatment.WardUsed', { target: foundry.utils.escapeHTML(actor.name) })}</div></div>`,
+    });
+  }
   return { lifeDelta, negativeLifeDelta };
 }
 

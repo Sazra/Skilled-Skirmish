@@ -231,7 +231,9 @@ export function applyMetamagic(data, codes, actor, env = {}) {
         const newLevel = level + levels;
         const multi = (data.ranges ?? []).some(range => AREA_INDICATORS.has(range.indicator));
         const table = multi ? RAISE_DICE_MULTI : RAISE_DICE_SINGLE;
-        const dice = table[newLevel];
+        // A spell of its own may only grow by so many dice per level (the pulse heals).
+        const perLevel = data.raiseDicePerLevel ?? 0;
+        const dice = perLevel ? `+${perLevel * levels}` : table[newLevel];
         data.spellLevel = newLevel;
         for (const save of data.savingThrows ?? []) save.baseValue = (save.baseValue ?? 0) + 2 * levels;
         if (dice) {
@@ -241,7 +243,7 @@ export function applyMetamagic(data, codes, actor, env = {}) {
             damage.formula = mapDice(damage.formula, (count, faces) => {
               if (replaced) return `${count}d${faces}`;
               replaced = true;
-              return `${Math.max(count, dice)}d${faces}`;
+              return `${perLevel ? Number(count) + perLevel * levels : Math.max(count, dice)}d${faces}`;
             });
           }
         }

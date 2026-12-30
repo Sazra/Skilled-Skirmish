@@ -17,6 +17,7 @@ import { applyWounds } from './wounds.mjs';
 import { resolveAndRollSavingThrow } from './spell-rolls.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { outcomeShare, planElapsed } from './ongoingRules.mjs';
+import { parseChangeLines } from './spellRules.mjs';
 import { saveScore, recommendSaveMode, automaticRollMode } from './rollRecommendation.mjs';
 import { registerPendingSaveKind, offerPendingSave } from './pendingSaves.mjs';
 
@@ -38,13 +39,14 @@ export function getOngoing(effect) {
  * @param {Array<object>} options.damages   The damage entries with the cast's element filled in.
  * @param {number} [options.overcharge=0]   Überladungen that scale the effect.
  * @param {number} [options.overchargePercent=0]   Damage per Überladung in percent.
+ * @param {number} [options.overchargeBonus=0]   The fixed amount the Überladungen add to every roll.
  * @param {object} [options.dcBonus={}]   Extra DC per saving throw index.
  * @param {number} [options.extraCostTier=0]
  * @param {number[]} [options.extraCostCounts=[]]
  * @param {number} [options.rolled=0]   The damage the cast itself rolled ("@rolled").
  * @return {Array<{index: number, trigger: string, savingThrowIndex: number, data: object}>}
  */
-export function buildOngoingPayloads(item, { damages, overcharge = 0, overchargePercent = 0, dcBonus = {}, extraCostTier = 0, extraCostCounts = [], rolled = 0 } = {}) {
+export function buildOngoingPayloads(item, { damages, overcharge = 0, overchargePercent = 0, overchargeBonus = 0, dcBonus = {}, extraCostTier = 0, extraCostCounts = [], rolled = 0 } = {}) {
   const system = item.system;
   const actor = item.actor;
   const rollData = { ...(actor?.getRollData() ?? {}), rolled };
@@ -57,13 +59,15 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
     const own = (row) => row.trigger === 'ongoing' && (row.ongoingIndex ?? 0) === index;
 
     const entries = (damages ?? []).filter(own).map(damage => {
-      const bonus = computeDamageBonus(damage, actor, system);
-      const formula = Roll.replaceFormulaData(bonus ? `${damage.formula} + ${bonus}` : damage.formula, rollData, { missing: '0' });
       const special = [SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType);
+      const bonus = computeDamageBonus(damage, actor, system) + (special ? 0 : overchargeBonus);
+      const formula = Roll.replaceFormulaData(bonus ? `${damage.formula} + ${bonus}` : damage.formula, rollData, { missing: '0' });
       const factor = special ? 1 : overchargeFactor * (actor ? getDamageFactor(actor, damage.damageType, 'spell') : 1);
       return {
         formula, factor, damageType: damage.damageType, onSave: damage.onSave,
         negativeLifeShare: damage.negativeLifeShare, manaShare: damage.manaShare,
+        // Perfektionierte Heilung: healing dice show their maximum.
+        ...(damage.damageType === 'life' && (Number(actor?.system?.healingMaximized) || 0) > 0 ? { maximize: true } : {}),
         ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...(school ? { school } : {}),
         ...(damage.damageType === SPELL_BARRIER ? {
           barrier: { stackable: !!damage.barrierStackable, value: damage.barrierDuration ?? 0, units: damage.barrierDurationUnit ?? 'rounds', name: item.name, origin: item.uuid },
@@ -108,6 +112,11 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         endStatuses: entry.endsEffects
           ? (system.statusEffects ?? []).filter(status => status.trigger !== 'ongoing' && status.statusId).map(status => status.statusId) : [],
         outsideMinutes: entry.outsideMinutes, outsideFormula: entry.outsideFormula, pendingSeconds: 0,
+        group: entry.group, casterBound: entry.casterBound, expireStatusId: entry.expireStatusId,
+        changes: parseChangeLines(entry.changes).map(change => ({
+          key: change.key,
+          value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor) : 0)),
+        })),
       },
     });
   }
@@ -138,10 +147,14 @@ export async function applyOngoing(defender, data) {
   const name = data.label ? `${data.name}: ${data.label}` : data.name;
   if (data.mental && defender.system.mentalImmunity) return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
   if (!data.stackable) {
-    const old = defender.effects.filter(effect => getOngoing(effect)?.name === data.name && getOngoing(effect)?.label === data.label);
+    const same = other => other && (data.group ? other.group === data.group : other.name === data.name && other.label === data.label);
+    const old = defender.effects.filter(effect => same(getOngoing(effect)));
     if (old.length) await defender.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
   }
-  await defender.createEmbeddedDocuments('ActiveEffect', [{ name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data } } }]);
+  const changes = (data.changes ?? []).map(({ key, value }) => ({ key, type: 'add', value, phase: 'initial', priority: 20 }));
+  await defender.createEmbeddedDocuments('ActiveEffect', [{
+    name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data } }, ...(changes.length ? { system: { changes } } : {}),
+  }]);
   const length = data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining });
   return line(format('Applied', { name: escape(name), target: escape(defender.name), length }));
 }
@@ -226,7 +239,7 @@ async function rollTick(data, success, outside = false) {
   for (const entry of data.entries) {
     const share = outcomeShare(entry.onSave, success);
     if (!share) continue;
-    const roll = await new Roll(outside && data.outsideFormula ? data.outsideFormula : entry.formula).evaluate();
+    const roll = await new Roll(outside && data.outsideFormula ? data.outsideFormula : entry.formula).evaluate({ maximize: !!entry.maximize });
     rolls.push(roll);
     const amount = Math.ceil(Math.floor(roll.total * (entry.factor ?? 1)) * share);
     if (amount <= 0) continue;
@@ -278,15 +291,29 @@ async function giveStatuses(actor, data, times) {
   return lines;
 }
 
-/** End an after-effect, together with what its spell put on the creature if it says so. */
-async function endOngoing(actor, effect, data) {
+/** Whether the caster of a bound after-effect can no longer hold it. */
+async function casterIsDown(data) {
+  if (!data.casterBound) return false;
+  const caster = data.casterUuid ? await fromUuid(data.casterUuid) : null;
+  return !caster || isDown(caster);
+}
+
+const isDown = actor => (actor.system.life?.value ?? 0) <= 0 || actor.statuses.has('unconscious') || actor.statuses.has('dead');
+
+/**
+ * End an after-effect, together with what its spell put on the creature if it says so; one that ran out may leave a
+ * status behind. Returns the further chat lines.
+ */
+async function endOngoing(actor, effect, data, { expired = false } = {}) {
   await effect.delete();
-  if (!data.endsEffects) return;
+  const lines = expired && data.expireStatusId ? await giveStatuses(actor, { statuses: [{ statusId: data.expireStatusId, stacks: 1 }] }, 1) : [];
+  if (!data.endsEffects) return lines;
   for (const statusId of data.endStatuses ?? []) {
     if (getStatusStacks(actor, statusId) > 0) await setStatusStacks(actor, statusId, 0);
   }
   const spellEffects = actor.effects.filter(other => other.origin === data.spellUuid && !getOngoing(other));
   if (spellEffects.length) await actor.deleteEmbeddedDocuments('ActiveEffect', spellEffects.map(other => other.id));
+  return lines;
 }
 
 /** Damage and statuses of one tick, by the outcome of its save (null: it has none). */
@@ -313,6 +340,15 @@ async function tickEffect(actor, effect, phase) {
   const bought = data.saveTiming === 'ap';
   const endSaveNow = data.repeatSave === 'end' && (bought ? ownTurnStart : (data.saveTiming || data.timing) === phase);
   if (!damageNow && !endSaveNow) return [];
+  if (await casterIsDown(data)) {
+    await endOngoing(actor, effect, data);
+    return [endedLine(effect.name, actor)];
+  }
+  // A mere enhancement (no damage, no statuses, no save) only counts down until it runs out.
+  if (!endSaveNow && !data.entries.length && !data.statuses?.length && data.remaining !== null && data.remaining > 1) {
+    await effect.update({ 'flags.sksk.ongoing.remaining': data.remaining - 1 });
+    return [];
+  }
 
   const lines = [tickHeading(effect.name, actor)];
   const pending = { effectId: effect.id, name: effect.name, data };
@@ -345,10 +381,7 @@ async function tickEffect(actor, effect, phase) {
     }
   }
   if (damageNow) await effect.update({ 'flags.sksk.ongoing.remaining': data.remaining });
-  if (ended) {
-    await endOngoing(actor, effect, data);
-    lines.push(endedLine(effect.name, actor));
-  }
+  if (ended) lines.push(endedLine(effect.name, actor), ...await endOngoing(actor, effect, data, { expired }));
   return lines;
 }
 
@@ -360,8 +393,7 @@ registerPendingSaveKind('ongoingTick', {
     const lines = [tickHeading(name, actor), save.html, ...await dealTick(actor, data, save.success)];
     const effect = actor.effects.get(effectId);
     if (effect && data.remaining !== null && data.remaining <= 0) {
-      await endOngoing(actor, effect, data);
-      lines.push(endedLine(name, actor));
+      lines.push(endedLine(name, actor), ...await endOngoing(actor, effect, data, { expired: true }));
     }
     return { html: lines.join(''), done: true };
   },
@@ -375,10 +407,7 @@ registerPendingSaveKind('ongoingEnd', {
     if (!effect) return { html: '', done: true };
     const save = await rollRepeatSave(actor, data, mode);
     const lines = [tickHeading(name, actor), save.html];
-    if (save.success) {
-      await endOngoing(actor, effect, data);
-      lines.push(endedLine(name, actor));
-    }
+    if (save.success) lines.push(endedLine(name, actor), ...await endOngoing(actor, effect, data));
     return { html: lines.join(''), done: save.success };
   },
 });
@@ -462,9 +491,40 @@ export async function endConcentrationOngoing(caster, actors) {
   }
 }
 
+/** A caster who went down: the after-effects bound to them end everywhere. */
+async function endCasterBoundOngoing(caster) {
+  for (const actor of getActorsInPlay()) {
+    for (const effect of actor.effects.filter(effect => getOngoing(effect)?.casterBound && getOngoing(effect).casterUuid === caster.uuid)) {
+      const name = effect.name;
+      await endOngoing(actor, effect, getOngoing(effect));
+      await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="sksk-chat-card sksk-action-card">${endedLine(name, actor)}</div>`,
+      });
+    }
+  }
+}
+
+/** Pulse heals and the like end as soon as their caster goes down (one client does it). */
+export function registerCasterBoundHooks() {
+  const check = actor => {
+    if (actor && game.user === game.users.activeGM && isDown(actor)) endCasterBoundOngoing(actor);
+  };
+  Hooks.on('updateActor', (actor, changes) => {
+    if (changes.system?.life?.value !== undefined) check(actor);
+  });
+  Hooks.on('createActiveEffect', effect => {
+    if (effect.parent?.documentName === 'Actor' && (effect.statuses.has('unconscious') || effect.statuses.has('dead'))) check(effect.parent);
+  });
+}
+
 /** All ticks of a passage of world time for one after-effect, applied in one go. Returns the lines. */
 async function advanceEffect(actor, effect, seconds) {
   const data = foundry.utils.deepClone(getOngoing(effect));
+  if (await casterIsDown(data)) {
+    await endOngoing(actor, effect, data);
+    return [line(format('Ended', { name: escape(effect.name), target: escape(actor.name) }))];
+  }
   const plan = planElapsed({ seconds, pending: data.pendingSeconds, outsideMinutes: data.outsideMinutes, remaining: data.remaining });
   if (!plan.ticks && !plan.expired) {
     await effect.update({ 'flags.sksk.ongoing.pendingSeconds': plan.pending, 'flags.sksk.ongoing.remaining': plan.remaining });
@@ -493,8 +553,7 @@ async function advanceEffect(actor, effect, seconds) {
   lines.push(...await applyEntries(actor, data, [...totals.values()]));
   lines.push(...await giveStatuses(actor, data, statusTimes));
   if (ended) {
-    await endOngoing(actor, effect, data);
-    lines.push(line(format('Ended', { name: escape(effect.name), target: escape(actor.name) })));
+    lines.push(endedLine(effect.name, actor), ...await endOngoing(actor, effect, data, { expired: true }));
   } else {
     await effect.update({ 'flags.sksk.ongoing.pendingSeconds': plan.pending, 'flags.sksk.ongoing.remaining': plan.remaining });
   }

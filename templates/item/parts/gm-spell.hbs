@@ -92,10 +92,77 @@
           {{#if (eq system.overcharge.effect "extraAttack")}}disabled{{/if}} />
       </div>
     </div>
+      <div class="resource" title="{{localize 'SKSK.Treatment.Sheet.BonusFormulaHint'}}">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.BonusFormula'}}</label>
+        <input type="text" name="system.overcharge.bonusFormula" value="{{system.overcharge.bonusFormula}}" />
+      </div>
     <div class="resource">
       <label class="resource-label" title="{{localize 'SKSK.Spell.OverchargeDurationHint'}}">{{localize 'SKSK.Spell.OverchargeDurationText'}}</label>
       <input type="text" name="system.overcharge.durationText" value="{{system.overcharge.durationText}}"
         placeholder="{{localize 'SKSK.Spell.OverchargeDurationPlaceholder'}}" />
+    </div>
+  </div>
+
+  <div class="resource">
+    <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.Title'}}</label>
+    <div class="grid grid-3col">
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.Kind'}}</label>
+        <select name="system.treatment.kind">
+          {{selectOptions treatmentChoices selected=system.treatment.kind localize=true}}
+        </select>
+      </div>
+      <div class="resource" title="{{localize 'SKSK.Treatment.Sheet.StatusesHint'}}">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.Statuses'}}</label>
+        <input type="text" name="system.treatment.statuses" value="{{system.treatment.statuses}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.Count'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.treatment.count" value="{{system.treatment.count}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.PerExtra'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.treatment.perExtra" value="{{system.treatment.perExtra}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.ManaPerPoint'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.treatment.manaPerPoint" value="{{system.treatment.manaPerPoint}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.Exhaustion'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.treatment.exhaustion" value="{{system.treatment.exhaustion}}" />
+      </div>
+      <label class="casting-method-option"><input type="checkbox" name="system.treatment.fullRestore" {{checked system.treatment.fullRestore}} /> {{localize 'SKSK.Treatment.Sheet.FullRestore'}}</label>
+    </div>
+    <div class="grid grid-3col">
+      <div class="resource" title="{{localize 'SKSK.Treatment.Sheet.ManaFormulaHint'}}">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.ManaFormula'}}</label>
+        <input type="text" name="system.manaFormula" value="{{system.manaFormula}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.CastHours'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.castHoursPerLevel" value="{{system.castHoursPerLevel}}" />
+      </div>
+      <div class="resource" title="{{localize 'SKSK.Treatment.Sheet.RaiseDiceHint'}}">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.RaiseDice'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.raiseDicePerLevel" value="{{system.raiseDicePerLevel}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.CreateNames'}}</label>
+        <input type="text" name="system.createItems.names" value="{{system.createItems.names}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.CreateCount'}}</label>
+        <input type="text" name="system.createItems.count" value="{{system.createItems.count}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.CreateWeight'}}</label>
+        <input type="number" min="0" step="any" data-dtype="Number" name="system.createItems.weight" value="{{system.createItems.weight}}" />
+      </div>
+      <div class="resource">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.PerDay'}}</label>
+        <input type="text" name="system.createItems.perDay" value="{{system.createItems.perDay}}" />
+      </div>
     </div>
   </div>
 

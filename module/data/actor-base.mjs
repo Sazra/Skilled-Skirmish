@@ -179,6 +179,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // helpers/defense.mjs#computeArmorClass/computeMagicResistance).
     schema.customArmorClassBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.customMagicResistanceBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Extra damage of every melee weapon attack (not thrown, not ranged, not Kampfkunst).
+    schema.meleeWeaponDamageBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // An actor-wide Mana-cost reduction applying to EVERY spell regardless
     // of spellType/school - a percentage and/or a flat amount, stacking
     // with (never replacing) every Item-based manaCostReductions entry and
@@ -1649,6 +1651,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.fumbleRerollsUsed = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Untoter: immune to instant death ("kill" damage entries) unless it comes from Life magic - helpers/damageApplication.mjs.
     schema.instantDeathImmunity = new fields.BooleanField({ initial: false });
+    // Schutz gegen den Tod: damage that would take the Life to 0 leaves 1, and the effect ends.
+    schema.deathWard = new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 });
     // The Nachteil recommendation for every d20 roll at 0 Life (helpers/rollRecommendation.mjs) does not apply (Untote Konstitution).
     schema.zeroLifeDisadvantageIgnored = new fields.BooleanField({ initial: false });
     // The creature's weapon attacks count as magical (an effect that makes them magical: set on effects created by spells,

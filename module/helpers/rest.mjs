@@ -14,6 +14,7 @@ import { restSpellStorage } from './specialAbilities.mjs';
 import { removeBoostEffects } from './manaBoost.mjs';
 import { removeSelfEffects } from './selfEffect.mjs';
 import { applyRestFatigue } from './deathAbilities.mjs';
+import { resetDailySpellState } from './spellTreatment.mjs';
 import { restFpTransfer } from './fpTransfer.mjs';
 import { applyElapsedRegen } from './passiveRegen.mjs';
 import { grantBarrierOnRest } from './livingBarrier.mjs';
@@ -494,7 +495,11 @@ export async function applyRest(actor, options) {
         // Life itself being at 0 right now).
         if (tier === 'anpassung' || tier === 'genesung') {
           const negativeLife = actor.system.negativeLife;
-          const newNegativeLife = Math.min(negativeLife.max, negativeLife.value + healingRoll.total);
+          // Verschone die Sterbenden: in the Genesungspause the dice count their maximum for the Negative Life (only there).
+          const spared = tier === 'genesung' && actor.effects.some(effect => effect.getFlag('sksk', 'maxNegativeHeal'));
+          const negativeHealing = spared
+            ? (await new Roll(formula, actor.getRollData()).evaluate({ maximize: true })).total : healingRoll.total;
+          const newNegativeLife = Math.min(negativeLife.max, negativeLife.value + negativeHealing);
           if (newNegativeLife !== negativeLife.value) {
             updates['system.negativeLife.value'] = newNegativeLife;
             lines.push(game.i18n.format('SKSK.Rest.NegativeLifeHealed', { amount: newNegativeLife - negativeLife.value }));
@@ -643,6 +648,12 @@ export async function applyRest(actor, options) {
   updates['system.meditationCharges.value'] = meditationCharges;
   updates['system.manaRegenerationAccumulator'] = manaRegenerationAccumulator;
   await actor.update(updates);
+  // The mark of Verschone die Sterbenden lasts until the next Genesungspause.
+  if (tier === 'genesung') {
+    const marks = actor.effects.filter(effect => effect.getFlag('sksk', 'maxNegativeHeal'));
+    if (marks.length) await actor.deleteEmbeddedDocuments('ActiveEffect', marks.map(effect => effect.id));
+  }
+  if (restSettlesDay(tier)) await resetDailySpellState(actor);
   if (survival) {
     lines.push(...await paySurvivalCosts(actor, { total: survival.total, isPause: !!tier, starved: survival.starved, toll: survival.toll }));
   }

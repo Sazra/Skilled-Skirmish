@@ -1066,6 +1066,21 @@
           <input type="text" name="system.ongoing.{{index}}.outsideFormula" value="{{og.outsideFormula}}" />
         </div>
       </div>
+      <div class="grid grid-3col">
+        <div class="resource">
+          <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.Group'}}</label>
+          <input type="text" name="system.ongoing.{{index}}.group" value="{{og.group}}" />
+        </div>
+        <div class="resource">
+          <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.ExpireStatus'}}</label>
+          <input type="text" name="system.ongoing.{{index}}.expireStatusId" value="{{og.expireStatusId}}" />
+        </div>
+        <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.casterBound" {{checked og.casterBound}} /> {{localize 'SKSK.Treatment.Sheet.CasterBound'}}</label>
+      </div>
+      <div class="resource" title="{{localize 'SKSK.Treatment.Sheet.ChangesHint'}}">
+        <label class="resource-label">{{localize 'SKSK.Treatment.Sheet.Changes'}}</label>
+        <textarea name="system.ongoing.{{index}}.changes" rows="3">{{og.changes}}</textarea>
+      </div>
       <div class="casting-methods">
         <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.endsEffects" {{checked og.endsEffects}} /> {{localize 'SKSK.Ongoing.EndsEffects'}}</label>
         <label class="casting-method-option"><input type="checkbox" name="system.ongoing.{{index}}.concentration" {{checked og.concentration}} /> {{localize 'SKSK.Ongoing.Concentration'}}</label>

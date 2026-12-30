@@ -12,7 +12,8 @@ import { fpTransferFromChat } from './helpers/fpTransfer.mjs';
 import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat, retriggerSpellFromChat } from './helpers/spell-rolls.mjs';
 import { resolvePendingSave } from './helpers/pendingSaves.mjs';
 import { chooseGenericRollMode as chooseSaveMode } from './helpers/criticalRolls.mjs';
-import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay } from './helpers/ongoing.mjs';
+import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay, registerCasterBoundHooks } from './helpers/ongoing.mjs';
+import { treatFromChat, createItemsFromChat } from './helpers/spellTreatment.mjs';
 import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
 
 /** "1,2,1" (a chat button's data-extra-counts) -> [1, 2, 1]. */
@@ -273,6 +274,7 @@ Hooks.once('ready', async function () {
   registerSelfEffectEndHook();
   registerHoldDamageHooks();
   registerSpellAreaHooks();
+  registerCasterBoundHooks();
 
   // Aktiver Manakern (see helpers/statusEffects.mjs#activateActiveManaCore/
   // deactivateActiveManaCore/handleConcentrationEnded) - hooked on the
@@ -551,6 +553,14 @@ Hooks.once('ready', async function () {
     if (!button) return;
     event.preventDefault();
     resolvePendingSave(button.dataset.actorUuid, button.dataset.pending, chooseSaveMode);
+  });
+
+  // What a spell does besides damage and statuses, and what it creates (helpers/spellTreatment.mjs).
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="spellTreatment"], [data-action="spellCreateItems"]');
+    if (!button) return;
+    event.preventDefault();
+    (button.dataset.action === 'spellTreatment' ? treatFromChat : createItemsFromChat)(button);
   });
 
   // "For X AP again" and the template of a spell's area (helpers/spellArea.mjs).
