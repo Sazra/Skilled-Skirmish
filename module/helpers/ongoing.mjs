@@ -4,6 +4,7 @@
  * calendar advances outside of Combat. Deleting the Active Effect by hand ends the after-effect.
  */
 import { applyResolvedDamageEntries } from './damageApplication.mjs';
+import { buildDefenseProfile } from './barrierProfile.mjs';
 import { computeMagicDamageReduction } from './defense.mjs';
 import { getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, isStatusBlocked, getStatusEffect, setRestrainedConfig } from './statusEffects.mjs';
 import { pullOffset } from './waterRules.mjs';
@@ -82,7 +83,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         ...(rules.undeadHeal ? { undeadHeal: rules.undeadHeal } : {}), ...(rules.pain ? { pain: true } : {}),
         ...(rules.livingOnly ? { livingOnly: true } : {}),
         ...(damage.damageType === SPELL_BARRIER ? {
-          barrier: { stackable: !!damage.barrierStackable, value: damage.barrierDuration ?? 0, units: damage.barrierDurationUnit ?? 'rounds', name: item.name, origin: item.uuid },
+          barrier: { stackable: !!damage.barrierStackable, value: damage.barrierDuration ?? 0, units: damage.barrierDurationUnit ?? 'rounds', name: item.name, origin: item.uuid, profile: buildDefenseProfile(item.actor) },
         } : {}),
       };
     });

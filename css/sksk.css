@@ -3980,3 +3980,102 @@ span.sksk-critical-failure {
   0%, 100% { box-shadow: 0 0 8px #2f7a5e; }
   50% { box-shadow: 0 0 26px #7fc6a4; }
 }
+
+/* The windows of Light magic (Lichtreise, Hebe Fluch auf). */
+.sksk-light-window .window-content {
+  background: radial-gradient(ellipse at 50% 0%, #fff6cf 0%, #f3dc92 38%, #8a6a2c 100%);
+  color: #2d2008;
+}
+
+.sksk-light-window .window-content label,
+.sksk-light-window .window-content p { color: #2d2008; }
+
+.sksk-light-window .window-content input,
+.sksk-light-window .window-content select {
+  background: rgba(255, 252, 235, 0.92);
+  color: #2d2008;
+}
+
+.sksk-light .sksk-light-intro { font-style: italic; text-align: center; }
+
+.sksk-light .sksk-light-way {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0.8rem;
+}
+
+.sksk-light .sksk-light-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 6rem;
+  padding: 0.4rem;
+  border: 1px solid #b08a30;
+  border-radius: 8px;
+  background: rgba(255, 250, 220, 0.75);
+  box-shadow: 0 0 14px rgba(255, 244, 170, 0.95);
+}
+
+.sksk-light .sksk-light-step i { font-size: 1.6rem; margin-bottom: 0.2rem; }
+
+.sksk-light .sksk-light-beam {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.sksk-light .sksk-light-beam span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  animation: sksk-light-travel 1.6s linear infinite;
+}
+
+.sksk-light .sksk-light-seal {
+  width: 3.4rem;
+  height: 3.4rem;
+  margin: 0.2rem auto 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  background: #fff9da;
+  animation: sksk-light-glow 2.4s ease-in-out infinite;
+}
+
+.sksk-light .sksk-light-target {
+  display: grid;
+  grid-template-columns: 2rem 1fr 14rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.sksk-light .sksk-light-target img { width: 2rem; height: 2rem; border: 0; border-radius: 50%; }
+
+.sksk-light .sksk-light-total { font-weight: bold; text-align: center; }
+
+.sksk-light .sksk-light-state {
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  text-align: center;
+  background: rgba(255, 250, 220, 0.8);
+}
+
+.sksk-light .sksk-light-state[data-state="fail"] { background: #ffd9a0; }
+.sksk-light .sksk-light-state[data-state="destroyed"] { background: #7a1f12; color: #fff1e6; font-weight: bold; }
+
+@keyframes sksk-light-travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
+
+@keyframes sksk-light-glow {
+  0%, 100% { box-shadow: 0 0 8px 2px #fff3a6; }
+  50% { box-shadow: 0 0 22px 8px #fff8c9; }
+}

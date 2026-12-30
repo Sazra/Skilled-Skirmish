@@ -20,6 +20,9 @@
  *   layers counts as one value (their sum) in such a comparison.
  * - Damage drains the layers first (a non-stackable one, else the stackable
  *   ones with the shortest remaining duration first), the manual pool last.
+ *
+ * A layer a spell granted carries the defenses of its caster (helpers/barrierProfile.mjs); damage runs into those layers
+ * before the defenses of the creature itself apply (helpers/damageApplication.mjs).
  */
 
 /** Flag path of a layer's own data. */
@@ -83,7 +86,7 @@ export function getBarrierLayers(actor) {
     if (effect.disabled || !isBarrierEffect(effect) || effect.duration.expired) continue;
     const data = effect.getFlag('sksk', FLAG);
     if (!(data.amount > 0)) continue;
-    layers.push({ effect, amount: data.amount, stackable: !!data.stackable, seconds: remainingSeconds(effect) });
+    layers.push({ effect, amount: data.amount, stackable: !!data.stackable, seconds: remainingSeconds(effect), profile: data.profile ?? null });
   }
   return layers;
 }
@@ -149,7 +152,7 @@ export function renderBarrierTooltip(actor) {
  * @param {string|null} origin
  * @return {Promise<void>}
  */
-async function createLayer(actor, amount, stackable, duration, name, origin, source = '') {
+async function createLayer(actor, amount, stackable, duration, name, origin, source = '', profile = null) {
   const effectDuration = duration?.value
     ? { value: duration.value, units: duration.units, ...(duration.units === 'rounds' ? { expiry: 'turnStart' } : {}) }
     : {};
@@ -158,7 +161,7 @@ async function createLayer(actor, amount, stackable, duration, name, origin, sou
     img: 'icons/svg/shield.svg',
     origin: origin ?? actor.uuid,
     duration: effectDuration,
-    flags: { sksk: { [FLAG]: { amount, stackable, ...(source ? { source } : {}) } } },
+    flags: { sksk: { [FLAG]: { amount, stackable, ...(source ? { source } : {}), ...(profile ? { profile } : {}) } } },
   }]);
 }
 
@@ -185,7 +188,7 @@ async function pruneBarrierLayers(actor) {
  * @param {string|null} [grant.origin]   The source item's uuid.
  * @return {Promise<{outcome: "added"|"stacked"|"replaced"|"rejected", line: string}>}
  */
-export async function grantBarrier(actor, { amount, stackable = false, duration = null, name = '', origin = null, source = '' }) {
+export async function grantBarrier(actor, { amount, stackable = false, duration = null, name = '', origin = null, source = '', profile = null }) {
   amount = Math.max(0, Math.floor(Number(amount) || 0));
   const isNpc = actor.type === 'npc';
   const kind = game.i18n.localize(stackable ? 'SKSK.Barrier.Stackable' : 'SKSK.Barrier.NotStackable');
@@ -197,11 +200,11 @@ export async function grantBarrier(actor, { amount, stackable = false, duration 
   const layers = getBarrierLayers(actor);
   const params = { target: actor.name, amount, kind, duration: durationLabel };
   if (!layers.length) {
-    await createLayer(actor, amount, stackable, duration, name, origin, source);
+    await createLayer(actor, amount, stackable, duration, name, origin, source, profile);
     return { outcome: 'added', line: wrap(game.i18n.format(isNpc ? 'SKSK.Barrier.GrantedNpc' : 'SKSK.Barrier.Granted', params)) };
   }
   if (stackable && layers.every(layer => layer.stackable)) {
-    await createLayer(actor, amount, true, duration, name, origin, source);
+    await createLayer(actor, amount, true, duration, name, origin, source, profile);
     return { outcome: 'stacked', line: wrap(game.i18n.format(isNpc ? 'SKSK.Barrier.StackedNpc' : 'SKSK.Barrier.Stacked', { ...params, total: layers.reduce((s, l) => s + l.amount, amount) })) };
   }
 
@@ -215,7 +218,7 @@ export async function grantBarrier(actor, { amount, stackable = false, duration 
     return { outcome: 'rejected', line: wrap(game.i18n.format(isNpc ? 'SKSK.Barrier.RejectedNpc' : 'SKSK.Barrier.Rejected', { ...params, existing: existingAmount })) };
   }
   await actor.deleteEmbeddedDocuments('ActiveEffect', layers.map(layer => layer.effect.id));
-  await createLayer(actor, amount, stackable, duration, name, origin, source);
+  await createLayer(actor, amount, stackable, duration, name, origin, source, profile);
   return { outcome: 'replaced', line: wrap(game.i18n.format(isNpc ? 'SKSK.Barrier.ReplacedNpc' : 'SKSK.Barrier.Replaced', { ...params, existing: existingAmount })) };
 }
 
@@ -225,13 +228,14 @@ export async function grantBarrier(actor, { amount, stackable = false, duration 
  * manual pool last. Emptied layers are removed.
  * @param {Actor} actor
  * @param {number} amount
+ * @param {{plain?: boolean}} [options]   plain: only the layers without the defenses of a caster (and the manual pool).
  * @return {Promise<void>}
  */
-export async function reduceBarrier(actor, amount) {
+export async function reduceBarrier(actor, amount, { plain = false } = {}) {
   let left = Math.max(0, Math.floor(Number(amount) || 0));
   if (!left) return;
   const hadBarrier = getBarrierTotal(actor) > 0;
-  const layers = getBarrierLayers(actor).sort((a, b) => {
+  const layers = getBarrierLayers(actor).filter(layer => !plain || !layer.profile).sort((a, b) => {
     if (a.stackable !== b.stackable) return a.stackable ? 1 : -1;
     if (a.seconds === b.seconds) return 0;
     return a.seconds < b.seconds ? -1 : 1;
@@ -261,6 +265,26 @@ export async function reduceBarrier(actor, amount) {
   }
   // The Barrier is used up by damage: remembered for Lebende Rüstung (helpers/livingBarrier.mjs).
   if (hadBarrier && getBarrierTotal(actor) === 0) await actor.setFlag('sksk', 'barrierDepleted', true);
+}
+
+/**
+ * Write what damage left of the layers with their own defenses; emptied ones are removed.
+ * @param {Actor} actor
+ * @param {Array<{id: string, amount: number}>} layers
+ * @return {Promise<void>}
+ */
+export async function setLayerAmounts(actor, layers) {
+  const updates = [];
+  const removals = [];
+  for (const { id, amount } of layers) {
+    const effect = actor.effects.get(id);
+    if (!effect || effect.getFlag('sksk', FLAG)?.amount === amount) continue;
+    if (amount > 0) updates.push({ _id: id, name: effect.name.replace(/\(\d+\)\s*$/, `(${amount})`), [`flags.sksk.${FLAG}.amount`]: amount });
+    else removals.push(id);
+  }
+  if (updates.length) await actor.updateEmbeddedDocuments('ActiveEffect', updates);
+  if (removals.length) await actor.deleteEmbeddedDocuments('ActiveEffect', removals);
+  if (removals.length && getBarrierTotal(actor) === 0) await actor.setFlag('sksk', 'barrierDepleted', true);
 }
 
 /**

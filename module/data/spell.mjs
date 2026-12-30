@@ -633,7 +633,7 @@ export default class SKSKSpell extends SKSKItemBase {
       where: new fields.StringField({ required: true, blank: false, initial: "temporary", choices: ["card", "temporary"] }),
       // roll: its damage entries and saving throw. move: place the area anew. mode: choose the mode of the area.
       // attack: the attack of the cast again (Vampirische Berührung); scythe: conjure the scythe of Tod's Sense.
-      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe", "cast", "reinforce", "lower", "explode", "control"] }),
+      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe", "cast", "reinforce", "lower", "explode", "control", "detect", "release"] }),
       // "control": the AP it costs the controlled creature and the item effect it gets (Puppenspieler).
       targetApCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       targetEffectId: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -861,6 +861,33 @@ export default class SKSKSpell extends SKSKItemBase {
       investiture: flag(),
       // Erbauen: a calculator for volume, material and ritual on the card.
       buildCalculator: flag(),
+      // Light magic (helpers/lightSpells.mjs, lightWindows.mjs).
+      // Heilig: each instance of a Weakness adds this many times the damage (0 = once).
+      weaknessPerStack: number(),
+      // Several attacks: the targeted creatures are assigned to them one by one.
+      splitTargets: flag(),
+      // Lichtschlag: this share (percent) of the target's Armor Class is added to the damage.
+      targetAcShare: number(),
+      // "status:percent": that much more damage against a creature that has the status already ("restrained:50").
+      statusBonus: text(),
+      // Projektile: only this share (percent) of the bonuses from skills and Gunst counts (0 = all).
+      skillBonusPercent: number(),
+      // A weapon spell: Vorteil is recommended for the first attack of a round with it.
+      enchantFirstStrike: flag(),
+      // Erkenne ...: the creature category that is sensed; with the extra Mana also who is hostile and through walls.
+      detect: text(), detectHostile: flag(), detectWalls: flag(),
+      // The area of this spell is a light source on the map.
+      areaGlow: flag(),
+      // Schwächendes Licht: the empowered spell offers the save; so many d20 of a failed one have Nachteil (formula).
+      weakenNext: flag(), d20Charges: text(),
+      // Richten: a creature weak to this element dies on a failed save and takes all damage on a success.
+      judgement: text(),
+      // Heiliger Hammer: so many dice of the target's Life die (of its first and second class).
+      lifeDiceCount: number(),
+      // Himmelskettensiegel: the card offers the chains. Lichtreise and Hebe Fluch auf open their own window.
+      chainSeal: flag(), lightJourney: flag(), liftCurse: flag(),
+      // Elementar erschaffen: the maximum Mana is lower by the cost while it lasts.
+      bindMana: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

@@ -26,6 +26,24 @@ export const enchantHitBonus = (actor, weaponId) => getEnchants(actor, weaponId)
   .reduce((sum, effect) => sum + (effect.flags.sksk.enchant.hitBonus ?? 0), 0);
 
 /**
+ * Heilige Waffe: whether this is the first attack of the round with the blessed weapon (on the body: hand "main" or
+ * "off", one each). Marks it as made.
+ * @param {Actor} actor
+ * @param {string|null} weaponId
+ * @param {string} [hand]
+ * @return {Promise<boolean>}
+ */
+export async function takeFirstStrike(actor, weaponId, hand = 'main') {
+  const effect = getEnchants(actor, weaponId).find(entry => entry.flags.sksk.enchant.firstStrike);
+  if (!effect) return false;
+  if (!game.combat?.started) return true;
+  const round = `${game.combat.id}:${game.combat.round}`;
+  if (effect.flags.sksk.firstStrikes?.[hand] === round) return false;
+  await effect.setFlag('sksk', `firstStrikes.${hand}`, round);
+  return true;
+}
+
+/**
  * The button on the card.
  * @param {object} data   {itemUuid, name, img, formula, damageType, minutes, rangePercent, rangeMin, bodyPercent}
  */
@@ -58,7 +76,7 @@ export async function enchantFromChat(element) {
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0 }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -69,7 +87,7 @@ export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, fo
   await target.createEmbeddedDocuments('ActiveEffect', [{
     name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
     system: { changes: [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus } } },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({

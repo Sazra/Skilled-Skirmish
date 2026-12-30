@@ -157,6 +157,11 @@ SKSK.predefinedStatusEffects = [
     id: 'restrained', img: 'icons/svg/net.svg',
     nameKey: 'SKSK.StatusEffect.Restrained.Name', descriptionKey: 'SKSK.StatusEffect.Restrained.Description',
   },
+  // Himmelskettensiegel (helpers/lightSpells.mjs): no movement, no attacks, no spells that need it.
+  {
+    id: 'chained', img: 'icons/svg/padlock.svg', blocksAllAttacks: true, immobilises: true,
+    nameKey: 'SKSK.StatusEffect.Chained.Name', descriptionKey: 'SKSK.StatusEffect.Chained.Description',
+  },
   {
     id: 'frostbite', img: 'icons/svg/frozen.svg',
     nameKey: 'SKSK.StatusEffect.Frostbite.Name', descriptionKey: 'SKSK.StatusEffect.Frostbite.Description',

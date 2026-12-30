@@ -149,7 +149,12 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
   // elementalChargeEffects.mjs) - general "extra damage", not scoped to
   // fire-type damage specifically, so it applies to any spell's damage.
   const fireChargeBonus = actor ? getElementalFireDamageBonus(actor) : 0;
-  return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor) + lehrenBonus + damageTypeBonus + patronBonus + allSpellsDamageBonus + schoolDamageBonus + fireChargeBonus;
+  // Himmlische Projektile: the smaller ones get only a share of what the skills (and Gunst) add.
+  const share = spellSystem?.rules?.skillBonusPercent || 0;
+  const skills = share
+    ? Math.floor((sumBonuses([], damage.skillBonuses, actor) + patronBonus) * share / 100) - sumBonuses([], damage.skillBonuses, actor) - patronBonus
+    : 0;
+  return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor) + skills + lehrenBonus + damageTypeBonus + patronBonus + allSpellsDamageBonus + schoolDamageBonus + fireChargeBonus;
 }
 
 /**

@@ -15,6 +15,8 @@ import { chooseGenericRollMode as chooseSaveMode } from './helpers/criticalRolls
 import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay, registerCasterBoundHooks } from './helpers/ongoing.mjs';
 import { treatFromChat, createItemsFromChat } from './helpers/spellTreatment.mjs';
 import { cardActionFromChat, spellCheckFromChat } from './helpers/spellActions.mjs';
+import { chainFromChat, registerLightHooks, removeConcentrationDetections } from './helpers/lightSpells.mjs';
+import { lightJourneyFromChat, liftCurseFromChat } from './helpers/lightWindows.mjs';
 import { deathSpellActions } from './helpers/deathSpells.mjs';
 import { curseBreakFromChat, curseRedirectFromChat } from './helpers/curses.mjs';
 import { enchantFromChat } from './helpers/weaponEnchant.mjs';
@@ -286,6 +288,7 @@ Hooks.once('ready', async function () {
   registerSelfEffectEndHook();
   registerHoldDamageHooks();
   registerSpellAreaHooks();
+  registerLightHooks();
   registerEarthHooks();
   registerTemperatureHooks();
   registerSpellLinkHooks();
@@ -355,6 +358,7 @@ Hooks.once('ready', async function () {
     endConcentrationOngoing(effect.parent, getActorsInPlay());
     endConcentrationLinks(effect.parent);
     removeConcentrationAreas(effect.parent.uuid);
+    removeConcentrationDetections(effect.parent);
   });
 
   // Makes an Active Effect change's "Custom" type actually do something -
@@ -598,6 +602,7 @@ Hooks.once('ready', async function () {
     spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
   };
   Object.assign(spellActions, deathSpellActions, { curseBreak: curseBreakFromChat, curseRedirect: curseRedirectFromChat });
+  Object.assign(spellActions, { lightChain: chainFromChat, lightJourney: lightJourneyFromChat, lightLift: liftCurseFromChat });
   Object.assign(spellActions, { cruelHand: cruelHandFromChat, burnShrink: burnShrinkFromChat, douseFlames: douseFlamesFromChat });
   Object.assign(spellActions, {
     placeConstruct: placeConstructFromChat, manaResonance: manaResonanceFromChat,

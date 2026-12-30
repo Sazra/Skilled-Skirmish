@@ -44,9 +44,18 @@ function sum(...parts) {
  * @return {number}
  */
 export function zeroLifeScore(actor) {
+  return weakenedScore(actor) + noLifeScore(actor);
+}
+
+function noLifeScore(actor) {
   const system = actor?.system;
   if (!system || system.zeroLifeDisadvantageIgnored) return 0;
   return system.life && system.life.value <= 0 && system.life.max > 0 ? -1 : 0;
+}
+
+/** Schwächendes Licht: while charges are left, every d20 roll has Nachteil (helpers/lightSpells.mjs uses them up). */
+function weakenedScore(actor) {
+  return [...(actor?.effects ?? [])].some(effect => (effect.flags?.sksk?.d20Charges ?? 0) > 0 && !effect.disabled && !effect.duration?.expired) ? -1 : 0;
 }
 
 /**
@@ -169,6 +178,8 @@ export function remembersSpell(actor, spellName) {
 export function recommendAttackMode(attacker, { comparisonType = 'armorClass', killSkillKey = null, flanking = false, defender = null, damageDice = [], lineProjectile = false } = {}) {
   const system = attacker?.system;
   let score = (flanking ? 1 : 0) + sum(defender?.system?.attackedAdvantageAll);
+  // Heilige Waffe: the first attack of the round with the blessed weapon.
+  if (damageDice.some(die => die.firstStrike)) score += 1;
   // Companions: Vorteil while a companion is near (Tierpartner), Nachteil for attacks against a pack leader's side (Rudelführer).
   if (attacker?.system?.companionNearAdvantage > 0 && hasCompanionNear(attacker)) score += 1;
   score += packLeaderScore(defender);

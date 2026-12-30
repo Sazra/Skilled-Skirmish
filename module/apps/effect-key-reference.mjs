@@ -420,6 +420,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Runenaura: Grund-AC mit Willenskraft statt Konstitution, ersetzt Geerbte Ausdauer (Zahl über 0 = an)', key: 'system.armorClassFromWillpower' },
           { label: 'Zauberbuch: so viel Mana weniger beim Einschreiben (mindestens 1)', key: 'system.spellbookWriteManaReduction' },
           { label: 'Geerbte Ausdauer: Bonus auf die Grund-AC (nicht in schwerer Rüstung)', key: 'system.inheritedArmorClassBonus' },
+          { label: 'Heilige Rüstung: AC aus der Rüstungsfertigkeit zählt doppelt (Zahl über 0 = an)', key: 'system.armorSkillDouble' },
           { label: 'Initiative mit Vorteil würfeln (Zahl über 0 = an)', key: 'system.initiativeAdvantage' },
           { label: 'Tarnung endet nicht bei einem verfehlten Fernkampfangriff (Zahl über 0 = an)', key: 'system.concealmentKeptOnRangedMiss' },
           { label: 'Andauernde Tarnung: getarnt bleiben, wenn ein Angriff aus der Tarnung tötet (Zahl über 0 = an)', key: 'system.concealmentKeptOnKill' },

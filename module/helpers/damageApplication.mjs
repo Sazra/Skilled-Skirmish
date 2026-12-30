@@ -31,7 +31,8 @@ import { applyTargetPlan } from './techniqueActions.mjs';
 import { getElementalDeathChargeHeal } from './elementalChargeEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { shareOf } from './ongoingRules.mjs';
-import { getBarrierTotal, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
+import { getBarrierTotal, getBarrierLayers, setLayerAmounts, reduceBarrier, grantBarrier, rollAndGrantBarrier } from './barrier.mjs';
+import { soakLayers, parseStatusBonus } from './lightRules.mjs';
 import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mjs';
 import { triggerResources } from './resourceTriggers.mjs';
 import { runWoundBurst } from './woundBurst.mjs';
@@ -371,6 +372,15 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
         if (element && isActorSkillUnlocked(defender, `${element}Immunity`)) change.key = `system.skillLevelBonus.${element}Absorption`;
       }
     }
+    // Schwächendes Licht: so many d20 of the creature have Nachteil (helpers/lightSpells.mjs counts them).
+    if (rules.d20Charges) {
+      const cap = realItem.getFlag('sksk', 'chargeCap') || Infinity;
+      const charges = Math.min(cap, Math.floor(evaluateResourceFormula(rules.d20Charges, realItem.actor)));
+      if (charges > 0) {
+        effectData.name = `${effectData.name} (${charges})`;
+        foundry.utils.setProperty(effectData, 'flags.sksk.d20Charges', charges);
+      }
+    }
     // "Wasser sammeln": further values the cast adds to the effect.
     const extraChanges = parseOverchargeChanges(rules.effectChanges);
     if (extraChanges.length) {
@@ -555,12 +565,18 @@ export function actorDistance(actorA, actorB) {
   return tokenA && tokenB ? measureTokenDistance(tokenA, tokenB) : null;
 }
 
-/** An entry with a bonus for targets close to the caster, resolved for this target. */
+/** An entry with what depends on the target worked out: close to the caster, its Armor Class, a status it has. */
 function nearEntry(entry, defender) {
-  if (!entry.near) return entry;
-  const { near, ...rest } = entry;
-  const metres = actorDistance(fromUuidSync(near.casterUuid), defender);
-  return metres !== null && metres <= near.metres ? { ...rest, amount: rest.amount + near.bonus } : rest;
+  const { near, targetAcShare, statusBonus, ...rest } = entry;
+  if (!near && !targetAcShare && !statusBonus) return entry;
+  if (near) {
+    const metres = actorDistance(fromUuidSync(near.casterUuid), defender);
+    if (metres !== null && metres <= near.metres) rest.amount += near.bonus;
+  }
+  if (targetAcShare) rest.amount += Math.floor((defender.system.armorClass ?? 0) * targetAcShare / 100);
+  const status = parseStatusBonus(statusBonus);
+  if (status && getStatusInstancesTotal(defender, status.status) > 0) rest.amount = Math.floor(rest.amount * (100 + status.percent) / 100);
+  return rest;
 }
 
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
@@ -710,7 +726,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const fateFactor = options.critical ? getFateBattleFactor(attacker, defender) : 1;
   // Zyklus umkehren: damage heals and healing harms - no Barrier in the way, no statuses or Wounds from the hit.
   const inverted = isCycleInverted(defender);
-  const barrierStart = inverted ? 0 : getBarrierTotal(defender);
+  // Barrier of spells has the defenses of its caster and stands in front of the creature's own.
+  const shields = inverted ? [] : getBarrierLayers(defender).filter(layer => layer.profile)
+    .map(layer => ({ id: layer.effect.id, amount: layer.amount, profile: layer.profile }));
+  const shieldStart = shields.reduce((sum, layer) => sum + layer.amount, 0);
+  let shieldBlocked = false;
+  const barrierStart = inverted ? 0 : getBarrierTotal(defender) - shieldStart;
   let barrierValue = barrierStart;
   let barrierAbsorbed = 0;
   let healTotal = 0;
@@ -836,9 +857,27 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     // A weapon or Martial Arts hit is non-magical unless the attacker has a magical effect on it (system.magicalAttacks);
     // spells (reflectable entries) and manual damage (no weapon skill) are magical.
     const nonMagical = !!killSkillKey && !entry.reflectable && !entry.magical && !attacker?.system?.magicalAttacks;
+    let budget = nonMagical ? reductionBudgets.weapon : reductionBudgets.magic;
+    // Such a Barrier takes every damage type it is not immune to - also what would heal the creature behind it, which
+    // gets no healing while the Barrier holds. Only what gets through is measured by the creature's own defenses.
+    if (!ignoresBarrier && shields.some(layer => layer.amount > 0) && amount > 0) {
+      // The flat reduction of armor / magic comes off first, as without such a Barrier (what would heal is not reduced).
+      const heals = applyElementalDefense(defender, damageType, amount, attacker, { nonMagical }).healing;
+      if (!heals && damageType !== 'aether' && budget.remaining > 0) {
+        const used = Math.min(budget.remaining, amount);
+        budget.remaining -= used;
+        amount -= used;
+      }
+      budget = null;
+      const soaked = soakLayers(shields, damageType, amount, entryBarrierFactor, entry.weaknessPerStack);
+      barrierAbsorbed += soaked.absorbed;
+      shieldBlocked ||= soaked.blocked;
+      amount = soaked.left;
+      if (amount <= 0) continue;
+    }
     const defended = weakness > 0
       ? { amount: Math.floor(amount * (1 + weakness)), healing: false, outcome: 'weakened' }
-      : applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: nonMagical ? reductionBudgets.weapon : reductionBudgets.magic });
+      : applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: budget, weaknessPerStack: entry.weaknessPerStack });
     if (weakness > 0) heresyNotes.add(game.i18n.localize('SKSK.Patron.WeaknessToAether'));
     const { healing, outcome } = defended;
     const adjusted = healing ? defended.amount : defended.amount * fateFactor;
@@ -911,13 +950,16 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Not for NPC defenders: the lines would reveal their weaknesses.
   if (defender.type !== 'npc') for (const note of heresyNotes) lines.push(`<div class="sksk-roll-line">${note}</div>`);
 
-  if (barrierValue !== barrierStart) {
-    await reduceBarrier(defender, barrierStart - barrierValue);
+  const shieldLeft = shields.reduce((sum, layer) => sum + layer.amount, 0);
+  if (shieldLeft !== shieldStart) await setLayerAmounts(defender, shields);
+  if (shieldBlocked) lines.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Light.BarrierBlocked')}</div>`);
+  if (barrierValue !== barrierStart || shieldLeft !== shieldStart) {
+    await reduceBarrier(defender, barrierStart - barrierValue, { plain: true });
     // NPCs again report only the qualitative outcome, never the real amounts.
     lines.push(defender.type === 'npc'
       ? `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.NpcBarrierAbsorbed')}</div>`
-      : `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.BarrierAbsorbed', { amount: barrierAbsorbed, remaining: barrierValue })}</div>`);
-    if (barrierValue === 0) {
+      : `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.BarrierAbsorbed', { amount: barrierAbsorbed, remaining: barrierValue + shieldLeft })}</div>`);
+    if (barrierValue + shieldLeft === 0) {
       lines.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.BarrierBroken')}</div>`);
     }
   }
@@ -926,7 +968,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   for (const grant of barrierGrants) {
     const { line } = await grantBarrier(defender, {
       amount: grant.amount, stackable: !!grant.barrier?.stackable, duration: grant.barrier ?? null,
-      name: grant.barrier?.name ?? '', origin: grant.barrier?.origin ?? null,
+      name: grant.barrier?.name ?? '', origin: grant.barrier?.origin ?? null, profile: grant.barrier?.profile ?? null,
     });
     if (line) lines.push(line);
   }
@@ -1503,6 +1545,8 @@ export function halveDamageEntries(entries) {
     .map(entry => (entry.damageType === 'barrier' || entry.damageType === 'manaRestore' || entry.damageType === 'kill' ? entry : {
       ...entry, amount: Math.ceil(entry.amount / 2),
       ...(entry.near ? { near: { ...entry.near, bonus: Math.ceil(entry.near.bonus / 2) } } : {}),
+      // Lichtschlag: the share of the Armor Class is halved with the rest.
+      ...(entry.targetAcShare ? { targetAcShare: entry.targetAcShare / 2 } : {}),
     }))
     .filter(entry => entry.amount > 0);
 }

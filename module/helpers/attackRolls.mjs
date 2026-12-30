@@ -1368,7 +1368,8 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
   // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
-  const targeted = getOtherTargetedActors(attacker);
+  // options.targets: only these (beams and projectiles assigned one by one).
+  const targeted = options.targets ?? getOtherTargetedActors(attacker);
   let defenders = damageStep ? sortActorsByDistance(attacker, targeted) : targeted;
   if (!defenders.length) return '';
   // Baumverteidiger: a weapon or unarmed attack also hits everyone in a cone towards the target.

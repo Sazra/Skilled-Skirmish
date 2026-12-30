@@ -1,5 +1,9 @@
 import { gainedMana, isManaBlocked, manaPrice } from './deathRules.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
+import { buildDefenseProfile } from './barrierProfile.mjs';
+import { judgementEntries } from './lightRules.mjs';
+import { startDetection, lifeDiceOfTarget, assignTargets, renderChainButton, bindMana } from './lightSpells.mjs';
+import { renderJourneyButton, renderLiftButton } from './lightWindows.mjs';
 import { isChannelRunning } from './channel.mjs';
 import {
   computeDamageBonus, computeSavingThrowValue, computeSavingThrowBonusSum, computeSpellManaCost, computeSpellApCost,
@@ -23,7 +27,7 @@ import {
   detectSpellVariants, createVariantItem, renderVariantLines, consumeVariantMarkers, variantAttribute, resolveEnhancement, isEnhancementCode,
   getChoiceVariants, promptVariantChoice,
 } from './spellVariants.mjs';
-import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
+import { getActorSkillLevel, getSkillLabel, getSkillStacks } from './skills.mjs';
 import { circleCastRounds, parseHelperLevels } from './waterRules.mjs';
 import {
   applyD20Malus, canCastMovementSpell, getStatusStacks, setStatusStacks, payManaCost, applyLifeChange, negativeLifeOverflowHTML, isAttackForbidden,
@@ -710,6 +714,7 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
       units: damage.barrierDurationUnit ?? 'rounds',
       name: source?.name ?? '',
       origin: source?.uuid ?? null,
+      profile: buildDefenseProfile(actor),
     };
     return { html, entry: { damageType: 'barrier', amount, barrier } };
   }
@@ -833,6 +838,7 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     heavyBonus: rules.heavyArmorBonus ? Math.max(0, Math.floor(evaluateResourceFormula(rules.heavyArmorBonus, actor))) : 0,
     onHit: (system.statusEffects ?? []).some(entry => entry.trigger === 'save' && entry.statusId === 'cauterization'),
     hitBonus: rules.enchantHit ? Math.max(0, Math.floor(evaluateResourceFormula(rules.enchantHit, actor))) : 0,
+    firstStrike: !!rules.enchantFirstStrike,
   });
 }
 
@@ -967,10 +973,20 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const held = !!rules.blastDice && !item.blast;
   // A trap or Manaresonanz: damage, saves and Wounds come when the construct goes off (helpers/earthSpells.mjs).
   const triggered = !!CONSTRUCT_KINDS[rules.construct]?.trap || !!rules.resonator;
-  const damages = resolveSpellDamages(system.damages, element, system)
+  let damages = resolveSpellDamages(system.damages, element, system)
     .map(damage => ((damage.damageType === SPELL_BARRIER || damage.damageType === SPELL_MANA_RESTORE) && !['extraCost', 'ongoing'].includes(damage.trigger)
       ? { ...damage, trigger: 'unconditional' } : damage))
     .filter(damage => !(held || triggered) || !['attack', 'save', 'unconditional'].includes(damage.trigger));
+  // Heiliger Hammer: its dice come from the Life dice of the target.
+  if (rules.lifeDiceCount > 0) {
+    const dice = await lifeDiceOfTarget(item, rules.lifeDiceCount);
+    if (dice) damages = damages.map(damage => (damage.trigger === 'attack' ? { ...damage, formula: dice } : damage));
+  }
+  // Light magic: what the damage of this spell does besides its amount (helpers/damageApplication.mjs).
+  const lightFlags = {
+    ...(rules.weaknessPerStack > 1 ? { weaknessPerStack: rules.weaknessPerStack } : {}), ...(rules.targetAcShare > 0 ? { targetAcShare: rules.targetAcShare } : {}),
+    ...(rules.statusBonus ? { statusBonus: rules.statusBonus } : {}), ...(rules.judgement ? { judgement: true } : {}),
+  };
   // This spell's own Überladen rules (data/spell.mjs#overcharge): the
   // DC/range/damage scaling only applies in "scaling" mode (and with the
   // auto-effects switch on) - in "extraAttack" mode each Überladung is one
@@ -1052,7 +1068,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc, maximize);
     // Grüntalisman: part of the damage comes back to the caster.
     const drain = Math.max(system.drainPercent ?? 0, applyTech ? plan?.drain ?? 0 : 0);
-    Object.assign(entry, deathFlags, damage.trigger === 'attack' ? { attack: true } : {}, rules.killOnFail && damage.trigger === 'save' ? { skipIfKilled: true } : {},
+    Object.assign(entry, deathFlags, lightFlags, damage.trigger === 'attack' ? { attack: true } : {}, rules.killOnFail && damage.trigger === 'save' ? { skipIfKilled: true } : {},
       reflectFlag, schoolFlag, nearFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
       damage.negativeLifeShare ? { negativeLifeShare: damage.negativeLifeShare } : {}, damage.manaShare ? { manaShare: damage.manaShare } : {});
     let fullHTML = html;
@@ -1153,6 +1169,9 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const attackBonus = actor ? computeSpellAttackBonus(system, actor) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
       + computeConditionalHitBonus(actor, conditionalContext(attackDamages.map(damage => damage.damageType))) : 0;
     if (actor && !system.metaAutoHit && !autoHit) await consumeTargetHitBonus(actor, conditionalContext());
+    // Heilig, Himmlische Projektile: each beam or projectile at its own target.
+    const picks = rules.splitTargets && actor ? await assignTargets(item, attackCount) : null;
+    const picked = number => (picks ? { targets: [picks[number - 1]].filter(Boolean) } : {});
     for (let i = 1; i <= attackCount; i++) {
       // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll, the spell hits.
       if (system.metaAutoHit || autoHit) {
@@ -1171,7 +1190,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         if (actor) {
           const autoHTML = await autoResolveAttackForTargets(null, 'magicResistance', actor, {
             damageEntries: autoEntries, damageDice, killSkillKey: null, techniqueItemUuid: autoTechnique?.itemUuid ?? null,
-            isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), autoHit: true, rerolls: autoRerolls,
+            isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), autoHit: true, rerolls: autoRerolls, ...picked(i),
           });
           if (autoHTML) {
             for (const spec of autoRerolls) parts[spec.partIndex] = applyAutoRerollToBlock(parts[spec.partIndex], spec);
@@ -1255,7 +1274,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       // this actually did something.
       if (actor) {
         const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'magicResistance', actor, {
-          damageEntries, damageDice: attackDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), rerolls: attackRerolls,
+          damageEntries, damageDice: attackDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), rerolls: attackRerolls, ...picked(i),
         });
         if (autoResolveHTML) {
           parts[attackBlockIndex] = stripRerollButton(greyOutManualEvalButtons(parts[attackBlockIndex]));
@@ -1362,7 +1381,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
   for (const index of actionSaves) saveIndexes.delete(index);
   // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
-  if (rules.scythe || rules.revenge || rules.cruelHand || triggered) saveIndexes.clear();
+  if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || triggered) saveIndexes.clear();
   // A weapon spell that burns on every hit (Brennende Waffe) is saved against with the hit, not with the cast.
   if (damages.some(damage => damage.trigger === 'enchant')) for (const index of cauterSaves) saveIndexes.delete(index);
   // The save of each projectile stands with its attack.
@@ -1387,12 +1406,21 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
-    if (rules.scythe || rules.revenge || rules.cruelHand || held || triggered) break;
+    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || held || triggered) break;
     if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
     if ((save.extraCostIndex === null || save.extraCostIndex === undefined) && decidesSomething(idx)) continue;
     parts.push(`<div class="sksk-roll-saves">${await renderSavingThrowButton(save, idx, item, 0, (castFx.dcBonus[idx] ?? 0) + ocDc)}</div>`);
+  }
+
+  // Schwächendes Licht: a creature hit by the empowered spell saves against it.
+  const weakener = actor && rules.weakenNext ? actor.items.find(other => other.type === 'spell' && other.system.rules?.d20Charges) : null;
+  if (weakener) {
+    // At most 2 on Life magic and Aether damage.
+    const capped = extraSchool === 'life' || damages.some(damage => damage.damageType === 'aether');
+    await weakener.setFlag('sksk', 'chargeCap', capped ? 2 : 0);
+    parts.push(`<div class="sksk-roll-line"><strong>${foundry.utils.escapeHTML(weakener.name)}</strong></div>`, await renderSpellEffectSaveButtonHTML(weakener, 0));
   }
 
   // 13. Status/Foundry effects and after-effects applied unconditionally - those of a spell on its caster by themselves.
@@ -1422,6 +1450,14 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   parts.push(renderConjureButton(item), renderSimulacrumButtons(item), renderNapButton(item));
   if (actor) {
     parts.push(renderCardActions(item, cast), renderCheckButton(item), renderTransferButton(item));
+    if (rules.chainSeal && system.savingThrows?.[0]) {
+      parts.push(renderChainButton(item, {
+        dc: computeSavingThrowValue(system.savingThrows[0], actor, 0, (castFx.dcBonus[0] ?? 0) + ocDc, system),
+        mana: manaPaid || (system.manaCost ?? 0) + computeExtraManaCostSum(system, extraCostTier, extraCostCounts),
+      }));
+    }
+    if (rules.lightJourney) parts.push(renderJourneyButton(item));
+    if (rules.liftCurse) parts.push(renderLiftButton(item));
     parts.push(renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaledOvercharge: effectiveOvercharge, oc }));
   }
   // Several lines (Schattendorn): each further one is placed and rolled on its own.
@@ -1481,6 +1517,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (rules.heatDraw > 0) parts.push(await markHeatDraw(item));
     if (rules.fireShield) parts.push(await castFireShield(item, overchargeCount));
     if (rules.sustainOnCast && !system.sustaining) await setSpellSustaining(item, true);
+    if (rules.detect) await startDetection(item);
+    if (rules.bindMana) parts.push(await bindMana(item, system.manaCost ?? 0));
     if (rules.vapourHeat) parts.push(await vapourCast(item));
     // Investitur des Feuers: the burning air around the caster moves with them.
     if (rules.selfAura > 0) await placeSelfAura(item, payloads.filter(payload => payload.trigger === 'area'), rules.selfAura);
@@ -2819,11 +2857,14 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     else requestGmAction('noteMemory', data);
   }
   // Full, half or no damage, for the creature that rolled. A negated spell (Magiebann) does nothing.
-  let entries = r.success && negatedHTML ? [] : entriesForSave(damage, r.success);
+  // Richten: a creature weak to the element dies on a failed save.
+  const weak = !!rules.judgement && !actor.system.ignoreWeaknesses && getSkillStacks(actor, `${rules.judgement}Weakness`) > 0;
+  const dealt = rules.judgement ? judgementEntries(damage, weak, r.success) : damage;
+  let entries = r.success && negatedHTML ? [] : entriesForSave(dealt, r.success);
   if (r.success && rules.negativeLifeOnFail) entries = entries.map(({ negativeLifeShare, ...entry }) => entry);
   const technique = !r.success && techniqueItemUuid ? { itemUuid: techniqueItemUuid } : null;
   if (entries.length || technique) {
-    if (r.success && damage.some(entry => entry.onSave === 'half')) appliedHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Ongoing.HalfDamage')}</div>`;
+    if (r.success && dealt.some(entry => entry.onSave === 'half')) appliedHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Ongoing.HalfDamage')}</div>`;
     appliedHTML += renderApplyDamageButton(item.actor, entries, null, technique, null, 0, null, actor.uuid);
   } else if (r.success && damage.length) {
     appliedHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Ongoing.NoDamage')}</div>`;
@@ -2836,6 +2877,8 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     flavor,
     content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}${renderSaveReminders(actor, item)}${appliedHTML}</div>`,
     rolls: [r.roll],
+    // The save that lays Schwächendes Licht does not use up one of its charges.
+    ...(item.system.rules?.d20Charges ? { flags: { sksk: { noCharge: true } } } : {}),
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
   return ChatMessage.create(messageData);

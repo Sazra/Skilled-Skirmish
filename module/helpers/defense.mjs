@@ -223,6 +223,8 @@ function computeArmorClassComponents(actor) {
   else if (heavyArmor && !lightArmor && !getUnmetRequirements(actor, heavyArmor.system).length) armorSkillBonus = Math.min(getActorSkillLevel(actor, 'heavyArmor'), 6);
   // Cloth has no armor skill of its own - never adds to armorSkillBonus,
   // even when it's the piece actually worn (wornArmor above).
+  // Heilige Rüstung: what the skill of the worn armor gives counts twice.
+  if (actor.system.armorSkillDouble > 0) armorSkillBonus *= 2;
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.ArmorSkillBonus'), perLevel: null, value: armorSkillBonus });
 
   const wornArmorBonus = wornArmor ? computeArmorPieceBonus(wornArmor) : 0;
@@ -511,7 +513,7 @@ export function computeHitBonusAgainst(defender, damageTypes) {
  *   instead of the real amount so players can't reverse-engineer an NPC's
  *   exact Resistance/Weakness/Life total from it.
  */
-export function applyElementalDefense(actor, damageType, amount, attacker = null, { nonMagical = false, reductionBudget = null } = {}) {
+export function applyElementalDefense(actor, damageType, amount, attacker = null, { nonMagical = false, reductionBudget = null, weaknessPerStack = 1 } = {}) {
   if (amount <= 0) return { amount: 0, healing: false, outcome: 'normal' };
   // Damage of this type heals the actor instead (Pestilenzdoktor Geißel der Plage: Krankheitsschaden).
   if ((Number(actor.system.damageHealed?.[damageType]) || 0) > 0) return { amount, healing: true, outcome: 'absorbed' };
@@ -552,7 +554,8 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
     : Math.max(0, getActorSkillLevel(actor, `${damageType}Resistance`) + (nonMagical ? (Number(actor.system.nonMagicalResistance?.[damageType]) || 0) : 0) + enemyResistance - penetration);
   const resistancePercent = Math.min(99, resistanceLevel * 10);
   const weaknessStacks = actor.system.ignoreWeaknesses || (actor.system.weaknessIgnored?.[damageType] ?? 0) > 0 ? 0 : getSkillStacks(actor, `${damageType}Weakness`);
-  const netFraction = 1 + weaknessStacks - resistancePercent / 100;
+  // Heilig: every instance of the Weakness counts several times.
+  const netFraction = 1 + weaknessStacks * Math.max(1, weaknessPerStack) - resistancePercent / 100;
   let outcome = netFraction < 1 ? 'resisted' : netFraction > 1 ? 'weakened' : 'normal';
   const flatReduction = computeFlatDamageReduction(actor, damageType);
   let percentFactor = percentReductionFactor(actor.system, damageType);

@@ -15,6 +15,7 @@ import { postSpellActionCard, postSpellAttackCard, rollSpellItem } from './spell
 import { conjureScythe } from './deathSpells.mjs';
 import { getActorsInPlay, getOngoing } from './ongoing.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { detectAgain, releaseChains, chainActions, chainSaveAction } from './lightSpells.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.SpellAction.${key}`, data) : game.i18n.localize(`SKSK.SpellAction.${key}`));
 const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -50,7 +51,8 @@ export function getTemporaryActions(actor) {
     if (bySpell.has(item.uuid) && !area) continue;
     bySpell.set(item.uuid, { effect, item, area });
   }
-  const result = [];
+  // Himmelskettensiegel: a chained creature rolls its save from here as well.
+  const result = chainActions(actor);
   for (const { effect, item, area } of bySpell.values()) {
     for (const [index, action] of (item.system.actions ?? []).entries()) {
       if (action.where !== 'temporary' || (['move', 'mode', 'lower'].includes(action.kind) && !area)) continue;
@@ -95,6 +97,7 @@ const castOf = item => item.getFlag('sksk', 'actionCast') ?? {};
 
 /** Use a temporary action (Actions window). */
 export async function useTemporaryAction(actor, effectId, index) {
+  if (index === -1) return chainSaveAction(actor, effectId);
   const effect = actor.effects.get(effectId);
   const item = effect ? await fromUuid(effect.origin) : null;
   const action = item?.system.actions?.[index];
@@ -112,6 +115,14 @@ export async function useTemporaryAction(actor, effectId, index) {
     return action.manaCost ? ` ${action.manaCost} Mana.` : '';
   };
   if (action.kind === 'mode') return chooseMode(actor, item, effect, action);
+  if (action.kind === 'release') return releaseChains(actor, item);
+  if (action.kind === 'detect') {
+    if (!canPay(actor, action)) return;
+    const paid = await payAction(actor, action);
+    if (paid === null) return;
+    await spend();
+    return detectAgain(actor, effect);
+  }
   if (action.kind === 'control') return controlCreature(actor, item, action, spend);
   if (action.kind === 'move') {
     const max = action.moveDistance ? evaluateResourceFormula(action.moveDistance, actor) : 0;

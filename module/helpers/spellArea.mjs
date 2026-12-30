@@ -54,6 +54,8 @@ function areaSettings(item, cast = {}) {
   const fire = {
     light: cast.light ?? 0, sideBand: rules.sideBand ?? 0, follow: rules.areaFollow ?? 0, drains: !!rules.areaDrainsNearEnemies,
     blast: rules.blastDice ? { dice: rules.blastDice, max: rules.blastMax || 15, overcharge: cast.overcharge ?? 0, rounds: 0 } : null,
+    // Lichtkugel: the area shines on the map.
+    glow: !!rules.areaGlow,
   };
   // Difficult terrain, a storm that lasts while its Unterhalt is paid and may burst, a middle of its own.
   const earth = {
@@ -64,7 +66,7 @@ function areaSettings(item, cast = {}) {
     ...(rules.crossingWall ? { wall: true } : {}), ...(rules.areaCarries ? { carries: true } : {}),
   };
   if (!inside.length && !aura.length && !Object.keys(modes).length && !grant && !Object.keys(earth).length
-    && !fire.light && !fire.sideBand && !fire.follow && !fire.drains && !fire.blast) return null;
+    && !fire.light && !fire.sideBand && !fire.follow && !fire.drains && !fire.blast && !fire.glow) return null;
   const rounds = String(rules.areaRounds ?? '').trim();
   return {
     itemUuid: item.uuid, name: item.name, img: item.img, inside, aura, auraRadius: rules.auraRadius ?? 0, modes,
@@ -262,6 +264,7 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
   }
   const created = await scene.createEmbeddedDocuments('Region', documents);
   await createHeatZones(sceneId, zones);
+  if (area?.glow) await setAreaLight(scene, group, region.shapes[0]);
   if (area?.grant) await grantAreaActions(area, scene, created, { placement, payloads, grantId, mode: chosen, heat });
   if (!grantId) {
     // A burning area can be put out in part (Zauberkontrolle).
@@ -270,6 +273,20 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
   }
 }
 registerGmRelayAction('createSpellArea', createArea);
+
+const areaLights = (scene, group) => scene.lights.filter(light => light.flags?.sksk?.spellLight === group);
+
+/** The light of an area: bright to half its radius, dim up to it. A moved area takes it along. */
+async function setAreaLight(scene, group, shape) {
+  const old = areaLights(scene, group).map(light => light.id);
+  if (old.length) await scene.deleteEmbeddedDocuments('AmbientLight', old);
+  const radius = (shape.radius ?? 0) / scene.grid.size * scene.grid.distance;
+  if (!radius) return;
+  await scene.createEmbeddedDocuments('AmbientLight', [{
+    x: Math.round(shape.x), y: Math.round(shape.y),
+    config: { dim: radius, bright: radius / 2, color: '#fff4c2', alpha: 0.25 }, flags: { sksk: { spellLight: group } },
+  }]);
+}
 
 /** The effect on the caster that offers the actions of an area while it lasts. */
 async function grantAreaActions(area, scene, regions, { placement, payloads, grantId, mode, heat = [] }) {
@@ -310,6 +327,18 @@ export async function moveArea(caster, effect, maxMetres = 0) {
     moved = metres;
     if (maxMetres > 0 && metres > maxMetres + 0.5) {
       ui.notifications.warn(game.i18n.format('SKSK.SpellAction.TooFar', { metres: Math.round(metres), max: maxMetres }));
+      return false;
+    }
+  }
+  // Lichtkugel: it cannot be sent further from its caster than it would follow.
+  const follow = data.area?.follow ?? 0;
+  const own = follow > 0 ? scene.tokens.find(token => token.actor?.uuid === caster.uuid) : null;
+  if (own) {
+    const to = region.shapes[0];
+    const centre = centreOf(own);
+    const metres = Math.hypot(to.x - centre.x, to.y - centre.y) / scene.grid.size * scene.grid.distance * metresPerUnit(scene.grid.units);
+    if (metres > follow + 0.5) {
+      ui.notifications.warn(game.i18n.format('SKSK.SpellAction.TooFar', { metres: Math.round(metres), max: follow }));
       return false;
     }
   }
@@ -576,6 +605,8 @@ export function registerSpellAreaHooks() {
       const ids = scene.regions.filter(other => other.id !== region.id
         && (areaOf(other)?.group === main.group || heatOf(other)?.group === main.group)).map(other => other.id);
       if (ids.length) await scene.deleteEmbeddedDocuments('Region', ids);
+      const lights = areaLights(scene, main.group).map(light => light.id);
+      if (lights.length) await scene.deleteEmbeddedDocuments('AmbientLight', lights);
     }
     // The area is gone: what it held on creatures goes too.
     if (main?.group && !main.ring && !main.replaced && game.user.id === game.users.activeGM?.id
@@ -616,6 +647,8 @@ export function registerSpellAreaHooks() {
       const updates = scene.regions.filter(other => areaOf(other)?.group === group || heatOf(other)?.group === group)
         .map(other => ({ _id: other.id, shapes: other.toObject().shapes.map(entry => ({ ...entry, x: entry.x + dx, y: entry.y + dy })) }));
       await scene.updateEmbeddedDocuments('Region', updates);
+      const lights = areaLights(scene, group).map(light => ({ _id: light.id, x: Math.round(light.x + dx), y: Math.round(light.y + dy) }));
+      if (lights.length) await scene.updateEmbeddedDocuments('AmbientLight', lights);
     }
   });
   Hooks.on('updateToken', async (token, changes, options) => {

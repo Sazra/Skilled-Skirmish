@@ -18,6 +18,7 @@ import { buildRetaliationSchema } from '../helpers/retaliation.mjs';
 import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
 import { countActiveBloodlines, bloodlineAbilityValues, bloodGrade } from '../helpers/bloodlines.mjs';
 import { collectBloodlineBoost } from '../helpers/bloodlineBoost.mjs';
+import { applyResistanceStacking } from '../helpers/resistanceStacking.mjs';
 import { SKILL_VARIANT_KEYS } from '../helpers/rogueRules.mjs';
 import {
   computeMaxMeditationCharges, computeMaxRegenerationCharges,
@@ -1682,6 +1683,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // The creature's weapon attacks count as magical (an effect that makes them magical: set on effects created by spells,
     // by hand on others) - only matters for the nonMagical defenses of the target, helpers/defense.mjs#applyElementalDefense.
     schema.magicalAttacks = new fields.BooleanField({ initial: false });
+    // Heilige Rüstung: the Armor Class from the armor skill counts twice (helpers/defense.mjs).
+    schema.armorSkillDouble = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // Seen from the DEFENDER, per damage type: Resistance levels / Immunity that only count against NON-magical attacks (a weapon
     // or Martial Arts attack without a magical effect on it; spells are magical) - Untoter (Körperlos).
     schema.nonMagicalResistance = new fields.SchemaField(Object.fromEntries(
@@ -2047,6 +2050,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
   prepareDerivedData() {
     super.prepareDerivedData();
     if (!this.attributes) return;
+
+    // Temporary Resistance bonuses of one skill do not stack (helpers/resistanceStacking.mjs).
+    applyResistanceStacking(this);
 
     // An NPC's skill-threshold attribute bonuses stay fully dynamic
     // (never written to rawValue) so they track its formula-derived skill

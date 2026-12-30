@@ -52,7 +52,7 @@ import {
 } from "./damageReroll.mjs";
 import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects, evaluateExtraFormula } from "./extraDamage.mjs";
-import { rollEnchantDamage, enchantHitBonus } from "./weaponEnchant.mjs";
+import { rollEnchantDamage, enchantHitBonus, takeFirstStrike } from "./weaponEnchant.mjs";
 import { rangedBlocked } from "./rangedBlock.mjs";
 import { applyDamageFactor, applyExtraDamageDice } from "./damagePercent.mjs";
 import { computeConditionalHitBonus, consumeTargetHitBonus } from "./attackBonus.mjs";
@@ -252,6 +252,7 @@ export async function rollWeaponItem(item, options = {}) {
     || (distant && hasEffectiveProperty(item.system, 'throwable'));
   const damageDice = [{ damageType, dieSizes: getDamageDieSizes(item.system.formula), ...barrierFlag, ...weaponFlags.dice, ...(rangedAttack ? { ranged: true } : {}) }];
   applyFaithStrike(damageDice, resourceUse, noCrit);
+  if (actor && await takeFirstStrike(actor, item.id)) damageDice[0].firstStrike = true;
   // Tornado, Niederdrücken: no ranged attacks from or into there - a warning, not a block.
   if (rangedAttack && rangedBlocked(actor, 1)) {
     ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.RangedBlocked'));
@@ -708,6 +709,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const primed = followUp || options.extraStrike ? null : await consumePrimedAttack(actor, 'unarmed');
   const autoHit = !!primed?.autoHit || !!plan?.autoHit;
   const maximize = !!plan?.maximize;
+  if (!autoHit && !attack.granted && await takeFirstStrike(actor, null, index >= 1 ? 'off' : 'main')) damageDice[0].firstStrike = true;
   const rolls = autoHit ? null : await rollAttackPair(attackBonus, actor);
   await resourceUse?.afterRoll?.();
   if (autoHit) await noteStackAttack(actor, conditionalContext.kind);

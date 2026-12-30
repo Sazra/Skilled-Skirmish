@@ -1,3 +1,4 @@
+import { offerChainSaves, handleDetectionTurnStart } from './lightSpells.mjs';
 import { adjustHealing, gainedMana, manaCostWith, isManaBlocked } from './deathRules.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { checkSpellLinks } from './spellLinks.mjs';
@@ -992,7 +993,12 @@ export function isAttackForbidden(actor) {
  * @return {boolean}
  */
 export function canUseWeaponAttack(actor) {
-  return getStatusStacks(actor, 'prone') <= 0 && getStatusStacks(actor, 'restrained') <= 0;
+  return getStatusStacks(actor, 'prone') <= 0 && getStatusStacks(actor, 'restrained') <= 0 && !isImmobilised(actor);
+}
+
+/** Chained (Himmelskettensiegel): no movement at all. */
+function isImmobilised(actor) {
+  return CONFIG.SKSK.predefinedStatusEffects.some(def => def.immobilises && actor?.statuses?.has(def.id));
 }
 
 /**
@@ -1003,7 +1009,7 @@ export function canUseWeaponAttack(actor) {
  * @return {boolean}
  */
 export function canCastMovementSpell(actor) {
-  return getStatusStacks(actor, 'prone') <= 0 && getStatusStacks(actor, 'restrained') <= 0;
+  return getStatusStacks(actor, 'prone') <= 0 && getStatusStacks(actor, 'restrained') <= 0 && !isImmobilised(actor);
 }
 
 /**
@@ -1013,7 +1019,7 @@ export function canCastMovementSpell(actor) {
  * @return {boolean}
  */
 export function canMove(actor) {
-  return getStatusStacks(actor, 'restrained') <= 0;
+  return getStatusStacks(actor, 'restrained') <= 0 && !isImmobilised(actor);
 }
 
 /**
@@ -2262,7 +2268,9 @@ export async function handleCombatTurnStart(actor, round) {
   const frostbite = await handleFrostbiteTurnStart(actor);
   const wound = await handleWoundTurnStart(actor);
   const custom = await handleCustomTurnStart(actor);
-  const restrainedSections = await handleRestrainedTurnStart(actor);
+  const restrainedSections = [...await handleRestrainedTurnStart(actor), ...await offerChainSaves(actor)];
+  // Erkenne ...: what is sensed now.
+  await handleDetectionTurnStart(actor);
   const totemLines = await handleTotemTurnStart(actor);
   const techniqueLines = await handleTechniqueTurnStart(actor);
   const spellUpkeepLines = await handleSpellUpkeepTurnStart(actor);
