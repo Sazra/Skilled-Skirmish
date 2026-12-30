@@ -12,7 +12,7 @@ import {
 } from './spells.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { getDamageFactor } from './damagePercent.mjs';
-import { getActorSkillLevel } from './skills.mjs';
+import { getActorSkillLevel, isElementImmune } from './skills.mjs';
 import { applyWounds } from './wounds.mjs';
 import { resolveAndRollSavingThrow } from './spell-rolls.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
@@ -151,6 +151,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
           value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor, values) : 0)),
         })),
         ...(curse ? { curse } : {}), ...(rules.pain ? { pain: true } : {}), ...(choice ? { attribute: choice } : {}),
+        ...(rules.immuneElement ? { immuneElement: rules.immuneElement } : {}),
         ...(rules.decayDays > 0 ? { decay: { days: rules.decayDays, min: rules.decayMin ?? 0, reduction: 0, since: null } } : {}),
       },
     });
@@ -181,7 +182,8 @@ export async function applyOngoing(defender, data) {
   }
   const name = data.label ? `${data.name}: ${data.label}` : data.name;
   if (data.mental && defender.system.mentalImmunity) return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
-  if ((data.pain && isPainImmune(defender)) || (data.curse && isSpellImmune(defender, data.name))) {
+  if ((data.pain && isPainImmune(defender)) || (data.curse && isSpellImmune(defender, data.name))
+    || (data.immuneElement && isElementImmune(defender, data.immuneElement))) {
     return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
   }
   if (data.decay) data = { ...data, decay: { ...data.decay, since: game.time.worldTime } };

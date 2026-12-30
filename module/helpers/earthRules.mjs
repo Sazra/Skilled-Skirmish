@@ -12,7 +12,7 @@ export const CONSTRUCT_KINDS = {
   fist: { heldOnly: true },
   // Spießfalle, Splittermine: hidden, triggered by who steps on them.
   trap: { trap: true },
-  shard: { trap: true, casterSafe: true },
+  shard: { trap: true, casterSafe: true, onePerField: true },
   // The resonance columns stay standing.
   energy: { column: true, stays: true },
   pulse: { column: true, stays: true },

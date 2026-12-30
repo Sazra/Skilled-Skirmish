@@ -3,6 +3,7 @@
         "Earth": {
             "Mines": "Traps from this spell: {count}",
             "PlaceTrap": "Set a trap",
+            "FieldTaken": "There is already a mine on this field.",
             "PlaceConstruct": "Place the construct",
             "Resonate": "Release the resonance ({radius} m)",
             "Volume": "Volume (m³)",

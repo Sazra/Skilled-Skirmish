@@ -487,3 +487,6 @@ export function getSkillThresholdLevel(actor, skillKey) {
   if (def?.maxLevel === 1) return isActorSkillUnlocked(actor, skillKey) ? 1 : 0;
   return getActorSkillLevel(actor, skillKey);
 }
+
+/** Immunity or absorption of an element: what protects from a spell that cannot touch such creatures (Fleisch zu Stein). */
+export const isElementImmune = (actor, element) => ['Immunity', 'Absorption'].some(kind => isActorSkillUnlocked(actor, `${element}${kind}`));

@@ -43,7 +43,7 @@ import { tryLifeSave, offerLifeSaveAbility } from './lifeSave.mjs';
 import { getFateBattleFactor } from './fateBattle.mjs';
 import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
-import { getSkillStacks, getActorSkillLevel, isActorSkillUnlocked } from './skills.mjs';
+import { getSkillStacks, getActorSkillLevel, isActorSkillUnlocked, isElementImmune } from './skills.mjs';
 import { getActorSizeCategory } from './movement.mjs';
 import { getEquippedArmorSkillKeys } from './defense.mjs';
 import { exceedsSize } from './spellActionRules.mjs';
@@ -278,7 +278,7 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   const lines = [];
   const rules = item.system.rules ?? {};
   if (isSpellImmune(defender, item.name)
-    || (rules.immuneElement && ['Immunity', 'Absorption'].some(kind => isActorSkillUnlocked(defender, `${rules.immuneElement}${kind}`)))) {
+    || (rules.immuneElement && isElementImmune(defender, rules.immuneElement))) {
     return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectImmune', { name: item.name, target: defender.name })}</div>`;
   }
   // What the spell put on the creature, to take it back later (helpers/spellLinks.mjs).

@@ -3,6 +3,7 @@
         "Earth": {
             "Mines": "Fallen aus diesem Zauber: {count}",
             "PlaceTrap": "Falle setzen",
+            "FieldTaken": "Auf diesem Feld liegt schon eine Mine.",
             "PlaceConstruct": "Konstrukt setzen",
             "Resonate": "Resonanz auslösen ({radius} m)",
             "Volume": "Volumen (m³)",

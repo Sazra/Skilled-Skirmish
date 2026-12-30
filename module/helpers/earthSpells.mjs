@@ -174,6 +174,19 @@ async function pickSpot(name, size, casterUuid, useTarget) {
   return { x: shape.x, y: shape.y };
 }
 
+/** The grid field a point lies in and its middle; without a grid, squares of the grid size count as fields. */
+function fieldOf(scene, point) {
+  const { grid } = scene;
+  const offset = grid.isGridless ? { i: Math.floor(point.y / grid.size), j: Math.floor(point.x / grid.size) } : grid.getOffset(point);
+  const centre = grid.isGridless ? { x: (offset.j + 0.5) * grid.size, y: (offset.i + 0.5) * grid.size } : grid.getCenterPoint(offset);
+  return { key: `${offset.i},${offset.j}`, centre };
+}
+
+/** The fields of a scene a mine already lies on (anyone's). */
+const minedFields = scene => new Set(constructRegions(scene)
+  .filter(region => CONSTRUCT_KINDS[constructOf(region).kind]?.onePerField)
+  .map(region => fieldOf(scene, regionCentre(region)).key));
+
 /** Handle the card's button: one construct, or all traps of the cast one after the other. */
 export async function placeConstructFromChat(element) {
   const { itemUuid, overcharge, count } = decode(element);
@@ -195,9 +208,22 @@ export async function placeConstructFromChat(element) {
     construct.filter = filter;
   }
   const size = kind.column || kind.implode ? 2 : 1;
+  // The fields taken by this cast: a player's mines may not have arrived from the GM yet.
+  const taken = new Set();
   for (let i = 0; i < (count ?? 1); i++) {
-    const spot = await pickSpot(item.name, size, item.actor.uuid, ['spike', 'spear', 'fist', 'seal'].includes(construct.kind));
+    let spot = await pickSpot(item.name, size, item.actor.uuid, ['spike', 'spear', 'fist', 'seal'].includes(construct.kind));
     if (!spot) return;
+    if (kind.onePerField) {
+      const field = fieldOf(canvas.scene, spot);
+      // An occupied field costs no mine: pick again.
+      if (taken.has(field.key) || minedFields(canvas.scene).has(field.key)) {
+        ui.notifications.warn(L('FieldTaken'));
+        i--;
+        continue;
+      }
+      taken.add(field.key);
+      spot = field.centre;
+    }
     const request = { sceneId: canvas.scene.id, centre: spot, size, construct };
     if (game.user.isGM) await createConstruct(request);
     else if (!requestGmAction('createConstruct', request)) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
