@@ -1077,7 +1077,8 @@ export async function setStatusIgnoreSpecialBonus(actor, id, value) {
  * turn), so applying/editing it goes through its own function rather than
  * increaseStatusStacks.
  * @param {Actor} actor
- * @param {{dc: number, timing: ("apCost"|"start"|"end"), apCost: number}} config
+ * @param {{dc: number, timing: ("apCost"|"start"|"end"), apCost: number, source?: object}} config   source: what holds
+ *   the creature ({itemUuid, failFormula, failType, endsConstruct}, helpers/earthSpells.mjs).
  * @return {Promise<void>}
  */
 export async function setRestrainedConfig(actor, config) {
@@ -1088,6 +1089,7 @@ export async function setRestrainedConfig(actor, config) {
       dc: Math.max(0, Math.round(Number(config.dc) || 0)),
       timing: ['apCost', 'start', 'end'].includes(config.timing) ? config.timing : 'start',
       apCost: Math.max(0, Math.round(Number(config.apCost) || 0)),
+      source: config.source ?? null,
     },
   };
   const effect = getStatusEffect(actor, 'restrained');
@@ -1099,6 +1101,12 @@ export async function setRestrainedConfig(actor, config) {
       statuses: ['restrained'], origin: actor.uuid, flags,
     }]);
   }
+}
+
+let restrainedHook = null;
+/** What else an escape check of a spell's restraint does (registered by helpers/earthSpells.mjs). */
+export function registerRestrainedHook(hook) {
+  restrainedHook = hook;
 }
 
 /**
@@ -1138,7 +1146,10 @@ async function resolveRestrainedEscapeCheck(actor, mode = null, forceIgnoreSpeci
   const { roll, criticalType, doubleCritical } = result;
   const success = resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(actor, criticalType);
 
+  const source = effect.getFlag('sksk', 'source');
   if (success) await setStatusStacks(actor, 'restrained', 0);
+  // What holds it may hurt on a failed attempt or give way with a passed one.
+  if (source) await restrainedHook?.(actor, success, source);
 
   const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
     : criticalType === 'failure' ? 'SKSK.Spell.Roll.CriticalFailure'

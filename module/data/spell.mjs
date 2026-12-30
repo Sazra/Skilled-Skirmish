@@ -422,6 +422,8 @@ export default class SKSKSpell extends SKSKItemBase {
       concentration: new fields.BooleanField({ initial: false }),
       // Comma separated statuses of the creature that recommend Nachteil for this save ("fly,hover").
       disadvantageStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Creatures with one of these statuses fail without a chance (Kontinentalbeben: prone creatures are caught).
+      autoFailStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
       attributeBonuses: new fields.ArrayField(new fields.SchemaField({
         attribute: new fields.StringField({ required: true, blank: false, initial: "wil" }),
         // true: the attribute's modifier: false: its full value.
@@ -565,6 +567,8 @@ export default class SKSKSpell extends SKSKItemBase {
       // damage (Inferno: temperature / heatDivisor), a skill that takes one point off per level (Hitzeresistenz), and
       // "side": the entry belongs to the strip beside the area (Feuerwand), not to the area itself.
       centreFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Only for who stands in the middle of the area (Splittersturm: the occupied squares), see rules.centreRadius.
+      centreOnly: new fields.BooleanField({ initial: false }),
       heatDivisor: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
       resistSkill: new fields.StringField({ required: true, blank: true, initial: "" }),
       zone: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "side"] }),
@@ -788,6 +792,46 @@ export default class SKSKSpell extends SKSKItemBase {
       growLength: number(), growWidth: number(), sideBand: number(),
       // Kauterisiere Wunden in the heat: the damage per started 10 of Wound value.
       heatedTreatment: flag(),
+      // Earth magic (helpers/earthSpells.mjs).
+      // Difficult terrain: the area costs this many times the movement (2 = double).
+      areaTerrain: number(),
+      // A round area that does not take its own caster (Erschütterung).
+      excludeCaster: flag(),
+      // Each projectile has its own saving throw buttons (Steinprojektil).
+      savePerAttack: flag(),
+      // A restraint of this spell is escaped for so many AP (0 = at the start of the turn), a failed attempt may hurt,
+      // and escaping may end the construct that holds (Steinerne Faust).
+      escapeApCost: number(), escapeFailDamage: text(), escapeFailType: text("earth"), escapeEndsConstruct: flag(),
+      // A construct on the map (helpers/earthRules.mjs#CONSTRUCT_KINDS), how many rounds it lasts (formula, blank =
+      // until removed) and what Manaresonanz does with it: damage in a radius, other damage to the held creature, with
+      // the scaling of its creator or without.
+      construct: text(), constructRounds: text(), resonanceFormula: text(), resonanceHeld: text(), resonanceRadius: number(),
+      resonanceScaling: flag(),
+      // This spell sets the constructs off (Manaresonanz).
+      resonator: flag(),
+      // Traps: how many are set (formula, rolled at cast) and the radius around a trap that is hurt as well.
+      mineCount: text(), trapRadius: number(),
+      // Columns: Armor Class and Life (formulas of the caster), reach (and metres more per Überladung), the Mana each
+      // construct in reach gives at the caster's turn, and the wave each construct in reach sends out.
+      columnAc: text(), columnLife: text(), columnRange: number(), columnRangeGrowth: number(), columnMana: number(),
+      pulseFormula: text(), pulseRadius: number(),
+      // Columns of a seal stand at this distance around their target.
+      sealRadius: number(),
+      // Casting it switches its Unterhalt on (Splittersturm).
+      sustainOnCast: flag(),
+      // The middle of the area (metres from its centre) with its own after-effects, and the save for blinded creatures
+      // (number of the saving throw, 1 = the first; 0 = none).
+      centreRadius: number(), blindSave: number(),
+      // What each Überladung adds to the values of the spell's effect ("key:value, ..."), and to each range ("8, 4").
+      overchargeChanges: text(), rangeGrowth: text(),
+      // A weapon spell deals this much more (formula) to a creature in heavy armor.
+      heavyArmorBonus: text(),
+      // Passed and failed saves of its after-effect are counted up to this many; so many failed ones give the status.
+      saveTally: number(), tallyStatus: text(),
+      // Investitur der Erde: earth spells may be cast again for 1 AP.
+      investiture: flag(),
+      // Erbauen: a calculator for volume, material and ritual on the card.
+      buildCalculator: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

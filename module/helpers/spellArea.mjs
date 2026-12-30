@@ -16,6 +16,8 @@ import { createHeatZones, padShape, centreOf, heatOf, advanceHeat, advanceHeatBy
 import { averageOf } from './fireRules.mjs';
 import { burnIsCold, renderShrinkButton } from './fireSpells.mjs';
 import { postBlastCard } from './spell-rolls.mjs';
+import { constructTurn } from './earthSpells.mjs';
+import { computeDamageBonus } from './spells.mjs';
 
 /** The area data of a Region placed by a spell, or null. */
 const areaOf = region => region.getFlag('sksk', 'area') ?? null;
@@ -30,6 +32,7 @@ const areaOf = region => region.getFlag('sksk', 'area') ?? null;
 export function renderAreaButton(item, { indicator, distance, width = null, payloads, heat = [], cast = {}, label = '' }) {
   const area = areaSettings(item, cast);
   const extra = (area ? ` data-area="${encodeURIComponent(JSON.stringify(area))}"` : '')
+    + (item.system.rules?.excludeCaster ? ' data-exclude="1"' : '')
     + (heat.length ? ` data-heat="${encodeURIComponent(JSON.stringify(heat))}"` : '');
   return `<button type="button" class="sksk-roll-hit-eval" data-action="placeSpellArea" data-item-uuid="${item.uuid}" data-shape="${indicator}" data-distance="${distance}" data-width="${width ?? ''}"${extra}${ongoingAttribute(payloads)}>
     ${label || game.i18n.localize('SKSK.Ongoing.PlaceArea')}
@@ -51,15 +54,33 @@ function areaSettings(item, cast = {}) {
     light: cast.light ?? 0, sideBand: rules.sideBand ?? 0, follow: rules.areaFollow ?? 0, drains: !!rules.areaDrainsNearEnemies,
     blast: rules.blastDice ? { dice: rules.blastDice, max: rules.blastMax || 15, overcharge: cast.overcharge ?? 0, rounds: 0 } : null,
   };
-  if (!inside.length && !aura.length && !Object.keys(modes).length && !grant
+  // Difficult terrain, a storm that lasts while its Unterhalt is paid and may burst, a middle of its own.
+  const earth = {
+    ...(rules.areaTerrain > 1 ? { terrain: rules.areaTerrain } : {}),
+    ...(rules.sustainOnCast ? { sustainBound: true } : {}),
+    ...(rules.centreRadius > 0 ? { centre: rules.centreRadius } : {}),
+    ...(rules.construct === 'storm' && item.actor ? { storm: stormData(item) } : {}),
+  };
+  if (!inside.length && !aura.length && !Object.keys(modes).length && !grant && !Object.keys(earth).length
     && !fire.light && !fire.sideBand && !fire.follow && !fire.drains && !fire.blast) return null;
   const rounds = String(rules.areaRounds ?? '').trim();
   return {
     itemUuid: item.uuid, name: item.name, img: item.img, inside, aura, auraRadius: rules.auraRadius ?? 0, modes,
     mode: rules.areaMode ?? '', modeList: parseModes((item.system.actions ?? []).find(action => action.kind === 'mode')?.modes),
-    grant, casterUuid: item.actor?.uuid ?? null, ...fire,
+    grant, casterUuid: item.actor?.uuid ?? null, ...fire, ...earth,
     rounds: rounds ? Math.max(1, evaluateResourceFormula(rounds, item.actor)) : null,
     concentration: !!item.system.castingMethods?.concentration,
+  };
+}
+
+/** What Manaresonanz does with a storm (helpers/earthSpells.mjs), worked out for its caster. */
+function stormData(item) {
+  const [first] = item.system.damages ?? [];
+  const bonus = first ? computeDamageBonus(first, item.actor, item.system) : 0;
+  const formula = item.system.rules.resonanceFormula;
+  return {
+    name: item.name, damageType: first?.damageType ?? 'earth', radius: item.system.rules.resonanceRadius ?? 0,
+    formula: Roll.replaceFormulaData(bonus ? `${formula} + ${bonus}` : formula, item.actor.getRollData(), { missing: '0' }),
   };
 }
 
@@ -67,11 +88,13 @@ function areaSettings(item, cast = {}) {
 const modeEffects = (area, mode) => [...area.inside, ...(area.modes?.[mode] ? [area.modes[mode]] : [])];
 
 const behaviour = effects => (effects.length ? [{ type: 'applyActiveEffect', name: 'sksk', system: { effects } }] : []);
+/** Difficult terrain: walking through it costs so many times as much. */
+const terrainBehaviour = factor => (factor > 1 ? [{ type: 'modifyMovementCost', name: 'sksk-terrain', system: { difficulties: { walk: factor } } }] : []);
 
 /** Target the tokens whose centre lies in the Region; cones and lines do not hit their own caster. */
-function targetTokens(region, casterUuid, indicator) {
+function targetTokens(region, casterUuid, indicator, excludeCaster = false) {
   const tokens = canvas.tokens.placeables.filter(token => {
-    if (!token.actor || (['cone', 'line'].includes(indicator) && token.actor.uuid === casterUuid)) return false;
+    if (!token.actor || ((excludeCaster || ['cone', 'line'].includes(indicator)) && token.actor.uuid === casterUuid)) return false;
     const { x, y } = token.center;
     return region.testPoint({ x, y, elevation: token.document.elevation });
   });
@@ -90,7 +113,7 @@ const pixelsPerMetre = () => canvas.scene.grid.size / (canvas.scene.grid.distanc
  * @param {string|null} casterUuid
  * @return {Promise<{region: object, tokens: Token[]}|null>}
  */
-export async function pickArea(name, indicator, distance, width = null, casterUuid = null) {
+export async function pickArea(name, indicator, distance, width = null, casterUuid = null, excludeCaster = false) {
   if (!canvas.scene) return null;
   const shape = areaShape(indicator, distance, pixelsPerMetre(), width);
   if (!shape) return null;
@@ -100,7 +123,7 @@ export async function pickArea(name, indicator, distance, width = null, casterUu
   // The other shapes keep the facing the mouse wheel gives them.
   const region = await canvas.regions.placeRegion({ name, shapes: [shape], color: game.user.color?.css ?? '#8844ff' }, { create: false });
   if (!region) return null;
-  return { region, tokens: targetTokens(region, casterUuid, indicator) };
+  return { region, tokens: targetTokens(region, casterUuid, indicator, excludeCaster) };
 }
 
 /** Create the area (the GM does it for a player). */
@@ -116,7 +139,7 @@ export async function placeSpellAreaFromChat(button) {
   const indicator = button.dataset.shape;
   const distance = Number(button.dataset.distance);
   const width = Number(button.dataset.width) || null;
-  const picked = await pickArea(item.name, indicator, distance, width, item.actor?.uuid ?? null);
+  const picked = await pickArea(item.name, indicator, distance, width, item.actor?.uuid ?? null, button.dataset.exclude === '1');
   if (!picked) return;
   ui.notifications.info(game.i18n.format('SKSK.Ongoing.AreaTargets', { count: picked.tokens.length }));
 
@@ -199,6 +222,7 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     concentration: !!area?.concentration || payloads.some(data => data.concentration), settings: area,
     group, selfAura, itemUuid: itemUuid ?? area?.itemUuid ?? first?.spellUuid ?? null,
     follow: area?.follow ?? 0, drains: !!area?.drains, blast: area?.blast ?? null,
+    ...(area?.sustainBound ? { sustainBound: true } : {}), ...(area?.centre ? { centre: area.centre } : {}), ...(area?.storm ? { storm: area.storm } : {}),
   };
   // With modes the entries' labels name one mode each (Kontrolliere die Winde): the area keeps the spell's name.
   const labelled = first?.label && !area?.modeList?.length;
@@ -206,7 +230,7 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
   // Verzögerte Explosion from the third Überladung on: the sphere is invisible.
   region.visibility = area?.blast?.overcharge >= 3 ? CONST.REGION_VISIBILITY.LAYER : CONST.REGION_VISIBILITY.ALWAYS;
   region.flags = { sksk: { area: flags } };
-  region.behaviors = area ? behaviour(modeEffects(area, chosen)) : [];
+  region.behaviors = area ? [...behaviour(modeEffects(area, chosen)), ...terrainBehaviour(area.terrain)] : [];
   if (attachment) region.attachment = { token: attachment };
   const documents = [region];
   const beside = (extra, name, flagged) => documents.push({
@@ -385,6 +409,7 @@ async function tickToken(region, token, data, moment) {
   if (only.length && !only.some(id => getStatusStacks(token.actor, id) > 0 || token.actor.statuses.has(id))) return '';
   const combat = game.combat;
   const area = areaOf(region);
+  if (data.centreOnly && !inCentre(region, token)) return '';
   // Lowered for this round; an aura does not burn its own caster.
   if (combat && area.lowered === combat.round) return '';
   if (area.selfAura && token.actor.uuid === area.casterUuid) return '';
@@ -400,7 +425,7 @@ async function tickToken(region, token, data, moment) {
   if (data.centreEntries && Math.hypot(centre.x - shape.x, centre.y - shape.y) <= region.parent.grid.size / 2) {
     data = { ...data, entries: data.centreEntries };
   }
-  const key = data.onEnter ? token.id : `${token.id}-${moment}`;
+  const key = `${data.onEnter ? token.id : `${token.id}-${moment}`}${data.centreOnly ? '-centre' : ''}`;
   if (combat && areaOf(region).hit?.[key] === combat.round) return '';
   if (combat) await region.setFlag('sksk', `area.hit.${key}`, combat.round);
   // Inferno: the damage follows the temperature of the spot.
@@ -410,6 +435,15 @@ async function tickToken(region, token, data, moment) {
     data = { ...data, entries: [{ formula: String(amount), factor: 1, damageType: 'fire', onSave: 'none' }] };
   }
   return tickAreaPayload(token.actor, data, region.name, { offer: moment === 'turnStart' });
+}
+
+/** Whether a token stands in the middle of an area (Splittersturm: the occupied squares). */
+function inCentre(region, token) {
+  const [shape] = region.shapes;
+  const centre = centreOf(token);
+  const scene = region.parent;
+  const reach = (areaOf(region).centre ?? 0) * scene.grid.size / (scene.grid.distance * metresPerUnit(scene.grid.units));
+  return Math.abs(centre.x - shape.x) <= reach && Math.abs(centre.y - shape.y) <= reach;
 }
 
 /**
@@ -455,6 +489,13 @@ export async function handleAreaRounds(actor) {
       else await region.delete();
       continue;
     }
+    // A storm whose Unterhalt is not paid any more is over.
+    if (area.sustainBound && !(await isSustained(area))) {
+      await region.delete();
+      continue;
+    }
+    // The columns act at their creator's turn.
+    if (area.construct) sections.push(await constructTurn(region, actor));
     // A burning area that has cooled down goes out.
     if (!area.ring && area.payloads.some(data => data.group === 'burn') && burnIsCold(region)) {
       await region.delete();
@@ -510,7 +551,9 @@ export function registerSpellAreaHooks() {
     }
   });
   Hooks.on('preUpdateToken', (token, changes, options) => {
-    if (('x' in changes) || ('y' in changes)) options.skskInAreas = enterRegions(token).map(region => region.id);
+    if (!(('x' in changes) || ('y' in changes))) return;
+    options.skskInAreas = enterRegions(token).map(region => region.id);
+    options.skskInCentres = enterRegions(token).filter(region => areaOf(region).centre && inCentre(region, token)).map(region => region.id);
   });
   // Fackellicht follows its caster once the leash is stretched.
   Hooks.on('updateToken', async (token, changes) => {
@@ -535,8 +578,12 @@ export function registerSpellAreaHooks() {
   Hooks.on('updateToken', async (token, changes, options) => {
     if (game.user.id !== game.users.activeGM?.id || !game.combat?.started) return;
     if (!options.skskInAreas || !token.actor) return;
-    for (const region of enterRegions(token).filter(region => !options.skskInAreas.includes(region.id))) {
-      for (const data of areaOf(region).payloads.filter(data => data.onEnter)) {
+    const fresh = enterRegions(token).filter(region => !options.skskInAreas.includes(region.id)
+      || (areaOf(region).centre && inCentre(region, token) && !(options.skskInCentres ?? []).includes(region.id)));
+    for (const region of fresh) {
+      // Already inside, now in the middle: only what belongs to the middle is new.
+      const middleOnly = options.skskInAreas.includes(region.id);
+      for (const data of areaOf(region).payloads.filter(data => data.onEnter && (!middleOnly || data.centreOnly))) {
         const section = await tickToken(region, token, data, 'enter');
         if (section) {
           await ChatMessage.create({

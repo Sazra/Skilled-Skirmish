@@ -853,7 +853,9 @@ async function evaluateHitAgainstDefender({
   const mirror = defender
     ? await tryMirror(defender, { total: chosenTotal, criticalType, isMagic: comparisonType === 'magicResistance', isArea, succeeds: resolveCheckSuccess })
     : { redirected: false, html: '' };
-  const hit = mirror.redirected ? false : statusAutoHit ? true : failureIgnored ? false : (defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure');
+  // A spell aimed at a resonance column or a seal's column always hits (helpers/earthSpells.mjs).
+  const columnHit = comparisonType === 'magicResistance' && !!defender?.getFlag?.('sksk', 'column');
+  const hit = mirror.redirected ? false : statusAutoHit || columnHit ? true : failureIgnored ? false : (defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure');
   let assassinated = false;
   let extraHTML = mirror.html + (defenderFlanks
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.FlankingDefenseBonus', { bonus: FLANKING_AC_BONUS, defender: defender.name })}</div>`

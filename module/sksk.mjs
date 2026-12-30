@@ -9,7 +9,7 @@ import { rollWeaponSaveFromChat } from './helpers/weaponAttack.mjs';
 import { devourEscapeFromChat } from './helpers/devour.mjs';
 import { reviveDeadFromChat } from './helpers/deathAbilities.mjs';
 import { fpTransferFromChat } from './helpers/fpTransfer.mjs';
-import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat, retriggerSpellFromChat, setSpellSustaining, spellLineFromChat } from './helpers/spell-rolls.mjs';
+import { rollSavingThrowFromChat, rollSpellEffectSaveFromChat, applySpellEffectFromChat, retriggerSpellFromChat, setSpellSustaining, spellLineFromChat, investRecastFromChat } from './helpers/spell-rolls.mjs';
 import { resolvePendingSave } from './helpers/pendingSaves.mjs';
 import { chooseGenericRollMode as chooseSaveMode } from './helpers/criticalRolls.mjs';
 import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay, registerCasterBoundHooks } from './helpers/ongoing.mjs';
@@ -20,6 +20,7 @@ import { curseBreakFromChat, curseRedirectFromChat } from './helpers/curses.mjs'
 import { enchantFromChat } from './helpers/weaponEnchant.mjs';
 import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
 import { cruelHandFromChat, burnShrinkFromChat, douseFlamesFromChat } from './helpers/fireSpells.mjs';
+import { placeConstructFromChat, manaResonanceFromChat, registerEarthHooks } from './helpers/earthSpells.mjs';
 import { registerTemperatureHooks } from './helpers/temperature.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
 import {
@@ -285,6 +286,7 @@ Hooks.once('ready', async function () {
   registerSelfEffectEndHook();
   registerHoldDamageHooks();
   registerSpellAreaHooks();
+  registerEarthHooks();
   registerTemperatureHooks();
   registerSpellLinkHooks();
   registerSpellSpecialHooks();
@@ -548,7 +550,7 @@ Hooks.once('ready', async function () {
       {
         damage: parseOngoingAttribute(button.dataset.damage), ongoing: parseOngoingAttribute(button.dataset.ongoing),
         techniqueItemUuid: button.dataset.techniqueItemUuid || null,
-        cauter: { cast: button.dataset.cast ?? '', rolled: Number(button.dataset.fireDamage) || 0 },
+        cauter: { cast: button.dataset.cast ?? '', rolled: Number(button.dataset.fireDamage) || 0, overcharge: Number(button.dataset.boost) || 0 },
       }
     );
   });
@@ -561,7 +563,7 @@ Hooks.once('ready', async function () {
     if (!button) return;
     event.preventDefault();
     applySpellEffectFromChat(button.dataset.itemUuid, button.dataset.group, Number(button.dataset.extraTier) || 0, parseExtraCounts(button.dataset.extraCounts), button.dataset.element || null, parseVariantAttribute(button.dataset.variants), parseOngoingAttribute(button.dataset.ongoing),
-      { cast: button.dataset.cast ?? '', rolled: Number(button.dataset.fireDamage) || 0 });
+      { cast: button.dataset.cast ?? '', rolled: Number(button.dataset.fireDamage) || 0, overcharge: Number(button.dataset.boost) || 0 });
   });
 
   // Saving throws rolled from the turn-start card (helpers/pendingSaves.mjs).
@@ -597,6 +599,10 @@ Hooks.once('ready', async function () {
   };
   Object.assign(spellActions, deathSpellActions, { curseBreak: curseBreakFromChat, curseRedirect: curseRedirectFromChat });
   Object.assign(spellActions, { cruelHand: cruelHandFromChat, burnShrink: burnShrinkFromChat, douseFlames: douseFlamesFromChat });
+  Object.assign(spellActions, {
+    placeConstruct: placeConstructFromChat, manaResonance: manaResonanceFromChat,
+    investRecast: button => investRecastFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
+  });
   document.addEventListener('click', (event) => {
     const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));
     if (!button) return;

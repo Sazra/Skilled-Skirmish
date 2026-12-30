@@ -16,6 +16,7 @@ import { getActorSkillLevel } from './skills.mjs';
 import { applyWounds } from './wounds.mjs';
 import { resolveAndRollSavingThrow } from './spell-rolls.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { tallySave } from './earthRules.mjs';
 import { outcomeShare, planElapsed } from './ongoingRules.mjs';
 import { parseChangeLines } from './spellRules.mjs';
 import { saveScore, recommendSaveMode, automaticRollMode } from './rollRecommendation.mjs';
@@ -100,6 +101,8 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         contestBonus: saveEntry.contest ? computeSavingThrowBonusSum(saveEntry, actor) + bonusDc : null,
         dc: saveEntry.contest ? null : computeSavingThrowValue(saveEntry, actor, 0, bonusDc, system),
       };
+      const blind = system.savingThrows?.[(rules.blindSave ?? 0) - 1];
+      if (blind) save.blindDc = computeSavingThrowValue(blind, actor, 0, bonusDc, system);
     }
 
     let remaining = null;
@@ -141,6 +144,8 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         group: entry.group, casterBound: entry.casterBound, expireStatusId: entry.expireStatusId,
         zone: entry.zone, heatDivisor: entry.heatDivisor, resistSkill: entry.resistSkill,
         ...(centreEntries ? { centreEntries } : {}), ...(rules.dispelMana > 0 ? { dispelMana: rules.dispelMana } : {}),
+        ...(entry.centreOnly ? { centreOnly: true } : {}),
+        ...(rules.saveTally > 0 ? { tally: { need: rules.saveTally, passed: 0, failed: 0, status: rules.tallyStatus } } : {}),
         changes: parseChangeLines(entry.changes).map(change => ({
           key: change.key.replace('[attribute]', choice || 'str'),
           value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor, values) : 0)),
@@ -225,6 +230,9 @@ async function repeatDc(save) {
   return (await new Roll(`1d20 + ${save.contestBonus}`).evaluate()).total;
 }
 
+/** A save with its own DC for blinded creatures (Splittersturm). */
+const saveFor = (actor, save) => (save.blindDc && actor.statuses.has('blind') ? { ...save, dc: save.blindDc } : save);
+
 /** What a repeated save tests, for the Vorteil/Nachteil keys. */
 function saveOptions(actor, data) {
   return {
@@ -239,10 +247,11 @@ function autoSaveMode(actor, data) {
 }
 
 /** A repeated saving throw with its chat output; mode null = automatic. */
-async function rollRepeatSave(actor, data, mode = null) {
+export async function rollRepeatSave(actor, data, mode = null) {
   // "special": a repeated save is not a new spell seen (Zauber-Gedächtnis).
   const stub = { type: 'spell', name: data.name, actor: null, system: { spellType: 'systemless', systemlessCategory: 'special', damages: [], attackRoll: {} } };
-  const result = await resolveAndRollSavingThrow(actor, stub, data.save, 0, 0, mode ?? autoSaveMode(actor, data), false, await repeatDc(data.save));
+  const save = saveFor(actor, data.save);
+  const result = await resolveAndRollSavingThrow(actor, stub, save, 0, 0, mode ?? autoSaveMode(actor, data), false, await repeatDc(save));
   return {
     success: result.success,
     html: `${line(`${escape(result.saveLabel)} (${escape(result.best.label)}) ${game.i18n.localize('SKSK.Spell.Roll.Vs')} DC ${result.dc}: ${result.outcome}`)}${await result.roll.render()}${result.luckHTML}`,
@@ -254,7 +263,7 @@ function quickSave(actor, data) {
   const d20 = () => Math.ceil(CONFIG.Dice.randomUniform() * 20);
   const mode = autoSaveMode(actor, data);
   const natural = mode === 'advantage' ? Math.max(d20(), d20()) : mode === 'disadvantage' ? Math.min(d20(), d20()) : d20();
-  const save = data.save;
+  const save = saveFor(actor, data.save);
   const dc = save.contestBonus === null || save.contestBonus === undefined ? save.dc : d20() + save.contestBonus;
   if (natural === 20) return true;
   if (natural === 1) return false;
@@ -350,7 +359,7 @@ const isDown = actor => (actor.system.life?.value ?? 0) <= 0 || actor.statuses.h
  * End an after-effect, together with what its spell put on the creature if it says so; one that ran out may leave a
  * status behind. Returns the further chat lines.
  */
-async function endOngoing(actor, effect, data, { expired = false } = {}) {
+export async function endOngoing(actor, effect, data, { expired = false } = {}) {
   await effect.delete();
   const lines = expired && data.expireStatusId ? await giveStatuses(actor, { statuses: [{ statusId: data.expireStatusId, stacks: 1 }] }, 1) : [];
   if (!data.endsEffects) return lines;
@@ -381,6 +390,25 @@ async function dealTick(actor, data, success) {
 
 const tickHeading = (name, actor) => line(`<strong>${format('Tick', { name: escape(name), target: escape(actor.name) })}</strong>`);
 const endedLine = (name, actor) => line(format('Ended', { name: escape(name), target: escape(actor.name) }));
+
+/**
+ * What the outcome of the ending save does: it ends the after-effect, unless the spell counts its saves (Fleisch zu
+ * Stein): then enough passed ones free the creature, enough failed ones give it the status.
+ * @return {Promise<{ended: boolean, lines: string[]}>}
+ */
+export async function concludeEndSave(actor, effect, data, success) {
+  if (!data.tally) return { ended: success, lines: [] };
+  const counted = tallySave(data.tally, success);
+  await effect.update({ 'flags.sksk.ongoing.tally.passed': counted.passed, 'flags.sksk.ongoing.tally.failed': counted.failed });
+  const lines = [line(format('Tally', { name: escape(effect.name), passed: counted.passed, failed: counted.failed, need: data.tally.need }))];
+  if (counted.result === 'lost' && data.tally.status) {
+    lines.push(...await giveStatuses(actor, { statuses: [{ statusId: data.tally.status, stacks: 1 }] }, 1));
+    // The stone stays; only the after-effect ends.
+    await effect.update({ 'flags.sksk.ongoing.endsEffects': false });
+    data.endsEffects = false;
+  }
+  return { ended: counted.result !== 'open', lines };
+}
 
 /**
  * One after-effect at one moment of a turn; returns the lines of the turn card (empty: nothing happened). A save due at
@@ -435,7 +463,9 @@ async function tickEffect(actor, effect, phase) {
     } else {
       const save = await rollRepeatSave(actor, data);
       lines.push(save.html);
-      ended = save.success;
+      const concluded = await concludeEndSave(actor, effect, data, save.success);
+      lines.push(...concluded.lines);
+      ended = concluded.ended;
     }
   }
   if (damageNow) await effect.update({ 'flags.sksk.ongoing.remaining': data.remaining });
@@ -464,10 +494,13 @@ registerPendingSaveKind('ongoingEnd', {
   resolve: async (actor, { effectId, name, data }, mode) => {
     const effect = actor.effects.get(effectId);
     if (!effect) return { html: '', done: true };
-    const save = await rollRepeatSave(actor, data, mode);
+    const current = foundry.utils.deepClone(getOngoing(effect)) ?? data;
+    const save = await rollRepeatSave(actor, current, mode);
     const lines = [tickHeading(name, actor), save.html];
-    if (save.success) lines.push(endedLine(name, actor), ...await endOngoing(actor, effect, data));
-    return { html: lines.join(''), done: save.success };
+    const concluded = await concludeEndSave(actor, effect, current, save.success);
+    lines.push(...concluded.lines);
+    if (concluded.ended) lines.push(endedLine(name, actor), ...await endOngoing(actor, effect, current));
+    return { html: lines.join(''), done: concluded.ended };
   },
 });
 

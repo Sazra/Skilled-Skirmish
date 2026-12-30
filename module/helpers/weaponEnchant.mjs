@@ -54,7 +54,7 @@ export async function enchantFromChat(element) {
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0 }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -65,7 +65,7 @@ export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, fo
   await target.createEmbeddedDocuments('ActiveEffect', [{
     name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
     system: { changes: [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit } } },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({
@@ -99,6 +99,12 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
       });
       const label = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
       lines.push(line(`${label}: <strong>${amount}</strong>${(enchant.percent ?? 100) < 100 ? ` (${enchant.percent} %)` : ''}`));
+    }
+    // Granitwaffe: extra blunt damage that only counts against heavy armour (helpers/damageApplication.mjs).
+    const heavy = percentOf(enchant.heavyBonus ?? 0, enchant.percent ?? 100);
+    if (heavy > 0) {
+      result.entries.push({ damageType: 'blunt', amount: heavy, ...entryFlags, heavyOnly: true });
+      lines.push(line(L('Heavy', { amount: heavy })));
     }
     result.html += `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${game.i18n.localize('SKSK.Roll.ExtraDamage')}</strong> (${escape(effect.name)})</div>${await evaluated.roll.render()}${lines.join('')}`;
     const spell = cast ? await fromUuid(effect.origin) : null;

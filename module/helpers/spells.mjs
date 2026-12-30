@@ -8,6 +8,7 @@ import { findQuickCast } from './fateRules.mjs';
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
+import { parseRangeGrowth } from './earthRules.mjs';
 import { halvingFactor } from './spellActionRules.mjs';
 import { getPatronElements } from './patronEnemies.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
@@ -901,9 +902,10 @@ export function computeOverchargedRanges(ranges, overchargeCount, settings = OVE
   if (overchargeCount <= 0) return ranges;
   const percent = settings.rangePercent ?? OVERCHARGE_DEFAULTS.rangePercent;
   const flat = settings.rangeFlat ?? 0;
-  return ranges.map(r => ({
+  return ranges.map((r, index) => ({
     ...r,
-    distance: roundRangeValue(Math.max(0, floorRangeValue(r.distance * (100 + percent * overchargeCount) / 100, r.distance) + flat * overchargeCount)),
+    distance: roundRangeValue(Math.max(0, floorRangeValue(r.distance * (100 + percent * overchargeCount) / 100, r.distance)
+      + (settings.rangeGrowth?.[index] ?? flat) * overchargeCount)),
   }));
 }
 
@@ -924,7 +926,8 @@ export const OVERCHARGE_DEFAULTS = {
  * @return {typeof OVERCHARGE_DEFAULTS}
  */
 export function getOverchargeSettings(spellSystem) {
-  return { ...OVERCHARGE_DEFAULTS, ...(spellSystem?.overcharge ?? {}) };
+  const rangeGrowth = parseRangeGrowth(spellSystem?.rules?.rangeGrowth);
+  return { ...OVERCHARGE_DEFAULTS, ...(spellSystem?.overcharge ?? {}), ...(rangeGrowth ? { rangeGrowth } : {}) };
 }
 
 /**

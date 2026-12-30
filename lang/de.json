@@ -1,5 +1,39 @@
 {
     "SKSK": {
+        "Earth": {
+            "Mines": "Fallen aus diesem Zauber: {count}",
+            "PlaceTrap": "Falle setzen",
+            "PlaceConstruct": "Konstrukt setzen",
+            "Resonate": "Resonanz auslösen ({radius} m)",
+            "Volume": "Volumen (m³)",
+            "MaterialLabel": "Material",
+            "Ritual": "Als Ritual (erschafft das Material)",
+            "Material": {
+                "earth": "Erde",
+                "stone": "Stein"
+            },
+            "Build": "{volume} m³ {material}: {mana} Mana, {ap} AP",
+            "BuildRitual": "Ritual, {volume} m³ {material}: {mana} Mana, {minutes} Minuten",
+            "Filter": "Löst aus bei",
+            "FilterEnemies": "Feinden",
+            "FilterNotAllies": "Allen außer Verbündeten",
+            "FilterAll": "Allen",
+            "Placed": "{name} steht (Runden: {rounds}).",
+            "Freed": "{name} ist aus {construct} befreit.",
+            "EscapeHurt": "{name} verletzt sich beim Befreiungsversuch.",
+            "NoToken": "Ohne Token auf der Szene gibt es keine Resonanz.",
+            "Reached": "{count} Konstrukte in {radius} m",
+            "PulseBonus": "Pulsresonanzsäule: +{bonus} Schaden auf jede Explosion",
+            "ColumnMana": "{name} erhält {amount} Mana aus der Säule.",
+            "HeldDamage": "Festgehaltene:",
+            "Sprung": "{target} löst {name} aus.",
+            "Waves": "{count} Pulswellen",
+            "InColumn": "{name} (in der Energiesäule)",
+            "Thorns": "{attacker} erleidet {amount} Erdschaden durch die Investitur von {defender}.",
+            "AutoFail": "Automatisch misslungen.",
+            "Recast": "Für 1 AP erneut wirken",
+            "RecastAp": "Erneut gewirkt für 1 AP"
+        },
         "Fire": {
             "Temperature": "Temperatur: {own} °C",
             "TemperatureBoth": "Temperatur: {own} °C beim Zaubernden, {target} °C bei {name}",
@@ -75,6 +109,7 @@
             "ModeSet": "Modus: {mode}"
         },
         "WeaponEnchant": {
+            "Heavy": "Gegen schwere Rüstung zusätzlich {amount} Wucht",
             "Trigger": "Waffenzauber",
             "Button": "Auf Waffe legen",
             "Body": "Körper (alle Kampfkunstangriffe, {percent} % Extraschaden)",
@@ -266,6 +301,7 @@
             "UsesToday": "Heute gewirkt: {count} von {limit}."
         },
     "Ongoing": {
+      "Tally": "{name}: {passed} bestanden, {failed} misslungen (je {need} entscheiden)",
       "Breathe": "Einatmen ({formula})",
       "HoldBreath": "Luft anhalten",
       "HeldBreath": "{target} hält die Luft an.",

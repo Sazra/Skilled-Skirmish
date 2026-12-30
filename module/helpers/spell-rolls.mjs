@@ -52,6 +52,7 @@ import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ong
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { renderAreaButton, placeSpellAreaFromChat, placeSelfAura } from './spellArea.mjs';
+import { renderEarthButtons, promptBuild, earthInvestiture } from './earthSpells.mjs';
 import {
   heatVariantsReached, temperatureLine, templateHeat, placeCastHeat, cauterWounds, cauterize, isFireSpell, prepareHarvest,
   doHarvest, promptClimate, doClimate, markHeatDraw, useHeatDraw, livingFlameAfterCast, castFireShield,
@@ -827,6 +828,7 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     minutes: (rules.enchantMinutes || 1) + (rules.enchantOverchargeMinutes || 0) * overchargeCount,
     rangePercent: (rules.enchantRangePercent || 0) * level, rangeMin: (rules.enchantRangeMin || 0) * level,
     bodyPercent: rules.enchantBodyPercent || 0, healCut: rules.healCut || 0,
+    heavyBonus: rules.heavyArmorBonus ? Math.max(0, Math.floor(evaluateResourceFormula(rules.heavyArmorBonus, actor))) : 0,
     onHit: (system.statusEffects ?? []).some(entry => entry.trigger === 'save' && entry.statusId === 'cauterization'),
   });
 }
@@ -925,6 +927,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   let fireRolled = 0;
   let areaRolled = 0;
   const cauterSaves = [...new Set((system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && entry.statusId === 'cauterization').map(entry => entry.savingThrowIndex ?? 0))];
+  // Several projectiles: the saves that stand with each attack (cauterization, or every one of the spell's effects).
+  const projectileSaves = rules.savePerAttack
+    ? [...new Set((system.statusEffects ?? []).filter(entry => entry.trigger === 'save').map(entry => entry.savingThrowIndex ?? 0))]
+    : cauterSaves;
   // Hexfluch: the attribute the target gets Disadvantage on.
   const attributeChoice = actor && rules.chooseAttribute && !attackOnly ? await promptAttribute(item) : '';
   // What the Death spells mark their damage with (helpers/damageApplication.mjs).
@@ -1228,7 +1234,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Fire.AreaDamage')}</div>`, renderApplyDamageButton(actor, areaEntries, null, null, 'magicResistance'));
       }
       if (attackCount > 1) {
-        for (const index of cauterSaves) {
+        for (const index of projectileSaves) {
           parts.push(await renderSpellEffectSaveButtonHTML(item, index, 0, (castFx.dcBonus[index] ?? 0) + ocDc, extraCostTier, extraCostCounts, element, ` data-cast="${castId}-${i}" data-fire-damage="${fireRolled}"`));
         }
       }
@@ -1322,7 +1328,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     extraCostTier, extraCostCounts, rolled: rolledTotal, choice: attributeChoice,
   });
   // What a cauterized Wound of this cast is measured by.
-  const cauterAttrs = ` data-cast="${castId}" data-fire-damage="${fireRolled}"`;
+  const cauterAttrs = ` data-cast="${castId}" data-fire-damage="${fireRolled}" data-boost="${effectiveOvercharge}"`;
   // A spell held by Concentration: losing it ends them.
   if (actor && payloads.some(payload => payload.data.concentration) && getStatusStacks(actor, 'concentration') <= 0) {
     await setStatusStacks(actor, 'concentration', 1);
@@ -1355,7 +1361,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // A weapon spell that burns on every hit (Brennende Waffe) is saved against with the hit, not with the cast.
   if (damages.some(damage => damage.trigger === 'enchant')) for (const index of cauterSaves) saveIndexes.delete(index);
   // The save of each projectile stands with its attack.
-  if (attackCount > 1) for (const index of cauterSaves) saveIndexes.delete(index);
+  if (attackCount > 1) for (const index of projectileSaves) saveIndexes.delete(index);
   if (saveIndexes.size && rules.saveAfterHit) parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.DeathSpell.SaveAfterHit')}</div>`);
   for (const idx of saveIndexes) {
     if (!isSavingThrowActive(system, idx, extraCostTier)) continue;
@@ -1377,7 +1383,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
     if (rules.scythe || rules.revenge || rules.cruelHand || held) break;
-    if (attackCount > 1 && cauterSaves.includes(idx)) continue;
+    if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
     if ((save.extraCostIndex === null || save.extraCostIndex === undefined) && decidesSomething(idx)) continue;
@@ -1385,7 +1391,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   }
 
   // 13. Status/Foundry effects and after-effects applied unconditionally - those of a spell on its caster by themselves.
-  if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.variantIndexes ?? []));
+  if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.variantIndexes ?? [], { cauter: { overcharge: effectiveOvercharge } }));
   else parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads, cauterAttrs));
   // Vampirische Berührung: its damage rides on the unarmed attacks while it lasts.
   if (actor && rules.enchantSelf) await enchantCaster(item, actor, damages, { overcharge: effectiveOvercharge, extraCostTier, extraCostCounts });
@@ -1439,6 +1445,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         cast: { overcharge: overchargeCount, light: rules.lightRange > 0 ? ranges[rules.lightRange - 1]?.distance ?? 0 : 0 },
       }));
     }
+    if (lineNumber === 1) {
+      const reach = ranges.find(range => range.indicator === 'radius' || range.indicator === 'sphere')?.distance ?? 0;
+      parts.push(await renderEarthButtons(item, { overcharge: overchargeCount, radius: reach }));
+    }
     // Brennende Kombination: the spell it changed can set its area on fire.
     for (const code of item.variantIndexes ?? []) {
       if (!isEnhancementCode(code)) continue;
@@ -1464,6 +1474,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (rules.climate > 0 && item.getFlag?.('sksk', 'climate')) parts.push(await doClimate(item, item.getFlag('sksk', 'climate')));
     if (rules.heatDraw > 0) parts.push(await markHeatDraw(item));
     if (rules.fireShield) parts.push(await castFireShield(item, overchargeCount));
+    if (rules.sustainOnCast && !system.sustaining) await setSpellSustaining(item, true);
     if (rules.vapourHeat) parts.push(await vapourCast(item));
     // Investitur des Feuers: the burning air around the caster moves with them.
     if (rules.selfAura > 0) await placeSelfAura(item, payloads.filter(payload => payload.trigger === 'area'), rules.selfAura);
@@ -1699,6 +1710,12 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     variableMana = climate.mana;
     await item.update({ 'system.variableManaPaid': climate.mana, 'system.variableUpkeepPaid': climate.upkeep });
     await item.setFlag('sksk', 'climate', climate);
+  } else if (actor && !abilityOptions && system.rules?.buildCalculator) {
+    const build = await promptBuild(item, ritualCast);
+    if (!build) return;
+    variableMana = build.mana;
+    await item.update({ 'system.variableManaPaid': build.mana });
+    await item.setFlag('sksk', 'build', build);
   } else if (actor && !abilityOptions && system.manaCostVariable) {
     const healing = ['woundDamage', 'cauterization'].includes(system.treatment?.kind);
     const cap = healing ? treatmentCap(item, actor, overchargeCount) : null;
@@ -1924,6 +1941,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     }
     if (actor && !abilityOptions) {
       parts.push(renderRetriggerButton(castItem, { overcharge: effectOvercharge, extraCostTier, extraCostCounts, variableMana, element: cast.element, ritualCast }));
+      parts.push(renderInvestRecast(castItem, { overcharge: effectOvercharge, extraCostTier, extraCostCounts, variableMana, element: cast.element, ritualCast }));
     }
   }
 
@@ -2024,7 +2042,7 @@ async function paySpellCast(item, ctx) {
     // 3. AP/RP cost (or ritual minutes/downtime line).
     if (ctx.apFree) {
       // Resonante Magie: a free action - only the Mana is paid.
-      parts.push(`<div class="sksk-roll-ap-cost">${game.i18n.localize('SKSK.Spell.Roll.ApFree')}</div>`);
+      parts.push(`<div class="sksk-roll-ap-cost">${ctx.apNote ?? game.i18n.localize('SKSK.Spell.Roll.ApFree')}</div>`);
     } else if (system.apCostUnit === 'minutes' || system.apCostUnit === 'hours' || system.apCostUnit === 'days') {
       if (offTurn) {
         ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.RitualBlockedOffTurn'));
@@ -2366,6 +2384,7 @@ async function resolvePendingSpell(actor, item, reflexGrant, overchargeCount = 0
     parts.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
       ...(await renderSpellEffectParts(pendingItem, overchargeCount, extraCostTier, extraCostCounts, variableMana, element, 0, null, ritualCast)));
   }
+  parts.push(renderInvestRecast(pendingItem, { overcharge: overchargeCount, extraCostTier, extraCostCounts, variableMana, element, ritualCast }));
   parts.push(formatSkillFpGrantLine(reflexGrant));
   await postSpellChatCard(item, parts);
 }
@@ -2526,10 +2545,12 @@ export async function resolveAndRollSavingThrow(rollingActor, casterItem, save, 
   // Meisterhafte Fähigkeiten: the save counts at least as much as the value of the attribute it uses.
   const saveFloor = getAttributeRollFloor(rollingActor, best.attributeKey ? [best.attributeKey] : []);
   const saveRaised = raiseRollToFloor(roll, criticalType, saveFloor);
-  const success = resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(rollingActor, criticalType);
+  const caught = String(save.autoFailStatuses ?? '').split(',').map(id => id.trim()).some(id => id && rollingActor.statuses.has(id));
+  const success = !caught && (resolveCheckSuccess(roll.total, dc, criticalType) || await rescueFailedSave(rollingActor, criticalType));
   await memorizeSpell(rollingActor, casterItem);
   const saveLabel = save.label || game.i18n.format('SKSK.Spell.SavingThrow.Numbered', { number: saveIndex + 1 });
-  const outcomeKey = criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
+  const outcomeKey = caught ? 'SKSK.Spell.Roll.Failure'
+    : criticalType === 'success' ? 'SKSK.Spell.Roll.CriticalSuccess'
     : criticalType === 'failure' ? 'SKSK.Spell.Roll.CriticalFailure'
     : success ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure';
   const outcome = wrapCriticalInline(game.i18n.localize(outcomeKey), criticalType);
@@ -2544,6 +2565,7 @@ export async function resolveAndRollSavingThrow(rollingActor, casterItem, save, 
     luckHTML += formatSkillFpGrantLine(await grantSkillUsageFp(rollingActor, 'luck', 'doubleCriticalRoll'));
   }
   if (failureIgnored) luckHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.CritFailureIgnoredSave')}</div>`;
+  if (caught) luckHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Earth.AutoFail')}</div>`;
 
   return { dc, roll, criticalType, success, saveLabel, outcome, luckHTML, best, result, isContest: contestTotal != null };
 }
@@ -2883,6 +2905,39 @@ export async function spellLineFromChat(button, params, variants = []) {
   const parts = [formatRollCardHeading(item.name),
     `<div class="sksk-roll-line">${game.i18n.format('SKSK.SpellSpecial.Line', { number: line, total: lineCount(item.system.rules.lines, overcharge) })}</div>`,
     ...(await renderSpellEffectParts(item, overcharge, extraCostTier, extraCostCounts, variableMana, element, 0, null, ritualCast, line))];
+  return postSpellChatCard(item, parts);
+}
+
+/** Investitur der Erde: after an earth spell (no ritual) a button to cast it once more for 1 AP. */
+function renderInvestRecast(item, params) {
+  const system = item.system;
+  if (!item.actor || !earthInvestiture(item.actor) || system.spellType === 'systemless' || getSpellSchool(system) !== 'earth') return '';
+  if (system.rules?.investiture || params.ritualCast || system.castingMethods?.ritual) return '';
+  const payload = encodeURIComponent(JSON.stringify(params));
+  return `<button type="button" class="sksk-roll-hit-eval" data-action="investRecast" data-item-uuid="${item.uuid}" data-variants="${variantAttribute(item)}" data-params="${payload}">
+    ${game.i18n.localize('SKSK.Earth.Recast')}
+  </button>`;
+}
+
+/** Pay 1 AP and the Mana and cast the spell once more; this one offers no further recast. */
+export async function investRecastFromChat(button, params, variants = []) {
+  const realItem = await fromUuid(button.dataset.itemUuid);
+  const actor = realItem?.actor;
+  if (!actor) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.ItemNotFound'));
+  if (!actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
+  const item = createVariantItem(realItem, variants);
+  const { overcharge = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null } = params;
+  const inCombat = isCombatActive();
+  const pool = inCombat && !isActorsOwnTurn(actor) ? 'reactionPoints' : 'actionPoints';
+  if (inCombat && actor.system[pool].value < 1) return ui.notifications.warn(game.i18n.localize(pool === 'reactionPoints' ? 'SKSK.Ongoing.NoRp' : 'SKSK.Ongoing.NoAp'));
+  const paid = await paySpellCast(item, {
+    overchargeCount: overcharge, extraCostTier, extraCostCounts, variableMana, variableAp: null, altResourceIndex: -1, element, variants,
+    freeMana: false, ritual: false, apFree: true, apNote: game.i18n.localize(inCombat ? 'SKSK.Earth.RecastAp' : 'SKSK.Action.FreeOutsideCombat'),
+  });
+  if (paid.aborted) return;
+  if (inCombat) await actor.update({ [`system.${pool}.value`]: actor.system[pool].value - 1 });
+  const parts = [formatRollCardHeading(item.name), ...paid.parts,
+    ...(await renderSpellEffectParts(item, overcharge, extraCostTier, extraCostCounts, variableMana, element, paid.manaCost, null, false))];
   return postSpellChatCard(item, parts);
 }
 

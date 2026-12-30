@@ -34,7 +34,9 @@ import { offerDamageMitigation, classifyDamageKind } from './damageMitigation.mj
 import { triggerResources } from './resourceTriggers.mjs';
 import { runWoundBurst } from './woundBurst.mjs';
 import { getRegenerationDieSizes } from './actions.mjs';
-import { rollRetaliation, retaliationSaves } from './retaliation.mjs';
+import { rollRetaliation, retaliationSaves, retaliationKeysFor } from './retaliation.mjs';
+import { scaleChanges, parseOverchargeChanges } from './earthRules.mjs';
+import { investitureThorns } from './earthSpells.mjs';
 import { renderOnHitSaveHTML } from './weaponAttack.mjs';
 import { spreadPestilence } from './pestilence.mjs';
 import { tryLifeSave, offerLifeSaveAbility } from './lifeSave.mjs';
@@ -310,7 +312,7 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     // Festhalten: the DC to get free comes from the spell, worked out for its caster.
     if (entry.statusId === 'restrained' && item.system.restrainedEscapeDc) {
       const dc = evaluateResourceFormula(item.system.restrainedEscapeDc, realItem.actor);
-      if (dc > 0) await setRestrainedConfig(defender, { dc, timing: 'start', apCost: 0 });
+      if (dc > 0) await setRestrainedConfig(defender, restraintOf(item, realItem, dc));
     }
     const def = getStatusEffectDefinitions().find(d => d.id === entry.statusId);
     lines.push(`<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.Spell.StatusEffectApplied', { name: def?.name ?? entry.statusId, target: defender.name })}${stacks > 1 ? ` (×${stacks})` : ''}</div>`);
@@ -366,11 +368,11 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
         if (element && isActorSkillUnlocked(defender, `${element}Immunity`)) change.key = `system.skillLevelBonus.${element}Absorption`;
       }
     }
-    // Windschild: double on a creature in simple clothing or none.
-    if (rules.doubleUnarmored && !getEquippedArmorSkillKeys(defender).some(key => key !== 'shield')) {
-      for (const change of effectData.system?.changes ?? []) {
-        if (Number.isFinite(Number(change.value)) && change.value !== '') change.value = String(Number(change.value) * 2);
-      }
+    // Windschild, Felsschild: the protection is double on a creature in simple clothing or none; Überladungen raise it.
+    const perOvercharge = parseOverchargeChanges(rules.overchargeChanges);
+    const double = !!rules.doubleUnarmored && !getEquippedArmorSkillKeys(defender).some(key => key !== 'shield');
+    if ((perOvercharge.length || double) && effectData.system?.changes) {
+      effectData.system.changes = scaleChanges(effectData.system.changes, { overcharge: cauter?.overcharge ?? 0, perOvercharge, double });
     }
     // Spells of one group do not stack (the element shields): the new one takes the place of the others.
     if (rules.shieldGroup) {
@@ -404,12 +406,24 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     // A restraint carried by the effect itself gets the spell's escape DC as well.
     if ((effectData.statuses ?? []).includes('restrained') && item.system.restrainedEscapeDc) {
       const dc = evaluateResourceFormula(item.system.restrainedEscapeDc, realItem.actor);
-      if (dc > 0) await setRestrainedConfig(defender, { dc, timing: 'start', apCost: 0 });
+      if (dc > 0) await setRestrainedConfig(defender, restraintOf(item, realItem, dc));
     }
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectApplied', { name: entry.name || item.name, target: defender.name })}</div>`);
   }
   if (needsSpellLink(item.system)) await linkSpellEffects(item, defender, linked);
   return lines.join('');
+}
+
+/** How a spell's restraint is escaped: the DC, for AP or at the start of the turn, and what holds. */
+function restraintOf(item, realItem, dc) {
+  const rules = item.system.rules ?? {};
+  return {
+    dc, timing: rules.escapeApCost > 0 ? 'apCost' : 'start', apCost: rules.escapeApCost ?? 0,
+    source: {
+      itemUuid: realItem.uuid, casterUuid: realItem.actor?.uuid ?? null,
+      failFormula: rules.escapeFailDamage ?? '', failType: rules.escapeFailType ?? '', endsConstruct: !!rules.escapeEndsConstruct,
+    },
+  };
 }
 
 /**
@@ -548,6 +562,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const hitDiceLines = [];
   // Lufthammer: more damage on a target close to the caster.
   entries = entries.map(entry => nearEntry(entry, defender));
+  // Granitwaffe: its extra blunt damage counts only against heavy armour.
+  const heavy = getEquippedArmorSkillKeys(defender).includes('heavyArmor');
+  entries = entries.filter(entry => !entry.heavyOnly || heavy);
   // Death spells (helpers/deathRules.mjs): what the creature is decides what reaches it.
   const deathLines = [];
   const creature = getActorCreatureCategories(defender);
@@ -1153,6 +1170,11 @@ async function applyHitBackDamage(defender, attacker, entries, reflectEntries, {
     const retaliation = await rollRetaliation(defender, entries, { wounded });
     hitBack.push(...retaliation.hitBack);
     chatLines.push(...retaliation.lines);
+    const thorns = retaliationKeysFor(entries).length ? investitureThorns(defender) : null;
+    if (thorns) {
+      hitBack.push(thorns);
+      chatLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Earth.Thorns', { attacker: attacker.name, amount: thorns.amount, defender: defender.name })}</div>`);
+    }
     // Gifthaut: the attacker also rolls against the status.
     chatLines.push(...retaliationSaves(defender, entries)
       .map(save => renderOnHitSaveHTML(defender, save, attacker.uuid, 'SKSK.Retaliation.Save')));

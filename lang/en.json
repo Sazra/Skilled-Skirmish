@@ -1,5 +1,39 @@
 {
   "SKSK": {
+        "Earth": {
+            "Mines": "Traps from this spell: {count}",
+            "PlaceTrap": "Set a trap",
+            "PlaceConstruct": "Place the construct",
+            "Resonate": "Release the resonance ({radius} m)",
+            "Volume": "Volume (m³)",
+            "MaterialLabel": "Material",
+            "Ritual": "As a ritual (creates the material)",
+            "Material": {
+                "earth": "Earth",
+                "stone": "Stone"
+            },
+            "Build": "{volume} m³ {material}: {mana} Mana, {ap} AP",
+            "BuildRitual": "Ritual, {volume} m³ {material}: {mana} Mana, {minutes} minutes",
+            "Filter": "Triggers on",
+            "FilterEnemies": "Enemies",
+            "FilterNotAllies": "All but allies",
+            "FilterAll": "Everyone",
+            "Placed": "{name} is in place (rounds: {rounds}).",
+            "Freed": "{name} is free of {construct}.",
+            "EscapeHurt": "{name} is hurt trying to get free.",
+            "NoToken": "Without a token on the scene there is no resonance.",
+            "Reached": "{count} constructs within {radius} m",
+            "PulseBonus": "Pulse resonance column: +{bonus} damage on every explosion",
+            "ColumnMana": "{name} gains {amount} Mana from the column.",
+            "HeldDamage": "Held creatures:",
+            "Sprung": "{target} triggers {name}.",
+            "Waves": "{count} pulse waves",
+            "InColumn": "{name} (in the energy column)",
+            "Thorns": "{attacker} takes {amount} earth damage from {defender}'s Investiture.",
+            "AutoFail": "Failed automatically.",
+            "Recast": "Cast again for 1 AP",
+            "RecastAp": "Cast again for 1 AP"
+        },
         "Fire": {
             "Temperature": "Temperature: {own} °C",
             "TemperatureBoth": "Temperature: {own} °C at the caster, {target} °C at {name}",
@@ -75,6 +109,7 @@
               "ModeSet": "Mode: {mode}"
         },
         "WeaponEnchant": {
+              "Heavy": "{amount} more blunt against heavy armor",
               "Trigger": "Weapon spell",
               "Button": "Put on weapon",
               "Body": "Body (all martial arts attacks, {percent} % extra damage)",
@@ -266,6 +301,7 @@
             "UsesToday": "Cast today: {count} of {limit}."
         },
     "Ongoing": {
+      "Tally": "{name}: {passed} passed, {failed} failed ({need} of either decide)",
       "Breathe": "Breathe in ({formula})",
       "HoldBreath": "Hold your breath",
       "HeldBreath": "{target} holds their breath.",
