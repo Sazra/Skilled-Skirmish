@@ -576,7 +576,8 @@ function nearEntry(entry, defender) {
   }
   if (targetAcShare) rest.amount += Math.floor((defender.system.armorClass ?? 0) * targetAcShare / 100);
   const status = parseStatusBonus(statusBonus);
-  if (status && getStatusInstancesTotal(defender, status.status) > 0) rest.amount = Math.floor(rest.amount * (100 + status.percent) / 100);
+  // Has the status at all: getStatusInstancesTotal only sums values (Wounds) and is 0 for "restrained".
+  if (status && defender.statuses?.has(status.status)) rest.amount = Math.floor(rest.amount * (100 + status.percent) / 100);
   return rest;
 }
 
