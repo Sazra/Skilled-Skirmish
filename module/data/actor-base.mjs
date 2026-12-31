@@ -316,6 +316,8 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.rangedWeaponAttackAdvantage = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.attackedAdvantageRanged = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.rangedAttacksBlocked = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Aimed spells without a projectile against this creature (Nebel der Pestilenz).
+    schema.attackedAdvantageTargetedSpells = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.movementBonus = new fields.SchemaField(Object.fromEntries(
       ['walking', 'flying', 'hovering', 'swimming', 'climbing', 'digging']
         .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
@@ -1501,6 +1503,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Like attributeRollAdvantage, but only for the saving throws a SPELL causes (not abilities) - Gefühl für Gefahren.
     schema.spellSaveAdvantage = new fields.SchemaField(Object.fromEntries(
       Object.keys(CONFIG.SKSK.attributes).map(key => [key, recommendationField()])
+    ));
+    // ... and by the damage type of the spell (Dunkler Strahl: disadvantage against Dark damage).
+    schema.spellDamageSaveAdvantage = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.damageTypes).map(key => [key, recommendationField()])
     ));
     schema.attributeRollAdvantage = new fields.SchemaField(Object.fromEntries(
       Object.keys(CONFIG.SKSK.attributes).map(key => [key, recommendationField()])

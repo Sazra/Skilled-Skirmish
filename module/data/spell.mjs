@@ -518,6 +518,8 @@ export default class SKSKSpell extends SKSKItemBase {
     schema.statusEffects = new fields.ArrayField(new fields.SchemaField({
       statusId: new fields.StringField({ required: true, blank: true, initial: "" }),
       stacks: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),
+      // As many stacks as a formula of the caster says instead (Drachenbrecher: Wounds by Magiekontrolle).
+      stacksFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
       // Set (0-based extra-cost step): this entry is only applied once that
       // step (or a higher one) was paid at cast time, and its stacks count
       // once per time that step was chosen. null = always.
@@ -624,6 +626,10 @@ export default class SKSKSpell extends SKSKItemBase {
       // Outside of Combat it only ticks every so many minutes (0 = every round), then with this formula (blank = as usual).
       outsideMinutes: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
       outsideFormula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // ... and only for characters; others are not gnawed at outside Combat.
+      outsideCharactersOnly: new fields.BooleanField({ initial: false }),
+      // Säuredusche: freeing a sprayed creature costs so many AP (0 = it cannot), with the save "repeatSaveIndex".
+      washApCost: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
     }));
 
     // Actions a spell grants (helpers/spellActions.mjs): a button on its card ("card") or an entry in the Actions
@@ -633,7 +639,7 @@ export default class SKSKSpell extends SKSKItemBase {
       where: new fields.StringField({ required: true, blank: false, initial: "temporary", choices: ["card", "temporary"] }),
       // roll: its damage entries and saving throw. move: place the area anew. mode: choose the mode of the area.
       // attack: the attack of the cast again (Vampirische Berührung); scythe: conjure the scythe of Tod's Sense.
-      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe", "cast", "reinforce", "lower", "explode", "control", "detect", "release"] }),
+      kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe", "cast", "reinforce", "lower", "explode", "control", "detect", "release", "dismiss"] }),
       // "control": the AP it costs the controlled creature and the item effect it gets (Puppenspieler).
       targetApCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       targetEffectId: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -888,6 +894,29 @@ export default class SKSKSpell extends SKSKItemBase {
       chainSeal: flag(), lightJourney: flag(), liftCurse: flag(),
       // Elementar erschaffen: the maximum Mana is lower by the cost while it lasts.
       bindMana: flag(),
+      // Dark magic (helpers/darkSpells.mjs, darkRules.mjs).
+      // Added to the base Mana cost, a formula of the caster ("-20 * min(1, @skills.death)").
+      manaModifier: text(),
+      // Abschaum: every cast adds so much Mana until a Pause takes it back; casts with the same key share it.
+      repeatCostStep: number(), repeatCostKey: text(),
+      // Tötungsfluch: damage and reach by the level of a skill ("0: 1d6; 1: 2d8; : 6d12"), what a kill brings (1 FP of the
+      // skill, from "killSoulLevel" on 1 more maximum Mana) and the creature categories it works on (comma list).
+      tierSkill: text(), damageTiers: text(), rangeTiers: text(), killFpSkill: text(), killSoulLevel: number(), onlyCategories: text(),
+      // Damage and Wounds against large creatures ("large:1.5; huge:2").
+      sizeFactors: text(),
+      // Dunkelspeerregen: the damage by how far the save was missed ("4: 4d10; 9: 8d10; : 24d10").
+      marginDamage: text(),
+      // Unheilige Rüstung: the changes of its effect follow the armor of the creature.
+      armorWard: flag(),
+      // The area of this spell is magical darkness on the map.
+      darkness: flag(),
+      // A weapon spell: the hit also inflicts this; the weapon cannot be put away while it lasts; only mundane weapons.
+      enchantInflicts: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "wound", "cauterization"] }),
+      enchantLocks: flag(), enchantMundane: flag(),
+      // A curse that is not repeated after a Pause (Geas).
+      curseNoRepeat: flag(),
+      // Dunkle Verbindung: the after-effect binds the creature to its caster.
+      bond: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

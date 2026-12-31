@@ -209,6 +209,8 @@
             "SceneHint": "Overrides the Calendaria weather for this scene. Blank = Calendaria, otherwise 20 °C."
         },
         "SpellAction": {
+            "NothingToDismiss": "No targeted creature is under this spell.",
+            "Dismissed": "The spell is lifted: {names}.",
             "OncePerRound": "Only once per round.",
             "SpellMissing": "The spell “{name}” is not on the sheet.",
               "Trigger": "Action of the spell",
@@ -223,6 +225,7 @@
               "ModeSet": "Mode: {mode}"
         },
         "WeaponEnchant": {
+              "Locked": "{weapon} cannot be put away while the spell lasts.",
               "Heavy": "{amount} more blunt against heavy armor",
               "Trigger": "Weapon spell",
               "Button": "Put on weapon",
@@ -414,7 +417,11 @@
             "NoUsesLeft": "{name}: already cast {limit} times today.",
             "UsesToday": "Cast today: {count} of {limit}."
         },
+    "Dark": {"Margin":"Missed by {margin}: {dice}","Souls":"Destroyed souls ({count})","SoulDestroyed":"{target}'s soul is destroyed: {caster} gains 1 maximum Mana.","BondMutual":"{a} and {b} have bound each other: both bonds break, both take 6d10 Dark damage.","BondHeal":"{name}: {target} is healed by {amount} as well.","Water":"Water","WaterCarried":"2 litres from {item} (1 portion)","WaterGather":"Wasser sammeln ({cost} Mana, without its effect)","WaterOther":"Water is at hand otherwise","NoWater":"{name} has neither 2 litres of water nor the spell \"Wasser sammeln\".","UsedCarried":"Washed off with water from {item}.","UsedGather":"Washed off with Wasser sammeln ({cost} Mana).","UsedOther":"Washed off with water at hand.","SurchargeReduced":"The surcharge of repeated spells drops by {amount} Mana."},
     "Ongoing": {
+      "WashButton": "{name}: wash off – {ap} AP (yourself or the targeted creature)",
+      "WashNothing": "{name} is not affected by {spell}.",
+      "Washed": "{name} is free of {spell}.",
       "Tally": "{name}: {passed} passed, {failed} failed ({need} of either decide)",
       "Breathe": "Breathe in ({formula})",
       "HoldBreath": "Hold your breath",

@@ -27,6 +27,8 @@ import { registerPendingSaveKind, offerPendingSave } from './pendingSaves.mjs';
 import { isPainImmune, curseButtons, applyDecay, breakBlockedConcentration } from './curses.mjs';
 import { isSpellImmune } from './spellLinks.mjs';
 import { cauterize, renderDouseButton } from './fireSpells.mjs';
+import { sendSpellEvent } from './spellEvents.mjs';
+import { chooseWashWater } from './darkSpells.mjs';
 
 const NO_REDUCTION = ['barrier', 'manaRestore', 'manaLoss', 'life'];
 
@@ -124,6 +126,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         dc: curseSave ? computeSavingThrowValue(curseSave, actor, 0, dcBonus[entry.savingThrowIndex ?? 0] ?? 0, system) : 0,
         testAttributes: curseSave?.testAttributes ?? {}, testSkills: curseSave?.testSkills ?? [],
         immunityMinutes: rules.immunityMinutes ?? 0, hex: !!rules.hex, recurseRp: rules.recurseRp ?? 0,
+        ...(rules.curseNoRepeat ? { noRepeat: true } : {}),
       };
     }
 
@@ -163,12 +166,28 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
           value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor, values) : 0)),
         })),
         ...(curse ? { curse } : {}), ...(rules.pain ? { pain: true } : {}), ...(choice ? { attribute: choice } : {}),
+        // Dunkle Magie (helpers/darkSpells.mjs): a bond, ticks only for characters outside Combat, washing it off.
+        ...(rules.bond ? { bond: true } : {}), ...(entry.outsideCharactersOnly ? { outsideCharactersOnly: true } : {}),
+        ...(entry.washApCost > 0 ? { wash: washData(system, actor, entry, dcBonus, overcharge), overcharge } : {}),
         ...(rules.immuneElement ? { immuneElement: rules.immuneElement } : {}),
         ...(rules.decayDays > 0 ? { decay: { days: rules.decayDays, min: rules.decayMin ?? 0, reduction: 0, since: null } } : {}),
       },
     });
   }
   return payloads;
+}
+
+/** What freeing a creature from a spray costs and the save of the one who does it (Säuredusche). */
+function washData(system, actor, entry, dcBonus, overcharge) {
+  const save = system.savingThrows?.[entry.repeatSaveIndex];
+  return {
+    apCost: entry.washApCost,
+    save: save ? {
+      label: save.label || game.i18n.format('SKSK.Spell.SavingThrow.Numbered', { number: entry.repeatSaveIndex + 1 }),
+      testAttributes: save.testAttributes, testSkills: save.testSkills, contestBonus: null,
+      dc: computeSavingThrowValue(save, actor, 0, (dcBonus[entry.repeatSaveIndex] ?? 0) + overcharge, system),
+    } : null,
+  };
 }
 
 /** The button attribute that carries after-effects (empty without any). */
@@ -209,6 +228,11 @@ export async function applyOngoing(defender, data) {
     name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data } }, ...(changes.length ? { system: { changes } } : {}),
   }]);
   if (changes.length) await breakBlockedConcentration(defender);
+  if (data.wash && created) await raiseOvercharge(defender, data.spellUuid);
+  // What other modules make of it (Dunkle Verbindung) may add to the message.
+  const added = [];
+  if (created) await sendSpellEvent('ongoingApplied', { actor: defender, effect: created, data, lines: added });
+  if (added.length) return line(format('Applied', { name: escape(name), target: escape(defender.name), length: data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining }) })) + added.join('');
   if (data.dispelMana && created) {
     return line(format('Applied', { name: escape(name), target: escape(defender.name), length: data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining }) })) + renderDouseButton(created, data.dispelMana);
   }
@@ -220,6 +244,17 @@ registerGmRelayAction('applyOngoing', async ({ defenderUuid, data }) => {
   const defender = await fromUuid(defenderUuid);
   if (defender) await applyOngoing(defender, data);
 });
+
+/** A stronger Überladung on a creature already hit raises what is on it, too; the highest one counts. */
+async function raiseOvercharge(actor, spellUuid) {
+  const effects = actor.effects.filter(effect => getOngoing(effect)?.spellUuid === spellUuid && getOngoing(effect).wash);
+  const best = effects.map(getOngoing).reduce((top, data) => ((data.overcharge ?? 0) > (top.overcharge ?? 0) ? data : top));
+  for (const effect of effects) {
+    if ((getOngoing(effect).overcharge ?? 0) < (best.overcharge ?? 0)) {
+      await effect.update({ 'flags.sksk.ongoing.entries': best.entries, 'flags.sksk.ongoing.overcharge': best.overcharge });
+    }
+  }
+}
 
 /** Put on every after-effect of this trigger (and saving throw). Returns the chat lines. */
 export async function applyOngoingGroup(payloads, trigger, savingThrowIndex, defender) {
@@ -251,6 +286,7 @@ const saveFor = (actor, save) => (save.blindDc && actor.statuses.has('blind') ? 
 function saveOptions(actor, data) {
   return {
     testAttributes: data.save.testAttributes, testSkills: data.save.testSkills, statuses: data.saveStatuses ?? [],
+    damageTypes: (data.entries ?? []).map(entry => entry.damageType),
     fromSpell: true, spellName: data.name, getSkillLevel: skill => getActorSkillLevel(actor, skill),
   };
 }
@@ -394,7 +430,7 @@ async function dealTick(actor, data, success) {
   const resisted = data.resistSkill ? Math.max(0, getActorSkillLevel(actor, data.resistSkill)) : 0;
   const key = `${data.spellUuid}|${foundry.utils.randomID()}`;
   const entries = rolled.entries.map(entry => ({
-    ...entry, amount: Math.max(0, entry.amount - resisted), ...(entry.damageType === 'fire' ? { fireKey: key } : {}),
+    ...entry, amount: Math.max(0, entry.amount - resisted), ...(['fire', 'acid'].includes(entry.damageType) ? { fireKey: key } : {}),
   })).filter(entry => entry.amount > 0);
   const lines = [];
   for (const roll of rolls) lines.push(await roll.render());
@@ -528,9 +564,14 @@ async function tickEffect(actor, effect, phase) {
   const data = foundry.utils.deepClone(getOngoing(effect));
   const ownTurnStart = phase === 'turnStart';
   const damageNow = data.timing === phase;
+  // One button for all sprays of one spell on the creature, whatever else the turn brings.
+  const washable = ownTurnStart && data.wash && actor.effects.find(other => getOngoing(other)?.spellUuid === data.spellUuid)?.id === effect.id
+    ? [await offerPendingSave(actor, 'washOff', { spellUuid: data.spellUuid, name: data.name }, {
+      label: format('WashButton', { name: escape(data.name), ap: data.wash.apCost }), apCost: data.wash.apCost, group: `wash-${data.spellUuid}`,
+    })] : [];
   const bought = data.saveTiming === 'ap';
   const endSaveNow = data.repeatSave === 'end' && (bought ? ownTurnStart : (data.saveTiming || data.timing) === phase);
-  if (!damageNow && !endSaveNow) return [];
+  if (!damageNow && !endSaveNow) return washable;
   const decayed = ownTurnStart ? await applyDecay(actor, effect, data) : [];
   // A curse that only changes values does nothing at a turn.
   if (!endSaveNow && !data.entries.length && !data.statuses?.length && data.remaining === null) return decayed;
@@ -544,7 +585,7 @@ async function tickEffect(actor, effect, phase) {
     return [];
   }
 
-  const lines = [tickHeading(effect.name, actor), ...decayed];
+  const lines = [tickHeading(effect.name, actor), ...decayed, ...washable];
   const pending = { effectId: effect.id, name: effect.name, data };
   let waiting = false;
   let passed = false;
@@ -599,6 +640,61 @@ registerPendingSaveKind('ongoingTick', {
     }
     return { html: lines.join(''), done: true };
   },
+});
+
+const washEffects = (actor, spellUuid) => actor.effects.filter(effect => getOngoing(effect)?.spellUuid === spellUuid && getOngoing(effect).wash);
+
+/**
+ * Säuredusche: a sprayed creature frees itself or another sprayed one with water. A failed save gives the helper the
+ * same damage once more and a cauterized Wound.
+ */
+registerPendingSaveKind('washOff', {
+  suggest: (actor, { spellUuid }) => {
+    const data = getOngoing(washEffects(actor, spellUuid)[0] ?? { getFlag: () => null });
+    return data?.wash?.save ? recommendSaveMode(actor, saveOptions(actor, { ...data, save: data.wash.save })) : null;
+  },
+  resolve: async (actor, { spellUuid, name }, mode) => {
+    const targeted = [...(game.user.targets ?? [])].map(token => token.actor).find(other => other && washEffects(other, spellUuid).length);
+    const target = targeted ?? actor;
+    const effects = washEffects(target, spellUuid);
+    if (!effects.length) return { html: line(format('WashNothing', { name: escape(target.name), spell: escape(name) })), done: true };
+    const data = getOngoing(effects[0]);
+    const water = await chooseWashWater(actor, name);
+    if (!water) {
+      // Nothing done: the AP come back.
+      if (game.combat?.started) await actor.update({ 'system.actionPoints.value': actor.system.actionPoints.value + data.wash.apCost });
+      return { html: '', done: false };
+    }
+    const lines = [tickHeading(effects[0].name, actor), line(water)];
+    const save = data.wash.save ? await rollRepeatSave(actor, { ...data, save: data.wash.save }, mode) : { success: true, html: '' };
+    lines.push(save.html);
+    if (save.success) {
+      if (target.isOwner) await endWashed(target, spellUuid);
+      else requestGmAction('endWashed', { actorUuid: target.uuid, spellUuid });
+      lines.push(line(format('Washed', { name: escape(target.name), spell: escape(name) })));
+    } else {
+      const rolls = [];
+      const entries = [];
+      for (const effect of effects) {
+        const rolled = await rollTick(getOngoing(effect), false);
+        rolls.push(...rolled.rolls);
+        entries.push(...rolled.entries);
+      }
+      const key = `${spellUuid}|${foundry.utils.randomID()}`;
+      for (const roll of rolls) lines.push(await roll.render());
+      lines.push(...await applyEntries(actor, data, reduceByMagic(actor, entries.map(entry => ({ ...entry, fireKey: key })))));
+      lines.push(await cauterize(actor, { key, wounds: 1 }));
+    }
+    return { html: lines.filter(Boolean).join(''), done: save.success };
+  },
+});
+
+async function endWashed(actor, spellUuid) {
+  await actor.deleteEmbeddedDocuments('ActiveEffect', washEffects(actor, spellUuid).map(effect => effect.id));
+}
+registerGmRelayAction('endWashed', async ({ actorUuid, spellUuid }) => {
+  const actor = await fromUuid(actorUuid);
+  if (actor) await endWashed(actor, spellUuid);
 });
 
 // The save that ends the after-effect.
@@ -801,6 +897,8 @@ async function advanceEffect(actor, effect, seconds) {
     return [line(format('Ended', { name: escape(effect.name), target: escape(actor.name) }))];
   }
   if (data.decay) return advanceDecay(actor, effect, data, seconds);
+  // Siechender Fluch and the like only gnaw at characters outside Combat.
+  if (data.outsideCharactersOnly && actor.type !== 'character') return [];
   // An after-effect that only changes values just runs out.
   if (!data.entries.length && !data.statuses?.length && data.remaining === null) return [];
   const plan = planElapsed({ seconds, pending: data.pendingSeconds, outsideMinutes: data.outsideMinutes, remaining: data.remaining });

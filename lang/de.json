@@ -209,6 +209,8 @@
             "SceneHint": "Überschreibt das Wetter von Calendaria für diese Szene. Leer = Calendaria, sonst 20 °C."
         },
         "SpellAction": {
+            "NothingToDismiss": "Kein angezieltes Ziel steht unter diesem Zauber.",
+            "Dismissed": "Der Zauber ist aufgehoben: {names}.",
             "OncePerRound": "Nur einmal pro Runde.",
             "SpellMissing": "Der Zauber „{name}“ fehlt im Bogen.",
             "Trigger": "Aktion des Zaubers",
@@ -223,6 +225,7 @@
             "ModeSet": "Modus: {mode}"
         },
         "WeaponEnchant": {
+            "Locked": "{weapon} kann nicht abgelegt werden, solange der Zauber wirkt.",
             "Heavy": "Gegen schwere Rüstung zusätzlich {amount} Wucht",
             "Trigger": "Waffenzauber",
             "Button": "Auf Waffe legen",
@@ -414,7 +417,11 @@
             "NoUsesLeft": "{name}: heute schon {limit}× gewirkt.",
             "UsesToday": "Heute gewirkt: {count} von {limit}."
         },
+    "Dark": {"Margin":"Um {margin} verfehlt: {dice}","Souls":"Zerstörte Seelen ({count})","SoulDestroyed":"{target}s Seele ist zerstört: {caster} erhält 1 maximales Mana.","BondMutual":"{a} und {b} haben sich gegenseitig verbunden: beide Verbindungen brechen, beide erleiden 6d10 Dunkelschaden.","BondHeal":"{name}: {target} wird um {amount} mitgeheilt.","Water":"Wasser","WaterCarried":"2 Liter aus {item} (1 Portion)","WaterGather":"Wasser sammeln ({cost} Mana, ohne dessen Wirkung)","WaterOther":"Wasser ist anderweitig vorhanden","NoWater":"{name} hat weder 2 Liter Wasser noch den Zauber „Wasser sammeln“.","UsedCarried":"Mit Wasser aus {item} abgewaschen.","UsedGather":"Mit Wasser sammeln abgewaschen ({cost} Mana).","UsedOther":"Mit vorhandenem Wasser abgewaschen.","SurchargeReduced":"Die Zusatzkosten wiederholter Zauber sinken um {amount} Mana."},
     "Ongoing": {
+      "WashButton": "{name}: abwaschen – {ap} AP (sich oder das angezielte Ziel)",
+      "WashNothing": "{name} ist nicht von {spell} betroffen.",
+      "Washed": "{name} ist von {spell} befreit.",
       "Tally": "{name}: {passed} bestanden, {failed} misslungen (je {need} entscheiden)",
       "Breathe": "Einatmen ({formula})",
       "HoldBreath": "Luft anhalten",

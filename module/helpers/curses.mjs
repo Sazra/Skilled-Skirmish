@@ -5,7 +5,7 @@
  */
 import { getActorCreatureCategories } from './weaponProperties.mjs';
 import { addSpellImmunity } from './spellLinks.mjs';
-import { getOngoing } from './ongoing.mjs';
+import { getOngoing, endOngoing } from './ongoing.mjs';
 import { payManaCost, getStatusStacks, setStatusStacks } from './statusEffects.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { registerPendingSaveKind, offerPendingSave } from './pendingSaves.mjs';
@@ -103,7 +103,9 @@ export async function curseRedirectFromChat(element) {
 
 async function endCurse({ actorUuid, effectId }) {
   const actor = await fromUuid(actorUuid);
-  await actor?.effects.get(effectId)?.delete();
+  const effect = actor?.effects.get(effectId);
+  // What the curse put on the creature goes with it (Dunkler Speer: the restraint).
+  if (effect) await endOngoing(actor, effect, getOngoing(effect) ?? {});
 }
 registerGmRelayAction('endCurse', endCurse);
 
@@ -134,6 +136,8 @@ export async function offerCurseRepeats(actor) {
   const lines = [];
   for (const effect of getCurses(actor)) {
     const data = getOngoing(effect);
+    // Geas: no new save after a Pause.
+    if (data.curse.noRepeat) continue;
     lines.push(await offerPendingSave(actor, 'curseRepeat', { effectId: effect.id }, {
       label: L('RepeatButton', { curse: escape(effect.name), dc: data.curse.dc }),
     }));

@@ -15,6 +15,7 @@ import { isCalendariaDailySettlementEnabled, isCalendariaActive } from './calend
 import { recoverChargesOnRest } from './abilityCharges.mjs';
 import { sufferNaturalHealing, checkPestilenceDays } from './pestilence.mjs';
 import { restSpellStorage } from './specialAbilities.mjs';
+import { restRepeatCosts } from './darkSpells.mjs';
 import { removeBoostEffects } from './manaBoost.mjs';
 import { removeSelfEffects } from './selfEffect.mjs';
 import { applyRestFatigue } from './deathAbilities.mjs';
@@ -682,6 +683,8 @@ export async function applyRest(actor, options) {
   lines.push(...await recoverChargesOnRest(actor, { segments, isBreak, tier, calendariaActive: isCalendariaActive() }));
   // Gashaks Vorbereitung: released runes can be reloaded after a Pause.
   lines.push(...await restSpellStorage(actor, tier));
+  // Abschaum: the Pause takes its surcharge back.
+  lines.push(...await restRepeatCosts(actor, { tier, segments, segmentMinutes: SEGMENT_MINUTES }));
   // The week after a Perfekte Wiedergeburt (Meister) and the Perspektive of the schwarze Buch.
   if (tier === 'anpassung' || tier === 'genesung') {
     lines.push(await applyRestFatigue(actor, rested => increaseStatusStacks(rested, 'exhaustion', 1)));

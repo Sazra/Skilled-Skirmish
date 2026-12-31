@@ -39,6 +39,7 @@ import { handleHoldDamageTurnStart } from './holdDamage.mjs';
 import { rescueFailedSave } from './saveRescue.mjs';
 import { handleDevouredTurnStart, releaseDevoured } from './devour.mjs';
 import { reviveDead } from './deathAbilities.mjs';
+import { sendSpellEvent } from './spellEvents.mjs';
 import {
   getElementalLightStatusRollBonus, getElementalLifeChargeHeal, getElementalNatureManaGen,
 } from './elementalChargeEffects.mjs';
@@ -312,14 +313,14 @@ function clampResourceChange(value, max, delta) {
  *
  * @param {Actor} actor
  * @param {number} delta   Positive to heal, negative to damage.
- * @param {{cost?: boolean}} [options]
+ * @param {{cost?: boolean, noBond?: boolean}} [options]   noBond: what a dark bond passes on is not passed on again.
  * @return {Promise<{lifeDelta: number, negativeLifeDelta: number}>} The
  *   amounts actually applied to each (may differ from delta once clamped);
  *   negativeLifeDelta is the (always non-negative) magnitude of NEW damage
  *   absorbed into the Negative Life buffer this call, i.e. positive when
  *   Negative Life worsens.
  */
-export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffered = false } = {}) {
+export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffered = false, noBond = false } = {}) {
   if (!delta) return { lifeDelta: 0, negativeLifeDelta: 0 };
   if (!cost && isCycleInverted(actor)) delta = -delta;
   // Heilungsreduzierung and Verfall (helpers/deathRules.mjs): every healing passes here.
@@ -374,6 +375,8 @@ export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffe
       content: `<div class="sksk-chat-card sksk-action-card"><div class="sksk-roll-line">${game.i18n.format('SKSK.Treatment.WardUsed', { target: foundry.utils.escapeHTML(actor.name) })}</div></div>`,
     });
   }
+  // Dunkle Verbindung (helpers/darkSpells.mjs) passes on what really changed.
+  if (!noBond && (lifeDelta || negativeLifeDelta)) await sendSpellEvent('lifeChanged', { actor, lifeDelta, negativeLifeDelta });
   return { lifeDelta, negativeLifeDelta };
 }
 
@@ -616,6 +619,13 @@ export function getStatusStacks(actor, id) {
  */
 export async function setStatusStacks(actor, id, stacks) {
   let clamped = Math.max(0, Math.round(stacks));
+  // A Wound is no counter: every new one rolls its damage (helpers/wounds.mjs), also when a weapon's status effect, an
+  // ability or the sheet adds it like any other status.
+  if (id === 'wound' && clamped > 0) {
+    const more = clamped - getStatusStacks(actor, id);
+    if (more > 0) await announceWounds(actor, more);
+    return;
+  }
   if (id === 'exhaustion') clamped = Math.min(clamped, 10);
   // Pestilenz: the symptom stage goes up to 20 (helpers/pestilence.mjs).
   if (id === 'pestilence') clamped = Math.min(clamped, 20);
@@ -683,6 +693,33 @@ export async function setStatusStacks(actor, id, stacks) {
       await increaseStatusStacks(actor, rule.to, gained);
     }
   }
+}
+
+/** Roll and apply new Wounds and say so in the chat (imported late: wounds.mjs imports this file). */
+async function announceWounds(actor, count) {
+  const { applyWounds } = await import('./wounds.mjs');
+  const content = await applyWounds(actor, count);
+  if (content) await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content });
+}
+
+/**
+ * A Wound that came without its damage (the Token HUD's status toggle) gets it rolled now.
+ * @param {ActiveEffect} effect
+ * @return {Promise<void>}
+ */
+export async function rollBareWound(effect) {
+  const actor = effect.parent;
+  if (!effect.statuses.has('wound') || effect.getFlag('sksk', 'value') !== undefined) return;
+  if (isCycleInverted(actor)) return void await effect.delete();
+  const { rollWoundDamage } = await import('./wounds.mjs');
+  const { total, roll } = await rollWoundDamage(actor);
+  const name = getStatusEffectDefinitions().find(def => def.id === 'wound')?.name ?? 'Wound';
+  await effect.update({ name: `${name} (${total})`, 'flags.sksk.value': total });
+  const summary = game.i18n.format('SKSK.Wound.Applied', { name, target: actor.name, count: 1, gained: total, total: getStatusInstancesTotal(actor, 'wound') });
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `${roll ? await roll.render() : ''}<div class="sksk-roll-line sksk-roll-status-effect">${summary}</div>`,
+  });
 }
 
 /**

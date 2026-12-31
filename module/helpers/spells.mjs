@@ -10,7 +10,9 @@ import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
 import { parseRangeGrowth } from './earthRules.mjs';
 import { halvingFactor } from './spellActionRules.mjs';
+import { tierFormula } from './spellRules.mjs';
 import { getPatronElements } from './patronEnemies.mjs';
+import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
 
@@ -762,6 +764,13 @@ export function isSavingThrowActive(spellSystem, saveIndex, tier) {
  * @return {Array<{distance: number, indicator: string}>}
  */
 export function computeEffectiveRanges(spellSystem, tier = 0, counts = [], variableMana = null, actor = null) {
+  // Tötungsfluch: the reach grows with the skill (0 m = only by touch).
+  const rules = spellSystem.rules ?? {};
+  if (rules.rangeTiers && actor) {
+    const reach = Number(tierFormula(rules.rangeTiers, getActorSkillLevel(actor, rules.tierSkill))) || 0;
+    spellSystem = { ...spellSystem, ranges: (spellSystem.ranges ?? []).map((range, index) => (index ? range
+      : { ...range, distance: reach, indicator: reach > 0 ? 'targeted' : range.indicator })) };
+  }
   const fx = computeExtraCostEffects(spellSystem, tier, counts);
   const mana = Number(variableMana ?? spellSystem.variableManaPaid ?? 0) || 0;
   // Magischer Scharfschütze: the first range of a damage or heal spell is multiplied (not self or touch).
@@ -1015,6 +1024,10 @@ function effectSpellPrice(actor, spellSystem) {
   return findSpellPrice(prices, name);
 }
 
+/** What casting the spell again added to its cost since the last Pause (Abschaum, helpers/darkSpells.mjs). */
+export const repeatSurcharge = (actor, spellSystem) => spellSystem.rules?.repeatCostStep > 0
+  ? Number(actor?.flags?.sksk?.repeatCost?.[spellSystem.rules.repeatCostKey]) || 0 : 0;
+
 /**
  * Compute the actual mana cost an actor pays to cast a spell, factoring in:
  * - Its base manaCost, plus any "Es kann mehr Mana gezahlt werden" extra
@@ -1068,6 +1081,10 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
     ? Math.max(0, Number(variableMana ?? spellSystem.variableManaPaid ?? 0) || 0)
     : (spellSystem.manaCost ?? 0);
   let cost = baseCost + computeExtraManaCostSum(spellSystem, extraCostTier, extraCostCounts);
+  // Dunkle Magie: cheaper with a skill ("-20 * min(1, @skills.death)"), dearer after casting it again (Abschaum).
+  const modifier = spellSystem.rules?.manaModifier;
+  if (modifier && actor) cost = Math.max(0, cost + evaluateResourceFormula(modifier, actor));
+  cost += repeatSurcharge(actor, spellSystem);
   // Windwaffe: halved once for the skill and once for a Patron of the element, before all other reductions.
   const halving = spellSystem.rules ?? {};
   cost *= halvingFactor(

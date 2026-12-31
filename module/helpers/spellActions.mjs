@@ -13,7 +13,7 @@ import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode } from './criticalRolls.mjs';
 import { postSpellActionCard, postSpellAttackCard, rollSpellItem } from './spell-rolls.mjs';
 import { conjureScythe } from './deathSpells.mjs';
-import { getActorsInPlay, getOngoing } from './ongoing.mjs';
+import { getActorsInPlay, getOngoing, endOngoing } from './ongoing.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { detectAgain, releaseChains, chainActions, chainSaveAction } from './lightSpells.mjs';
 
@@ -116,6 +116,7 @@ export async function useTemporaryAction(actor, effectId, index) {
   };
   if (action.kind === 'mode') return chooseMode(actor, item, effect, action);
   if (action.kind === 'release') return releaseChains(actor, item);
+  if (action.kind === 'dismiss') return dismissSpell(actor, item, action);
   if (action.kind === 'detect') {
     if (!canPay(actor, action)) return;
     const paid = await payAction(actor, action);
@@ -266,8 +267,31 @@ export async function cardActionFromChat(element) {
   const action = item?.system.actions?.[index];
   if (!action || !item.actor) return ui.notifications.warn(L('Gone'));
   if (!item.actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
+  if (action.kind === 'dismiss') return dismissSpell(item.actor, item, action);
   return rollAction(item.actor, item, action, index, cast);
 }
+
+/** The caster lifts the spell from the targeted creatures (Geas). */
+async function dismissSpell(actor, item, action) {
+  const held = target => target.effects.filter(effect => getOngoing(effect)?.spellUuid === item.uuid);
+  const targets = [...(game.user.targets ?? [])].map(token => token.actor).filter(target => target && held(target).length);
+  if (!targets.length) return ui.notifications.warn(L('NothingToDismiss'));
+  const paid = await payAction(actor, action);
+  if (paid === null) return;
+  for (const target of targets) {
+    if (target.isOwner) await endSpellOn({ actorUuid: target.uuid, spellUuid: item.uuid });
+    else if (!requestGmAction('dismissSpell', { actorUuid: target.uuid, spellUuid: item.uuid })) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
+  }
+  return post(actor, item, line(L('Dismissed', { names: escape(targets.map(target => target.name).join(', ')) })) + (paid ? line(paid) : ''));
+}
+
+async function endSpellOn({ actorUuid, spellUuid }) {
+  const actor = await fromUuid(actorUuid);
+  for (const effect of actor?.effects.filter(effect => getOngoing(effect)?.spellUuid === spellUuid) ?? []) {
+    await endOngoing(actor, effect, getOngoing(effect));
+  }
+}
+registerGmRelayAction('dismissSpell', endSpellOn);
 
 /** The button of the check a spell asks its caster for (Luft kontrollieren: Wasser zurückdrängen). */
 export function renderCheckButton(item) {

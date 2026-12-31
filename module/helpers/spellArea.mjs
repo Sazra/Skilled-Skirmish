@@ -56,6 +56,8 @@ function areaSettings(item, cast = {}) {
     blast: rules.blastDice ? { dice: rules.blastDice, max: rules.blastMax || 15, overcharge: cast.overcharge ?? 0, rounds: 0 } : null,
     // Lichtkugel: the area shines on the map.
     glow: !!rules.areaGlow,
+    // Dunkelkugel, Nebel der Pestilenz: magical darkness on the map.
+    ...(rules.darkness ? { darkness: true } : {}),
   };
   // Difficult terrain, a storm that lasts while its Unterhalt is paid and may burst, a middle of its own.
   const earth = {
@@ -66,7 +68,7 @@ function areaSettings(item, cast = {}) {
     ...(rules.crossingWall ? { wall: true } : {}), ...(rules.areaCarries ? { carries: true } : {}),
   };
   if (!inside.length && !aura.length && !Object.keys(modes).length && !grant && !Object.keys(earth).length
-    && !fire.light && !fire.sideBand && !fire.follow && !fire.drains && !fire.blast && !fire.glow) return null;
+    && !fire.light && !fire.sideBand && !fire.follow && !fire.drains && !fire.blast && !fire.glow && !fire.darkness) return null;
   const rounds = String(rules.areaRounds ?? '').trim();
   return {
     itemUuid: item.uuid, name: item.name, img: item.img, inside, aura, auraRadius: rules.auraRadius ?? 0, modes,
@@ -264,7 +266,7 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
   }
   const created = await scene.createEmbeddedDocuments('Region', documents);
   await createHeatZones(sceneId, zones);
-  if (area?.glow) await setAreaLight(scene, group, region.shapes[0]);
+  if (area?.glow || area?.darkness) await setAreaLight(scene, group, region.shapes[0], area.darkness);
   if (area?.grant) await grantAreaActions(area, scene, created, { placement, payloads, grantId, mode: chosen, heat });
   if (!grantId) {
     // A burning area can be put out in part (Zauberkontrolle).
@@ -276,15 +278,19 @@ registerGmRelayAction('createSpellArea', createArea);
 
 const areaLights = (scene, group) => scene.lights.filter(light => light.flags?.sksk?.spellLight === group);
 
-/** The light of an area: bright to half its radius, dim up to it. A moved area takes it along. */
-async function setAreaLight(scene, group, shape) {
+/**
+ * The light of an area: bright to half its radius, dim up to it. A moved area takes it along. Darkness is a light that
+ * takes away: it fills the whole radius.
+ */
+async function setAreaLight(scene, group, shape, darkness = false) {
   const old = areaLights(scene, group).map(light => light.id);
   if (old.length) await scene.deleteEmbeddedDocuments('AmbientLight', old);
   const radius = (shape.radius ?? 0) / scene.grid.size * scene.grid.distance;
   if (!radius) return;
   await scene.createEmbeddedDocuments('AmbientLight', [{
     x: Math.round(shape.x), y: Math.round(shape.y),
-    config: { dim: radius, bright: radius / 2, color: '#fff4c2', alpha: 0.25 }, flags: { sksk: { spellLight: group } },
+    config: darkness ? { dim: radius, bright: radius, negative: true, priority: 20 } : { dim: radius, bright: radius / 2, color: '#fff4c2', alpha: 0.25 },
+    flags: { sksk: { spellLight: group } },
   }]);
 }
 
@@ -462,11 +468,12 @@ async function tickToken(region, token, data, moment) {
   // Lowered for this round; an aura does not burn its own caster.
   if (combat && area.lowered === combat.round) return '';
   if (area.selfAura && token.actor.uuid === area.casterUuid) return '';
-  // Burning areas together hit a creature only once a round.
-  if (data.group === 'burn' && combat) {
-    const burned = token.actor.getFlag('sksk', 'burnRound');
-    if (burned?.combat === combat.id && burned.round === combat.round) return '';
-    await token.actor.setFlag('sksk', 'burnRound', { combat: combat.id, round: combat.round });
+  // Burning areas (and mists) of one kind together hit a creature only once a round.
+  if (['burn', 'mist'].includes(data.group) && combat) {
+    const flag = `${data.group}Round`;
+    const hit = token.actor.getFlag('sksk', flag);
+    if (hit?.combat === combat.id && hit.round === combat.round) return '';
+    await token.actor.setFlag('sksk', flag, { combat: combat.id, round: combat.round });
   }
   // Fackellicht: in the same square as the flame it is worse.
   const [shape] = region.shapes;

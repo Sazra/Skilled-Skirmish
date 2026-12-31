@@ -1,5 +1,6 @@
 import { isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
 import { weaponSwapStep } from './weaponSwapRules.mjs';
+import { isWeaponLocked } from './weaponEnchant.mjs';
 
 /**
  * Drawing and sheathing weapons (toggling "equipped" of a weapon) in a combat costs 1 AP on the creature's own turn and 1 RP outside
@@ -30,6 +31,11 @@ function swapDirection(item, changes) {
 export function registerWeaponSwapHooks() {
   Hooks.on('preUpdateItem', (item, changes, options, userId) => {
     if (game.user.id !== userId) return;
+    // Profane Waffe: the cursed weapon cannot be put away or changed while the spell lasts, in or out of Combat.
+    if (foundry.utils.getProperty(changes, 'system.equipped') === false && item.system.equipped && isWeaponLocked(item)) {
+      ui.notifications.warn(game.i18n.format('SKSK.WeaponEnchant.Locked', { weapon: item.name }));
+      return false;
+    }
     const direction = swapDirection(item, changes);
     if (!direction) return;
     const actor = item.parent;

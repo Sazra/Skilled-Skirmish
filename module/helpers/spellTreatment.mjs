@@ -43,7 +43,7 @@ export async function computeFormulaMana(item, actor) {
     if (value === null || value === undefined || Number.isNaN(value)) return null;
     asked[key] = Math.ceil(value);
   }
-  const perTarget = uses('@targetLevel') || uses('@targetWil') || uses('@targetWounds');
+  const perTarget = uses('@targetLevel') || uses('@targetWil') || uses('@targetCon') || uses('@targetWounds');
   const targets = perTarget ? [...(game.user.targets ?? [])].map(token => token.actor).filter(target => target && target !== actor) : [null];
   if (!targets.length) {
     ui.notifications.warn(L('NeedTarget', { name: item.name }));
@@ -55,7 +55,8 @@ export async function computeFormulaMana(item, actor) {
   for (const target of targets) {
     const level = target?.system.resources?.level?.value ?? 1;
     const wil = target?.system.attributes?.wil?.value ?? 0;
-    const values = { ...asked, targetLevel: level, targetWil: wil, targetWounds: target ? woundValueOf(target) : 0 };
+    const con = target?.system.attributes?.con?.value ?? 0;
+    const values = { ...asked, targetLevel: level, targetWil: wil, targetCon: con, targetWounds: target ? woundValueOf(target) : 0 };
     const cost = evaluateResourceFormula(tierFormula(item.system.manaFormula, level), actor, values);
     mana += cost;
     if (formulas[1]) upkeep += evaluateResourceFormula(formulas[1], actor, values);

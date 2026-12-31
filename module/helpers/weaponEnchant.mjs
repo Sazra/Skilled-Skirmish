@@ -21,6 +21,9 @@ export function getEnchants(actor, weaponId) {
   });
 }
 
+/** Whether a weapon spell keeps this weapon in the hand (Profane Waffe). */
+export const isWeaponLocked = weapon => !!weapon.parent && getEnchants(weapon.parent, weapon.id).some(effect => effect.flags.sksk.enchant.locks);
+
 /** The hit bonus of the weapon spells on a weapon (its id) or on the body (null). */
 export const enchantHitBonus = (actor, weaponId) => getEnchants(actor, weaponId)
   .reduce((sum, effect) => sum + (effect.flags.sksk.enchant.hitBonus ?? 0), 0);
@@ -58,7 +61,9 @@ export async function enchantFromChat(element) {
   const caster = item?.actor ?? null;
   const target = resolveClickDefender() ?? caster;
   if (!target) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoDefender'));
-  const weapons = target.items.filter(weapon => weapon.type === 'weapon' && weapon.system.equipped);
+  // Profane Waffe: a weapon that carries another weapon spell is magical already.
+  const magical = weapon => data.mundane && getEnchants(target, weapon.id).some(effect => effect.flags.sksk.enchant.spell !== data.name);
+  const weapons = target.items.filter(weapon => weapon.type === 'weapon' && weapon.system.equipped && !magical(weapon));
   const options = [
     ...weapons.map(weapon => `<option value="${weapon.id}">${escape(weapon.name)}</option>`),
     ...(data.bodyPercent > 0 ? [`<option value="">${L('Body', { percent: data.bodyPercent })}</option>`] : []),
@@ -76,7 +81,7 @@ export async function enchantFromChat(element) {
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -87,7 +92,7 @@ export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, fo
   await target.createEmbeddedDocuments('ActiveEffect', [{
     name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
     system: { changes: [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike } } },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId) } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({
@@ -111,6 +116,8 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
     // Brennende Waffe: every hit, the struck creature saves against a cauterized Wound.
     const cast = enchant.onHit ? foundry.utils.randomID() : '';
     let fire = 0;
+    // Profane / Ätzende Waffe: the hit also wounds, once per weapon spell.
+    let inflicts = enchant.inflicts ?? '';
     for (const [damageType, total] of evaluated.amounts) {
       const amount = percentOf(total, enchant.percent ?? 100);
       if (damageType === 'fire') fire += amount;
@@ -118,7 +125,9 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
         damageType, amount, ...entryFlags,
         ...(cast && damageType === 'fire' ? { fireKey: `${effect.origin}|${cast}` } : {}),
         ...(enchant.drainPercent > 0 ? { drainPercent: enchant.drainPercent } : {}), ...(enchant.healCut > 0 ? { healCut: enchant.healCut } : {}),
+        ...(inflicts && amount > 0 ? { inflict: inflicts } : {}),
       });
+      if (amount > 0) inflicts = '';
       const label = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
       lines.push(line(`${label}: <strong>${amount}</strong>${(enchant.percent ?? 100) < 100 ? ` (${enchant.percent} %)` : ''}`));
     }

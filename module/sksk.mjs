@@ -59,7 +59,7 @@ import {
 } from './helpers/longevity.mjs';
 import {
   ensurePredefinedStatusEffects, registerConfigStatusEffects, getStatusEffectDefinitions, STATUS_MOVEMENT_REQUIREMENTS, MENTAL_STATUSES, isStatusImmune, handleCombatTurnStart, handleCombatTurnEnd,
-  activateActiveManaCore, deactivateActiveManaCore, handleConcentrationEnded,
+  activateActiveManaCore, deactivateActiveManaCore, handleConcentrationEnded, rollBareWound,
 } from './helpers/statusEffects.mjs';
 import { clampSingleAttributeSelection } from './helpers/models.mjs';
 import { registerCalendariaIntegration } from './helpers/calendarIntegration.mjs';
@@ -341,6 +341,11 @@ Hooks.once('ready', async function () {
     if (game.user.id !== userId) return;
     if (!(effect.parent instanceof Actor) || !effect.statuses.has('activeManaCore')) return;
     activateActiveManaCore(effect.parent, effect);
+  });
+  // A Wound the Token HUD toggled on has no damage yet (helpers/statusEffects.mjs).
+  Hooks.on('createActiveEffect', (effect, options, userId) => {
+    if (game.user.id !== userId || !(effect.parent instanceof Actor)) return;
+    rollBareWound(effect);
   });
   Hooks.on('deleteActiveEffect', (effect, options, userId) => {
     if (game.user.id !== userId) return;

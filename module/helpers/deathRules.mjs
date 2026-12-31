@@ -78,7 +78,9 @@ export function energyIllness(maxMana, restored, restoredToday = 0) {
  */
 export function entriesForCreature(entries, { categories, painImmune, waterBeing }) {
   const lifeless = categories.has('undead') || categories.has('construct');
-  const kept = entries.filter(entry => !(entry.pain && painImmune) && !(entry.livingOnly && lifeless));
+  // Tötungsfluch: only the recognized kinds of creatures (one without a Species counts).
+  const unknown = entry => !!entry.onlyCategories?.length && categories.size > 0 && !entry.onlyCategories.some(category => categories.has(category));
+  const kept = entries.filter(entry => !(entry.pain && painImmune) && !(entry.livingOnly && lifeless) && !unknown(entry));
   const double = waterBeing || categories.has('plant');
   return {
     entries: kept.map(entry => (entry.doubleVsPlantsWater && double ? { ...entry, amount: entry.amount * 2 } : entry)),

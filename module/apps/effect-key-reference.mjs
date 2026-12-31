@@ -414,6 +414,7 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Empfehlung: eigene Fernkampfangriffe, auch Zauber mit Linie/Projektil (-1 = Nachteil)', key: 'system.rangedAttackAdvantage' },
           { label: 'Empfehlung gegen dieses Ziel: Fernkampfangriffe, auch Zauber mit Linie/Projektil (-1 = Nachteil)', key: 'system.attackedAdvantageRanged' },
           { label: 'Empfehlung: eigene Fernkampfwaffenangriffe (-1 = Nachteil)', key: 'system.rangedWeaponAttackAdvantage' },
+          { label: 'Empfehlung gegen dieses Ziel: gezielte Zauber ohne Projektil/Linie (-1 = Nachteil)', key: 'system.attackedAdvantageTargetedSpells' },
           { label: 'Fernkampf nicht möglich (1 = Waffen, 2 = auch Zauber mit Linie/Projektil)', key: 'system.rangedAttacksBlocked' },
           { label: 'Magische Erfahrung: kritische Fehlschläge gegen/mit Zaubern zählen nicht (Zahl über 0 = an)', key: 'system.spellCritFailureIgnored' },
           { label: 'Runenaura: Magieresistenz aus Willenskraft statt Aura (Zahl über 0 = an)', key: 'system.magicResistanceFromWillpower' },
@@ -706,6 +707,11 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
         title: 'Empfehlung Rettungswurf gegen Zauber (je Attribut)',
         hint: 'Wie die Empfehlung für Attributswürfe, aber nur für Rettungswürfe, die ein Zauber auslöst (keine Fähigkeiten). 1 = Vorteil, -1 = Nachteil.',
         rows: vocabRows(CONFIG.SKSK.attributes, 'system.spellSaveAdvantage.'),
+      },
+      {
+        title: 'Empfehlung Rettungswurf gegen Zauber (je Schadensart)',
+        hint: 'Für Rettungswürfe gegen Zauber, die diese Schadensart verursachen (Dunkler Strahl). 1 = Vorteil, -1 = Nachteil.',
+        rows: vocabRows(CONFIG.SKSK.damageTypes, 'system.spellDamageSaveAdvantage.'),
       },
       {
         title: 'Empfehlung Rettungswurf gegen Statuseffekte (je Status)',

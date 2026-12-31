@@ -139,26 +139,28 @@ export async function noteFireTaken(defender, key, amount) {
   await defender.setFlag('sksk', 'fireTaken', { key, amount });
 }
 
-/** The fire damage of a cast as it would reach the creature. */
-function defendedFire(defender, amount) {
+/** The fire (or acid) damage of a cast as it would reach the creature. */
+function defendedFire(defender, amount, type = 'fire') {
   if (!(amount > 0)) return 0;
-  const result = applyElementalDefense(defender, 'fire', amount);
+  const result = applyElementalDefense(defender, type, amount);
   return result.healing ? 0 : result.amount;
 }
 
 /**
- * Cauterized Wounds of a fire spell: half the fire damage that reached the creature, for every Wound.
+ * Cauterized Wounds of a fire or acid spell: half the damage that reached the creature, for every Wound.
  * @param {Actor} defender
  * @param {object} [options]
  * @param {string} [options.key]   Of the cast (noteFireTaken).
- * @param {number} [options.rolled=0]   The fire damage the cast rolled, if it has not been applied yet.
+ * @param {number} [options.rolled=0]   The damage the cast rolled, if it has not been applied yet.
  * @param {number} [options.wounds=1]
+ * @param {string} [options.type='fire']   The damage type of the rolled amount.
+ * @param {number} [options.taken]   What has reached the creature already, if the caller knows it.
  * @return {Promise<string>}   The chat line.
  */
-export async function cauterize(defender, { key = '', rolled = 0, wounds = 1 } = {}) {
+export async function cauterize(defender, { key = '', rolled = 0, wounds = 1, type = 'fire', taken = null } = {}) {
   if (isStatusBlocked(defender, 'cauterization')) return line(L('CauterizeImmune', { name: escape(defender.name) }));
   const noted = defender.getFlag('sksk', 'fireTaken');
-  const damage = key && noted?.key === key ? noted.amount : defendedFire(defender, rolled);
+  const damage = taken ?? (key && noted?.key === key ? noted.amount : defendedFire(defender, rolled, type));
   const value = cauterizationValue(damage, wounds);
   if (!value) return line(L('CauterizeNone', { name: escape(defender.name) }));
   await applyCauterization(defender, value);

@@ -51,6 +51,9 @@ import { getActorSizeCategory } from './movement.mjs';
 import { getEquippedArmorSkillKeys } from './defense.mjs';
 import { exceedsSize } from './spellActionRules.mjs';
 import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
+import { sendSpellEvent } from './spellEvents.mjs';
+import { armorWardEffect } from './darkSpells.mjs';
+import { parseSizeFactors } from './darkRules.mjs';
 import { absorbBiteWithResource, applyBiteHit, recordHurtTypes } from './bloodAbilities.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
 import { restoreConcealmentOnKill, isAssassinationKill } from './rogueAbilities.mjs';
@@ -135,6 +138,9 @@ export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
     const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near, healCut, undeadHeal, weaknessPerStack, targetAcShare, statusBonus } = entry;
+    // Dark magic: hits that inflict Wounds, only some creatures, size factors, what a kill brings.
+    const dark = Object.fromEntries(['inflict', 'onlyCategories', 'sizeFactors', 'killFp', 'fireKey']
+      .filter(name => entry[name]).map(name => [name, entry[name]]));
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
     // entries carrying the same ones.
@@ -142,8 +148,8 @@ export function mergeDamageEntries(entries) {
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
     const { biteResource } = entry;
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}|${healCut ?? 0}|${undeadHeal ?? 0}|${weaknessPerStack ?? 0}|${targetAcShare ?? 0}|${statusBonus ?? ''}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...(healCut ? { healCut } : {}), ...(undeadHeal ? { undeadHeal } : {}), ...(weaknessPerStack ? { weaknessPerStack } : {}), ...(targetAcShare ? { targetAcShare } : {}), ...(statusBonus ? { statusBonus } : {}), ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}|${healCut ?? 0}|${undeadHeal ?? 0}|${weaknessPerStack ?? 0}|${targetAcShare ?? 0}|${statusBonus ?? ''}|${JSON.stringify(dark)}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...(healCut ? { healCut } : {}), ...(undeadHeal ? { undeadHeal } : {}), ...(weaknessPerStack ? { weaknessPerStack } : {}), ...(targetAcShare ? { targetAcShare } : {}), ...(statusBonus ? { statusBonus } : {}), ...dark, ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -288,7 +294,12 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   const linked = { effects: [], statuses: [], casterUuid };
   for (const [index, entry] of (item.system.statusEffects ?? []).entries()) {
     if (!matches(entry) || !entry.statusId) continue;
-    const stacks = resolveSpellStatusStacks(item.system, index, extraCostTier, extraCostCounts);
+    let stacks = resolveSpellStatusStacks(item.system, index, extraCostTier, extraCostCounts);
+    // Drachenbrecher: as many Wounds as the caster's skill level.
+    if (stacks !== null && entry.stacksFormula && realItem.actor) {
+      const factor = parseSizeFactors(rules.sizeFactors)[getActorSizeCategory(defender)] ?? 1;
+      stacks = Math.max(0, Math.floor(evaluateResourceFormula(entry.stacksFormula, realItem.actor) * factor));
+    }
     if (stacks === null || stacks <= 0) continue;
     // Too big to be knocked prone and the like.
     if (entry.maxSize && exceedsSize(getActorSizeCategory(defender), entry.maxSize, realItem.actor ? getActorSizeCategory(realItem.actor) : 'medium')) {
@@ -302,7 +313,8 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     }
     // A cauterized Wound takes half the fire damage of this cast (helpers/fireSpells.mjs).
     if (entry.statusId === 'cauterization') {
-      lines.push(await cauterize(defender, { key: cauter ? `${itemUuid}|${cauter.cast}` : '', rolled: cauter?.rolled ?? 0, wounds: stacks * cauterWounds(item) }));
+      const type = (item.system.damages ?? []).some(damage => damage.damageType === 'acid') ? 'acid' : 'fire';
+      lines.push(await cauterize(defender, { key: cauter ? `${itemUuid}|${cauter.cast}` : '', rolled: cauter?.rolled ?? 0, type, wounds: stacks * cauterWounds(item) }));
       continue;
     }
     // Dominante Immunität: magic cannot hold the creature.
@@ -406,6 +418,8 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
       }).map(effect => effect.id);
       if (old.length) await defender.deleteEmbeddedDocuments('ActiveEffect', old);
     }
+    // Unheilige Rüstung: what it gives depends on the armor of the creature.
+    if (rules.armorWard) armorWardEffect(effectData, defender);
     // Spiegelbild: the duplicates and their AC/MR, worked out for the caster.
     if (rules.mirrorCount > 0) {
       const value = casterValue(rules.mirrorValue, realItem.actor) + rules.mirrorBonus;
@@ -568,8 +582,11 @@ export function actorDistance(actorA, actorB) {
 
 /** An entry with what depends on the target worked out: close to the caster, its Armor Class, a status it has. */
 function nearEntry(entry, defender) {
-  const { near, targetAcShare, statusBonus, ...rest } = entry;
-  if (!near && !targetAcShare && !statusBonus) return entry;
+  const { near, targetAcShare, statusBonus, sizeFactors, ...rest } = entry;
+  if (!near && !targetAcShare && !statusBonus && !sizeFactors) return entry;
+  // Dunkelspeerregen, Drachenbrecher: large targets are hit more than once.
+  const size = sizeFactors?.[getActorSizeCategory(defender)];
+  if (size) rest.amount = Math.floor(rest.amount * size);
   if (near) {
     const metres = actorDistance(fromUuidSync(near.casterUuid), defender);
     if (metres !== null && metres <= near.metres) rest.amount += near.bonus;
@@ -742,6 +759,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let negativeLifeLoss = 0;
   let manaLoss = 0;
   let manaDrained = 0;
+  // Profane / Ätzende Waffe: what a hit inflicts besides its damage.
+  const inflicted = [];
   const takeMana = (amount, drain) => {
     manaLoss += amount;
     if (drain) manaDrained += amount;
@@ -901,12 +920,14 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     if (weakness > 0) heresyNotes.add(game.i18n.localize('SKSK.Patron.WeaknessToAether'));
     const { healing, outcome } = defended;
     const adjusted = healing ? defended.amount : defended.amount * fateFactor;
-    if (damageType === 'fire' && entry.fireKey) fireTaken.set(entry.fireKey, (fireTaken.get(entry.fireKey) ?? 0) + (healing ? 0 : adjusted));
+    // Fire and acid with cauterized Wounds are noted per cast.
+    if (entry.fireKey) fireTaken.set(entry.fireKey, (fireTaken.get(entry.fireKey) ?? 0) + (healing ? 0 : adjusted));
     const dealt = soakedDamage + (healing ? 0 : adjusted);
     if (dealt > 0) countDamage(dealt);
     if (healing) healTotal += adjusted;
     else lifeDamage += adjusted;
     const reached = lifeDamage - lifeBefore;
+    if (entry.inflict && reached > 0) inflicted.push({ kind: entry.inflict, reached });
     negativeLifeLoss += shareOf(reached, entry.negativeLifeShare);
     takeMana(shareOf(reached, entry.manaShare), entry.drainMana);
     const typeLabel = game.i18n.localize(CONFIG.SKSK.damageTypes[weakness > 0 ? 'aether' : damageType] ?? damageType);
@@ -995,6 +1016,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
 
   // A weapon with the "Verwundend" property: the hit inflicts Wounds too.
   if (wounds > 0 && !inverted) lines.push(await applyWounds(defender, wounds));
+  for (const { kind, reached } of inverted ? [] : inflicted) {
+    lines.push(kind === 'cauterization' ? await cauterize(defender, { taken: reached }) : await applyWounds(defender, 1));
+  }
   // A bite: the attacker's gain and the Wounds it tears.
   if (attacker && attacker !== defender && !inverted) {
     for (const entry of entries.filter(entry => entry.bite && entry.amount > 0)) lines.push(...await applyBiteHit(defender, attacker, entry));
@@ -1017,6 +1041,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const wasAlreadyDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
   const { lifeDelta, negativeLifeDelta } = await applyLifeChange(defender, netDelta, {
     lifeSaveOffered: netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation,
+    noBond: !!options.noBond,
   });
   lines.push(negativeLifeOverflowHTML(defender, negativeLifeDelta));
   // Negative Life and Mana the damage takes on top of the Life.
@@ -1151,6 +1176,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, killSkillKey, 'kill')));
     }
     lines.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.AttackRoll.KillConfirmed', { defender: defender.name })}</strong></div>`);
+    // Tötungsfluch: what its kill brings the caster (helpers/darkSpells.mjs).
+    if (attacker && attacker !== defender) await sendSpellEvent('killed', { attacker, defender, entries, lines });
     // Tod's Sense: a kill with the scythe gives Life and Mana back.
     if (entries.some(entry => entry.reaper) && attacker?.isOwner && attacker !== defender) {
       const gain = Math.max(0, (defender.system.resources?.level?.value ?? 0) * (attacker.system.attributes?.wil?.mod ?? 0));

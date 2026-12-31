@@ -131,7 +131,7 @@ export function recommendSaveMode(actor, options = {}) {
 }
 
 /** The score behind recommendSaveMode. */
-export function saveScore(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [], spellName = '', disadvantageStatuses = '' } = {}) {
+export function saveScore(actor, { testAttributes = {}, testSkills = [], modField = 'mod', getSkillLevel = () => 0, fromSpell = false, statuses = [], spellName = '', disadvantageStatuses = '', damageTypes = [] } = {}) {
   let best = null;
   for (const [attributeKey, enabled] of Object.entries(testAttributes ?? {})) {
     if (!enabled) continue;
@@ -152,7 +152,9 @@ export function saveScore(actor, { testAttributes = {}, testSkills = [], modFiel
   const memoryScore = fromSpell && remembersSpell(actor, spellName) ? 1 : 0;
   // Sturm, Niederdrücken: creatures in the air are at Nachteil.
   const airborne = String(disadvantageStatuses ?? '').split(',').map(id => id.trim()).some(id => id && actor?.statuses?.has(id)) ? -1 : 0;
-  return getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore + airborne;
+  // Saves against spells of a damage type (Dunkler Strahl): system.spellDamageSaveAdvantage.<type>.
+  const typeScore = fromSpell ? sum(...[...new Set(damageTypes)].map(type => actor?.system?.spellDamageSaveAdvantage?.[type])) : 0;
+  return getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore + airborne + typeScore;
 }
 
 /**
@@ -215,6 +217,8 @@ export function recommendAttackMode(attacker, { comparisonType = 'armorClass', k
   // Wasserwand: a ranged attack through it has Nachteil.
   if ((rangedWeapon || lineProjectile) && wallBetween(attacker, defender)) score -= 1;
   if (rangedWeapon) score += sum(system?.rangedWeaponAttackAdvantage, defender?.system?.attackedAdvantageRangedWeapons);
+  // Nebel der Pestilenz: aimed spells against who stands in it.
+  if (damageDice.some(die => die.targetedSpell)) score += sum(defender?.system?.attackedAdvantageTargetedSpells);
   // Unglaubliche Gewandheit: no Vorteil against the defender - what would give one counts for nothing.
   if (defender?.system?.attackedNoAdvantage > 0 && score > 0) score = 0;
   return recommendationFromScore(score);

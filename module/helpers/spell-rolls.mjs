@@ -52,6 +52,9 @@ import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, appl
 import { addSpellImmunity, noteBreak } from './spellLinks.mjs';
 import { getMirror, noteMemory, renderConjureButton, renderSimulacrumButtons, renderNapButton, renderSplashButton } from './spellSpecials.mjs';
 import { extraTargets, lineCount } from './spellLinkRules.mjs';
+import { tierFormula } from './spellRules.mjs';
+import { parseSizeFactors, failedBy } from './darkRules.mjs';
+import { noteRepeatCast } from './darkSpells.mjs';
 import { isAreaSpell as hasAreaShape } from './reactions.mjs';
 import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ongoing.mjs';
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
@@ -817,6 +820,23 @@ async function postSpellChatCard(item, parts, flavor = item.name) {
   return ChatMessage.create(messageData);
 }
 
+/** The damage of a save missed by so many points (data/spell.mjs#rules.marginDamage), with the caster's bonuses. */
+async function rollMarginDamage(item, margin, overchargeCount = 0) {
+  const [first] = item.system.damages ?? [];
+  const dice = tierFormula(item.system.rules.marginDamage, margin);
+  if (!first || !dice) return null;
+  const bonus = item.actor ? computeDamageBonus(first, item.actor, item.system) : 0;
+  const roll = await new Roll(bonus ? `${dice} + ${bonus}` : dice, item.actor?.getRollData() ?? {}).evaluate();
+  const school = getSpellSchool(item.system);
+  return {
+    html: `<div class="sksk-roll-line">${game.i18n.format('SKSK.Dark.Margin', { margin, dice })}</div>${await roll.render()}`,
+    entry: {
+      damageType: first.damageType, amount: roll.total, ...(school ? { school } : {}), onSave: 'none',
+      ...(item.system.rules.sizeFactors ? { sizeFactors: parseSizeFactors(item.system.rules.sizeFactors) } : {}),
+    },
+  };
+}
+
 /** A weapon spell's button: the extra damage (with the caster's scaling frozen in), reach and duration of this cast. */
 function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaledOvercharge, oc }) {
   const system = item.system;
@@ -835,6 +855,8 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     minutes: (rules.enchantMinutes || 1) + (rules.enchantOverchargeMinutes || 0) * overchargeCount,
     rangePercent: (rules.enchantRangePercent || 0) * level, rangeMin: (rules.enchantRangeMin || 0) * level,
     bodyPercent: rules.enchantBodyPercent || 0, healCut: rules.healCut || 0,
+    ...(rules.enchantInflicts ? { inflicts: rules.enchantInflicts } : {}), ...(rules.enchantLocks ? { locks: true } : {}),
+    ...(rules.enchantMundane ? { mundane: true } : {}),
     heavyBonus: rules.heavyArmorBonus ? Math.max(0, Math.floor(evaluateResourceFormula(rules.heavyArmorBonus, actor))) : 0,
     onHit: (system.statusEffects ?? []).some(entry => entry.trigger === 'save' && entry.statusId === 'cauterization'),
     hitBonus: rules.enchantHit ? Math.max(0, Math.floor(evaluateResourceFormula(rules.enchantHit, actor))) : 0,
@@ -938,7 +960,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const cauterSaves = [...new Set((system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && entry.statusId === 'cauterization').map(entry => entry.savingThrowIndex ?? 0))];
   // Several projectiles: the saves that stand with each attack (cauterization, or every one of the spell's effects).
   const projectileSaves = rules.savePerAttack
-    ? [...new Set((system.statusEffects ?? []).filter(entry => entry.trigger === 'save').map(entry => entry.savingThrowIndex ?? 0))]
+    ? [...new Set([...(system.statusEffects ?? []), ...(system.ongoing ?? [])].filter(entry => entry.trigger === 'save').map(entry => entry.savingThrowIndex ?? 0))]
     : cauterSaves;
   // Hexfluch: the attribute the target gets Disadvantage on.
   const attributeChoice = actor && rules.chooseAttribute && !attackOnly ? await promptAttribute(item) : '';
@@ -976,14 +998,25 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   let damages = resolveSpellDamages(system.damages, element, system)
     .map(damage => ((damage.damageType === SPELL_BARRIER || damage.damageType === SPELL_MANA_RESTORE) && !['extraCost', 'ongoing'].includes(damage.trigger)
       ? { ...damage, trigger: 'unconditional' } : damage))
-    .filter(damage => !(held || triggered) || !['attack', 'save', 'unconditional'].includes(damage.trigger));
+    .filter(damage => !(held || triggered) || !['attack', 'save', 'unconditional'].includes(damage.trigger))
+    // Dunkelspeerregen: its damage is rolled with each save (rules.marginDamage).
+    .filter(damage => !(rules.marginDamage && damage.trigger === 'save'));
   // Heiliger Hammer: its dice come from the Life dice of the target.
   if (rules.lifeDiceCount > 0) {
     const dice = await lifeDiceOfTarget(item, rules.lifeDiceCount);
     if (dice) damages = damages.map(damage => (damage.trigger === 'attack' ? { ...damage, formula: dice } : damage));
   }
+  // Tötungsfluch: the dice grow with the skill.
+  if (rules.damageTiers && actor) {
+    const dice = tierFormula(rules.damageTiers, getActorSkillLevel(actor, rules.tierSkill));
+    damages = damages.map((damage, index) => (index === 0 && dice ? { ...damage, formula: dice } : damage));
+  }
   // Light magic: what the damage of this spell does besides its amount (helpers/damageApplication.mjs).
   const lightFlags = {
+    // Dark magic: large creatures, only some kinds of creatures, what a kill brings the caster.
+    ...(rules.sizeFactors ? { sizeFactors: parseSizeFactors(rules.sizeFactors) } : {}),
+    ...(rules.onlyCategories ? { onlyCategories: rules.onlyCategories.split(',').map(id => id.trim()).filter(Boolean) } : {}),
+    ...(rules.killFpSkill ? { killFp: { skill: rules.killFpSkill, soulLevel: rules.killSoulLevel ?? 0, name: item.name } } : {}),
     ...(rules.weaknessPerStack > 1 ? { weaknessPerStack: rules.weaknessPerStack } : {}), ...(rules.targetAcShare > 0 ? { targetAcShare: rules.targetAcShare } : {}),
     ...(rules.statusBonus ? { statusBonus: rules.statusBonus } : {}), ...(rules.judgement ? { judgement: true } : {}),
   };
@@ -1082,7 +1115,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (entry.damageType !== 'life') rolledTotal += entry.amount;
     if (damage.primaryOnly) entry.primaryOnly = true;
     else if (entry.damageType !== 'life') areaRolled += entry.amount;
-    if (entry.damageType === 'fire') {
+    // What a cauterized Wound is measured by: the fire damage, for an acid spell that cauterizes the acid damage.
+    if (entry.damageType === 'fire' || (entry.damageType === 'acid' && cauterSaves.length)) {
       fireRolled += entry.amount;
       entry.fireKey = fireKey;
       if (extraSchool === 'fire') entry.spellLevel = system.spellLevel ?? 0;
@@ -1161,6 +1195,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const damageDice = attackDamages.filter(damage => !damage.primaryOnly || attackDamages.every(other => other.primaryOnly)).map(damage => ({
       damageType: damage.damageType, dieSizes: getDamageDieSizes(damage.formula), ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}),
       school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}),
+      // Nebel der Pestilenz: aimed spells without a projectile have their own keys (helpers/rollRecommendation.mjs).
+      ...(!hasLineOrProjectile(system) && (system.ranges ?? []).some(range => range.indicator === 'targeted') ? { targetedSpell: true } : {}),
     }));
     // A spell attack without damage of its own (it extends an unarmed attack, Kampfkunst) still carries its school and
     // the Mana it cost to the attack roll's triggers (Kinetiker): a meta die without dice.
@@ -1258,8 +1294,16 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Fire.AreaDamage')}</div>`, renderApplyDamageButton(actor, areaEntries, null, null, 'magicResistance'));
       }
       if (attackCount > 1) {
+        // Säureprojektil: what a failed save leaves behind is measured by this projectile's own roll.
+        const own = projectileSaves.length && (system.ongoing ?? []).some(entry => entry.trigger === 'save')
+          ? buildOngoingPayloads(item, {
+            damages: resolveSpellDamages(system.damages, element, system), overcharge: effectiveOvercharge, extraCostTier, extraCostCounts,
+            dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, at) => [at, (castFx.dcBonus[at] ?? 0) + ocDc])),
+            rolled: damageEntries.reduce((sum, entry) => sum + (entry.amount ?? 0), 0),
+          }) : [];
         for (const index of projectileSaves) {
-          parts.push(await renderSpellEffectSaveButtonHTML(item, index, 0, (castFx.dcBonus[index] ?? 0) + ocDc, extraCostTier, extraCostCounts, element, ` data-cast="${castId}-${i}" data-fire-damage="${fireRolled}"`));
+          parts.push(await renderSpellEffectSaveButtonHTML(item, index, 0, (castFx.dcBonus[index] ?? 0) + ocDc, extraCostTier, extraCostCounts, element,
+            `${ongoingAttribute(own.filter(payload => payload.trigger === 'save' && payload.savingThrowIndex === index))} data-cast="${castId}-${i}" data-fire-damage="${fireRolled}"`));
         }
       }
 
@@ -1378,6 +1422,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
   }
   for (const payload of payloads) if (payload.trigger === 'save') saveIndexes.add(payload.savingThrowIndex);
+  // Dunkelspeerregen: the damage is rolled for each creature by how far it missed the save.
+  if (rules.marginDamage) saveIndexes.add(0);
   const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
   for (const index of actionSaves) saveIndexes.delete(index);
   // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
@@ -1403,7 +1449,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // 12b. A saving throw an extra-cost step makes necessary, with no damage
   // or effect of its own tied to it: still shown as a plain save button.
   // Saves that only belong to an after-effect are rolled with it.
-  const repeatSaves = new Set((system.ongoing ?? []).filter(entry => entry.repeatSave !== 'none').map(entry => entry.repeatSaveIndex));
+  const repeatSaves = new Set((system.ongoing ?? []).filter(entry => entry.repeatSave !== 'none' || entry.washApCost > 0).map(entry => entry.repeatSaveIndex));
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
@@ -2256,6 +2302,8 @@ async function paySpellCast(item, ctx) {
     }
 
     const { lifeDelta, negativeLifeDelta } = await payManaCost(actor, manaCostAfterAltResource);
+    // Abschaum: the next cast is dearer.
+    await noteRepeatCast(actor, system);
     if (lifeDelta || negativeLifeDelta) {
       const fromLife = -lifeDelta + negativeLifeDelta;
       parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.ManaShortfallFromLife', { amount: fromLife })}</div>`);
@@ -2831,6 +2879,7 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     testAttributes: save.testAttributes, testSkills: save.testSkills, disadvantageStatuses: save.disadvantageStatuses,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
     fromSpell: getSpellSchool(item.system) !== 'special', spellName: item.name,
+    damageTypes: (item.system.damages ?? []).map(damage => damage.damageType),
     statuses: (item.system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && (entry.savingThrowIndex ?? 0) === saveIndex).map(entry => entry.statusId),
   }));
   if (!mode) return;
@@ -2863,6 +2912,14 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   const dealt = rules.judgement ? judgementEntries(damage, weak, r.success) : damage;
   let entries = r.success && negatedHTML ? [] : entriesForSave(dealt, r.success);
   if (r.success && rules.negativeLifeOnFail) entries = entries.map(({ negativeLifeShare, ...entry }) => entry);
+  // Dunkelspeerregen: the further the save is missed, the more dice.
+  if (!r.success && rules.marginDamage) {
+    const margin = await rollMarginDamage(item, failedBy(r.dc, r.roll.total), overchargeCount);
+    if (margin) {
+      appliedHTML += margin.html;
+      entries = [...entries, margin.entry];
+    }
+  }
   const technique = !r.success && techniqueItemUuid ? { itemUuid: techniqueItemUuid } : null;
   if (entries.length || technique) {
     if (r.success && dealt.some(entry => entry.onSave === 'half')) appliedHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Ongoing.HalfDamage')}</div>`;
