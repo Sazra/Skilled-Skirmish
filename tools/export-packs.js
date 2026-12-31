@@ -4,7 +4,7 @@
 (async () => {
   // pack name -> the world Item folders it takes (with their subfolders), as "Parent/Child" paths.
   const PACKS = {
-    spells: ['Magie/Einfache Magie', 'Magie/Erweiterte Magie/Bardenmagie'],
+    spells: ['Magie/Einfache Magie', 'Magie/Erweiterte Magie/Bardenmagie', 'Magie/Erweiterte Magie/Kampfkunst'],
   };
   const pathOf = folder => [...(folder.ancestors ?? [])].reverse().concat(folder).map(entry => entry.name).join('/');
   const packs = {};
