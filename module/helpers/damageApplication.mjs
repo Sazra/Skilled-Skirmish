@@ -142,7 +142,9 @@ export function mergeDamageEntries(entries) {
   for (const entry of entries) {
     const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near, healCut, undeadHeal, weaknessPerStack, targetAcShare, statusBonus } = entry;
     // Dark magic: hits that inflict Wounds, only some creatures, size factors, what a kill brings.
-    const dark = Object.fromEntries(['inflict', 'onlyCategories', 'sizeFactors', 'killFp', 'fireKey', 'pureHeal', 'coat', 'vsPoisoned', 'manaGain']
+    const dark = Object.fromEntries(['inflict', 'onlyCategories', 'sizeFactors', 'killFp', 'fireKey', 'pureHeal', 'coat', 'vsPoisoned', 'manaGain',
+      // Bard songs and spells: the die of a heal, what a creature under another spell takes on top, dearer revival.
+      'healDie', 'consume', 'reviveSurcharge']
       .filter(name => entry[name]).map(name => [name, entry[name]]));
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
