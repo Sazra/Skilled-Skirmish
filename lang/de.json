@@ -2136,7 +2136,9 @@
                 "DisadvantageReduced": "Nachteil, abgeschwächt durch Schwachen Vorteil",
                 "ResetRates": "Standardwerte",
                 "ExcludedAttributes": "Diese Attribute zählen nicht",
-                "ExcludedCategories": "Diese Fertigkeitskategorien zählen nicht"
+                "ExcludedCategories": "Diese Fertigkeitskategorien zählen nicht",
+                "RatedCategories": "… außer die Fertigkeit ist eingeschätzt (Klasse, Spezies, Talent, Blutlinie, Patron)",
+                "CountedSkills": "Diese Fertigkeiten daraus zählen immer"
             }
         },
         "Luck": {

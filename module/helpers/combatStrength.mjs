@@ -15,10 +15,16 @@ import { hasEffect } from './bloodlines.mjs';
  * any game rule - it only reads.
  */
 
-/** The default exclusions: skills of these categories / these attributes do not count. */
+/**
+ * The default exclusions: skills of these categories / these attributes do not count -
+ * except the countedSkills (they always count), and the skills of the ratedCategories
+ * once an item of the actor rates them (e.g. Redekunst for a Barde, Taktik for a warrior).
+ */
 export const DEFAULT_COMBAT_EXCLUSIONS = {
   skillCategories: ['production', 'misc'],
   attributes: ['app'],
+  countedSkills: ['faith', 'healer', 'survival', 'inspiration', 'totem'],
+  ratedCategories: ['misc'],
 };
 
 /**
@@ -43,14 +49,12 @@ export function getCombatStrengthRates() {
 
 /**
  * Which skill categories/attributes are left out of the strength (GM setting).
- * @return {{skillCategories: string[], attributes: string[]}}
+ * @return {{skillCategories: string[], attributes: string[], countedSkills: string[], ratedCategories: string[]}}
  */
 export function getCombatStrengthExclusions() {
   const saved = game.settings.get('sksk', 'combatStrengthExclusions') ?? {};
-  return {
-    skillCategories: saved.skillCategories ?? DEFAULT_COMBAT_EXCLUSIONS.skillCategories,
-    attributes: saved.attributes ?? DEFAULT_COMBAT_EXCLUSIONS.attributes,
-  };
+  return Object.fromEntries(Object.entries(DEFAULT_COMBAT_EXCLUSIONS)
+    .map(([key, fallback]) => [key, saved[key] ?? fallback]));
 }
 
 /**
@@ -198,8 +202,10 @@ export function computeCombatStrength(actor) {
 
   const seen = new Set();
   for (const [category, skills] of Object.entries(CONFIG.SKSK.skills)) {
-    if (exclusions.skillCategories.includes(category)) continue;
+    const excluded = exclusions.skillCategories.includes(category);
     for (const [key, def] of Object.entries(skills)) {
+      if (excluded && !exclusions.countedSkills.includes(key)
+        && !(exclusions.ratedCategories.includes(category) && allMarks.has(`skill:${key}`))) continue;
       if (seen.has(key) || !isRatableSkill(category, def)) continue;
       seen.add(key);
       const value = def.maxLevel === 1 ? (isActorSkillUnlocked(actor, key) ? 1 : 0) : getActorSkillLevel(actor, key);

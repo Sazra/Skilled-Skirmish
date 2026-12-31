@@ -2136,7 +2136,9 @@
         "DisadvantageReduced": "Disadvantage weakened by a Weak Advantage",
         "ResetRates": "Defaults",
         "ExcludedAttributes": "These attributes do not count",
-        "ExcludedCategories": "These skill categories do not count"
+        "ExcludedCategories": "These skill categories do not count",
+                "RatedCategories": "… unless the skill is rated (class, species, talent, bloodline, patron)",
+                "CountedSkills": "These of their skills always count"
       }
     },
     "Luck": {

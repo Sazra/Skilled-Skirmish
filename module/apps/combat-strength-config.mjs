@@ -1,5 +1,7 @@
 import { COMBAT_RATING_TIERS, DEFAULT_COMBAT_RATES } from '../helpers/combatRatings.mjs';
-import { getCombatStrengthRates, getCombatStrengthExclusions } from '../helpers/combatStrength.mjs';
+import {
+  getCombatStrengthRates, getCombatStrengthExclusions, DEFAULT_COMBAT_EXCLUSIONS,
+} from '../helpers/combatStrength.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -53,7 +55,24 @@ export class SKSKCombatStrengthConfig extends HandlebarsApplicationMixin(Applica
     context.attributes = Object.entries(CONFIG.SKSK.attributes).map(([key, label]) => ({
       key, label, excluded: exclusions.attributes.includes(key),
     }));
+    const categories = SKSKCombatStrengthConfig.#exceptionCategories(exclusions);
+    context.ratedCategories = categories.map(key => ({
+      key, label: CONFIG.SKSK.skillCategories[key], rated: exclusions.ratedCategories.includes(key),
+    }));
+    context.countedSkills = categories.flatMap(category => Object.entries(CONFIG.SKSK.skills[category] ?? {})
+      .map(([key, def]) => ({ key, label: def.label, counted: exclusions.countedSkills.includes(key) })));
     return context;
+  }
+
+  /**
+   * The categories the exception lists offer: those excluded by default or right now.
+   * @param {{skillCategories: string[]}} exclusions
+   * @return {string[]}
+   * @private
+   */
+  static #exceptionCategories(exclusions) {
+    return Object.keys(CONFIG.SKSK.skillCategories).filter(key =>
+      DEFAULT_COMBAT_EXCLUSIONS.skillCategories.includes(key) || exclusions.skillCategories.includes(key));
   }
 
   /** @private */
@@ -66,10 +85,22 @@ export class SKSKCombatStrengthConfig extends HandlebarsApplicationMixin(Applica
       if (!Number.isFinite(rates[key])) rates[key] = DEFAULT_COMBAT_RATES[key];
     }
     await game.settings.set('sksk', 'combatStrengthRates', rates);
+    // An exception the form does not show (its category is not excluded) is kept as it is.
+    const exclusions = getCombatStrengthExclusions();
+    const categories = SKSKCombatStrengthConfig.#exceptionCategories(exclusions);
+    const skills = categories.flatMap(category => Object.keys(CONFIG.SKSK.skills[category] ?? {}));
+    const merge = (saved, offered, checked) => [
+      ...saved.filter(key => !offered.includes(key)),
+      ...offered.filter(key => checked?.[key]),
+    ];
     await game.settings.set('sksk', 'combatStrengthExclusions', {
       skillCategories: Object.keys(CONFIG.SKSK.skillCategories).filter(key => data.excludeSkillCategory?.[key]),
       attributes: Object.keys(CONFIG.SKSK.attributes).filter(key => data.excludeAttribute?.[key]),
+      ratedCategories: merge(exclusions.ratedCategories, categories, data.ratedCategory),
+      countedSkills: merge(exclusions.countedSkills, skills, data.countSkill),
     });
+    // A newly excluded category brings its own exception boxes.
+    this.render();
   }
 
   /** Back to the default points per grade. @private */

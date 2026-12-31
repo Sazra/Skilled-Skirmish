@@ -36,4 +36,24 @@
     </label>
     {{/each}}
   </div>
+
+  <div class="form-group stacked">
+    <label>{{localize 'SKSK.CombatStrength.Config.RatedCategories'}}</label>
+    {{#each ratedCategories}}
+    <label class="casting-method-option">
+      <input type="checkbox" name="ratedCategory.{{this.key}}" {{checked this.rated}} />
+      {{localize this.label}}
+    </label>
+    {{/each}}
+  </div>
+
+  <div class="form-group stacked">
+    <label>{{localize 'SKSK.CombatStrength.Config.CountedSkills'}}</label>
+    {{#each countedSkills}}
+    <label class="casting-method-option">
+      <input type="checkbox" name="countSkill.{{this.key}}" {{checked this.counted}} />
+      {{localize this.label}}
+    </label>
+    {{/each}}
+  </div>
 </div>
