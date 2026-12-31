@@ -62,6 +62,7 @@ import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ong
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { castSong, renderAudienceButton, spellNeedsConcentration } from './songs.mjs';
+import { noteConcentrationCast, releaseConcentration } from './concentration.mjs';
 import { renderAreaButton, placeSpellAreaFromChat, placeSelfAura } from './spellArea.mjs';
 import { renderEarthButtons, promptBuild, earthInvestiture } from './earthSpells.mjs';
 import { CONSTRUCT_KINDS } from './earthRules.mjs';
@@ -991,8 +992,9 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     ...(rules.drainOverflow ? { drainOverflow: true } : {}), ...(rules.doubleVsPlantsWater ? { doubleVsPlantsWater: true } : {}),
   };
   // A spell held by Concentration.
-  if (actor && spellNeedsConcentration(system, actor) && !actor.system.concentrationBlocked && getStatusStacks(actor, 'concentration') <= 0) {
-    await setStatusStacks(actor, 'concentration', 1);
+  if (actor && spellNeedsConcentration(system, actor) && !actor.system.concentrationBlocked) {
+    if (getStatusStacks(actor, 'concentration') <= 0) await setStatusStacks(actor, 'concentration', 1);
+    await noteConcentrationCast(actor, item);
   }
   // What the damage of this spell does to a Concentration.
   const concentrationRule = rules.concentrationDisadvantage || rules.concentrationAutoFail || rules.concentrationFailFormula || rules.breakConcentrationFormula
@@ -2092,7 +2094,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // A spell still being cast is lost with the vortex, or keeps the halved damage until it takes effect.
   if (vortex.negated && paid.deferred) {
     await actor.update({ 'system.pendingSpell': { itemId: '', apCost: 0, roundsRemaining: 0 } });
-    await setStatusStacks(actor, 'concentration', 0);
+    await releaseConcentration(actor);
   }
   if (vortex.negated) return postSpellChatCard(item, parts);
   if (vortex.halved) {
@@ -2600,7 +2602,7 @@ async function postPendingSpellProgress(actor, label, lineHTML, reflexGrant) {
  */
 async function resolvePendingSpell(actor, item, reflexGrant, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, element = null, variants = [], ritualCast = false) {
   await actor.update({ 'system.pendingSpell.itemId': '' });
-  await setStatusStacks(actor, 'concentration', 0);
+  await releaseConcentration(actor);
   if (!item) return;
 
   const parts = [formatRollCardHeading(item.name)];

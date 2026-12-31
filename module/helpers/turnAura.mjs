@@ -11,6 +11,7 @@ import { evaluateConditions } from './conditions.mjs';
 import {
   getStatusStacks, setStatusStacks, getStatusEffectName, isStatusImmune, MENTAL_STATUSES,
 } from './statusEffects.mjs';
+import { releaseConcentrationSoon } from './concentration.mjs';
 import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
 import { auraBoosts } from './specialRules.mjs';
 
@@ -26,6 +27,10 @@ const writeAuraState = (item, index, patch) => item.setFlag('sksk', FLAG, { [ind
 
 /** Whether suppressing the aura needs no Concentration (freeSuppressFactor 0 = it always does). */
 const suppressesFreely = (actor, config) => config.freeSuppressFactor > 0 && chargeFactor(actor) >= config.freeSuppressFactor;
+
+/** Whether an aura is held down by Concentration right now. */
+export const auraNeedsConcentration = actor => listAuras(actor)
+  .some(aura => aura.state.suppressed && !suppressesFreely(actor, aura.config));
 
 const isSuppressedAura = (actor, config, state) => !!state.suppressed
   && (suppressesFreely(actor, config) || getStatusStacks(actor, 'concentration') > 0);
@@ -135,7 +140,7 @@ export async function useTurnAuraAbility(actor, item, ability) {
   if (picked === 'resume') {
     await writeAuraState(item, ability.index, { suppressed: false, concentration: false });
     // The Concentration the suppression started is not needed any more.
-    if (state.concentration) await setStatusStacks(actor, 'concentration', 0);
+    if (state.concentration) releaseConcentrationSoon(actor.uuid);
     return post(line(L('SKSK.TurnAura.Resumed', { name: esc(actor.name) })));
   }
 

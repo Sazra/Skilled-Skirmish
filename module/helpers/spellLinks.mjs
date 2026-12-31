@@ -4,6 +4,7 @@
  * the duration runs out. The links are stored on the creature (flag sksk.spellLinks).
  */
 import { getStatusStacks, setStatusStacks } from './statusEffects.mjs';
+import { releaseConcentrationSoon } from './concentration.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getActorsInPlay } from './ongoing.mjs';
 import { getSpellUpkeep } from './spells.mjs';
@@ -119,6 +120,7 @@ export async function endLink(actor, linkId, { reason = 'Ended' } = {}) {
   }
   await addSpellImmunity(actor, link.name, link.immunityMinutes);
   await applyStealthHalving(actor);
+  if (link.concentration) releaseConcentrationSoon(link.casterUuid, link.name);
   await card(actor, `<div class="sksk-roll-line">${L(reason, { name: escape(link.name), target: escape(actor.name) })}</div>`);
 }
 

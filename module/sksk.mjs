@@ -27,6 +27,7 @@ import { placeConstructFromChat, manaResonanceFromChat, registerEarthHooks } fro
 import { registerTemperatureHooks } from './helpers/temperature.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
 import { endConcentrationSongs, registerSongHooks, applyToAudienceFromChat } from './helpers/songs.mjs';
+import { registerConcentrationHooks } from './helpers/concentration.mjs';
 import {
   conjureFromChat, createSimulacrumFromChat, repairSimulacrumFromChat, memoryAuraFromChat, finishNapFromChat, splashFromChat,
   registerSpellSpecialHooks,
@@ -296,6 +297,7 @@ Hooks.once('ready', async function () {
   registerTemperatureHooks();
   registerSpellLinkHooks();
   registerSongHooks();
+  registerConcentrationHooks();
   registerSpellSpecialHooks();
   registerCasterBoundHooks();
 

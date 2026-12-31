@@ -4,6 +4,7 @@
  * duration are in helpers/songRules.mjs. Every effect of a song carries the flag sksk.song = {id, casterUuid, name}.
  */
 import { isCombatActive } from './statusEffects.mjs';
+import { releaseConcentrationSoon } from './concentration.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { applySpellEffectGroup, applyResolvedDamageEntries } from './damageApplication.mjs';
 import { applyOngoing, getActorsInPlay } from './ongoing.mjs';
@@ -120,6 +121,7 @@ registerGmRelayAction('startSong', startSong);
 
 /** Take a song off everyone who heard it. */
 async function removeSongEffects(caster, record) {
+  if (record.concentration) releaseConcentrationSoon(caster.uuid, record.name);
   for (const uuid of record.targets ?? []) {
     const actor = await fromUuid(uuid);
     if (!actor) continue;

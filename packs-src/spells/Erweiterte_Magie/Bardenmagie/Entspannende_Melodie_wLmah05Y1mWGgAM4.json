@@ -49,7 +49,7 @@
   "sort": 0,
   "system": {
     "actions": [],
-    "apCost": 7,
+    "apCost": 6,
     "apCostFixed": true,
     "apCostMin": 1,
     "apCostUnit": "ap",
