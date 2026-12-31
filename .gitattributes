@@ -1,0 +1,2 @@
+# Compiled and exported compendium files keep their line endings
+packs-src/** text eol=lf

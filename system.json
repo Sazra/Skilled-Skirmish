@@ -65,8 +65,27 @@
       "path": "lang/de.json"
     }
   ],
-  "packs": [],
-  "packFolders": [],
+  "packs": [
+    {
+      "name": "spells",
+      "label": "Zauber",
+      "path": "packs/spells",
+      "type": "Item",
+      "system": "sksk",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      }
+    }
+  ],
+  "packFolders": [
+    {
+      "name": "Skilled Skirmish",
+      "sorting": "a",
+      "color": "#5a2a27",
+      "packs": ["spells"]
+    }
+  ],
   "socket": true,
   "background": "systems/sksk/assets/anvil-impact.png",
   "grid": {

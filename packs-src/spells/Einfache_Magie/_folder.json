@@ -1,0 +1,16 @@
+{
+  "_id": "G6L6567rVzpgCmDR",
+  "_key": "!folders!G6L6567rVzpgCmDR",
+  "_stats": {
+    "coreVersion": "14.371",
+    "systemId": "sksk",
+    "systemVersion": "1.83.1"
+  },
+  "color": "#606060",
+  "flags": {},
+  "folder": null,
+  "name": "Einfache Magie",
+  "sort": 1300000,
+  "sorting": "a",
+  "type": "Item"
+}

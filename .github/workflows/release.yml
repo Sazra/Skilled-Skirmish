@@ -26,8 +26,18 @@ jobs:
              system.json > system.json.tmp
           mv system.json.tmp system.json
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the compendium packs
+        run: |
+          npm install --no-save classic-level@3.0.0
+          node tools/build-packs.mjs
+
       - name: Build system.zip
-        run: zip -r system.zip system.json module templates css lang assets
+        run: zip -r system.zip system.json module templates css lang assets packs
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

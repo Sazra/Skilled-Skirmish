@@ -1,0 +1,3 @@
+# Built from packs-src by tools/build-packs.mjs
+packs/
+node_modules/
