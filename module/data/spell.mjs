@@ -557,6 +557,10 @@ export default class SKSKSpell extends SKSKItemBase {
         choices: ["attack", "save", "unconditional"]
       }),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      // Picked at the cast (rules.choiceExtraMana): entries of one group are the alternatives. 0 = always.
+      choiceGroup: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // Magic schools the caster needs at level 1 to pick it.
+      requiresSkills: new fields.StringField({ required: true, blank: true, initial: "" }),
     }));
 
     // Nachwirkungen (helpers/ongoing.mjs): what the spell keeps doing to a creature (or to everyone in its area) after
@@ -963,6 +967,43 @@ export default class SKSKSpell extends SKSKItemBase {
       consumeSpell: text(), consumeBonus: text(), consumeHeal: text(),
       // Manatransferton: the Mana is chosen and nothing makes it cheaper.
       manaGift: flag(),
+      // Kampfkunst (helpers/martialSpells.mjs). Magic schools the caster needs at level 1 ("fire,earth").
+      requiresSkills: text(),
+      // Spells of the caster whose effects end when this one takes effect ("Fäuste Gottes,Giftige Klauen").
+      endsEffects: text(),
+      // Casting performs an attack with a Kampfkunst attack or an Infusion weapon: the "attack" damage of the spell
+      // comes on top of it (damage type "@element" = that of the attack).
+      strike: flag(),
+      // ... against the AC without armor and shields, only Grund-AC, Konstitution and magic count.
+      strikeBaseAc: flag(),
+      // ... this much AC less against a creature in heavy armor or of size large and above.
+      strikeBigAcIgnore: number(),
+      // ... without the extra damage of effects whose names start so ("Magische Angriffe,Tödliche Angriffe").
+      strikeWithout: text(),
+      // ... its damage hits everyone this close to the creature that was hit, not the caster.
+      strikeArea: number(),
+      // ... it can be added to another attack spell (its Mana on top).
+      strikeAddon: flag(),
+      // A button on attack cards against the caster: this spell as a reaction, against the attacker.
+      counterStrike: flag(),
+      // targetAcShare counts the AC without what magic adds to it.
+      acShareWithoutMagic: flag(),
+      // How far the attack reaches by the caster's size ("tiny:2; small:6; ...").
+      sizeRanges: text(),
+      // The Unterhalt takes as much Life as Mana; if either is not there the spell ends.
+      upkeepLife: flag(),
+      // So much Mana per metre moved: the cast asks for the metres (at most twice the walking speed).
+      manaPerMetre: number(),
+      // Effect entries with a choice group are picked at the cast: one of each group, or with extra Mana several.
+      choiceExtraMana: number(),
+      // Offered when damage gets through: as much Mana as damage negates it.
+      blockDamage: flag(),
+      // Its card carries the contest for the soul (Seelenschmetterer).
+      soulContest: flag(),
+      // A line on the card with "{formula}" worked out for the caster.
+      cardNote: text(),
+      // Attacks of this spell compare with the Armor Class; their bonus is the modifier of this attribute and the school.
+      armorClassAttack: flag(), attackAttribute: text(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

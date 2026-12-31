@@ -72,7 +72,7 @@ export function needsSpellLink(system) {
   const rules = system?.rules ?? {};
   // A song is held and taken back by helpers/songs.mjs.
   if (rules.song) return false;
-  return !!(system?.castingMethods?.concentration || system?.upkeep > 0 || system?.upkeepVariable || rules.endsOnDamage
+  return !!(system?.castingMethods?.concentration || system?.upkeep > 0 || system?.upkeepVariable || system?.manaCostPerRound || rules.endsOnDamage
     || rules.immunityMinutes > 0 || rules.breaksOnAttack || rules.breaksOnSpell || rules.breaksOnAp > 0 || rules.halveStealth);
 }
 

@@ -167,7 +167,8 @@ export function renderOnHitSaveHTML(attacker, onHit, rollerUuid = null, infoKey 
   }));
   const info = game.i18n.format(infoKey, {
     name: foundry.utils.escapeHTML(onHit.name), attribute, dc: onHit.dc,
-    status: foundry.utils.escapeHTML(getStatusEffectName(onHit.status)), stacks: onHit.stacks,
+    // "poisonRise" (Giftige Klauen) is no status of its own.
+    status: foundry.utils.escapeHTML(onHit.status === 'poisonRise' ? game.i18n.localize('SKSK.Martial.PoisonRise') : getStatusEffectName(onHit.status)), stacks: onHit.stacks,
   });
   return `<div class="sksk-roll-line">${info}</div>
     <button type="button" class="sksk-roll-save" data-action="rollWeaponSave" data-payload="${payload}">

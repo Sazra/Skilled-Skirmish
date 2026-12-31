@@ -145,14 +145,18 @@ export function multiplies(scope, damageType, isMain) {
  * @param {boolean} magic               A comparison with the Magieresistenz.
  * @return {number}
  */
-export function adjustDefense({ stat, ground = stat, armor = 0, shield = 0 }, rule, magic) {
+export function adjustDefense({ stat, ground = stat, armor = 0, shield = 0, spellBonus = 0, big = false }, rule, magic) {
   if (!rule) return stat;
   if (magic) return rule.mrMax > 0 ? Math.min(stat, rule.mrMax) : stat;
   let value = stat;
   if (rule.ac === 'base') value = Math.min(value, ground);
   else if (rule.ac === 'noArmor') value -= armor + shield;
   else if (rule.ac === 'noShield') value -= shield;
+  // Rüstungsschlag: armor and shields do not count, what magic adds still does.
+  else if (rule.ac === 'baseMagic') value = Math.min(value, ground + spellBonus);
   if (rule.acIgnore > 0) value -= rule.acIgnore;
+  // Durchschlagender Hieb: less against heavy armor and large creatures.
+  if (big && rule.acIgnoreBig > 0) value -= rule.acIgnoreBig;
   return value;
 }
 

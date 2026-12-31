@@ -4,6 +4,7 @@
  * Class; weapon and unarmed attacks) and with the traits of `bonus`: "autoHit" (no attack roll, it hits),
  * "maximize" (every damage die shows its highest face) and "free" (a free action, noted on the card; the mark lasts
  * one round). With "light" only a weapon with the property Leicht counts. The mark stays until such an attack uses it up.
+ * A mark put on by a spell may also "double" the damage of the attack (Herkuläische Stärke).
  */
 import { payPlainAbility } from './abilityRolls.mjs';
 import { postActionChatCard } from './actions.mjs';
@@ -29,16 +30,16 @@ export function findPrimedAttack(actor, kind) {
 export async function consumePrimedAttack(actor, kind, light = false) {
   const effect = findPrimedAttack(actor, kind);
   if (!effect) return null;
-  const { autoHit, maximize, free, lightOnly, damage } = effect.getFlag('sksk', FLAG);
+  const { autoHit, maximize, free, lightOnly, damage, double } = effect.getFlag('sksk', FLAG);
   if (lightOnly && !light) return null;
   const name = effect.name;
   await effect.delete();
-  const traits = [free && 'SKSK.PrimedAttack.Free', autoHit && 'SKSK.PrimedAttack.AutoHit', maximize && 'SKSK.PrimedAttack.Maximize']
+  const traits = [free && 'SKSK.PrimedAttack.Free', autoHit && 'SKSK.PrimedAttack.AutoHit', maximize && 'SKSK.PrimedAttack.Maximize', double && 'SKSK.PrimedAttack.Double']
     .filter(Boolean).map(key => game.i18n.localize(key)).join(', ');
   const formula = String(damage ?? '').replaceAll('@ac', String(actor.system.armorClass ?? 0));
   const damageBonus = formula ? Math.floor(evaluateChargeFormula(formula, actor)) : 0;
   const bonusText = damageBonus ? game.i18n.format('SKSK.PrimedAttack.Damage', { amount: damageBonus }) : '';
-  return { autoHit: !!autoHit, maximize: !!maximize, damageBonus, line: line(`<strong>${esc(name)}: ${[traits, bonusText].filter(Boolean).join(', ')}</strong>`) };
+  return { autoHit: !!autoHit, maximize: !!maximize, double: !!double, damageBonus, line: line(`<strong>${esc(name)}: ${[traits, bonusText].filter(Boolean).join(', ')}</strong>`) };
 }
 
 /**

@@ -15,6 +15,7 @@ import { chooseGenericRollMode as chooseSaveMode } from './helpers/criticalRolls
 import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay, registerCasterBoundHooks } from './helpers/ongoing.mjs';
 import { treatFromChat, createItemsFromChat } from './helpers/spellTreatment.mjs';
 import { cardActionFromChat, spellCheckFromChat } from './helpers/spellActions.mjs';
+import { counterFromChat, soulContestFromChat } from './helpers/martialSpells.mjs';
 import { chainFromChat, registerLightHooks, removeConcentrationDetections } from './helpers/lightSpells.mjs';
 import { lightJourneyFromChat, liftCurseFromChat } from './helpers/lightWindows.mjs';
 import { deathSpellActions } from './helpers/deathSpells.mjs';
@@ -614,6 +615,7 @@ Hooks.once('ready', async function () {
     applyToAudience: applyToAudienceFromChat,
     spellCardAction: cardActionFromChat, spellCheck: spellCheckFromChat, spellTransfer: transferFromChat, enchantWeapon: enchantFromChat,
     spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
+    martialCounter: counterFromChat, soulContest: soulContestFromChat,
   };
   Object.assign(spellActions, deathSpellActions, { curseBreak: curseBreakFromChat, curseRedirect: curseRedirectFromChat });
   Object.assign(spellActions, { lightChain: chainFromChat, lightJourney: lightJourneyFromChat, lightLift: liftCurseFromChat });

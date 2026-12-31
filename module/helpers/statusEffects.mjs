@@ -2028,12 +2028,16 @@ async function handleSpellUpkeepTurnStart(actor) {
   if (!spells.length) return [];
 
   let mana = actor.system.mana.value;
+  let life = 0;
   const deactivatedNames = [];
   const itemUpdates = [];
   for (const item of spells) {
     const cost = manaCostWith(actor.system, item.system.manaCostVariable ? (item.system.variableManaPaid ?? 0) : (item.system.manaCost ?? 0));
-    if (mana >= cost && !(cost > 0 && isManaBlocked(actor.system))) {
+    // Dualfokus: as much Life as Mana - if either is not there, the spell ends.
+    const lifeCost = item.system.rules?.upkeepLife ? cost : 0;
+    if (mana >= cost && !(cost > 0 && isManaBlocked(actor.system)) && actor.system.life.value - life >= lifeCost) {
       mana -= cost;
+      life += lifeCost;
     } else {
       itemUpdates.push({ _id: item.id, 'system.sustaining': false });
       deactivatedNames.push(item.name);
@@ -2041,9 +2045,11 @@ async function handleSpellUpkeepTurnStart(actor) {
   }
 
   if (mana !== actor.system.mana.value) await actor.update({ 'system.mana.value': mana });
+  if (life > 0) await applyLifeChange(actor, -life, { cost: true });
   if (itemUpdates.length) await actor.updateEmbeddedDocuments('Item', itemUpdates);
 
-  return deactivatedNames.map(name => game.i18n.format('SKSK.Spell.UpkeepAutoDeactivated', { name }));
+  return [...(life > 0 ? [game.i18n.format('SKSK.StatusEffect.TurnStartLifeCost', { amount: life })] : []),
+    ...deactivatedNames.map(name => game.i18n.format('SKSK.Spell.UpkeepAutoDeactivated', { name }))];
 }
 
 /**

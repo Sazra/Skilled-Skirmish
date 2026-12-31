@@ -1,3 +1,4 @@
+import { meetsSpellRequirements, chooseSpellEffects, chooseStrike, performStrike, renderMartialLines, promptMetres } from './martialSpells.mjs';
 import { gainedMana, isManaBlocked, manaPrice } from './deathRules.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
 import { buildDefenseProfile } from './barrierProfile.mjs';
@@ -648,7 +649,7 @@ function isOffensiveSpell(system) {
  * than threading that late adjustment back through this function too.
  * @return {Promise<{html: string, entry: {damageType: string, amount: number}}>}
  */
-async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem = null, technique = null, source = null, ocSettings = null, maximize = false) {
+export async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem = null, technique = null, source = null, ocSettings = null, maximize = false) {
   const isBarrier = damage.damageType === SPELL_BARRIER;
   // Mana restored or taken is rolled like damage, but none of the damage bonuses apply to it.
   const isLoss = damage.damageType === SPELL_MANA_LOSS;
@@ -1022,6 +1023,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     .map(damage => ((damage.damageType === SPELL_BARRIER || damage.damageType === SPELL_MANA_RESTORE) && !['extraCost', 'ongoing'].includes(damage.trigger)
       ? { ...damage, trigger: 'unconditional' } : damage))
     .filter(damage => !(held || triggered) || !['attack', 'save', 'unconditional'].includes(damage.trigger))
+    // Kampfkunst: what an attack of the spell deals comes with the attack it is cast with (performStrike).
+    .filter(damage => !(rules.strike && damage.trigger === 'attack'))
     // Dunkelspeerregen: its damage is rolled with each save (rules.marginDamage).
     .filter(damage => !(rules.marginDamage && damage.trigger === 'save'));
   // Heiliger Hammer: its dice come from the Life dice of the target.
@@ -1073,7 +1076,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // attacks, saving-throw DCs (ranges: see the range line below).
   const castFx = computeExtraCostEffects(system, extraCostTier, extraCostCounts);
   // Lebendreich: its attacks are those of its action, the cast itself makes none.
-  const baseAttackCount = held || (rules.actionAttacks && !attackOnly) ? 0 : (system.attackRoll.enabled ? system.attackRoll.count : 0) + castFx.extraAttacks;
+  const baseAttackCount = held || rules.strike || (rules.actionAttacks && !attackOnly) ? 0 : (system.attackRoll.enabled ? system.attackRoll.count : 0) + castFx.extraAttacks;
   // Only a spell that attacks at all gets the extra Überladungs-Angriffe.
   const overchargeAttackCount = oc.effect === 'extraAttack' && baseAttackCount > 0 ? overchargeCount : 0;
   const attackCount = baseAttackCount + overchargeAttackCount;
@@ -1238,6 +1241,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.RangedBlocked'));
       parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.Spell.Roll.RangedBlocked')}</strong></div>`);
     }
+    // Arkane Hand: its attack counts against the Armor Class with an attribute and the school.
+    const comparison = rules.armorClassAttack ? 'armorClass' : 'magicResistance';
     const attackDamages = damages.filter(d => d.trigger === 'attack');
     // The dice of a direct hit (Feuerball) do not count for a critical hit.
     const damageDice = attackDamages.filter(damage => !damage.primaryOnly || attackDamages.every(other => other.primaryOnly)).map(damage => ({
@@ -1250,7 +1255,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     // the Mana it cost to the attack roll's triggers (Kinetiker): a meta die without dice.
     if (!damageDice.length) damageDice.push({ damageType: '', dieSizes: [], meta: true, school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}) });
     markAttackDice(plan, damageDice[0]);
-    const attackBonus = actor ? computeSpellAttackBonus(system, actor) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
+    const ownBonus = () => (rules.armorClassAttack
+      ? (actor.system.attributes?.[rules.attackAttribute]?.mod ?? 0) + getActorSkillLevel(actor, system.magicSchool)
+      : computeSpellAttackBonus(system, actor));
+    const attackBonus = actor ? ownBonus() + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
       + computeConditionalHitBonus(actor, conditionalContext(attackDamages.map(damage => damage.damageType))) : 0;
     if (actor && !system.metaAutoHit && !autoHit) await consumeTargetHitBonus(actor, conditionalContext());
     // Heilig, Himmlische Projektile: each beam or projectile at its own target.
@@ -1270,15 +1278,15 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         }
         const autoTechnique = takeTechniqueEffect();
         const autoButtonIndex = parts.length;
-        parts.push(renderApplyDamageButton(actor, autoEntries, null, autoTechnique, 'magicResistance'));
+        parts.push(renderApplyDamageButton(actor, autoEntries, null, autoTechnique, comparison));
         if (actor) {
-          const autoHTML = await autoResolveAttackForTargets(null, 'magicResistance', actor, {
+          const autoHTML = await autoResolveAttackForTargets(null, comparison, actor, {
             damageEntries: autoEntries, damageDice, killSkillKey: null, techniqueItemUuid: autoTechnique?.itemUuid ?? null,
             isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), autoHit: true, rerolls: autoRerolls, ...picked(i),
           });
           if (autoHTML) {
             for (const spec of autoRerolls) parts[spec.partIndex] = applyAutoRerollToBlock(parts[spec.partIndex], spec);
-            if (autoRerolls.some(spec => spec.noteHTML)) parts[autoButtonIndex] = renderApplyDamageButton(actor, autoEntries, null, autoTechnique, 'magicResistance');
+            if (autoRerolls.some(spec => spec.noteHTML)) parts[autoButtonIndex] = renderApplyDamageButton(actor, autoEntries, null, autoTechnique, comparison);
             parts[autoButtonIndex] = greyOutManualEvalButtons(parts[autoButtonIndex]);
             parts.push(autoHTML);
           }
@@ -1296,7 +1304,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       const rolls = await rollAttackPair(rollBonus, actor);
       // The attacks an Überladung adds come last and give no FP.
       const isOverchargeAttack = i > baseAttackCount;
-      const rendered = await renderAttackPairHTML(rolls, 'magicResistance', actor, {
+      const rendered = await renderAttackPairHTML(rolls, comparison, actor, {
         damageDice: attackDice, bonus: rollBonus, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system),
         label: isOverchargeAttack
           ? game.i18n.format('SKSK.Spell.Roll.OverchargeAttack', { number: i - baseAttackCount })
@@ -1305,7 +1313,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         // modifier (see computeSpellAttackBonus above), regardless of
         // spellType - so "wil" is the one attribute a Spell-Angriffswurf's
         // own Attribute-Reroll icon ever needs to check.
-        attributeKeys: ['wil'],
+        attributeKeys: [rules.armorClassAttack && rules.attackAttribute ? rules.attackAttribute : 'wil'],
       });
       const attackBlockIndex = parts.length;
       parts.push(rendered);
@@ -1335,11 +1343,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       }
       const techniqueEffect = takeTechniqueEffect();
       const applyButtonIndex = parts.length;
-      parts.push(renderApplyDamageButton(actor, damageEntries, null, techniqueEffect, 'magicResistance'));
+      parts.push(renderApplyDamageButton(actor, damageEntries, null, techniqueEffect, comparison));
       // Feuerball: who only stands in the blast takes less than who was hit.
       const areaEntries = damageEntries.filter(entry => !entry.primaryOnly);
       if (areaEntries.length && areaEntries.length < damageEntries.length) {
-        parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Fire.AreaDamage')}</div>`, renderApplyDamageButton(actor, areaEntries, null, null, 'magicResistance'));
+        parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.Fire.AreaDamage')}</div>`, renderApplyDamageButton(actor, areaEntries, null, null, comparison));
       }
       if (attackCount > 1) {
         // Säureprojektil: what a failed save leaves behind is measured by this projectile's own roll.
@@ -1365,13 +1373,13 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       // buttons above stay in place either way, just visually dimmed once
       // this actually did something.
       if (actor) {
-        const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'magicResistance', actor, {
+        const autoResolveHTML = await autoResolveAttackForTargets(rolls, comparison, actor, {
           damageEntries, damageDice: attackDice, killSkillKey: null, techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noFp: isOverchargeAttack, isArea: isAreaSpell(system), lineProjectile: hasLineOrProjectile(system), rerolls: attackRerolls, ...picked(i),
         });
         if (autoResolveHTML) {
           parts[attackBlockIndex] = stripRerollButton(greyOutManualEvalButtons(parts[attackBlockIndex]));
           for (const spec of attackRerolls) parts[spec.partIndex] = applyAutoRerollToBlock(parts[spec.partIndex], spec);
-          if (attackRerolls.some(spec => spec.noteHTML)) parts[applyButtonIndex] = renderApplyDamageButton(actor, damageEntries, null, techniqueEffect, 'magicResistance');
+          if (attackRerolls.some(spec => spec.noteHTML)) parts[applyButtonIndex] = renderApplyDamageButton(actor, damageEntries, null, techniqueEffect, comparison);
           parts[applyButtonIndex] = greyOutManualEvalButtons(parts[applyButtonIndex]);
           parts.push(autoResolveHTML);
         }
@@ -1829,6 +1837,13 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     return;
   }
 
+  // Kampfkunst: the schools the spell needs.
+  if (actor && !abilityOptions && !meetsSpellRequirements(actor, item)) return;
+  // Dualfokus: the Life it takes on top of the Mana has to be there.
+  if (actor && !abilityOptions && system.rules?.upkeepLife && actor.system.life.value < (system.manaCost ?? 0)) {
+    return ui.notifications.warn(game.i18n.localize('SKSK.Martial.NotEnoughLife'));
+  }
+
   // Infusion: a spell that must be cast with an Infusion weapon needs one equipped.
   if (actor && system.requiresInfusionWeapon
     && !actor.items.some(i => i.type === 'weapon' && i.system.equipped && hasEffectiveProperty(i.system, 'infusion'))) {
@@ -1890,6 +1905,13 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     variableMana = climate.mana;
     await item.update({ 'system.variableManaPaid': climate.mana, 'system.variableUpkeepPaid': climate.upkeep });
     await item.setFlag('sksk', 'climate', climate);
+  } else if (actor && !abilityOptions && system.rules?.manaPerMetre > 0 && (variableMana === null || variableMana === undefined)) {
+    // Schritt: the metres decide the Mana.
+    const metres = await promptMetres(actor, item);
+    if (!metres) return;
+    variableMana = metres * system.rules.manaPerMetre;
+    costLines = [`<div class="sksk-roll-line">${game.i18n.format('SKSK.Martial.Moved', { metres })}</div>`];
+    await item.update({ 'system.variableManaPaid': variableMana });
   } else if (actor && !abilityOptions && system.rules?.buildCalculator) {
     const build = await promptBuild(item, ritualCast);
     if (!build) return;
@@ -1981,12 +2003,25 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     if (chosenVariant === null || chosenVariant === undefined) return;
   }
 
+  // Kampfkunst: which effects the cast puts on, and the attack it is made with.
+  let effectChoice = { extraMana: 0, line: '' };
+  let strike = null;
+  if (actor && !abilityOptions) {
+    effectChoice = await chooseSpellEffects(actor, item);
+    if (!effectChoice) return;
+    if (system.rules?.strike) {
+      strike = await chooseStrike(actor, item);
+      if (!strike) return;
+    }
+  }
+
   // Casting the same spell several times in a row (Shift+Click dialog, only
   // outside Combat - see canCastSpellMultiple): one compact card instead.
-  castCount = !abilityOptions && !freeCast && canCastSpellMultiple(item)
+  castCount = !abilityOptions && !freeCast && !strike && canCastSpellMultiple(item)
     ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(castCount)) || 1))
     : 1;
   const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast, apFree,
+    extraMana: effectChoice.extraMana + (strike?.extraMana ?? 0), noDeferral: !!strike,
     ...(built?.ritual ? { apFree: true, apNote: game.i18n.format('SKSK.Earth.BuildTime', { minutes: built.minutes }) } : {}) };
   // Spruchlose Magie travels with the variants (helpers/metamagic.mjs "chantless"), so a pending cast keeps it. The AP saved
   // count against the casting time of the spell as cast (with its other variants).
@@ -2088,6 +2123,11 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // An invisibility may end with this spell.
   if (actor && !abilityOptions) await noteBreak(actor, 'spell');
   parts.push(...costLines, ...paid.parts);
+  // Dualfokus: as much Life as Mana, past every defense.
+  if (actor && !abilityOptions && castItem.system.rules?.upkeepLife && (paid.manaCost ?? 0) > 0) {
+    await applyLifeChange(actor, -paid.manaCost, { cost: true });
+    parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusEffect.TurnStartLifeCost', { amount: paid.manaCost })}</div>`);
+  }
   // Energiestrudel: a spell cast inside another's vortex is contested.
   const vortex = abilityOptions ? { html: '', negated: false } : await passVortex(actor, item, found.indexes, paid.manaCost ?? 0);
   parts.push(vortex.html);
@@ -2129,6 +2169,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (cast.html) parts.push(cast.html);
   if (abilityOptions?.descriptionHTML) parts.push(abilityOptions.descriptionHTML);
   parts.push(...(await renderSpellInfoParts(castItem, ctx, !!abilityOptions)));
+  if (actor) parts.push(effectChoice.line, renderMartialLines(actor, castItem));
   if (!paid.deferred) {
     parts.push(...(await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount, ritualCast)));
     // Verdopple (Metamagie): the spell takes effect a second time.
@@ -2144,7 +2185,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 
   // Bannbrecher: a charge back once Zauberkontrolle / Hebe Fluch auf had their effect.
   if (actor && !abilityOptions) parts.push(renderChargeReturnButtons(actor, item.name));
-  return postSpellChatCard(item, parts, abilityOptions?.name ?? item.name);
+  const message = await postSpellChatCard(item, parts, abilityOptions?.name ?? item.name);
+  // Kampfkunst: the attack the spell is cast with, on a card of its own.
+  if (strike) await performStrike(actor, castItem, strike, { overcharge: effectOvercharge });
+  return message;
 }
 
 /** The water magic levels of the circle's helpers (Tsunami); null if closed. */
@@ -2331,6 +2375,11 @@ async function paySpellCast(item, ctx) {
         const ap = actor.system.actionPoints.value;
         const paidNow = Math.min(ap, apCost);
         const remaining = apCost - paidNow;
+        // An attack is made at once or not at all.
+        if (remaining > 0 && ctx.noDeferral) {
+          ui.notifications.warn(game.i18n.localize('SKSK.Action.NotEnoughAP'));
+          return { aborted: true, parts: [], deferred: false, manaCost: 0 };
+        }
         // Not enough AP would leave the spell pending under Concentration.
         if (remaining > 0 && actor.system.concentrationBlocked) {
           ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.ConcentrationBlocked', { name: actor.name }));
@@ -2352,7 +2401,8 @@ async function paySpellCast(item, ctx) {
 
     // 4. Mana cost.
     const manaResult = computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana, ritualCast);
-    manaCost = ctx.freeMana ? 0 : targetMr ?? manaResult.cost;
+    // Kampfkunst: further picked effects and an added spell cost on top.
+    manaCost = ctx.freeMana ? 0 : targetMr ?? manaResult.cost + (ctx.extraMana ?? 0);
     // Hitzewirken: the warmth around the caster pays a part.
     if (manaCost > 0 && targetMr === null) {
       const drawn = await useHeatDraw(item, manaCost);
@@ -3078,7 +3128,7 @@ function spellHasEffectsForGroup(system, group, extraCostTier = 0) {
  * @param {"attack"|"unconditional"} group
  * @return {string}
  */
-function renderSpellEffectApplyButtonHTML(item, group, extraCostTier = 0, extraCostCounts = [], element = null, payloads = [], extra = '') {
+export function renderSpellEffectApplyButtonHTML(item, group, extraCostTier = 0, extraCostCounts = [], element = null, payloads = [], extra = '') {
   const ongoing = payloads.filter(payload => payload.trigger === group);
   if (!ongoing.length && !spellHasEffectsForGroup(item.system, group, extraCostTier)) return '';
   return `<button type="button" class="sksk-apply-damage" data-action="applySpellEffect"

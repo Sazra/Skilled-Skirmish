@@ -27,10 +27,10 @@ export const ATTACK_MELEE_RANGE = 2;
 
 export { getWeaponReach };
 
-export const ENTRY_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable', 'infusion', 'enemyDouble', 'noEnemyGain', 'bite', 'attack', 'pain', 'livingOnly', 'drainOverflow', 'skipIfKilled', 'doubleVsPlantsWater', 'reaper', 'heavyOnly'];
+export const ENTRY_FLAG_KEYS = ['doubled', 'antimagic', 'giantSlayer', 'rending', 'silvered', 'shattering', 'melee', 'reflectable', 'infusion', 'enemyDouble', 'noEnemyGain', 'bite', 'attack', 'pain', 'livingOnly', 'drainOverflow', 'skipIfKilled', 'doubleVsPlantsWater', 'reaper', 'heavyOnly'];
 
 /** The entry flags that also belong on bonus damage rolled at hit evaluation (Brutal, Attentat). */
-export const BONUS_FLAG_KEYS = ['antimagic', 'giantSlayer', 'rending', 'silvered'];
+export const BONUS_FLAG_KEYS = ['doubled', 'antimagic', 'giantSlayer', 'rending', 'silvered'];
 
 /**
  * The flags of a damage entry/damageDice entry, limited to the given keys.

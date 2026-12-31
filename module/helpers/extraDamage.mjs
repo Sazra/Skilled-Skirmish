@@ -12,6 +12,7 @@
  *
  * Keys (all under "system.extraDamage."):
  * - martialArts: every Martial Arts (Kampfkunst) attack.
+ * - unarmedAndSpellStrikes: every Martial Arts attack and every weapon attack a Kampfkunst spell makes (once each).
  * - weaponsAll: every weapon attack - a Martial Arts attack only for HALF
  *   of the rolled amount (rounded up).
  * - weapons: every weapon attack, Martial Arts excluded.
@@ -55,6 +56,7 @@ export function buildExtraDamageSchema(fields) {
   const group = (keys) => new fields.SchemaField(Object.fromEntries(keys.map(key => [key, text()])));
   return new fields.SchemaField({
     martialArts: text(),
+    unarmedAndSpellStrikes: text(),
     weaponsAll: text(),
     weapons: text(),
     rangedWeapons: text(),
@@ -99,10 +101,12 @@ function matchingKeys(ctx) {
   const keys = [];
   if (ctx.kind === 'weapon') {
     keys.push({ key: `${ROOT}.weapons`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: false });
+    if (ctx.spellStrike) keys.push({ key: `${ROOT}.unarmedAndSpellStrikes`, halve: false });
     if (ctx.infusion) keys.push({ key: `${ROOT}.infusionWeapons`, halve: false });
     keys.push({ key: `${ROOT}.${ctx.ranged ? 'rangedWeapons' : 'meleeWeapons'}`, halve: false });
     if (ctx.skillKey) keys.push({ key: `${ROOT}.weaponSkills.${ctx.skillKey}`, halve: false });
   } else if (ctx.kind === 'martialArts') {
+    keys.push({ key: `${ROOT}.unarmedAndSpellStrikes`, halve: false });
     keys.push({ key: `${ROOT}.martialArts`, halve: false }, { key: `${ROOT}.weaponsAll`, halve: true }, { key: `${ROOT}.meleeWeapons`, halve: false });
   } else if (ctx.kind === 'spell') {
     keys.push({ key: `${ROOT}.spells`, halve: false });
@@ -180,7 +184,7 @@ export async function evaluateExtraFormula(formula, rollData, defaultType, { max
  *   an attackBonus whose conditions hold for it add their Zusatzschaden (helpers/attackBonus.mjs).
  * @return {Promise<{html: string, entries: Array<{damageType: string, amount: number}>}>}
  */
-export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null, attackContext = null, maximize = false } = {}) {
+export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null, attackContext = null, maximize = false, without = [] } = {}) {
   const result = { html: '', entries: [] };
   if (!actor) return result;
 
@@ -189,6 +193,8 @@ export async function rollExtraDamage(actor, ctx, { entryFlags = {}, used = null
   const rollData = actor.getRollData();
 
   for (const effect of actor.appliedEffects) {
+    // Kischlag: "Magische Angriffe" do not strengthen it (and are not used up by it).
+    if (without.some(name => effect.name.startsWith(name))) continue;
     for (const change of effect.changes ?? []) {
       const match = matches.find(entry => entry.key === change.key);
       const formula = String(change.value ?? '').trim();

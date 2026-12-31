@@ -656,6 +656,12 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Geschicklichkeitswurf-Bonus, solange der Effekt "Flexibilität des Wassers" läuft', key: 'system.waterFlexibilityBonus' },
           { label: 'Magieresistenz senken (nicht unter 10), pro Stapel', key: 'system.magicResistanceReduction' },
           { label: 'Zauberschaden halbiert (Wert über 0 = aktiv)', key: 'system.spellDamageHalved' },
+          { label: 'Rettungswurf bei Treffer eines Kampfkunstangriffs ("status:attribut:sg:runden", z.B. blind:con:15:1 oder poisonRise:con:15)', key: 'system.onHitSave.martialArts' },
+          { label: 'Rettungswurf bei Treffer einer Infusionswaffe (gleiche Schreibweise)', key: 'system.onHitSave.infusionWeapons' },
+          { label: 'AC-Bonus, nicht in schwerer Rüstung (Schattenform)', key: 'system.lightArmorClassBonus' },
+          { label: 'Ausweichen mit Geschicklichkeitswurf für so viele RP (Flexibilität)', key: 'system.dodgeSaveRp' },
+          { label: 'Nur selbst heilbar (Zahl über 0 = an; Dualfokus)', key: 'system.selfHealOnly' },
+          { label: 'Zusatzschaden für Kampfkunstangriffe und Angriffe von Kampfkunstzaubern', key: 'system.extraDamage.unarmedAndSpellStrikes' },
         ],
       },
       {

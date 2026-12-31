@@ -25,8 +25,11 @@ import { renderApplyDamageButton } from './damageApplication.mjs';
 import { applyWounds, applyLightWound } from './wounds.mjs';
 import {
   canUseWeaponAttack, isAttackForbidden, getStatusInstancesTotal, getStatusEffectName, increaseStatusStacks, isStatusImmune, isCombatActive,
-  applyLifeChange,
+  applyLifeChange, getStatusStacks, setStatusStacks,
 } from './statusEffects.mjs';
+import { applyPoison } from './natureSpells.mjs';
+import { POISON_CHAIN } from './natureRules.mjs';
+import { poisonRises } from './martialRules.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { speciesVampireRank } from './bloodlines.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
@@ -381,8 +384,17 @@ export async function useSaveEffectAbility(actor, item, ability) {
 export async function resolveSaveEffect(roller, attacker, effect, success) {
   const lines = [];
   const stacks = success ? effect.successStacks : effect.stacks;
+  // Giftige Klauen: every poison the creature has moves one step up, then it gets a light one.
+  if (effect.status === 'poisonRise' && stacks > 0) {
+    for (const rise of poisonRises(POISON_CHAIN, id => getStatusStacks(roller, id))) {
+      if (isStatusImmune(roller, rise.to)) continue;
+      await setStatusStacks(roller, rise.from, 0);
+      await increaseStatusStacks(roller, rise.to, rise.stacks);
+      lines.push(line(L('SKSK.Nature.Upgraded', { name: esc(roller.name), from: getStatusEffectName(rise.from), to: getStatusEffectName(rise.to) })));
+    }
+    lines.push(...await applyPoison(roller, POISON_CHAIN[0], 1));
+  } else if (effect.status === 'wound' && stacks > 0) {
   // A Wound rolls its own damage (helpers/wounds.mjs) instead of stacking.
-  if (effect.status === 'wound' && stacks > 0) {
     lines.push(await applyWounds(roller, stacks));
   } else if (effect.status && stacks > 0 && !isStatusImmune(roller, effect.status)) {
     await increaseStatusStacks(roller, effect.status, stacks);

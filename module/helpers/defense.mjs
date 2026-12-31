@@ -93,12 +93,14 @@ export function computeShieldArmorClass(actor) {
  */
 export function computeSpellArmorClassBonus(actor) {
   let total = getElementalEarthArmorBonus(actor);
+  const heavy = getEquippedArmorByType(actor, 'heavyArmor').length > 0;
   for (const effect of actor.appliedEffects) {
     let origin = null;
     try { origin = effect.origin ? fromUuidSync(effect.origin) : null; } catch (error) { origin = null; }
     if (origin?.type !== 'spell') continue;
     for (const change of effect.changes ?? []) {
-      if (change.key === 'system.customArmorClassBonus' && change.type === 'add') total += Number(change.value) || 0;
+      if (change.type !== 'add') continue;
+      if (change.key === 'system.customArmorClassBonus' || (change.key === 'system.lightArmorClassBonus' && !heavy)) total += Number(change.value) || 0;
     }
   }
   return total;
@@ -250,6 +252,10 @@ function computeArmorClassComponents(actor) {
     rows.push({ label: game.i18n.localize('SKSK.Breakdown.DodgeArmorClass'), perLevel: null, value: system.dodgeArmorClassBonus });
   }
   rows.push({ label: game.i18n.localize('SKSK.GM.CustomArmorClassBonus'), perLevel: null, value: system.customArmorClassBonus ?? 0 });
+  // Schattenform: not in heavy armor.
+  if ((system.lightArmorClassBonus ?? 0) !== 0 && !heavyArmor) {
+    rows.push({ label: game.i18n.localize('SKSK.Breakdown.LightArmorClass'), perLevel: null, value: system.lightArmorClassBonus });
+  }
   // Geerbte Ausdauer (Hexer): lost in heavy armor, replaced by the Runenaura.
   if ((system.inheritedArmorClassBonus ?? 0) !== 0 && !heavyArmor && !fromWillpower) {
     rows.push({ label: game.i18n.localize('SKSK.Breakdown.InheritedArmorClass'), perLevel: null, value: system.inheritedArmorClassBonus });
@@ -260,7 +266,7 @@ function computeArmorClassComponents(actor) {
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.ElementalChargeBonus'), perLevel: null, value: getElementalEarthArmorBonus(actor) });
 
   // The pieces a Technique may leave out of the AC (helpers/techniqueRules.mjs#adjustDefense).
-  const parts = { ground: groundArmorClass - groundReduction, armor: armorSkillBonus + armorBonus, shield: shieldBonus };
+  const parts = { ground: groundArmorClass - groundReduction, armor: armorSkillBonus + armorBonus, shield: shieldBonus, heavy: !!heavyArmor };
   return { rows, total: Math.round(rows.reduce((sum, row) => sum + row.value, 0)), parts };
 }
 

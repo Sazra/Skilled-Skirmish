@@ -6,7 +6,8 @@ import { isPainImmune, hexDice, recurseButtons } from './curses.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
 import { gainedMana } from './deathRules.mjs';
 import { offerProtection, rewardProtection, hasForeignGuardian, splitGuardable } from './guardAlly.mjs';
-import { applyElementalDefense, getDurabilityAffectedArmor, getWornArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
+import { applyElementalDefense, getDurabilityAffectedArmor, getWornArmor, computeWeaponDamageReduction, computeMagicDamageReduction, computeSpellArmorClassBonus } from './defense.mjs';
+import { offerManaBlock } from './martialSpells.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
   applyLifeChange, postCurseLine, negativeLifeOverflowHTML, getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
@@ -144,7 +145,9 @@ export function mergeDamageEntries(entries) {
     // Dark magic: hits that inflict Wounds, only some creatures, size factors, what a kill brings.
     const dark = Object.fromEntries(['inflict', 'onlyCategories', 'sizeFactors', 'killFp', 'fireKey', 'pureHeal', 'coat', 'vsPoisoned', 'manaGain',
       // Bard songs and spells: the die of a heal, what a creature under another spell takes on top, dearer revival.
-      'healDie', 'consume', 'reviveSurcharge']
+      'healDie', 'consume', 'reviveSurcharge',
+      // Rüstungsschlag: the share of the AC without what magic adds.
+      'acShareWithoutMagic']
       .filter(name => entry[name]).map(name => [name, entry[name]]));
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
@@ -366,9 +369,19 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     const def = getStatusEffectDefinitions().find(d => d.id === entry.statusId);
     lines.push(`<div class="sksk-roll-line sksk-roll-status-effect">${game.i18n.format('SKSK.Spell.StatusEffectApplied', { name: def?.name ?? entry.statusId, target: defender.name })}${stacks > 1 ? ` (×${stacks})` : ''}</div>`);
   }
+  // The effects picked at the cast (helpers/martialSpells.mjs#chooseSpellEffects), and what they push out: an effect of an
+  // exclusive group takes the place of any other one of it (one fist, one shape).
+  const chosenEffects = realItem.getFlag?.('sksk', 'effectChoice') ?? [];
+  const puts = (entry, index) => matches(entry) && !!entry.effectId && isSpellFoundryEffectActive(item.system, index, extraCostTier)
+    && (!(entry.choiceGroup > 0) || chosenEffects.includes(index));
+  const groups = new Set((item.system.foundryEffects ?? []).map((entry, index) => (puts(entry, index)
+    ? item.effects.get(entry.effectId)?.flags?.sksk?.exclusive : null)).filter(Boolean));
+  if (groups.size) {
+    const old = defender.effects.filter(effect => groups.has(effect.flags?.sksk?.exclusive)).map(effect => effect.id);
+    if (old.length) await defender.deleteEmbeddedDocuments('ActiveEffect', old);
+  }
   for (const [index, entry] of (item.system.foundryEffects ?? []).entries()) {
-    if (!matches(entry) || !entry.effectId) continue;
-    if (!isSpellFoundryEffectActive(item.system, index, extraCostTier)) continue;
+    if (!puts(entry, index)) continue;
     const template = item.effects.get(entry.effectId) ?? item.actor?.effects.get(entry.effectId);
     if (!template) continue;
     const effectData = template.toObject();
@@ -645,7 +658,10 @@ function nearEntry(entry, defender) {
     const metres = actorDistance(fromUuidSync(near.casterUuid), defender);
     if (metres !== null && metres <= near.metres) rest.amount += near.bonus;
   }
-  if (targetAcShare) rest.amount += Math.floor((defender.system.armorClass ?? 0) * targetAcShare / 100);
+  if (targetAcShare) {
+    const magic = rest.acShareWithoutMagic ? computeSpellArmorClassBonus(defender) : 0;
+    rest.amount += Math.floor(Math.max(0, (defender.system.armorClass ?? 0) - magic) * targetAcShare / 100);
+  }
   const status = parseStatusBonus(statusBonus);
   // Has the status at all: getStatusInstancesTotal only sums values (Wounds) and is 0 for "restrained".
   if (status && defender.statuses?.has(status.status)) rest.amount = Math.floor(rest.amount * (100 + status.percent) / 100);
@@ -653,6 +669,9 @@ function nearEntry(entry, defender) {
 }
 
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
+  // Dualfokus: nobody else can heal the creature - what would heal or refill it from outside is dropped.
+  const outsideHealShut = (Number(defender.system.selfHealOnly) || 0) > 0 && !!attacker && attacker !== defender;
+  if (outsideHealShut) entries = entries.filter(entry => !['negativeLife', 'hitDice'].includes(entry.damageType));
   // Whether the defender already suffered Wounds before this hit (the Blutvortex burst asks).
   const woundedBefore = getStatusInstancesTotal(defender, 'wound') > 0;
   const woundingHit = wounds > 0;
@@ -1028,7 +1047,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       : applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: budget, weaknessPerStack: entry.weaknessPerStack });
     if (weakness > 0) heresyNotes.add(game.i18n.localize('SKSK.Patron.WeaknessToAether'));
     const { healing, outcome } = defended;
-    const adjusted = healing ? defended.amount : defended.amount * fateFactor;
+    // Herkuläische Stärke: the damage of this attack counts twice.
+    const adjusted = healing ? defended.amount : defended.amount * fateFactor * (entry.doubled ? 2 : 1);
     // Fire and acid with cauterized Wounds are noted per cast.
     if (entry.fireKey) fireTaken.set(entry.fireKey, (fireTaken.get(entry.fireKey) ?? 0) + (healing ? 0 : adjusted));
     const dealt = soakedDamage + (healing ? 0 : adjusted);
@@ -1111,6 +1131,21 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.ManaRestore.Applied', { name: defender.name, amount: restored })}</div>`);
   }
 
+  // Härten: as much Mana as damage gets through negates it; what is blocked whole brings nothing else with it.
+  if (lifeDamage > 0 && attacker && !options.noMitigation && !inverted) {
+    const block = await offerManaBlock(defender, Math.ceil(lifeDamage));
+    if (block.blocked > 0) {
+      lifeDamage = Math.max(0, lifeDamage - block.blocked);
+      lines.push(block.html);
+      if (!lifeDamage) {
+        wounds = 0;
+        techniqueItemUuid = null;
+        inflicted.splice(0);
+        spellDamageTypes.clear();
+      }
+    }
+  }
+
   if (techniqueItemUuid && !inverted) {
     lines.push(await applyTechniqueEffectBundle(techniqueItemUuid, defender));
   }
@@ -1143,7 +1178,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   }
 
   // Silbertalisman: received healing is lowered.
-  healTotal = reducedHealing(healTotal + undeadHealing, defender.system.healingReceivedReduction);
+  healTotal = outsideHealShut ? 0 : reducedHealing(healTotal + undeadHealing, defender.system.healingReceivedReduction);
   const netDelta = healTotal - lifeDamage;
   // Unsterbliche Wut: damage of an attack that would take the Life to 0 lets the defender roll a life save first.
   if (netDelta < 0 && !inverted && !options.noSpecials && !options.noMitigation && !(defender.system.deathWard > 0)) lines.push(...await tryLifeSave(defender, netDelta));

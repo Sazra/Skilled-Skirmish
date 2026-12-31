@@ -576,6 +576,18 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // values are read straight from the effects at roll time, see
     // helpers/extraDamage.mjs.
     schema.extraDamage = buildExtraDamageSchema(fields);
+    // Kampfkunst (helpers/martialSpells.mjs). Saves a hit with a Kampfkunst attack or an Infusion weapon asks of the
+    // target ("blind:con:15:1"), read straight from the effects like the extra damage.
+    schema.onHitSave = new fields.SchemaField({
+      martialArts: new fields.StringField({ required: true, blank: true, initial: '' }),
+      infusionWeapons: new fields.StringField({ required: true, blank: true, initial: '' }),
+    });
+    // Schattenform: AC that heavy armor takes away.
+    schema.lightArmorClassBonus = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Flexibilität: the RP for which an attack may be dodged with a Geschicklichkeit save (0 = not possible).
+    schema.dodgeSaveRp = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Dualfokus: only the creature itself can heal it.
+    schema.selfHealOnly = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Damage thrown back at an attacker that hits the actor (helpers/retaliation.mjs).
     schema.retaliation = buildRetaliationSchema(fields);
 

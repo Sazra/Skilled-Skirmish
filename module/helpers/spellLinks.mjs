@@ -49,7 +49,7 @@ export async function linkSpellEffects(item, target, { effects = [], statuses = 
     effects,
     statuses,
     concentration: !!system.castingMethods?.concentration,
-    upkeep: getSpellUpkeep(system) > 0 || system.upkeep > 0 || !!system.upkeepVariable,
+    upkeep: getSpellUpkeep(system) > 0 || system.upkeep > 0 || !!system.upkeepVariable || (!!system.manaCostPerRound && !rules.song),
     charm: !!rules.endsOnDamage,
     immunityMinutes: rules.immunityMinutes ?? 0,
     breaksOnAttack: !!rules.breaksOnAttack,

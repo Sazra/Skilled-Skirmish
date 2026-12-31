@@ -27,8 +27,10 @@ import { noteBreak, holdsConcealment } from './spellLinks.mjs';
 import { tryMirror } from './spellSpecials.mjs';
 import {
   resolveClickDefender, renderApplyDamageButton, applyResolvedDamageEntries, halveDamageEntries, recordHitEvaluation,
-  getCritDamageRule, multiplyCritDamage, critDamageNote,
+  getCritDamageRule, multiplyCritDamage, critDamageNote, applySpellEffectGroup,
 } from './damageApplication.mjs';
+import { offerSaveDodge, renderCounterButton, actorsAround } from './martialSpells.mjs';
+import { getActorSizeCategory } from './movement.mjs';
 import { checkFlanking } from './flanking.mjs';
 import { recommendAttackMode } from './rollRecommendation.mjs';
 import { passAttackWards } from './attackWard.mjs';
@@ -841,10 +843,15 @@ async function evaluateHitAgainstDefender({
     ? (comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass)
       + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr + shieldMr + defenseBonus + patronAc + typedAc
     : null;
-  // A Technique against the AC or MR (Gongschlag, Eklipse).
+  // A Technique against the AC or MR (Gongschlag, Eklipse), or a Kampfkunst spell (Rüstungsschlag, Durchschlagender Hieb).
   const defenseRule = damageDice.find(die => die.defense)?.defense ?? null;
-  const statValue = defender && defenseRule
-    ? adjustDefense({ stat: unadjustedStat, ...getArmorClassParts(defender) }, defenseRule, comparisonType === 'magicResistance')
+  const sizes = Object.keys(CONFIG.SKSK.sizeCategories);
+  const armorParts = defender && defenseRule ? getArmorClassParts(defender) : null;
+  const statValue = armorParts
+    ? adjustDefense({
+      stat: unadjustedStat, ...armorParts, spellBonus: computeSpellArmorClassBonus(defender),
+      big: armorParts.heavy || sizes.indexOf(getActorSizeCategory(defender)) >= sizes.indexOf('large'),
+    }, defenseRule, comparisonType === 'magicResistance')
     : unadjustedStat;
 
   // With no defender to compare against (forceHit), the attack counts as a
@@ -1370,7 +1377,7 @@ export function greyOutManualEvalButtons(html) {
  * @return {Promise<string>}
  */
 export async function autoResolveAttackForTargets(rolls, comparisonType, attacker, options = {}) {
-  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null, onOutcome = null, coneAttack = false } = options;
+  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null, onOutcome = null, coneAttack = false, hitExtra = null } = options;
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
   // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
@@ -1421,12 +1428,15 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
         defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, mode,
         rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB,
         comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0, onHit,
+        // What the spell of this attack does on a hit goes off once, at the first target.
+        hitExtra: position ? null : hitExtra,
         ...(several && position > 0 ? { attackerFp: 'none' } : {}),
       }) ? 1 : 0;
       continue;
     }
     const resolveArgs = {
       mode, rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries: defenderEntries, techniqueItemUuid, noFp, wounds, attackBonus, isArea, lineProjectile, autoHit, noHeroPoint: position > 0, onHit,
+      hitExtra: position ? null : hitExtra,
     };
     const result = await resolveAndApplyOneAttack(defender, attacker, { ...resolveArgs, attackerFp });
     report(defender, !!result.hit);
@@ -1478,7 +1488,7 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   const {
     mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries, techniqueItemUuid,
     noFp = false, wounds = 0, attackBonus = 0, isArea = false, noReactions = false, autoHit = false, lineProjectile = false, noHeroPoint = false,
-    onHit = null, attackerFp = null,
+    onHit = null, attackerFp = null, hitExtra = null,
   } = args;
 
   // Pff, Reaktionen: the creatures this attacker attacks cannot react.
@@ -1514,6 +1524,21 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
       const inner = await resolveAndApplyOneAttack(reaction.target, attacker, redirectArgs);
       return { ...inner, line: reactionHTML + redirected.html + inner.line };
     }
+  }
+
+  // Flexibilität: a Geschicklichkeit save against a weapon attack or an aimed spell that would hit.
+  let dodged = null;
+  if (!reactionsBlocked && !autoHit && defender.system.dodgeSaveRp > 0 && (comparisonType === 'armorClass' || lineProjectile || !isArea)) {
+    const total = mode === 'advantage' ? Math.max(rollA, rollB) : mode === 'disadvantage' ? Math.min(rollA, rollB) : rollA;
+    const stat = comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass;
+    if (total > (stat ?? 0)) dodged = await offerSaveDodge({ defender, total, comparisonType });
+  }
+  if (dodged?.used) reactionHTML += dodged.html;
+  if (dodged?.dodged) {
+    return {
+      title: game.i18n.format('SKSK.AttackRoll.EvaluationTitle', { defender: defender.name }),
+      line: reactionHTML, fpHTML: '', damageHTML: renderCounterButton(defender, attacker), hit: false, hitDefender: defender,
+    };
   }
 
   // Parieren: the defender may add its weapon and skill to the AC/MR before the hit is evaluated.
@@ -1553,6 +1578,8 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     // The duplicate took it: no damage, no half damage, no reactions to a miss.
     return { title, line, fpHTML, damageHTML, hitDefender: defender, critical: false };
   }
+  // ... a failed save still takes the edge off: half the damage.
+  if (hit && dodged?.used) appliedEntries = halveDamageEntries(appliedEntries);
   if (hit) {
     if (damageEntries.length || techniqueItemUuid || wounds) {
       const { lines } = await applyResolvedDamageEntries(defender, attacker, appliedEntries, killSkillKey, techniqueItemUuid, wounds, { critical: hit && hitCrit === 'success' && !critBlocked });
@@ -1562,7 +1589,8 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     const sneak = assassinated && damageEntries.length ? findSneakSave(attacker) : null;
     if (sneak) damageHTML += renderSneakSaveHTML(attacker, sneak.name, sneak, damageEntries, killSkillKey);
     // A Martial Arts attack with a save: the creature that was hit rolls it.
-    if (onHit) damageHTML += renderOnHitSaveHTML(attacker, onHit, defender.uuid);
+    for (const save of [onHit ?? []].flat()) damageHTML += renderOnHitSaveHTML(attacker, save, defender.uuid);
+    if (hitExtra) damageHTML += await applyHitExtra(defender, attacker, hitExtra, killSkillKey);
     damageHTML += renderFaithStrikeSaveHTML(attacker, damageDice);
   } else if (faithStrikeMissPercent(damageDice, comparisonType)) {
     // Gottes Hammer (25 Glaube): a miss still deals a share of the damage, also when parried or resisted.
@@ -1586,7 +1614,26 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
     damageHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.SpellMissResisted')}</div>`;
   }
 
+  if (comparisonType === 'armorClass') damageHTML += renderCounterButton(defender, attacker);
+
   return { title, line, fpHTML, damageHTML, hit, hitDefender: defender, critical: hit && hitCrit === 'success' };
+}
+
+/** What the spell an attack was cast with does on a hit: its effect on the target, and its area around it. */
+async function applyHitExtra(defender, attacker, { effect, area }, killSkillKey) {
+  let html = '';
+  if (effect) html += await applySpellEffectGroup(effect.itemUuid, 'attack', null, defender, 0, [], null, [], { casterUuid: effect.casterUuid });
+  if (!area) return html;
+  for (const other of actorsAround(defender, attacker, area.radius)) {
+    html += formatRollCardHeading(other.name);
+    if (!other.isOwner) {
+      html += renderApplyDamageButton(attacker, area.entries, killSkillKey, null, 'armorClass');
+      continue;
+    }
+    const { lines } = await applyResolvedDamageEntries(other, attacker, area.entries, killSkillKey, null);
+    html += lines.join('');
+  }
+  return html;
 }
 
 /**
