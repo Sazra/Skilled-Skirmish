@@ -1,0 +1,16 @@
+{
+  "_id": "1hcNZrD2pG3b8uzl",
+  "_key": "!folders!1hcNZrD2pG3b8uzl",
+  "_stats": {
+    "coreVersion": "14.371",
+    "systemId": "sksk",
+    "systemVersion": "1.85.0"
+  },
+  "color": "#808080",
+  "flags": {},
+  "folder": null,
+  "name": "Erweiterte Magie",
+  "sort": 100000,
+  "sorting": "a",
+  "type": "Item"
+}

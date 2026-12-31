@@ -4,7 +4,7 @@
 (async () => {
   // pack name -> the world Item folders it takes (with their subfolders), as "Parent/Child" paths.
   const PACKS = {
-    spells: ['Magie/Einfache Magie'],
+    spells: ['Magie/Einfache Magie', 'Magie/Erweiterte Magie/Bardenmagie'],
   };
   const pathOf = folder => [...(folder.ancestors ?? [])].reverse().concat(folder).map(entry => entry.name).join('/');
   const packs = {};
@@ -13,7 +13,8 @@
     for (const path of paths) {
       const root = game.folders.find(folder => folder.type === 'Item' && pathOf(folder) === path);
       if (!root) throw new Error(`Folder missing: ${path}`);
-      folders.push(root, ...root.getSubfolders(true));
+      // The groups above it (without the top folder) come along so it keeps its place; their other content stays out.
+      folders.push(...root.ancestors.slice(0, -1).filter(folder => !folders.includes(folder)), root, ...root.getSubfolders(true));
     }
     const ids = new Set(folders.map(folder => folder.id));
     packs[pack] = {
