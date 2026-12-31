@@ -15,7 +15,7 @@ import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { parseModes } from './spellActionRules.mjs';
 import { createHeatZones, padShape, centreOf, heatOf, advanceHeat, advanceHeatByTime, removeConcentrationHeat, temperatureAtPoint } from './temperature.mjs';
 import { averageOf } from './fireRules.mjs';
-import { lastPointOutside } from './natureRules.mjs';
+import { lastPointOutside, doubleDice } from './natureRules.mjs';
 import { burnIsCold, renderShrinkButton } from './fireSpells.mjs';
 import { postBlastCard } from './spell-rolls.mjs';
 import { constructTurn } from './earthSpells.mjs';
@@ -93,7 +93,7 @@ function turnActions(item, cast) {
   if (!list.length) return {};
   return {
     turnActions: list.map(({ action, index }) => ({
-      itemUuid: item.uuid, index, cast: { overcharge: cast.overcharge ?? 0 },
+      itemUuid: item.uuid, index, cast: { overcharge: cast.overcharge ?? 0 }, upkeep: true,
       label: `${action.label}${action.manaCost > 0 ? ` (${action.manaCost} Mana)` : ''}`,
     })),
   };
@@ -106,7 +106,9 @@ function totemData(item, cast) {
   const damage = (item.system.damages ?? []).find(entry => entry.trigger === 'action');
   if (!damage) return null;
   const extra = Array.from({ length: cast.overcharge ?? 0 }, () => rules.overchargeDice);
-  const formula = [damage.formula, computeDamageBonus(damage, actor, item.system), ...extra].filter(Boolean).join(' + ');
+  const dice = [damage.formula, computeDamageBonus(damage, actor, item.system), ...extra].filter(Boolean).join(' + ');
+  // Natürlicher Strom doubles what the totem heals, fixed at this cast.
+  const formula = cast.stream === null || cast.stream === undefined ? dice : doubleDice(dice, cast.stream);
   return {
     charges: Math.max(0, Math.floor(evaluateResourceFormula(rules.totemCharges, actor))),
     formula: Roll.replaceFormulaData(formula, actor.getRollData(), { missing: '0' }), damageType: damage.damageType,

@@ -262,16 +262,24 @@ export function renderCardActions(item, cast) {
 }
 
 export async function cardActionFromChat(element) {
-  const { itemUuid, index, cast } = decode(element);
+  const { itemUuid, index, cast, upkeep } = decode(element);
   const item = await fromUuid(itemUuid);
   const action = item?.system.actions?.[index];
   if (!action || !item.actor) return ui.notifications.warn(L('Gone'));
   if (!item.actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
   if (action.kind === 'dismiss') return dismissSpell(item.actor, item, action);
   if (action.kind === 'attack') {
+    // Lebendreich: the attack of the cast is paid with the spell, the one of every further turn costs its Mana.
+    const mana = upkeep ? action.manaCost : 0;
+    if (mana > item.actor.system.mana.value) return ui.notifications.warn(game.i18n.format('SKSK.Fire.NotEnoughMana', { cost: action.manaCost }));
     if (!canPay(item.actor, action)) return;
-    const paid = await payAction(item.actor, action);
-    return paid === null ? undefined : postSpellAttackCard(item, cast, paid, action.savingThrowIndex);
+    let paid = await payAction(item.actor, action);
+    if (paid === null) return;
+    if (mana) {
+      await payManaCost(item.actor, mana);
+      paid += ` ${mana} Mana.`;
+    }
+    return postSpellAttackCard(item, cast, paid, action.savingThrowIndex);
   }
   return rollAction(item.actor, item, action, index, cast);
 }

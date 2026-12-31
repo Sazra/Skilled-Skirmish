@@ -1029,14 +1029,18 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const dice = tierFormula(rules.damageTiers, getActorSkillLevel(actor, rules.tierSkill));
     damages = damages.map((damage, index) => (index === 0 && dice ? { ...damage, formula: dice } : damage));
   }
-  // Natürlicher Strom: the next spell that rolls damage or healing at its cast takes twice as many dice.
+  // Natürlicher Strom: the next spell that fixes damage or healing at its cast (also for later ticks, areas,
+  // constructs and weapons) takes twice as many dice.
   const stream = actor && !rules.doubleDiceNext && !attackOnly ? actor.effects.find(effect => effect.flags?.sksk?.doubleDice) : null;
-  const doubles = damage => (['attack', 'save', 'unconditional'].includes(damage.trigger)
+  const doubles = damage => (['attack', 'save', 'unconditional', 'ongoing', 'action', 'enchant'].includes(damage.trigger)
     || (damage.trigger === 'extraCost' && extraCostTier >= (damage.extraCostIndex ?? 0) + 1))
     && ![SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType) && /d\d/.test(damage.formula);
-  if (stream && damages.some(doubles)) {
-    const { extra = 0 } = stream.flags.sksk.doubleDice;
-    damages = damages.map(damage => (doubles(damage) ? { ...damage, formula: doubleDice(damage.formula, extra) } : damage));
+  // The extra dice of this cast; null without the marker.
+  const streamExtra = stream && damages.some(doubles) ? stream.flags.sksk.doubleDice.extra ?? 0 : null;
+  const streamed = list => (streamExtra === null ? list
+    : list.map(damage => (doubles(damage) ? { ...damage, formula: doubleDice(damage.formula, streamExtra) } : damage)));
+  if (streamExtra !== null) {
+    damages = streamed(damages);
     parts.push(`<div class="sksk-roll-line"><strong>${foundry.utils.escapeHTML(stream.name)}</strong> – ${game.i18n.localize('SKSK.Nature.DiceDoubled')}</div>`);
     await stream.delete();
   }
@@ -1329,7 +1333,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         // Säureprojektil: what a failed save leaves behind is measured by this projectile's own roll.
         const own = projectileSaves.length && (system.ongoing ?? []).some(entry => entry.trigger === 'save')
           ? buildOngoingPayloads(item, {
-            damages: resolveSpellDamages(system.damages, element, system), overcharge: effectiveOvercharge, extraCostTier, extraCostCounts,
+            damages: streamed(resolveSpellDamages(system.damages, element, system)), overcharge: effectiveOvercharge, extraCostTier, extraCostCounts,
             dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, at) => [at, (castFx.dcBonus[at] ?? 0) + ocDc])),
             rolled: damageEntries.reduce((sum, entry) => sum + (entry.amount ?? 0), 0),
           }) : [];
@@ -1423,7 +1427,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
 
   // What the after-effects do, frozen with this cast's values.
   const payloads = buildOngoingPayloads(item, {
-    damages: resolveSpellDamages(system.damages, element, system), overcharge: effectiveOvercharge,
+    damages: streamed(resolveSpellDamages(system.damages, element, system)), overcharge: effectiveOvercharge,
     overchargePercent: oc.damagePercent, overchargeBonus: effectiveOvercharge > 0 ? evaluateResourceFormula(oc.bonusFormula, actor) * effectiveOvercharge : 0, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])),
     extraCostTier, extraCostCounts, rolled: rolledTotal, choice: attributeChoice,
   });
@@ -1485,7 +1489,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
-    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || held || triggered) break;
+    // A coating is saved against with the hit, a vortex by whoever casts in it - not with the cast.
+    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.coat || rules.vortex || held || triggered) break;
     if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
@@ -1568,7 +1573,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     // A further line was placed before it was rolled.
     // An action with its own template (Luftspeer's explosion, the gust of Investitur) places it itself.
     const placedByConstruct = (rules.construct && rules.construct !== 'storm') || rules.resonator;
-    if (area && area.distance > 0 && lineNumber === 1 && !placedByConstruct && !(system.actions ?? []).some(action => action.indicator)) {
+    // A coating goes on a weapon: there is nothing to place.
+    if (area && area.distance > 0 && lineNumber === 1 && !placedByConstruct && !rules.coat && !(system.actions ?? []).some(action => action.indicator)) {
       // A wall grows by every Überladung.
       const grown = (value, step) => (value ? value + (step ?? 0) * overchargeCount : value);
       // Verzögerte Explosion: from the first Überladung on the blast reaches 10 m further.
@@ -1576,12 +1582,12 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       parts.push(renderAreaButton(item, {
         indicator: area.indicator, distance: grown(area.distance, rules.growLength) + blastGrowth + getElementalAirRangeBonus(actor),
         width: grown(area.width, rules.growWidth), payloads: payloads.filter(payload => payload.trigger === 'area'), heat,
-        cast: { overcharge: overchargeCount, light: rules.lightRange > 0 ? ranges[rules.lightRange - 1]?.distance ?? 0 : 0 },
+        cast: { overcharge: overchargeCount, light: rules.lightRange > 0 ? ranges[rules.lightRange - 1]?.distance ?? 0 : 0, stream: streamExtra },
       }));
     }
     if (lineNumber === 1) {
       const reach = ranges.find(range => range.indicator === 'radius' || range.indicator === 'sphere')?.distance ?? 0;
-      parts.push(await renderEarthButtons(item, { overcharge: overchargeCount, radius: reach }));
+      parts.push(await renderEarthButtons(item, { overcharge: overchargeCount, radius: reach, stream: streamExtra }));
     }
     // Brennende Kombination: the spell it changed can set its area on fire.
     for (const code of item.variantIndexes ?? []) {

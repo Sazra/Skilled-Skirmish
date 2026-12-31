@@ -16,6 +16,7 @@ import { getActorSkillLevel } from './skills.mjs';
 import { computeSpellAttackBonus } from './attackRolls.mjs';
 import { computeDamageBonus, computeSavingThrowValue, getSpellDurationMultiplier, getSpellSchool } from './spells.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
+import { doubleDice } from './natureRules.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.Earth.${key}`, data) : game.i18n.localize(`SKSK.Earth.${key}`));
@@ -68,10 +69,12 @@ function frozenFormula(formula, damage, item) {
 }
 
 /** A damage formula of the spell itself with the caster's scaling (the traps). */
-function damageFormula(damage, item) {
+function damageFormula(damage, item, stream = null) {
   const actor = item.actor;
   const bonus = computeDamageBonus(damage, actor, item.system);
-  return Roll.replaceFormulaData(bonus ? `${damage.formula} + ${bonus}` : damage.formula, actor.getRollData(), { missing: '0' });
+  // Natürlicher Strom doubles the dice this cast fixes.
+  const dice = stream === null ? damage.formula : doubleDice(damage.formula, stream);
+  return Roll.replaceFormulaData(bonus ? `${dice} + ${bonus}` : dice, actor.getRollData(), { missing: '0' });
 }
 
 /**
@@ -80,14 +83,14 @@ function damageFormula(damage, item) {
  * @param {{overcharge?: number, radius?: number}} cast   radius: the reach of Manaresonanz with this cast.
  * @return {Promise<string>}
  */
-export async function renderEarthButtons(item, { overcharge = 0, radius = 0 } = {}) {
+export async function renderEarthButtons(item, { overcharge = 0, radius = 0, stream = null } = {}) {
   const rules = item.system.rules ?? {};
   const actor = item.actor;
   if (!actor) return '';
   const parts = [];
   if (rules.construct && rules.construct !== 'storm') {
     // Dornenpeitsche: one more vine per Überladung.
-    const data = { itemUuid: item.uuid, overcharge, count: 1 + (rules.constructPerOvercharge ?? 0) * overcharge };
+    const data = { itemUuid: item.uuid, overcharge, count: 1 + (rules.constructPerOvercharge ?? 0) * overcharge, ...(stream === null ? {} : { stream }) };
     if (rules.mineCount) {
       const formula = Roll.replaceFormulaData(rules.mineCount, actor.getRollData(), { missing: '0' });
       const roll = await new Roll(formula).evaluate();
@@ -125,7 +128,7 @@ export async function promptBuild(item, ritual = false) {
 /* -------------------------------------------- */
 
 /** What a construct carries with it, worked out for its creator at the moment it is placed. */
-function constructData(item, overcharge) {
+function constructData(item, overcharge, stream = null) {
   const actor = item.actor;
   const system = item.system;
   const rules = system.rules ?? {};
@@ -145,8 +148,8 @@ function constructData(item, overcharge) {
   if (kind.trap && first) {
     const save = system.savingThrows?.[0];
     data.trap = {
-      formula: damageFormula(first, item), type: first.damageType, onSave: first.onSave ?? 'none', saved: first.trigger === 'save',
-      ...(second ? { splash: { formula: damageFormula(second, item), type: second.damageType, onSave: second.onSave ?? 'none', saved: second.trigger === 'save' } } : {}),
+      formula: damageFormula(first, item, stream), type: first.damageType, onSave: first.onSave ?? 'none', saved: first.trigger === 'save',
+      ...(second ? { splash: { formula: damageFormula(second, item, stream), type: second.damageType, onSave: second.onSave ?? 'none', saved: second.trigger === 'save' } } : {}),
       radius: rules.trapRadius ?? 0,
       wound: (system.statusEffects ?? []).some(status => status.trigger === 'save' && status.statusId === 'wound'),
       ...(save ? { save: { label: save.label || item.name, testAttributes: save.testAttributes, testSkills: save.testSkills, dc: computeSavingThrowValue(save, actor, overcharge, 0, system), contestBonus: null } } : {}),
@@ -160,7 +163,7 @@ function constructData(item, overcharge) {
     const attack = (system.damages ?? []).find(damage => damage.trigger === 'action');
     data.range = rules.columnRange ?? 0;
     data.hit = computeSpellAttackBonus(system, actor) + getActorSkillLevel(actor, 'magicControl');
-    data.formula = attack ? damageFormula(attack, item) : '';
+    data.formula = attack ? damageFormula(attack, item, stream) : '';
   }
   if (kind.column) {
     data.range = (rules.columnRange ?? 0) + (rules.columnRangeGrowth ?? 0) * overcharge;
@@ -197,11 +200,11 @@ const minedFields = scene => new Set(constructRegions(scene)
 
 /** Handle the card's button: one construct, or all traps of the cast one after the other. */
 export async function placeConstructFromChat(element) {
-  const { itemUuid, overcharge, count } = decode(element);
+  const { itemUuid, overcharge, count, stream = null } = decode(element);
   const item = await fromUuid(itemUuid);
   if (!item?.actor || !canvas.scene) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.ItemNotFound'));
   if (!item.actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
-  const construct = constructData(item, overcharge);
+  const construct = constructData(item, overcharge, stream);
   const kind = CONSTRUCT_KINDS[construct.kind] ?? {};
   if (kind.trap) {
     // Who sets the trap off.
