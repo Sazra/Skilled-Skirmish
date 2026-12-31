@@ -275,7 +275,8 @@ export async function rollWeaponItem(item, options = {}) {
   // applies to the attack roll below; its own attackBonus payload (if
   // any) applies to the damage roll further down.
   // A Technique with several attacks (Trinität) hands itself on to the further ones.
-  const technique = options.technique ?? (actor && !followUp && !spell ? await consumePrimedTechnique(actor, 'weapon', item) : null);
+  // The attack of a spell takes a primed Technique too, if that works with this attack.
+  const technique = options.technique ?? (actor && !followUp ? await consumePrimedTechnique(actor, 'weapon', item) : null);
   const plan = technique?.plan ?? null;
   const techniqueEffect = getTechniqueEffectPayload(technique);
   // The hit evaluation needs to know which Technique this attack used up (Schlag auf den Kopf).
@@ -409,7 +410,8 @@ export async function rollWeaponItem(item, options = {}) {
       if (reachHalving) for (const entry of infusion.entries) entry.amount = Math.floor(entry.amount / 2);
       damageEntries.push(...infusion.entries);
     }
-    finishEntries(plan, damageEntries, technique);
+    // A multiplying Technique counts for what the spell does around the target too (Herkules).
+    finishEntries(plan, [...damageEntries, ...(spellPart?.hit.area?.entries ?? [])], technique);
     const planDamage = await rollPlanDamage(actor, plan, total, damageType, { maximize, entryFlags: { ...barrierFlag, ...weaponFlags.entry } });
     parts.push(planDamage.html);
     damageEntries.push(...planDamage.entries);
@@ -420,7 +422,7 @@ export async function rollWeaponItem(item, options = {}) {
     }
     // What the spell brings: further damage with the attack, and what a hit also does.
     if (spell) {
-      spellPart = await spell.roll(damageType);
+      spellPart = await spell.roll(damageType, { maximize });
       parts.push(spellPart.html);
       damageEntries.push(...spellPart.entries);
     }
@@ -717,8 +719,8 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const damageDice = [{ damageType: attack.damageType, dieSizes: [...getDamageDieSizes(unarmedFormula), ...(chargeDie ? [chargeSize] : [])], melee: true }];
   if (attack.hitStatuses?.length) damageDice[0].hitStatuses = attack.hitStatuses;
   applyFaithStrike(damageDice, resourceUse, noCrit);
-  // The attack of a spell leaves a primed Technique for the next one.
-  const technique = options.technique ?? (followUp || spell ? null : await consumePrimedTechnique(actor, 'martialArts'));
+  // The attack of a spell takes a primed Technique too, if that works with this attack.
+  const technique = options.technique ?? (followUp ? null : await consumePrimedTechnique(actor, 'martialArts'));
   const plan = technique?.plan ?? null;
   if (technique) damageDice[0].technique = technique.item.name;
   markAttackDice(plan, damageDice[0]);
@@ -790,20 +792,21 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const rerollContext = buildAttackContext({ attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: [attack.damageType] });
   const rollPostAdjust = { type: 'delta', value: damageTotal - rollTotal };
   const rerollOnesIcon = renderDamageRerollOnesIcon(actor, attack.damageType, pickedRoll, damageBlockId, rollPostAdjust, rerollContext);
+  // What the spell brings: further damage with the attack, and what a hit also does.
+  const spellPart = spell ? await spell.roll(attack.damageType, { maximize: !!plan?.maximize }) : null;
+  if (spellPart) {
+    damageEntries.push(...spellPart.entries);
+    extraDamage.html += spellPart.html;
+  }
   // What a hit with this attack also does: Wounds, and a saving throw against a status.
-  finishEntries(plan, damageEntries, technique);
+  // A multiplying Technique counts for the damage of the spell too (Herkules).
+  finishEntries(plan, [...damageEntries, ...(spellPart?.hit.area?.entries ?? [])], technique);
   const planDamage = await rollPlanDamage(actor, plan, damageTotal, attack.damageType, { maximize, entryFlags: { melee: true } });
   damageEntries.push(...planDamage.entries);
   extraDamage.html += planDamage.html;
   const killSave = killSavePlan(plan);
   if (killSave) addSaveDamage(plan, damageEntries);
   const wounds = Math.max(0, Number(attack.wounds) || 0) + (plan?.wounds ?? 0);
-  // What the spell brings: further damage with the attack, and what a hit also does.
-  const spellPart = spell ? await spell.roll(attack.damageType) : null;
-  if (spellPart) {
-    damageEntries.push(...spellPart.entries);
-    extraDamage.html += spellPart.html;
-  }
   if (primed?.double) for (const entry of [...damageEntries, ...(spellPart?.hit.area?.entries ?? [])]) entry.doubled = true;
   const save = charge
     ? { status: 'prone', stacks: 1, attribute: 'str', dc: String(10 + (actor.system.attributes?.str?.mod ?? 0)) }

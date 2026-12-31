@@ -5282,6 +5282,7 @@
             "SoulRolls": "{caster}: {own} against {target}: {theirs}",
             "SoulImmune": "{name} is a drake and immune to the Soul Shatterer.",
             "SoulReforms": "{name}'s soul is shattered, the body reforms through Corpus Immortalis.",
+            "Confirm": "Confirm",
             "SoulDays": "The body reforms in {days} days, the soul in {soul} days.",
             "SoulDemon": "{name} returns to its own plane, its maximum Life is halved ({life}).",
             "SoulCatatonic": "{name}'s soul is shattered: {name} becomes catatonic.",

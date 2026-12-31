@@ -5282,6 +5282,7 @@
             "SoulRolls": "{caster}: {own} gegen {target}: {theirs}",
             "SoulImmune": "{name} ist als Drache immun gegen den Seelenschmetterer.",
             "SoulReforms": "Die Seele von {name} wird zerschmettert, der Körper bildet sich durch Corpus Immortalis neu.",
+            "Confirm": "Bestätigen",
             "SoulDays": "Der Körper formt sich in {days} Tagen neu, die Seele in {soul} Tagen.",
             "SoulDemon": "{name} kehrt in die eigene Ebene zurück, das maximale Leben sinkt um die Hälfte ({life}).",
             "SoulCatatonic": "Die Seele von {name} ist zerschmettert: {name} wird katatonisch.",

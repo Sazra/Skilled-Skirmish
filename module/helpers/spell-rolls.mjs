@@ -1081,7 +1081,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const overchargeAttackCount = oc.effect === 'extraAttack' && baseAttackCount > 0 ? overchargeCount : 0;
   const attackCount = baseAttackCount + overchargeAttackCount;
   const attacksEnabled = attackCount > 0;
-  const technique = actor ? await consumePrimedTechnique(actor, 'spell') : null;
+  // A spell that is cast with an attack leaves the Technique to that attack (helpers/martialSpells.mjs).
+  const technique = actor && !rules.strike ? await consumePrimedTechnique(actor, 'spell') : null;
   // Adlerauge: the next spell that attacks or harms hits by itself and deals the most its dice can.
   const primed = actor && (attacksEnabled || damages.some(damage => isHarmfulDamage(damage) && !['action', 'enchant'].includes(damage.trigger))) ? await consumePrimedAttack(actor, 'spell') : null;
   // A consumed Technique (Flare, Korona, Eklipse).
@@ -1257,6 +1258,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     markAttackDice(plan, damageDice[0]);
     const ownBonus = () => (rules.armorClassAttack
       ? (actor.system.attributes?.[rules.attackAttribute]?.mod ?? 0) + getActorSkillLevel(actor, system.magicSchool)
+        // What raises the attacks of spells counts for it too (Dualfokus).
+        + (actor.system.magicSchoolAttackBonus?.[system.magicSchool] ?? 0) + (actor.system.spellAttackBonusAll ?? 0)
       : computeSpellAttackBonus(system, actor));
     const attackBonus = actor ? ownBonus() + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0)
       + computeConditionalHitBonus(actor, conditionalContext(attackDamages.map(damage => damage.damageType))) : 0;

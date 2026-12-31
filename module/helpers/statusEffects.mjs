@@ -42,6 +42,7 @@ import { rescueFailedSave } from './saveRescue.mjs';
 import { handleDevouredTurnStart, releaseDevoured } from './devour.mjs';
 import { reviveDead } from './deathAbilities.mjs';
 import { sendSpellEvent } from './spellEvents.mjs';
+import { choiceMana } from './martialRules.mjs';
 import {
   getElementalLightStatusRollBonus, getElementalLifeChargeHeal, getElementalNatureManaGen,
 } from './elementalChargeEffects.mjs';
@@ -2032,7 +2033,10 @@ async function handleSpellUpkeepTurnStart(actor) {
   const deactivatedNames = [];
   const itemUpdates = [];
   for (const item of spells) {
-    const cost = manaCostWith(actor.system, item.system.manaCostVariable ? (item.system.variableManaPaid ?? 0) : (item.system.manaCost ?? 0));
+    // Manastärkung: every further effect picked at the cast costs its Mana each round too.
+    const picked = item.getFlag('sksk', 'effectChoice')?.length ?? 0;
+    const cost = manaCostWith(actor.system, (item.system.manaCostVariable ? (item.system.variableManaPaid ?? 0) : (item.system.manaCost ?? 0))
+      + choiceMana(item.system.rules?.choiceExtraMana, picked));
     // Dualfokus: as much Life as Mana - if either is not there, the spell ends.
     const lifeCost = item.system.rules?.upkeepLife ? cost : 0;
     if (mana >= cost && !(cost > 0 && isManaBlocked(actor.system)) && actor.system.life.value - life >= lifeCost) {

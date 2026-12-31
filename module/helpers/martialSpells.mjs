@@ -5,7 +5,7 @@
  */
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import { getMartialArtsAttacks } from './shapeRules.mjs';
-import { hasEffectiveProperty, getActorCreatureCategories } from './weaponProperties.mjs';
+import { hasEffectiveProperty, getActorCreatureCategories, isRangedAttackBlocked } from './weaponProperties.mjs';
 import { getActorSizeCategory, computeMovementSpeeds } from './movement.mjs';
 import { computeSpellManaCost, getCastOverchargeSettings, resolveSpellDamages } from './spells.mjs';
 import { canUseWeaponAttack, isAttackForbidden, isActorsOwnTurn, isCombatActive } from './statusEffects.mjs';
@@ -28,7 +28,7 @@ const list = text => String(text ?? '').split(',').map(part => part.trim()).filt
 
 /** The magic schools of a list the actor has no level in, by their names. */
 function missingSchools(actor, text) {
-  return list(text).filter(key => getActorSkillLevel(actor, key) < 1).map(getSkillLabel);
+  return list(text).filter(key => getActorSkillLevel(actor, key) < 1).map(key => game.i18n.localize(getSkillLabel(key)));
 }
 
 /** Warns and says no if the actor lacks a school the spell needs. */
@@ -59,7 +59,7 @@ export async function chooseSpellEffects(actor, item) {
     window: { title: item.name },
     content,
     buttons: [{
-      action: 'ok', label: game.i18n.localize('SKSK.WeaponAttack.Confirm'), default: true,
+      action: 'ok', label: L('Confirm'), default: true,
       callback: (event, pressed) => {
         const form = pressed.form.elements;
         if (extra > 0) return entries.filter(entry => form[`effect${entry.index}`]?.checked).map(entry => entry.index);
@@ -85,7 +85,9 @@ export async function chooseSpellEffects(actor, item) {
 /*  Spells cast with an attack                   */
 /* -------------------------------------------- */
 
-const infusionWeapons = actor => actor.items.filter(item => item.type === 'weapon' && item.system.equipped && hasEffectiveProperty(item.system, 'infusion'));
+// A ranged one is no choice with a creature in reach: the attack would be refused after the spell was paid.
+const infusionWeapons = actor => actor.items.filter(item => item.type === 'weapon' && item.system.equipped && hasEffectiveProperty(item.system, 'infusion')
+  && !(hasEffectiveProperty(item.system, 'ranged') && isRangedAttackBlocked(actor)));
 
 /**
  * Which attack a spell is cast with, and whether another spell is added to it.
@@ -140,10 +142,10 @@ export async function chooseStrike(actor, item) {
 const isScaled = damage => !!(damage.attributeBonuses?.length || damage.skillBonuses?.length);
 
 /** One damage row of a spell cast with an attack. */
-async function rollStrikeRow(actor, spell, row, overcharge) {
-  if (isScaled(row)) return renderDamageRoll(row, actor, overcharge, spell.system, null, null, getCastOverchargeSettings(spell.system, actor, false));
+async function rollStrikeRow(actor, spell, row, overcharge, maximize = false) {
+  if (isScaled(row)) return renderDamageRoll(row, actor, overcharge, spell.system, null, null, getCastOverchargeSettings(spell.system, actor, false), maximize);
   // A plain "+5": no spell damage bonuses, the attack has its own.
-  const roll = await new Roll(String(row.formula), actor.getRollData()).evaluate();
+  const roll = await new Roll(String(row.formula), actor.getRollData()).evaluate({ maximize });
   const oc = getCastOverchargeSettings(spell.system, actor, false);
   const amount = Math.floor(roll.total * (100 + oc.damagePercent * overcharge) / 100);
   const type = game.i18n.localize(CONFIG.SKSK.damageTypes[row.damageType] ?? row.damageType);
@@ -170,7 +172,7 @@ function buildStrike(actor, item, addon, overcharge) {
      * Roll the damage of the spell for an attack of one damage type.
      * @return {Promise<{html: string, entries: object[], hit: object}>}   entries go with the attack, hit is what a hit also does.
      */
-    async roll(attackType) {
+    async roll(attackType, { maximize = false } = {}) {
       let html = '';
       const entries = [];
       const area = [];
@@ -179,7 +181,7 @@ function buildStrike(actor, item, addon, overcharge) {
         const spellRules = spell.system.rules ?? {};
         const rows = resolveSpellDamages(spell.system.damages, attackType, spell.system).filter(row => row.trigger === 'attack');
         for (const row of rows) {
-          const { html: rolled, entry } = await rollStrikeRow(actor, spell, row, overcharge);
+          const { html: rolled, entry } = await rollStrikeRow(actor, spell, row, overcharge, maximize);
           html += rolled;
           if (spellRules.targetAcShare > 0) {
             entry.targetAcShare = spellRules.targetAcShare;
@@ -348,7 +350,7 @@ export async function promptMetres(actor, item) {
     window: { title: item.name },
     content: `<div class="form-group"><label>${L('Metres', { max, mana: item.system.rules.manaPerMetre })}</label><input type="number" name="metres" min="1" max="${max}" value="${max}"></div>`,
     buttons: [{
-      action: 'ok', label: game.i18n.localize('SKSK.WeaponAttack.Confirm'), default: true,
+      action: 'ok', label: L('Confirm'), default: true,
       callback: (event, pressed) => Math.min(max, Math.max(0, Math.floor(Number(pressed.form.elements.metres.value)) || 0)),
     }],
     rejectClose: false,
@@ -358,9 +360,9 @@ export async function promptMetres(actor, item) {
 /** Seelenschmetterer: what the loss of the soul means for the target. */
 function soulFate(target) {
   const categories = getActorCreatureCategories(target);
-  if (categories.includes('drake')) return 'SoulImmune';
+  if (categories.has('drake')) return 'SoulImmune';
   if (getActorSkillLevel(target, 'corpusImmortalis') > 0) return 'SoulReforms';
-  if (categories.includes('demon')) return 'SoulDemon';
+  if (categories.has('demon')) return 'SoulDemon';
   return 'SoulCatatonic';
 }
 
