@@ -27,7 +27,7 @@ import { placeConstructFromChat, manaResonanceFromChat, registerEarthHooks } fro
 import { registerTemperatureHooks } from './helpers/temperature.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
 import { endConcentrationSongs, registerSongHooks, applyToAudienceFromChat } from './helpers/songs.mjs';
-import { registerConcentrationHooks } from './helpers/concentration.mjs';
+import { registerConcentrationHooks, endConcentrationSustained } from './helpers/concentration.mjs';
 import {
   conjureFromChat, createSimulacrumFromChat, repairSimulacrumFromChat, memoryAuraFromChat, finishNapFromChat, splashFromChat,
   registerSpellSpecialHooks,
@@ -367,7 +367,8 @@ Hooks.once('ready', async function () {
     if (game.user.id !== game.users.activeGM?.id) return;
     if (!(effect.parent instanceof Actor) || !effect.statuses.has('concentration')) return;
     endConcentrationOngoing(effect.parent, getActorsInPlay());
-    endConcentrationLinks(effect.parent);
+    // After the links: ending an upkeep would take them back a second time.
+    endConcentrationLinks(effect.parent).then(() => endConcentrationSustained(effect.parent));
     endConcentrationSongs(effect.parent);
     removeConcentrationAreas(effect.parent.uuid);
     removeConcentrationDetections(effect.parent);

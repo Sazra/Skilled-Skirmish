@@ -4417,6 +4417,7 @@
       "Sustaining": "Sustaining",
       "SustainingHint": "Marks this spell as currently active (e.g. after its normal Duration has run out and the caster keeps it going via a \"can be sustained\" duration) - arms Mana Cost Per Round and Upkeep.",
       "UpkeepAutoDeactivated": "{name}: No longer sustained - not enough mana for the per-round cost.",
+      "UpkeepConcentrationLost": "{name}: No longer sustained - Concentration is lost.",
       "ToggleSustainingOn": "Start sustaining",
       "ToggleSustainingOff": "Stop sustaining",
       "OverchargeAutoEffects": "Automatic Overcharge Effects",

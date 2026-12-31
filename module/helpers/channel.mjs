@@ -7,6 +7,7 @@
  * State: the actor flag `sksk.channel` {key, itemId, index, name, paid, remaining, combatId, keepConcentration}.
  */
 import { getStatusStacks, setStatusStacks, isCombatActive, isActorsOwnTurn } from './statusEffects.mjs';
+import { releaseConcentration } from './concentration.mjs';
 import { checkReflexActionTrigger, formatSkillFpGrantLine } from './skillFp.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { useOnceAbility } from './abilityRolls.mjs';
@@ -168,7 +169,7 @@ export async function handleChannelTurnStart(actor) {
     return void await postActionChatCard(actor, escape(channel.name), null, 0,
       line(game.i18n.format('SKSK.Channel.Progress', { paid, remaining })) + reflexLine);
   }
-  if (!channel.keepConcentration) await setStatusStacks(actor, 'concentration', 0);
+  if (!channel.keepConcentration) await releaseConcentration(actor);
   await postReady(actor, { ...channel, remaining }, reflexLine);
 }
 

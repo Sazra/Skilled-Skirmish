@@ -4417,6 +4417,7 @@
             "Sustaining": "Wird aufrechterhalten",
             "SustainingHint": "Markiert diesen Zauber als aktuell aktiv (z.B. nachdem seine normale Wirkungsdauer abgelaufen ist und der Zaubernde ihn per \"kann aufrecht erhalten werden\" weiterlaufen lässt) - schaltet Manakosten pro Runde und Unterhalt scharf.",
             "UpkeepAutoDeactivated": "{name}: Wird nicht mehr aufrechterhalten - nicht genug Mana für die Kosten pro Runde.",
+            "UpkeepConcentrationLost": "{name}: Wird nicht mehr aufrechterhalten - die Konzentration ist gebrochen.",
             "ToggleSustainingOn": "Aufrechterhaltung aktivieren",
             "ToggleSustainingOff": "Aufrechterhaltung beenden",
             "OverchargeAutoEffects": "Automatische Überladungs-Effekte",

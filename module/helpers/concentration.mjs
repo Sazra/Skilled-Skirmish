@@ -72,6 +72,17 @@ export async function releaseConcentration(actor, ended = []) {
   await setStatusStacks(actor, 'concentration', 0);
 }
 
+/** Lost Concentration (GM client): what was sustained by it is not paid any more. Songs end on their own path. */
+export async function endConcentrationSustained(actor) {
+  // A spell handed on (rules.transferConcentration) is held by the other creature now.
+  const spells = actor.items.filter(item => item.type === 'spell' && item.system.sustaining && !item.system.rules?.song
+    && !item.system.rules?.transferConcentration && spellNeedsConcentration(item.system, actor));
+  if (!spells.length) return;
+  for (const item of spells) await item.update({ 'system.sustaining': false });
+  const lines = spells.map(item => `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.UpkeepConcentrationLost', { name: foundry.utils.escapeHTML(item.name) })}</div>`);
+  await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sksk-chat-card sksk-action-card">${lines.join('')}</div>` });
+}
+
 const waiting = new Map();
 
 /**
