@@ -4,7 +4,7 @@
   "_stats": {
     "coreVersion": "14.371",
     "systemId": "sksk",
-    "systemVersion": "1.87.0"
+    "systemVersion": "1.88.0"
   },
   "effects": [
     {
@@ -240,7 +240,9 @@
       "acShareWithoutMagic": false,
       "actionAttacks": false,
       "againstBaseAc": false,
+      "antimagic": false,
       "apCutFinal": 0,
+      "apFloor": 0,
       "areaCarries": false,
       "areaDrainsNearEnemies": false,
       "areaFollow": 0,
@@ -305,6 +307,7 @@
       "counterStrike": false,
       "critFailKills": false,
       "critSaveNone": false,
+      "crossingMalus": "",
       "crossingWall": false,
       "cruelHand": false,
       "curse": false,
@@ -353,6 +356,7 @@
       "fireShield": false,
       "flameHeat": 0,
       "flameRadius": 0,
+      "forcedTeleport": "",
       "growLength": 0,
       "growWidth": 0,
       "halveManaElement": "",
@@ -382,9 +386,11 @@
       "manaGift": false,
       "manaModifier": "",
       "manaPerMetre": 0,
+      "manaPerSchoolLevel": 0,
       "marginDamage": "",
       "massKill": "",
       "memory": false,
+      "messageCost": "",
       "mineCount": "",
       "mirrorBonus": 0,
       "mirrorCount": 0,
@@ -405,6 +411,7 @@
       "pulseRadius": 0,
       "rangeGrowth": "",
       "rangeTiers": "",
+      "reaction": "",
       "recurseRp": 0,
       "repeatCostKey": "",
       "repeatCostStep": 0,
@@ -430,6 +437,7 @@
       "simulacrum": false,
       "simulacrumManaRegen": false,
       "sizeFactors": "",
+      "sizeMana": "",
       "sizeRanges": "",
       "skillBonusPercent": 0,
       "song": false,
@@ -460,6 +468,7 @@
         "max": 0,
         "min": 0
       },
+      "teleport": "",
       "tierSkill": "",
       "totemCharges": "",
       "transferConcentration": false,
@@ -469,8 +478,10 @@
       "upkeepFormula": "",
       "upkeepLife": false,
       "vapourHeat": false,
+      "voluntarySave": false,
       "vortex": false,
       "wallStops": false,
+      "warpsSpace": "",
       "weakenNext": false,
       "weaknessPerStack": 0
     },
