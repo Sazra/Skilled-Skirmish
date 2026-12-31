@@ -4211,6 +4211,7 @@
       "Hint": "Does this spell change the caster's NEXT spell? Casting it puts a marker (until used) on the caster that changes the next spell by the chosen rule.",
       "None": "None (ordinary spell)",
       "Type": {
+        "vortex": "Energy vortex",
         "targets": "Additional targets",
         "quick": "Quick casting",
         "chantless": "Chantless",
@@ -4263,6 +4264,7 @@
         "HinderEasier": "Easier (lower DC)"
       },
       "Note": {
+        "vortex": { "Applied": "The damage is halved." },
         "targets": {
             "Applied": "{count} further targets (+{mana} Mana)",
             "AppliedAp": "{count} further targets (+{mana} Mana, +{ap} AP)"
@@ -4917,19 +4919,19 @@
       },
       "PoisonMild": {
         "Name": "Mild Poisoning",
-        "Description": "1d4 poison damage at the start of the poisoned creature's turn, followed by a Constitution check (DC 10) every round. A successful check cures it."
+        "Description": "1d4 poison damage per stack at the start of the poisoned creature's turn, followed by a Constitution check (DC 10) every round. A successful check removes one stack."
       },
       "PoisonMedium": {
         "Name": "Medium Poisoning",
-        "Description": "1d6 poison damage and a Constitution check (DC 13) every 3 rounds (first triggering 3 rounds after being poisoned). A successful check cures it."
+        "Description": "1d6 poison damage per stack and a Constitution check (DC 13) every 3 rounds (first triggering 3 rounds after being poisoned). A successful check removes one stack."
       },
       "PoisonSevere": {
         "Name": "Severe Poisoning",
-        "Description": "1d8 poison damage and a Constitution check (DC 16) every 5 rounds (first triggering 5 rounds after being poisoned). A successful check cures it."
+        "Description": "1d8 poison damage per stack and a Constitution check (DC 16) every 5 rounds (first triggering 5 rounds after being poisoned). A successful check removes one stack."
       },
       "PoisonDeadly": {
         "Name": "Deadly Poisoning",
-        "Description": "1d10 poison damage and a Constitution check (DC 19) every 10 rounds (first triggering 10 rounds after being poisoned). A successful check cures it."
+        "Description": "1d10 poison damage per stack and a Constitution check (DC 19) every 10 rounds (first triggering 10 rounds after being poisoned). A successful check removes one stack."
       },
       "Prone": {
         "Name": "Prone",
@@ -5249,6 +5251,36 @@
     },
     "DamagePercent": {
       "Line": "Percent damage modifier ({percent}%): {amount}"
+    },
+    "Nature": {
+      "HealType": "{type} healing",
+      "HealButton": "Apply healing",
+      "HealImmune": "{name} is immune to {type} and is not healed.",
+      "Healed": "{name} is healed by {amount} Life ({type}).",
+      "NpcHealed": "{name} is healed ({type}).",
+      "Breathless": "{name} does not breathe: the cloud does not poison.",
+      "Upgraded": "{name}: {from} becomes {to}.",
+      "VsPoisoned": "{name}: +{amount} poison damage against the poisoned.",
+      "Coated": "{name}: the hit carries the coating.",
+      "Stopped": "The movement of {name} ends at the wall.",
+      "VineIdle": "no creature within reach.",
+      "VineHit": "hit",
+      "VineMiss": "miss, half damage",
+      "TotemOffer": "{name} can be healed ({charges} charges left).",
+      "TotemButton": "Heal {name}",
+      "TotemCaster": "Its caster decides about the totem.",
+      "TotemGone": "The totem is gone.",
+      "TotemUsed": "This creature was already healed by the totem this round.",
+      "TotemLeft": "{charges} charges left.",
+      "VortexHalved": "{name} holds against the vortex: the spell acts with half damage.",
+      "VortexNegated": "The vortex swallows the spell of {name}.",
+      "VortexMana": "The creator of the vortex gains {mana} Mana.",
+      "HitMana": "{name} gains {mana} Mana.",
+      "DiceDoubled": "Double dice.",
+      "Summon": "{count}× {name} ({size})",
+      "MaterialUnknown": "unknown material",
+      "BerryEaten": "{name} eats a goodberry: {life} Life, fed for a day.",
+      "BerryStarved": "The goodberries stop working: {amount} level(s) of Exhaustion."
     },
     "DeathSpell": {
       "Unaffected": "Part of this damage does not affect {name}.",

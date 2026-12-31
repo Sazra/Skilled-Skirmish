@@ -124,15 +124,23 @@ export function renderTreatmentButton(item, { mana = 0, extraTimes = 0 } = {}) {
 }
 
 /** The button that puts the items of a spell into the caster's inventory. */
-export function renderCreateButton(item) {
+export async function renderCreateButton(item) {
   const rule = item.system.createItems;
   const names = parseList(rule?.names);
   if (!names.length || !item.actor) return '';
-  const count = evaluateResourceFormula(rule.count || '1', item.actor);
+  // A count with dice (Gutbeeren: 1d4) is rolled with the cast and shown.
+  let count;
+  let rolled = '';
+  if (/\d*d\d/.test(rule.count ?? '')) {
+    const roll = await new Roll(rule.count, item.actor.getRollData()).evaluate();
+    count = Math.floor(roll.total);
+    rolled = await roll.render();
+  } else count = evaluateResourceFormula(rule.count || '1', item.actor);
   if (count <= 0) return line(L('NothingCreated'));
-  const data = { id: foundry.utils.randomID(), actorUuid: item.actor.uuid, names, count, weight: rule.weight, img: item.img, name: item.name };
+  const data = { id: foundry.utils.randomID(), actorUuid: item.actor.uuid, names, count, weight: rule.weight, img: item.img, name: item.name,
+    ...(item.system.rules?.berries ? { berries: true } : {}) };
   const label = names.length === 1 ? L('Button.create', { count, item: names[0] }) : L('Button.createChoice', { count });
-  return `<button type="button" class="sksk-apply-damage" data-action="spellCreateItems" data-create="${encode(data)}">${escape(label)}</button>`;
+  return `${rolled}<button type="button" class="sksk-apply-damage" data-action="spellCreateItems" data-create="${encode(data)}">${escape(label)}</button>`;
 }
 
 /* -------------------------------------------- */
@@ -311,9 +319,13 @@ export async function createItemsFromChat(button) {
   const lines = [];
   for (const [i, name] of data.names.entries()) {
     if (!counts[i]) continue;
-    const existing = actor.items.find(item => item.type === 'item' && item.name === name);
+    const existing = data.berries ? null : actor.items.find(item => item.type === 'item' && item.name === name);
     if (existing) await existing.update({ 'system.quantity': existing.system.quantity + counts[i] });
-    else await actor.createEmbeddedDocuments('Item', [{ name, type: 'item', img: data.img, system: { quantity: counts[i], weight: data.weight } }]);
+    else await actor.createEmbeddedDocuments('Item', [{
+      name, type: 'item', img: data.img, system: { quantity: counts[i], weight: data.weight, ...(data.berries ? { consumable: true } : {}) },
+      // Gutbeeren vanish after a day (helpers/natureSpells.mjs).
+      ...(data.berries ? { flags: { sksk: { berry: { expires: game.time.worldTime + DAY } } } } : {}),
+    }]);
     lines.push(line(L('Created', { count: counts[i], item: escape(name) })));
   }
   await actor.setFlag('sksk', 'createdCasts', [...done, data.id].slice(-30));

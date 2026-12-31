@@ -17,6 +17,7 @@ import { formatRollCardHeading } from './rollCard.mjs';
 import { getEquippedArmorSkillKeys, computeSpellArmorClassBonus, computeHitBonusAgainst, getArmorClassParts } from './defense.mjs';
 import { adjustDefense } from './techniqueRules.mjs';
 import { weaponSpellRange } from './weaponReach.mjs';
+import { enchantAttributeKey } from './weaponEnchant.mjs';
 import {
   pickFlags, BONUS_FLAG_KEYS, getWeaponReach, getDistantAttackAttributes, getEquippedArmorWithProperty, getUnmetRequirements, isHeldOneHanded, isHeldTwoHanded,
 } from './weaponProperties.mjs';
@@ -203,6 +204,9 @@ export function computeSpellAttackBonus(spellSystem, actor) {
  * @return {string[]}
  */
 export function getWeaponAttributeKeys(weaponSystem) {
+  const item = weaponSystem.parent;
+  const spell = item?.actor ? enchantAttributeKey(item.actor, item.id) : '';
+  if (spell) return [spell];
   if (weaponSystem.attributeOverride?.enabled) {
     return Object.entries(weaponSystem.attributeOverride.attributes ?? {})
       .filter(([, checked]) => checked).map(([key]) => key);
@@ -394,7 +398,9 @@ export function computeWeaponAttackBonus(actor, weaponItem, { distant = false } 
  * @param {object} attack   An entry from actor.system.martialArtsAttacks.
  * @return {string[]}
  */
-export function getMartialArtsAttributeKeys(attack) {
+export function getMartialArtsAttributeKeys(attack, actor = null) {
+  const spell = actor ? enchantAttributeKey(actor, null) : '';
+  if (spell) return [spell];
   return Object.entries(attack.attributes ?? {}).filter(([, checked]) => checked).map(([key]) => key);
 }
 
@@ -408,7 +414,7 @@ export function getMartialArtsAttributeKeys(attack) {
  * @return {number}
  */
 function computeMartialArtsAttributeBonus(actor, attack) {
-  const mods = getMartialArtsAttributeKeys(attack).map(key => actor.system.attributes?.[key]?.mod ?? 0);
+  const mods = getMartialArtsAttributeKeys(attack, actor).map(key => actor.system.attributes?.[key]?.mod ?? 0);
   return highestOrSumIfAllTied(mods);
 }
 

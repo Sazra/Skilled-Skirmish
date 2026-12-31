@@ -22,6 +22,8 @@ import { rescueFailedSave } from './saveRescue.mjs';
 import { changeResource } from './resourceUse.mjs';
 import { findFreeOvercharge, freeOverchargeChoices, payFreeOvercharge } from './freeOvercharge.mjs';
 import { promptMetamagicChoice, placeMetamagicMarker, scaleDurationText, encodeMetamagic } from './metamagic.mjs';
+import { doubleDice, summonPlan } from './natureRules.mjs';
+import { vortexAt, contestVortex } from './natureSpells.mjs';
 import { recommendRollMode, recommendSaveMode, recommendAttackMode } from './rollRecommendation.mjs';
 import {
   detectSpellVariants, createVariantItem, renderVariantLines, consumeVariantMarkers, variantAttribute, resolveEnhancement, isEnhancementCode,
@@ -603,7 +605,7 @@ export async function setSpellSustaining(item, sustaining = !item.system.sustain
 
 /** Whether a damage entry of a spell harms (no healing, Barrier or Mana restore). */
 function isHarmfulDamage(damage) {
-  return !['life', SPELL_BARRIER, SPELL_MANA_RESTORE].includes(damage.damageType) && damage.trigger !== 'ongoing';
+  return !damage.heal && !['life', SPELL_BARRIER, SPELL_MANA_RESTORE].includes(damage.damageType) && damage.trigger !== 'ongoing';
 }
 
 /** Whether casting a spell is an attack on someone: attack rolls, saving throws or damage. */
@@ -655,8 +657,10 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   const bonus = computeDamageBonus(damage, actor, spellSystem) + perOvercharge * overchargeCount;
   const formulaBase = bonus ? `${damage.formula} + ${bonus}` : damage.formula;
   // Zeitbruch and the like: a spell cast inside a zone may roll more damage dice.
-  const zoneDice = spellSystem && !isBarrier && !isRestore ? await zoneBonusDice(actor, getSpellSchool(spellSystem), damage.damageType) : 0;
-  const formula = addDamageDice(applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, damage.damageType), zoneDice);
+  const zoneDice = spellSystem && !isBarrier && !isRestore && !damage.heal ? await zoneBonusDice(actor, getSpellSchool(spellSystem), damage.damageType) : 0;
+  // A heal of an element (Naturmagie) is no damage: no extra damage dice of the caster either.
+  const formula = damage.heal ? formulaBase
+    : addDamageDice(applyExtraDamageDice(applyTechniqueDiceIncrease(formulaBase, technique), actor, damage.damageType), zoneDice);
   // rollData exposes the actor's custom resources (see actor-base.mjs#
   // getRollData) as "@<abbreviation>", usable directly in the formula.
   const rollTwice = hasRollTwiceSpell(actor);
@@ -670,14 +674,15 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   // Perfektionierte Heilung: the dice of a healing spell show their maximum.
   let rollResult;
   // (Adlerauge: a primed attack shows the maximum of its damage dice.)
-  if ((damage.damageType === 'life' && (Number(actor?.system?.healingMaximized) || 0) > 0) || (maximize && isHarmfulDamage(damage))) {
+  if (((damage.damageType === 'life' || damage.heal) && (Number(actor?.system?.healingMaximized) || 0) > 0) || (maximize && isHarmfulDamage(damage))) {
     const maxRoll = await new Roll(formula, rollData).evaluate({ maximize: true });
     rollResult = { total: maxRoll.total, html: await maxRoll.render(), pickedRoll: maxRoll };
   } else {
     rollResult = await rollPossiblyDoubledDamage(formula, rollData, rollTwice);
   }
   const { total: rollTotal, html: rendered, pickedRoll } = rollResult;
-  const typeLabel = game.i18n.localize(isBarrier ? 'SKSK.Barrier.DamageType' : isLoss ? 'SKSK.Ongoing.ManaLossType' : isRestore ? 'SKSK.ManaRestore.DamageType' : (CONFIG.SKSK.damageTypes[damage.damageType] ?? damage.damageType));
+  const typeName = game.i18n.localize(isBarrier ? 'SKSK.Barrier.DamageType' : isLoss ? 'SKSK.Ongoing.ManaLossType' : isRestore ? 'SKSK.ManaRestore.DamageType' : (CONFIG.SKSK.damageTypes[damage.damageType] ?? damage.damageType));
+  const typeLabel = damage.heal ? game.i18n.format('SKSK.Nature.HealType', { type: typeName }) : typeName;
   // A Spell with its own "ignores Barrier" switch tags every damage entry it
   // produces - see helpers/damageApplication.mjs#applyResolvedDamageEntries.
   const barrierFlag = spellSystem?.ignoresBarrier ? { ignoresBarrier: true } : {};
@@ -686,7 +691,7 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   const overchargeOnly = overchargeCount > 0
     ? (100 + (ocSettings ?? getOverchargeSettings(spellSystem)).damagePercent * overchargeCount) / 100 : null;
   // Percent modifiers of the caster (Elementarstärkung +50%, Fluch der magischen Impotenz halves) - not for Barrier/Mana.
-  const percentFactor = isBarrier || isRestore ? 1 : getDamageFactor(actor, damage.damageType, 'spell');
+  const percentFactor = isBarrier || isRestore || damage.heal ? 1 : getDamageFactor(actor, damage.damageType, 'spell') * (spellSystem?.vortexFactor ?? 1);
   const overchargeMultiplier = overchargeOnly || percentFactor !== 1 ? (overchargeOnly ?? 1) * percentFactor : null;
   if (overchargeMultiplier) {
     amount = Math.floor(amount * overchargeMultiplier);
@@ -701,12 +706,12 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   if (zoneDice) overchargeHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Zone.ExtraDice', { count: zoneDice })}</div>`;
   const postAdjust = overchargeMultiplier ? { type: 'multiplier', value: overchargeMultiplier } : { type: 'delta', value: 0 };
   const blockId = foundry.utils.randomID();
-  const rerollContext = actor && !isBarrier && !isRestore ? buildAttackContext({
+  const rerollContext = actor && !isBarrier && !isRestore && !damage.heal ? buildAttackContext({
     attacker: actor, kind: 'spell', damageTypes: [damage.damageType],
   }) : null;
   const rerollOnesIcon = rerollContext ? renderDamageRerollOnesIcon(actor, damage.damageType, pickedRoll, blockId, postAdjust, rerollContext) : '';
   const html = wrapDamageBlock(blockId,
-    `<div class="sksk-roll-damage"><strong>${isBarrier || isRestore ? typeLabel : `${typeLabel} ${game.i18n.localize('SKSK.Spell.Roll.Damage')}`}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${rendered}${overchargeHTML}`
+    `<div class="sksk-roll-damage"><strong>${isBarrier || isRestore || damage.heal ? typeLabel : `${typeLabel} ${game.i18n.localize('SKSK.Spell.Roll.Damage')}`}</strong>${wrapRerollIcons(rerollOnesIcon)}</div>${rendered}${overchargeHTML}`
   );
   if (isBarrier) {
     // Barrier granted instead of damage (helpers/barrier.mjs): the entry
@@ -722,6 +727,7 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
     return { html, entry: { damageType: 'barrier', amount, barrier } };
   }
   if (isRestore) return { html, entry: { damageType: isLoss ? 'manaLoss' : 'manaRestore', amount } };
+  if (damage.heal) return { html, entry: { damageType: damage.damageType, amount, pureHeal: true, ...barrierFlag } };
   const entry = { damageType: damage.damageType, amount, ...barrierFlag };
   // What an auto-resolved attack needs for its automatic reroll (damageReroll.mjs#autoRerollDamage).
   const reroll = { entry, damageType: damage.damageType, roll: pickedRoll, postAdjust, attackContext: rerollContext, blockId };
@@ -841,8 +847,10 @@ async function rollMarginDamage(item, margin, overchargeCount = 0) {
 function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaledOvercharge, oc }) {
   const system = item.system;
   const rules = system.rules ?? {};
-  const rows = damages.filter(damage => damage.trigger === 'enchant');
-  if (!rows.length) return '';
+  // A coating (Naturmagie) may have no damage of its own; what only counts against the poisoned is kept apart.
+  const rows = damages.filter(damage => damage.trigger === 'enchant' && !damage.vsPoisoned);
+  if (!rows.length && !rules.coat) return '';
+  const vsRows = damages.filter(damage => damage.trigger === 'enchant' && damage.vsPoisoned);
   const extra = scaledOvercharge > 0 ? evaluateResourceFormula(oc.bonusFormula, actor) * scaledOvercharge : 0;
   const [first] = rows;
   const formula = rows.map(damage => {
@@ -850,13 +858,23 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     return `${damage.formula}${bonus ? ` + ${bonus}` : ''}`;
   }).join(' + ');
   const level = system.magicSchool ? getActorSkillLevel(actor, system.magicSchool) : 0;
+  const save = system.savingThrows?.[0];
+  const coat = rules.coat ? {
+    kind: rules.coat, poison: rules.coat === 'poison' ? rules.poison : '', name: item.name, img: item.img, itemUuid: item.uuid, casterUuid: actor.uuid,
+    label: save?.label || item.name, dc: save ? computeSavingThrowValue(save, actor, overchargeCount, 0, system) : 0,
+    vsFormula: vsRows.map(damage => damage.formula).join(' + '),
+  } : null;
   return renderEnchantButton({
-    itemUuid: item.uuid, name: item.name, img: item.img, formula: `${formula}[${first.damageType}]`, damageType: first.damageType,
+    itemUuid: item.uuid, name: item.name, img: item.img, formula: first ? `${formula}[${first.damageType}]` : '', damageType: first?.damageType ?? '',
+    ...(coat ? { coat } : {}),
     minutes: (rules.enchantMinutes || 1) + (rules.enchantOverchargeMinutes || 0) * overchargeCount,
     rangePercent: (rules.enchantRangePercent || 0) * level, rangeMin: (rules.enchantRangeMin || 0) * level,
     bodyPercent: rules.enchantBodyPercent || 0, healCut: rules.healCut || 0,
     ...(rules.enchantInflicts ? { inflicts: rules.enchantInflicts } : {}), ...(rules.enchantLocks ? { locks: true } : {}),
     ...(rules.enchantMundane ? { mundane: true } : {}),
+    ...(rules.enchantAttribute ? { attribute: rules.enchantAttribute } : {}),
+    ...(rules.enchantMaterials ? { materials: rules.enchantMaterials } : {}),
+    ...(rules.enchantMana ? { manaPerHit: rules.enchantMana } : {}),
     heavyBonus: rules.heavyArmorBonus ? Math.max(0, Math.floor(evaluateResourceFormula(rules.heavyArmorBonus, actor))) : 0,
     onHit: (system.statusEffects ?? []).some(entry => entry.trigger === 'save' && entry.statusId === 'cauterization'),
     hitBonus: rules.enchantHit ? Math.max(0, Math.floor(evaluateResourceFormula(rules.enchantHit, actor))) : 0,
@@ -1011,6 +1029,17 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const dice = tierFormula(rules.damageTiers, getActorSkillLevel(actor, rules.tierSkill));
     damages = damages.map((damage, index) => (index === 0 && dice ? { ...damage, formula: dice } : damage));
   }
+  // Natürlicher Strom: the next spell that rolls damage or healing at its cast takes twice as many dice.
+  const stream = actor && !rules.doubleDiceNext && !attackOnly ? actor.effects.find(effect => effect.flags?.sksk?.doubleDice) : null;
+  const doubles = damage => (['attack', 'save', 'unconditional'].includes(damage.trigger)
+    || (damage.trigger === 'extraCost' && extraCostTier >= (damage.extraCostIndex ?? 0) + 1))
+    && ![SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType) && /d\d/.test(damage.formula);
+  if (stream && damages.some(doubles)) {
+    const { extra = 0 } = stream.flags.sksk.doubleDice;
+    damages = damages.map(damage => (doubles(damage) ? { ...damage, formula: doubleDice(damage.formula, extra) } : damage));
+    parts.push(`<div class="sksk-roll-line"><strong>${foundry.utils.escapeHTML(stream.name)}</strong> – ${game.i18n.localize('SKSK.Nature.DiceDoubled')}</div>`);
+    await stream.delete();
+  }
   // Light magic: what the damage of this spell does besides its amount (helpers/damageApplication.mjs).
   const lightFlags = {
     // Dark magic: large creatures, only some kinds of creatures, what a kill brings the caster.
@@ -1032,7 +1061,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // What the paid extra-cost steps change besides the cost: additional
   // attacks, saving-throw DCs (ranges: see the range line below).
   const castFx = computeExtraCostEffects(system, extraCostTier, extraCostCounts);
-  const baseAttackCount = held ? 0 : (system.attackRoll.enabled ? system.attackRoll.count : 0) + castFx.extraAttacks;
+  // Lebendreich: its attacks are those of its action, the cast itself makes none.
+  const baseAttackCount = held || (rules.actionAttacks && !attackOnly) ? 0 : (system.attackRoll.enabled ? system.attackRoll.count : 0) + castFx.extraAttacks;
   // Only a spell that attacks at all gets the extra Überladungs-Angriffe.
   const overchargeAttackCount = oc.effect === 'extraAttack' && baseAttackCount > 0 ? overchargeCount : 0;
   const attackCount = baseAttackCount + overchargeAttackCount;
@@ -1093,7 +1123,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       return { html: barrierRoll.html, entry: barrierRoll.entry, extras: [] };
     }
     // A Mana restore entry is no damage either: no technique bonus, no extra damage.
-    if (damage.damageType === SPELL_MANA_RESTORE || damage.damageType === SPELL_MANA_LOSS) {
+    if (damage.damageType === SPELL_MANA_RESTORE || damage.damageType === SPELL_MANA_LOSS || damage.heal) {
       const restoreRoll = await renderDamageRoll(damage, actor, effectiveOvercharge, system, null, { name: item.name, uuid: item.uuid, mana: 0 }, oc);
       return { html: restoreRoll.html, entry: restoreRoll.entry, extras: [] };
     }
@@ -1101,6 +1131,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const { html, entry, reroll } = await renderDamageRoll(damage, actor, effectiveOvercharge, system, applyTech ? technique : null, null, oc, maximize);
     // Grüntalisman: part of the damage comes back to the caster.
     const drain = Math.max(system.drainPercent ?? 0, applyTech ? plan?.drain ?? 0 : 0);
+    // "Already poisoned": counts only against who was poisoned before this cast (helpers/natureSpells.mjs).
+    if (damage.vsPoisoned) entry.vsPoisoned = castId;
     Object.assign(entry, deathFlags, lightFlags, damage.trigger === 'attack' ? { attack: true } : {}, rules.killOnFail && damage.trigger === 'save' ? { skipIfKilled: true } : {},
       reflectFlag, schoolFlag, nearFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
       damage.negativeLifeShare ? { negativeLifeShare: damage.negativeLifeShare } : {}, damage.manaShare ? { manaShare: damage.manaShare } : {});
@@ -1473,6 +1505,19 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // 13. Status/Foundry effects and after-effects applied unconditionally - those of a spell on its caster by themselves.
   if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.variantIndexes ?? [], { cauter: { overcharge: effectiveOvercharge } }));
   else parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads, cauterAttrs));
+  // Natürlicher Strom: it waits on its caster for the next spell (one extra die per Überladung).
+  if (actor && rules.doubleDiceNext) {
+    const old = actor.effects.filter(effect => effect.flags?.sksk?.doubleDice).map(effect => effect.id);
+    if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old);
+    await actor.createEmbeddedDocuments('ActiveEffect', [{ name: item.name, img: item.img, origin: item.uuid, flags: { sksk: { doubleDice: { extra: effectiveOvercharge } } } }]);
+  }
+  // Zweigling erschaffen: what comes and how many (no token yet).
+  if (rules.summonName) {
+    const plan = summonPlan(rules.summonSteps, overchargeCount, rules.summonSize);
+    parts.push(`<div class="sksk-roll-line"><strong>${game.i18n.format('SKSK.Nature.Summon', {
+      count: plan.count, name: foundry.utils.escapeHTML(rules.summonName), size: game.i18n.localize(CONFIG.SKSK.sizeCategories[plan.size] ?? plan.size),
+    })}</strong></div>`);
+  }
   // Vampirische Berührung: its damage rides on the unarmed attacks while it lasts.
   if (actor && rules.enchantSelf) await enchantCaster(item, actor, damages, { overcharge: effectiveOvercharge, extraCostTier, extraCostCounts });
   // Rache der Toten, the buttons of the other Death spells and the curse Verfluchte Magie holds ready.
@@ -1493,7 +1538,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     mana: variableMana ?? system.variableManaPaid ?? 0,
     extraTimes: normalizeExtraCostCounts(system, extraCostCounts).slice(0, extraCostTier).reduce((sum, times) => sum + times, 0),
   }));
-  parts.push(renderCreateButton(item));
+  parts.push(await renderCreateButton(item, overchargeCount));
   parts.push(renderConjureButton(item), renderSimulacrumButtons(item), renderNapButton(item));
   if (actor) {
     parts.push(renderCardActions(item, cast), renderCheckButton(item), renderTransferButton(item));
@@ -1657,11 +1702,17 @@ export async function postBlastCard(item, blast) {
   return postSpellChatCard(item, parts, item.name);
 }
 
-export async function postSpellAttackCard(item, cast = {}, paid = '') {
+export async function postSpellAttackCard(item, cast = {}, paid = '', saveIndex = null) {
   const { overcharge = 0, element = null, extraCostTier = 0, extraCostCounts = [], variableMana = null } = cast;
   const parts = [formatRollCardHeading(item.name)];
   if (paid) parts.push(`<div class="sksk-roll-line">${paid}</div>`);
   parts.push(...await renderSpellEffectParts(item, overcharge, extraCostTier, extraCostCounts, variableMana, element, 0, 0, false, 1, true));
+  // The saving throw the action asks for besides its attack (Lebendreich: restrained), with its after-effects.
+  if (saveIndex !== null && saveIndex !== undefined && item.system.savingThrows?.[saveIndex]) {
+    const payloads = buildOngoingPayloads(item, { damages: resolveSpellDamages(item.system.damages, element, item.system), overcharge, dcBonus: cast.dcBonus ?? {} })
+      .filter(payload => payload.trigger === 'save' && payload.savingThrowIndex === saveIndex);
+    parts.push(await renderSpellEffectSaveButtonHTML(item, saveIndex, 0, cast.dcBonus?.[saveIndex] ?? 0, extraCostTier, extraCostCounts, element, ongoingAttribute(payloads)));
+  }
   return postSpellChatCard(item, parts, item.name);
 }
 
@@ -1672,6 +1723,20 @@ export async function renderOnHitSaveButton(item, attrs = '') {
   const payloads = buildOngoingPayloads(item, { damages: resolveSpellDamages(system.damages, null, system) })
     .filter(payload => payload.trigger === 'save' && payload.savingThrowIndex === 0);
   return renderSpellEffectSaveButtonHTML(item, 0, 0, 0, 0, [], null, ongoingAttribute(payloads) + attrs);
+}
+
+/**
+ * Energiestrudel (helpers/natureSpells.mjs): the contest of a cast inside someone's vortex. A halved spell is cast as
+ * another variant of itself.
+ * @return {Promise<{html: string, negated: boolean, halved?: Item}>}
+ */
+async function passVortex(actor, item, indexes, manaPaid) {
+  const region = actor ? vortexAt(actor) : null;
+  if (!region) return { html: '', negated: false };
+  const result = await contestVortex(actor, region, manaPaid);
+  if (result.negated) return result;
+  indexes.push(encodeMetamagic('vortex'));
+  return { ...result, halved: withVapour(createVariantItem(item, indexes)) };
 }
 
 /**
@@ -1947,7 +2012,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       if (chosenVariant !== null) found.indexes.unshift(chosenVariant);
       addChantless(found.indexes);
       addTargets(found.indexes);
-      const castItem = withVapour(createVariantItem(item, found.indexes));
+      let castItem = withVapour(createVariantItem(item, found.indexes));
       const blocked = blockedMethod(castItem.system);
       if (blocked) return warnBlocked(blocked);
       const cast = await resolveCastElement(castItem, elementPick);
@@ -1961,8 +2026,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       totalMana += paid.manaCost;
       await noteBreak(actor, 'spell');
       const markerHTML = await consumeVariantMarkers(actor, found.markerIds);
-      const entry = [`<div class="sksk-multicast-heading">${game.i18n.format('SKSK.Spell.Roll.MultiCastNumber', { number, total: castCount })}</div>`, renderVariantLines(item, found.indexes), markerHTML, cast.html, ...paid.parts];
-      if (!paid.deferred) {
+      const vortex = await passVortex(actor, item, found.indexes, paid.manaCost);
+      if (vortex.halved) castItem = vortex.halved;
+      const entry = [`<div class="sksk-multicast-heading">${game.i18n.format('SKSK.Spell.Roll.MultiCastNumber', { number, total: castCount })}</div>`, renderVariantLines(item, found.indexes), markerHTML, cast.html, ...paid.parts, vortex.html];
+      if (!paid.deferred && !vortex.negated) {
         entry.push(...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost, null, ritualCast)));
         if (castItem.system.metaDouble) {
           entry.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
@@ -1984,7 +2051,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (chosenVariant !== null) found.indexes.unshift(chosenVariant);
   addChantless(found.indexes);
   addTargets(found.indexes);
-  const castItem = withVapour(createVariantItem(item, found.indexes));
+  let castItem = withVapour(createVariantItem(item, found.indexes));
   const blocked = abilityOptions ? null : blockedMethod(castItem.system);
   if (blocked) return warnBlocked(blocked);
   const cast = await resolveCastElement(castItem, elementPick);
@@ -1998,6 +2065,19 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // An invisibility may end with this spell.
   if (actor && !abilityOptions) await noteBreak(actor, 'spell');
   parts.push(...costLines, ...paid.parts);
+  // Energiestrudel: a spell cast inside another's vortex is contested.
+  const vortex = abilityOptions ? { html: '', negated: false } : await passVortex(actor, item, found.indexes, paid.manaCost ?? 0);
+  parts.push(vortex.html);
+  // A spell still being cast is lost with the vortex, or keeps the halved damage until it takes effect.
+  if (vortex.negated && paid.deferred) {
+    await actor.update({ 'system.pendingSpell': { itemId: '', apCost: 0, roundsRemaining: 0 } });
+    await setStatusStacks(actor, 'concentration', 0);
+  }
+  if (vortex.negated) return postSpellChatCard(item, parts);
+  if (vortex.halved) {
+    castItem = vortex.halved;
+    if (paid.deferred) await actor.update({ 'system.pendingSpell.variants': found.indexes });
+  }
   if (actor && !abilityOptions) parts.push(await recordDailyUse(actor, item));
   if (freeCast) parts.push(await payFreeCast(actor, freeCast, item));
   // Resource triggers of the event "spellCast" (Mystiker: Yin/Yang, Nekromant: Heilung bei Todesmagie).

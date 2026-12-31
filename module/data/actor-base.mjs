@@ -1656,6 +1656,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     }
     // Dominante Immunität: magic cannot hold this creature (restrained, petrified); mental effects: mentalImmunity.
     schema.magicHoldImmunity = new fields.BooleanField({ initial: false });
+    // Naturmagie: a creature that does not breathe takes no harm from clouds of poison beyond their damage; Anmut der
+    // Katze and the like raise the carry weight by percent.
+    schema.noBreathing = new fields.BooleanField({ initial: false });
+    schema.carryWeightPercent = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // Silbertalisman: received healing is lowered by this many percent (the part taken away rounded up).
     schema.healingReceivedReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 100 });
     // Death magic curses (helpers/deathRules.mjs): fixed points off every healing, healing that harms, Mana gains halved,

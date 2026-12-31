@@ -10,7 +10,7 @@
 
 import { getActorSkillLevel } from './skills.mjs';
 import { getActorSizeCategory } from './movement.mjs';
-import { getStatusStacks, setStatusStacks, increaseStatusStacks } from './statusEffects.mjs';
+import { getStatusStacks, setStatusStacks, increaseStatusStacks, applyLifeChange } from './statusEffects.mjs';
 import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
 import { getResourceDefinition } from './resourceDefinitions.mjs';
 import { evaluateAbilityFormula } from './abilityRolls.mjs';
@@ -243,13 +243,24 @@ export function settleSurvivalDays(actor, days) {
     const plentiful = isWaterPlentiful();
     if (plentiful) await refillWater(actor);
 
+    // Gutbeeren: a berry stills the hunger for one day. The days they stilled come back as Exhaustion, all at once,
+    // when they run out without real food.
+    const berry = { covers: 0, days: 0, ...actor.getFlag('sksk', 'berry') };
+    let starved = 0;
     for (let i = 0; i < days; i++) {
       day += 1;
       const profile = getSurvivalProfile(actor);
-      if (!profile.noFood) {
+      if (!profile.noFood && berry.covers > 0) {
+        berry.covers -= 1;
+        berry.days += 1;
+      } else if (!profile.noFood) {
         const fed = await feed(actor, np - profile.need, profile);
         np = rules.clampBalance(fed.balance, profile.need);
         eaten.push(...fed.eaten);
+        if (berry.days > 0) {
+          if (fed.balance < 0) starved += berry.days;
+          berry.days = 0;
+        }
       }
       if (profile.noWater) dry = 0;
       else {
@@ -260,6 +271,8 @@ export function settleSurvivalDays(actor, days) {
     }
 
     await actor.update({ 'system.survival.np': np, 'system.survival.dry': dry, 'system.survival.day': day });
+    if (actor.getFlag('sksk', 'berry')) await actor.setFlag('sksk', 'berry', berry);
+    if (starved) await increaseStatusStacks(actor, 'exhaustion', starved);
     const profile = getSurvivalProfile(actor);
     await setDehydrated(actor, !profile.noWater && dry >= profile.waterLimit);
     if (thirst) await increaseStatusStacks(actor, 'exhaustion', thirst);
@@ -270,6 +283,7 @@ export function settleSurvivalDays(actor, days) {
     // Warn from the day before the thirst sets in.
     if (dry > 0 && dry >= profile.waterLimit - 1) lines.push(game.i18n.format('SKSK.Survival.Line.Dry', { dry, limit: profile.waterLimit }));
     if (thirst) lines.push(game.i18n.format('SKSK.Survival.Line.Thirst', { amount: thirst }));
+    if (starved) lines.push(game.i18n.format('SKSK.Nature.BerryStarved', { amount: starved }));
     return lines;
   });
 }
@@ -377,10 +391,22 @@ export function eatFromItem(actor, item) {
     const unit = item.system.food.np;
     const units = Math.min(item.system.quantity, Math.max(1, Math.ceil(-np / unit)));
     const name = item.name;
+    // Real food: the days Gutbeeren stilled the hunger are forgotten.
+    if (actor.getFlag('sksk', 'berry')) await actor.unsetFlag('sksk', 'berry');
     await takeFrom(actor, { [item.id]: units });
     const next = rules.clampBalance(np + units * unit, profile.need);
     await actor.update({ 'system.survival.np': next });
     ui.notifications.info(game.i18n.format('SKSK.Survival.Ate', { units, item: name, np: next, need: profile.need }));
+  });
+}
+
+/** Gutbeeren: one berry heals 1 Life and stills the hunger of the coming day. */
+export function eatBerry(actor) {
+  return withLock(actor, async () => {
+    const { lifeDelta } = await applyLifeChange(actor, 1);
+    const berry = { days: 0, ...actor.getFlag('sksk', 'berry'), covers: 1 };
+    await actor.setFlag('sksk', 'berry', berry);
+    ui.notifications.info(game.i18n.format('SKSK.Nature.BerryEaten', { name: actor.name, life: Math.max(0, lifeDelta) }));
   });
 }
 

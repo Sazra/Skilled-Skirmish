@@ -7,6 +7,7 @@ import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { resolveClickDefender } from './damageApplication.mjs';
 import { evaluateExtraFormula } from './extraDamage.mjs';
 import { percentOf } from './spellActionRules.mjs';
+import { hasMaterial } from './natureRules.mjs';
 import { renderOnHitSaveButton } from './spell-rolls.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.WeaponEnchant.${key}`, data) : game.i18n.localize(`SKSK.WeaponEnchant.${key}`));
@@ -20,6 +21,10 @@ export function getEnchants(actor, weaponId) {
     return enchant && !effect.disabled && !effect.duration?.expired && (weaponId === undefined || enchant.weaponId === weaponId);
   });
 }
+
+/** The attribute a weapon spell makes the attacks with a weapon (its id) or the body (null) run on (Lebende Waffe). */
+export const enchantAttributeKey = (actor, weaponId) => getEnchants(actor, weaponId)
+  .find(effect => effect.flags.sksk.enchant.attribute)?.flags.sksk.enchant.attribute ?? '';
 
 /** Whether a weapon spell keeps this weapon in the hand (Profane Waffe). */
 export const isWeaponLocked = weapon => !!weapon.parent && getEnchants(weapon.parent, weapon.id).some(effect => effect.flags.sksk.enchant.locks);
@@ -63,9 +68,11 @@ export async function enchantFromChat(element) {
   if (!target) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoDefender'));
   // Profane Waffe: a weapon that carries another weapon spell is magical already.
   const magical = weapon => data.mundane && getEnchants(target, weapon.id).some(effect => effect.flags.sksk.enchant.spell !== data.name);
-  const weapons = target.items.filter(weapon => weapon.type === 'weapon' && weapon.system.equipped && !magical(weapon));
+  // Lebende Waffe: only natural materials. A material the list does not know is offered with a hint.
+  const suits = weapon => (data.materials ? hasMaterial(weapon.system.material, data.materials) : true);
+  const weapons = target.items.filter(weapon => weapon.type === 'weapon' && weapon.system.equipped && !magical(weapon) && suits(weapon) !== false);
   const options = [
-    ...weapons.map(weapon => `<option value="${weapon.id}">${escape(weapon.name)}</option>`),
+    ...weapons.map(weapon => `<option value="${weapon.id}">${escape(weapon.name)}${suits(weapon) === null ? ` (${game.i18n.localize('SKSK.Nature.MaterialUnknown')})` : ''}</option>`),
     ...(data.bodyPercent > 0 ? [`<option value="">${L('Body', { percent: data.bodyPercent })}</option>`] : []),
   ];
   if (!options.length) return ui.notifications.warn(L('NoWeapon', { name: target.name }));
@@ -81,7 +88,7 @@ export async function enchantFromChat(element) {
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false, coat = null, attribute = '', manaPerHit = 0 }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -91,8 +98,9 @@ export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, fo
   if (old.length) await target.deleteEmbeddedDocuments('ActiveEffect', old);
   await target.createEmbeddedDocuments('ActiveEffect', [{
     name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
-    system: { changes: [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId) } } },
+    // A coating of poison does not make the weapon magical.
+    system: { changes: coat ? [] : [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId), ...(coat ? { coat } : {}), ...(attribute ? { attribute } : {}), ...(manaPerHit > 0 ? { manaPerHit } : {}) } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({
@@ -110,14 +118,30 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
   const result = { html: '', entries: [] };
   for (const effect of getEnchants(actor, weaponId)) {
     const enchant = effect.flags.sksk.enchant;
-    const evaluated = await evaluateExtraFormula(enchant.formula, actor.getRollData(), enchant.damageType, { maximize });
-    if (!evaluated) continue;
+    // A coating (helpers/natureSpells.mjs): the hit carries it, with what only counts against the poisoned.
+    const coat = enchant.coat ? { ...enchant.coat, key: foundry.utils.randomID() } : null;
+    const evaluated = enchant.formula ? await evaluateExtraFormula(enchant.formula, actor.getRollData(), enchant.damageType, { maximize }) : null;
+    if (coat) {
+      const vs = coat.vsFormula ? await evaluateExtraFormula(`${coat.vsFormula}[poison]`, actor.getRollData(), 'poison', { maximize }) : null;
+      for (const [damageType, amount] of vs?.amounts ?? []) {
+        result.entries.push({ damageType, amount, ...entryFlags, vsPoisoned: coat.key });
+        result.html += `${await vs.roll.render()}${line(game.i18n.format('SKSK.Nature.VsPoisoned', { name: escape(effect.name), amount }))}`;
+      }
+    }
+    if (!evaluated) {
+      if (coat) {
+        result.entries.push({ damageType: 'coat', amount: 1, ...entryFlags, coat });
+        result.html += line(game.i18n.format('SKSK.Nature.Coated', { name: escape(effect.name) }));
+      }
+      continue;
+    }
     const lines = [];
     // Brennende Waffe: every hit, the struck creature saves against a cauterized Wound.
     const cast = enchant.onHit ? foundry.utils.randomID() : '';
     let fire = 0;
     // Profane / Ätzende Waffe: the hit also wounds, once per weapon spell.
     let inflicts = enchant.inflicts ?? '';
+    let manaPerHit = enchant.manaPerHit ?? 0;
     for (const [damageType, total] of evaluated.amounts) {
       const amount = percentOf(total, enchant.percent ?? 100);
       if (damageType === 'fire') fire += amount;
@@ -125,8 +149,11 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
         damageType, amount, ...entryFlags,
         ...(cast && damageType === 'fire' ? { fireKey: `${effect.origin}|${cast}` } : {}),
         ...(enchant.drainPercent > 0 ? { drainPercent: enchant.drainPercent } : {}), ...(enchant.healCut > 0 ? { healCut: enchant.healCut } : {}),
-        ...(inflicts && amount > 0 ? { inflict: inflicts } : {}),
+        ...(inflicts && amount > 0 ? { inflict: inflicts } : {}), ...(coat ? { coat } : {}),
+        // Ursprüngliche Waffe: a hit that gets through gives its wielder Mana back.
+        ...(manaPerHit && amount > 0 ? { manaGain: { actorUuid: actor.uuid, amount: manaPerHit } } : {}),
       });
+      if (amount > 0) manaPerHit = 0;
       if (amount > 0) inflicts = '';
       const label = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
       lines.push(line(`${label}: <strong>${amount}</strong>${(enchant.percent ?? 100) < 100 ? ` (${enchant.percent} %)` : ''}`));

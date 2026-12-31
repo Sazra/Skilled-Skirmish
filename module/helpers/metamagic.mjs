@@ -45,6 +45,8 @@ export const METAMAGIC_TYPES = [
   'quick',
   // Further targets paid with extra Mana (data/spell.mjs#rules.targets): param = how many.
   'targets',
+  // Energiestrudel: a passed contest against the vortex still halves the damage of the spell.
+  'vortex',
 ];
 
 const CODE_BASE = 100000;
@@ -218,7 +220,7 @@ export function applyMetamagic(data, codes, actor, env = {}) {
 
   // The order matters: level/element/DC first, then the dice, then the
   // multiplications, then the costs of the parts that were saved.
-  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'quick', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'targets', 'noSave'];
+  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'quick', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'targets', 'noSave', 'vortex'];
   const sorted = [...rules].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
 
   for (const { type, param } of sorted) {
@@ -492,6 +494,10 @@ export function applyMetamagic(data, codes, actor, env = {}) {
         note(type, ap ? 'AppliedAp' : 'Applied', { count: param, mana, ap });
         break;
       }
+      case 'vortex':
+        data.vortexFactor = 0.5;
+        note(type, 'Applied');
+        break;
       case 'noSave': {
         const statuses = [];
         for (const entry of data.statusEffects ?? []) {

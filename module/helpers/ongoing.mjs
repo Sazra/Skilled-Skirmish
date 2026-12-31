@@ -72,15 +72,16 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
     const own = (row) => row.trigger === 'ongoing' && (row.ongoingIndex ?? 0) === index;
 
     const entries = (damages ?? []).filter(own).map(damage => {
-      const special = [SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType);
+      const special = [SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType) || !!damage.heal;
       const bonus = computeDamageBonus(damage, actor, system) + (special ? 0 : overchargeBonus);
       const formula = Roll.replaceFormulaData(bonus ? `${damage.formula} + ${bonus}` : damage.formula, rollData, { missing: '0' });
-      const factor = special ? 1 : overchargeFactor * (actor ? getDamageFactor(actor, damage.damageType, 'spell') : 1);
+      const factor = special ? 1 : overchargeFactor * (actor ? getDamageFactor(actor, damage.damageType, 'spell') : 1) * (system.vortexFactor ?? 1);
       return {
         formula, factor, damageType: damage.damageType, onSave: damage.onSave,
         negativeLifeShare: damage.negativeLifeShare, manaShare: damage.manaShare,
         // Perfektionierte Heilung: healing dice show their maximum.
-        ...(damage.damageType === 'life' && (Number(actor?.system?.healingMaximized) || 0) > 0 ? { maximize: true } : {}),
+        ...((damage.damageType === 'life' || damage.heal) && (Number(actor?.system?.healingMaximized) || 0) > 0 ? { maximize: true } : {}),
+        ...(damage.heal ? { pureHeal: true } : {}),
         ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...(school ? { school } : {}),
         ...(rules.undeadHeal ? { undeadHeal: rules.undeadHeal } : {}), ...(rules.pain ? { pain: true } : {}),
         ...(rules.livingOnly ? { livingOnly: true } : {}),
@@ -343,7 +344,7 @@ async function rollTick(data, success, outside = false) {
     // Pein: weaker with every period that passed, never below its minimum.
     if (data.decay?.reduction && amount > 0) amount = Math.max(data.decay.min, amount - data.decay.reduction);
     if (amount <= 0) continue;
-    const { damageType, ignoresBarrier, school, negativeLifeShare, manaShare, barrier, undeadHeal, pain, livingOnly } = entry;
+    const { damageType, ignoresBarrier, school, negativeLifeShare, manaShare, barrier, undeadHeal, pain, livingOnly, pureHeal } = entry;
     const type = damageType === SPELL_BARRIER ? 'barrier' : damageType === SPELL_MANA_RESTORE ? 'manaRestore'
       : damageType === SPELL_MANA_LOSS ? 'manaLoss' : damageType;
     entries.push({
@@ -352,6 +353,7 @@ async function rollTick(data, success, outside = false) {
       ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}),
       ...(data.drainToCaster ? { drainPercent: 100, drainMana: true } : {}),
       ...(undeadHeal ? { undeadHeal } : {}), ...(pain ? { pain } : {}), ...(livingOnly ? { livingOnly } : {}),
+      ...(pureHeal ? { pureHeal } : {}),
     });
   }
   return { entries, rolls };
@@ -361,7 +363,7 @@ async function rollTick(data, success, outside = false) {
 function reduceByMagic(actor, entries) {
   let budget = computeMagicDamageReduction(actor);
   return entries.map(entry => {
-    if (NO_REDUCTION.includes(entry.damageType) || budget <= 0) return entry;
+    if (NO_REDUCTION.includes(entry.damageType) || entry.pureHeal || budget <= 0) return entry;
     const used = Math.min(budget, entry.amount);
     budget -= used;
     return { ...entry, amount: entry.amount - used };
@@ -439,6 +441,7 @@ async function dealTick(actor, data, success) {
     lines.push(...await holdingStatuses(actor, data, key));
     lines.push(...await failedSave(actor, data, success));
     lines.push(...await pullCreature(actor, data));
+    if (success === false) lines.push(...await stopCreature(actor, data.areaStop));
   } else if (data.hold) lines.push(...await releaseHeld(actor, data.areaGroup));
   return lines;
 }
@@ -490,6 +493,16 @@ async function pullCreature(actor, data) {
   if (!dx && !dy) return [];
   await token.update({ x: Math.round(token._source.x + dx), y: Math.round(token._source.y + dy) });
   return [line(game.i18n.format('SKSK.Water.Pulled', { name: escape(actor.name), metres: Math.round(Math.hypot(dx, dy) / scale * 10) / 10 }))];
+}
+
+/** Dornenwand: the movement ends where it met the wall. */
+async function stopCreature(actor, stop) {
+  if (!stop) return [];
+  const token = game.scenes.get(stop.sceneId)?.tokens.get(stop.tokenId);
+  if (!token) return [];
+  const centre = tokenCentre(token);
+  await token.update({ x: Math.round(token._source.x + stop.x - centre.x), y: Math.round(token._source.y + stop.y - centre.y) }, { skskCarried: true });
+  return [line(game.i18n.format('SKSK.Nature.Stopped', { name: escape(actor.name) }))];
 }
 
 /** What an area holds on a creature goes (it left, the area went, or it passed the save). */
@@ -620,6 +633,8 @@ async function tickEffect(actor, effect, phase) {
       const concluded = await concludeEndSave(actor, effect, data, save.success);
       lines.push(...concluded.lines);
       ended = concluded.ended;
+      // Gift der Lähmung: what a failed save at the end of the turn brings back.
+      if (!save.success && data.failStatuses) lines.push(...await giveStatuses(actor, { statuses: data.failStatuses }, 1));
     }
   }
   if (damageNow) await effect.update({ 'flags.sksk.ongoing.remaining': data.remaining });

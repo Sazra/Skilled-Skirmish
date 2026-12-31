@@ -15,6 +15,7 @@ import {
 import { grantSkillUsageFp, formatSkillFpGrantLine } from './skillFp.mjs';
 import {
   resolveSpellStatusStacks, isSpellFoundryEffectActive, replaceElementPlaceholders, getSpellDurationMultiplier, getSpellSchool,
+  computeDamageBonus,
 } from './spells.mjs';
 import { createVariantItem } from './spellVariants.mjs';
 import { isSpellImmune, linkSpellEffects, endCharmLinks } from './spellLinks.mjs';
@@ -47,6 +48,8 @@ import { getFateBattleFactor } from './fateBattle.mjs';
 import { isPatronEnemy, getPatronElements } from './patronEnemies.mjs';
 import { isSpellNegated } from './spellNegation.mjs';
 import { getSkillStacks, getActorSkillLevel, isActorSkillUnlocked, isElementImmune } from './skills.mjs';
+import { POISON_CHAIN } from './natureRules.mjs';
+import { applyPoison, applyCoats, wasPoisoned, hitMana } from './natureSpells.mjs';
 import { getActorSizeCategory } from './movement.mjs';
 import { getEquippedArmorSkillKeys } from './defense.mjs';
 import { exceedsSize } from './spellActionRules.mjs';
@@ -139,7 +142,7 @@ export function mergeDamageEntries(entries) {
   for (const entry of entries) {
     const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near, healCut, undeadHeal, weaknessPerStack, targetAcShare, statusBonus } = entry;
     // Dark magic: hits that inflict Wounds, only some creatures, size factors, what a kill brings.
-    const dark = Object.fromEntries(['inflict', 'onlyCategories', 'sizeFactors', 'killFp', 'fireKey']
+    const dark = Object.fromEntries(['inflict', 'onlyCategories', 'sizeFactors', 'killFp', 'fireKey', 'pureHeal', 'coat', 'vsPoisoned', 'manaGain']
       .filter(name => entry[name]).map(name => [name, entry[name]]));
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
@@ -323,6 +326,11 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
       lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusEffect.StatusImmune', { name: defender.name, status: held })}</div>`);
       continue;
     }
+    // A poison of a spell (Naturmagie) moves weaker ones up; a cloud has to be breathed (helpers/natureSpells.mjs).
+    if (rules.poison && POISON_CHAIN.includes(entry.statusId)) {
+      lines.push(...await applyPoison(defender, entry.statusId, stacks, { cloud: true, key: String(cauter?.cast ?? '').split('-')[0] }));
+      continue;
+    }
     await increaseStatusStacks(defender, entry.statusId, stacks);
     linked.statuses.push({ id: entry.statusId, stacks });
     // Festhalten: the DC to get free comes from the spell, worked out for its caster.
@@ -451,11 +459,19 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
 /** How a spell's restraint is escaped: the DC, for AP or at the start of the turn, and what holds. */
 function restraintOf(item, realItem, dc) {
   const rules = item.system.rules ?? {};
+  // "@damage" (Dornengestrüpp): the damage of the spell again, with what its caster adds to it now.
+  let failFormula = rules.escapeFailDamage ?? '';
+  const [first] = item.system.damages ?? [];
+  if (failFormula.includes('@damage') && first) {
+    const bonus = realItem.actor ? computeDamageBonus(first, realItem.actor, item.system) : 0;
+    const again = bonus ? `${first.formula} + ${bonus}` : first.formula;
+    failFormula = Roll.replaceFormulaData(failFormula.replace('@damage', again), realItem.actor?.getRollData() ?? {}, { missing: '0' });
+  }
   return {
     dc, timing: rules.escapeApCost > 0 ? 'apCost' : 'start', apCost: rules.escapeApCost ?? 0,
     source: {
       itemUuid: realItem.uuid, casterUuid: realItem.actor?.uuid ?? null,
-      failFormula: rules.escapeFailDamage ?? '', failType: rules.escapeFailType ?? '', endsConstruct: !!rules.escapeEndsConstruct,
+      failFormula, failType: rules.escapeFailType ?? '', endsConstruct: !!rules.escapeEndsConstruct,
     },
   };
 }
@@ -515,6 +531,8 @@ export function renderApplyDamageButton(attacker, damageEntries, killSkillKey = 
     ? game.i18n.localize('SKSK.Barrier.ApplyButton')
     : entries.length && entries.every(entry => entry.damageType === 'manaRestore')
     ? game.i18n.localize('SKSK.ManaRestore.ApplyButton')
+    : entries.length && entries.every(entry => entry.pureHeal)
+    ? game.i18n.localize('SKSK.Nature.HealButton')
     : entries.length
     ? game.i18n.localize('SKSK.AttackRoll.ApplyDamage')
     : game.i18n.localize('SKSK.Technique.ApplyEffect');
@@ -604,6 +622,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const woundingHit = wounds > 0;
   // A "hitDice" entry (a heal of hit dice, e.g. Seelenenergie): the defender's own Regeneration dice are rolled.
   const hitDiceLines = [];
+  // A heal of an element (Naturmagie) is no damage: nothing that answers damage sees it (handled below).
+  const pureHeals = entries.filter(entry => entry.pureHeal);
+  // A coating without damage of its own only marks the hit; extra damage against the poisoned counts for those only.
+  const coatMarks = entries.filter(entry => entry.damageType === 'coat');
+  entries = entries.filter(entry => !entry.pureHeal && entry.damageType !== 'coat'
+    && (!entry.vsPoisoned || wasPoisoned(defender, entry.vsPoisoned)));
   // Lufthammer: more damage on a target close to the caster.
   entries = entries.map(entry => nearEntry(entry, defender));
   // Granitwaffe: its extra blunt damage counts only against heavy armour.
@@ -624,7 +648,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     entries = entries.filter(entry => !(entry.undeadHeal > 0));
   }
   // Hexfluch: extra necrotic damage on a hit of the curser or a Death spell.
-  const hex = !options.noSpecials ? hexDice(defender, attacker, entries, killSkillKey) : '';
+  const hex = !options.noSpecials && (entries.length || !pureHeals.length) ? hexDice(defender, attacker, entries, killSkillKey) : '';
   if (hex) {
     const roll = await new Roll(hex).evaluate();
     entries = [...entries, { damageType: 'death', amount: roll.total, school: 'death' }];
@@ -766,6 +790,26 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     if (drain) manaDrained += amount;
   };
   for (const entry of entries.filter(entry => entry.damageType === 'manaLoss')) takeMana(entry.amount, entry.drainMana);
+  // It never harms: an immunity to its element and a Barrier stop it, resistances and weaknesses do not change it.
+  for (const entry of pureHeals.filter(entry => entry.amount > 0)) {
+    const type = game.i18n.localize(CONFIG.SKSK.damageTypes[entry.damageType] ?? entry.damageType);
+    const name = foundry.utils.escapeHTML(defender.name);
+    if (applyElementalDefense(defender, entry.damageType, entry.amount).outcome === 'immune') {
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Nature.HealImmune', { name, type })}</div>`);
+      continue;
+    }
+    let amount = entry.amount;
+    if (!entry.ignoresBarrier && shields.some(layer => layer.amount > 0)) {
+      const soaked = soakLayers(shields, entry.damageType, amount, 1, 1, false);
+      barrierAbsorbed += soaked.absorbed;
+      shieldBlocked ||= soaked.blocked;
+      amount = Math.ceil(soaked.left);
+    }
+    if (amount <= 0) continue;
+    healTotal += amount;
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format(defender.type === 'npc' ? 'SKSK.Nature.NpcHealed' : 'SKSK.Nature.Healed', { name, type, amount })}</div>`);
+    if (attacker) lines.push(formatSkillFpGrantLine(await grantSkillUsageFp(attacker, 'healer', 'healedCreature', amount)));
+  }
   // A "kill" entry (Herzschuss): the target dies - Life and Negative Life are set to 0.
   // Instant death does nothing to a creature immune to it (Untoter), except from Life magic.
   // Dem Tod trotzen: an instant death can be answered with the ability - the creature then falls to 1 Life.
@@ -1072,6 +1116,10 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.WeaponAttack.KillApplied', { name: defender.name })}</div>`);
   }
   const damageDealt = damageDealtFrom({ lifeDelta, negativeLifeDelta });
+  // A coated weapon that got through (not only into a Barrier): the creature saves against the coating.
+  const coats = [...coatMarks, ...entries.filter(entry => entry.coat)].map(entry => entry.coat);
+  if (coats.length && damageDealt > 0 && !inverted && attacker !== defender) lines.push(...await applyCoats(defender, coats));
+  if (attacker !== defender) for (const entry of entries.filter(entry => entry.manaGain)) lines.push(await hitMana(entry.manaGain));
   // Rache: what the creature last lost to an attack or spell.
   if (damageDealt > 0 && attacker && attacker !== defender && defender.isOwner) await defender.setFlag('sksk', 'lastDamage', damageDealt);
   // Schützender Angriff/Hieb: the attacker gets a Barrier as large as the damage dealt.

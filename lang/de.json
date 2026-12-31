@@ -4211,6 +4211,7 @@
             "Hint": "Wirkt dieser Zauber auf den nächsten Zauber des Zaubernden? Beim Wirken erscheint ein Marker (Bis Nutzung), der den nächsten Zauber nach der gewählten Regel verändert.",
             "None": "Keine (normaler Zauber)",
             "Type": {
+              "vortex": "Energiestrudel",
                 "targets": "Zusätzliche Ziele",
                 "quick": "Schnellwirken",
                 "chantless": "Spruchlos",
@@ -4263,6 +4264,7 @@
                 "HinderEasier": "Erleichtern (SG niedriger)"
             },
             "Note": {
+              "vortex": { "Applied": "Der Schaden ist halbiert." },
                 "targets": {
                     "Applied": "{count} weitere Ziele (+{mana} Mana)",
                     "AppliedAp": "{count} weitere Ziele (+{mana} Mana, +{ap} AP)"
@@ -4917,19 +4919,19 @@
             },
             "PoisonMild": {
                 "Name": "Leichte Vergiftung",
-                "Description": "1d4 Giftschaden zu Beginn des Zuges der vergifteten Kreatur, gefolgt von einem Konstitutions-Check (SG 10) jede Runde. Ein erfolgreicher Check heilt die Vergiftung."
+                "Description": "1d4 Giftschaden je Stapel zu Beginn des Zuges der vergifteten Kreatur, gefolgt von einem Konstitutions-Check (SG 10) jede Runde. Ein erfolgreicher Check entfernt einen Stapel."
             },
             "PoisonMedium": {
                 "Name": "Mittlere Vergiftung",
-                "Description": "1d6 Giftschaden und ein Konstitutions-Check (SG 13) alle 3 Runden (beginnend 3 Runden nach der Vergiftung). Ein erfolgreicher Check heilt die Vergiftung."
+                "Description": "1d6 Giftschaden je Stapel und ein Konstitutions-Check (SG 13) alle 3 Runden (beginnend 3 Runden nach der Vergiftung). Ein erfolgreicher Check entfernt einen Stapel."
             },
             "PoisonSevere": {
                 "Name": "Schwere Vergiftung",
-                "Description": "1d8 Giftschaden und ein Konstitutions-Check (SG 16) alle 5 Runden (beginnend 5 Runden nach der Vergiftung). Ein erfolgreicher Check heilt die Vergiftung."
+                "Description": "1d8 Giftschaden je Stapel und ein Konstitutions-Check (SG 16) alle 5 Runden (beginnend 5 Runden nach der Vergiftung). Ein erfolgreicher Check entfernt einen Stapel."
             },
             "PoisonDeadly": {
                 "Name": "Tödliche Vergiftung",
-                "Description": "1d10 Giftschaden und ein Konstitutions-Check (SG 19) alle 10 Runden (beginnend 10 Runden nach der Vergiftung). Ein erfolgreicher Check heilt die Vergiftung."
+                "Description": "1d10 Giftschaden je Stapel und ein Konstitutions-Check (SG 19) alle 10 Runden (beginnend 10 Runden nach der Vergiftung). Ein erfolgreicher Check entfernt einen Stapel."
             },
             "Prone": {
                 "Name": "Umgeworfen",
@@ -5249,6 +5251,36 @@
         },
         "DamagePercent": {
             "Line": "Prozentualer Schadensmodifikator ({percent} %): {amount}"
+        },
+        "Nature": {
+          "HealType": "{type}-Heilung",
+          "HealButton": "Heilung anwenden",
+          "HealImmune": "{name} ist gegen {type} immun und wird nicht geheilt.",
+          "Healed": "{name} wird um {amount} Leben geheilt ({type}).",
+          "NpcHealed": "{name} wird geheilt ({type}).",
+          "Breathless": "{name} atmet nicht: die Giftwolke vergiftet nicht.",
+          "Upgraded": "{name}: {from} wird zu {to}.",
+          "VsPoisoned": "{name}: +{amount} Giftschaden gegen Vergiftete.",
+          "Coated": "{name}: der Treffer trägt die Beschichtung.",
+          "Stopped": "Die Bewegung von {name} endet an der Wand.",
+          "VineIdle": "keine Kreatur in Reichweite.",
+          "VineHit": "Treffer",
+          "VineMiss": "verfehlt, halber Schaden",
+          "TotemOffer": "{name} kann geheilt werden (noch {charges} Ladungen).",
+          "TotemButton": "{name} heilen",
+          "TotemCaster": "Über das Totem entscheidet, wer es gewirkt hat.",
+          "TotemGone": "Das Totem gibt es nicht mehr.",
+          "TotemUsed": "Diese Kreatur wurde in dieser Runde schon vom Totem geheilt.",
+          "TotemLeft": "noch {charges} Ladungen.",
+          "VortexHalved": "{name} hält gegen den Strudel: der Zauber wirkt mit halbem Schaden.",
+          "VortexNegated": "Der Strudel schluckt den Zauber von {name}.",
+          "VortexMana": "Der Erschaffer des Strudels erhält {mana} Mana.",
+          "HitMana": "{name} erhält {mana} Mana.",
+          "DiceDoubled": "Doppelte Würfel.",
+          "Summon": "{count}× {name} ({size})",
+          "MaterialUnknown": "Material unbekannt",
+          "BerryEaten": "{name} isst eine Gutbeere: {life} Leben, für einen Tag satt.",
+          "BerryStarved": "Die Gutbeeren wirken nicht mehr: {amount} Stufe(n) Erschöpfung."
         },
         "DeathSpell": {
             "Unaffected": "Auf {name} wirkt ein Teil dieses Schadens nicht.",

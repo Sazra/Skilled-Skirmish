@@ -471,6 +471,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Angreifer-Willenskraftwurf: Name des Selbsteffekts, der dafür laufen muss (Überschreiben)', key: 'system.attackWardAura' },
           { label: 'Angreifer-Willenskraftwurf: Reichweite in Metern als Formel (Überschreiben)', key: 'system.attackWardRange' },
           { label: 'Kann durch Magie nicht festgehalten oder versteinert werden (Überschreiben: true)', key: 'system.magicHoldImmunity' },
+          { label: 'Muss nicht atmen: Giftwolken vergiften nicht (Überschreiben: true)', key: 'system.noBreathing' },
+          { label: 'Tragkraft in Prozent erhöht (Stärke des Bullen)', key: 'system.carryWeightPercent' },
           { label: 'Erhaltene Heilung um so viele Prozent verringert', key: 'system.healingReceivedReduction' },
           { label: 'Jede Heilung um so viele Punkte verringert (Fluch der Heilungsreduzierung)', key: 'system.healingReductionFlat' },
           { label: 'Heilung wird zu Schaden (Fluch des Verfalls; Zahl über 0 = an)', key: 'system.healingHarms' },

@@ -96,7 +96,7 @@ export async function useBiteAbility(actor, item, ability) {
   const rolls = await rollAttackPair(bonus, actor);
   const attackHTML = await renderAttackPairHTML(rolls, 'armorClass', actor, {
     damageDice, killSkillKey: 'martialArts', flanking: flank.flanking, bonus,
-    label: L('SKSK.AttackRoll.Attack'), attributeKeys: getMartialArtsAttributeKeys(attack),
+    label: L('SKSK.AttackRoll.Attack'), attributeKeys: getMartialArtsAttributeKeys(attack, actor),
   });
   const damage = await new Roll(formula, actor.getRollData()).evaluate();
   const entry = {

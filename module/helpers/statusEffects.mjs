@@ -1435,8 +1435,10 @@ async function handlePoisonTurnStart(actor, round) {
     const effect = getStatusEffect(actor, severityId);
     if (!effect) continue;
     const statusName = getStatusEffectName(severityId);
+    // Every stack rolls its own die; the one save of the turn takes one stack off.
+    const stacks = Math.max(1, getStatusStacks(actor, severityId));
 
-    const damageRoll = await new Roll(`1d${def.damageDie}`, actor.getRollData()).evaluate();
+    const damageRoll = await new Roll(`${stacks}d${def.damageDie}`, actor.getRollData()).evaluate();
     const { amount: adjustedAmount, healing, outcome: damageOutcome } = applyElementalDefense(actor, 'poison', damageRoll.total);
     if (adjustedAmount > 0) {
       const lifeChange = await applyLifeChange(actor, healing ? adjustedAmount : -adjustedAmount);
@@ -1472,10 +1474,9 @@ async function handlePoisonTurnStart(actor, round) {
     const { roll: checkRoll, criticalType, doubleCritical } = checkResult;
     const success = resolveCheckSuccess(checkRoll.total, def.dc, criticalType) || await rescueFailedSave(actor, criticalType);
 
-    if (success) {
-      await setStatusStacks(actor, severityId, 0);
-    } else if (def.intervalRounds > 1) {
-      await effect.setFlag('sksk', 'nextCheckRound', round + def.intervalRounds);
+    if (success) await setStatusStacks(actor, severityId, getStatusStacks(actor, severityId) - 1);
+    if (def.intervalRounds > 1 && getStatusStacks(actor, severityId) > 0) {
+      await getStatusEffect(actor, severityId)?.setFlag('sksk', 'nextCheckRound', round + def.intervalRounds);
     }
 
     const checkRendered = wrapCriticalBlock(await checkRoll.render(), criticalType);

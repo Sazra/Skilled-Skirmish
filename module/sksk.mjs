@@ -20,6 +20,7 @@ import { lightJourneyFromChat, liftCurseFromChat } from './helpers/lightWindows.
 import { deathSpellActions } from './helpers/deathSpells.mjs';
 import { curseBreakFromChat, curseRedirectFromChat } from './helpers/curses.mjs';
 import { enchantFromChat } from './helpers/weaponEnchant.mjs';
+import { totemHealFromChat, registerNatureHooks } from './helpers/natureSpells.mjs';
 import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
 import { cruelHandFromChat, burnShrinkFromChat, douseFlamesFromChat } from './helpers/fireSpells.mjs';
 import { placeConstructFromChat, manaResonanceFromChat, registerEarthHooks } from './helpers/earthSpells.mjs';
@@ -288,6 +289,7 @@ Hooks.once('ready', async function () {
   registerSelfEffectEndHook();
   registerHoldDamageHooks();
   registerSpellAreaHooks();
+  registerNatureHooks();
   registerLightHooks();
   registerEarthHooks();
   registerTemperatureHooks();
@@ -612,6 +614,7 @@ Hooks.once('ready', async function () {
   Object.assign(spellActions, {
     placeConstruct: placeConstructFromChat, manaResonance: manaResonanceFromChat,
     investRecast: button => investRecastFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
+    totemHeal: totemHealFromChat,
   });
   document.addEventListener('click', (event) => {
     const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));

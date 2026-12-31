@@ -44,7 +44,7 @@ import { markAttackDice, finishEntries, rollPlanDamage, killSavePlan, addSaveDam
 import { checkFlanking } from "./flanking.mjs";
 import { computeLehrenTargetBonus } from "./lehren.mjs";
 import { isDurabilityEnabled } from "./materials.mjs";
-import { isSurvivalEnabled, isFood, isWaterContainer, eatFromItem, drinkFromItem } from './survival.mjs';
+import { isSurvivalEnabled, isFood, isWaterContainer, eatFromItem, eatBerry, drinkFromItem } from './survival.mjs';
 import { computePatronDamageBonus, getEffectiveClassLife } from "./religion.mjs";
 import { getElementalFireDamageBonus } from "./elementalChargeEffects.mjs";
 import {
@@ -52,7 +52,7 @@ import {
 } from "./damageReroll.mjs";
 import { wrapRerollIcons } from "./luck.mjs";
 import { rollExtraDamage, consumeUsedEffects, evaluateExtraFormula } from "./extraDamage.mjs";
-import { rollEnchantDamage, enchantHitBonus, takeFirstStrike } from "./weaponEnchant.mjs";
+import { rollEnchantDamage, enchantHitBonus, enchantAttributeKey, takeFirstStrike } from "./weaponEnchant.mjs";
 import { rangedBlocked } from "./rangedBlock.mjs";
 import { applyDamageFactor, applyExtraDamageDice } from "./damagePercent.mjs";
 import { computeConditionalHitBonus, consumeTargetHitBonus } from "./attackBonus.mjs";
@@ -719,11 +719,13 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
     : await renderAttackPairHTML(rolls, 'armorClass', actor, {
       damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
       bonus: attackBonus, label: game.i18n.localize('SKSK.AttackRoll.Attack'),
-      attributeKeys: getMartialArtsAttributeKeys(attack), noCrit,
+      attributeKeys: getMartialArtsAttributeKeys(attack, actor), noCrit,
     });
   let attackHTML = `${(resourceUse?.lines ?? []).join('')}${primed?.line ?? ''}${rollHTML}${formatFlankingBonusLine(flank, flankBonus)}`;
 
-  const attributeBonus = resolveMartialArtsAttributeBonus(actor, attack.attributes, attack.attributeUsage);
+  // Lebende Waffe on the body: the attack runs on the attribute of the spell.
+  const spellKey = enchantAttributeKey(actor, null);
+  const attributeBonus = resolveMartialArtsAttributeBonus(actor, spellKey ? { [spellKey]: true } : attack.attributes, attack.attributeUsage);
   const bonus = attributeBonus + computeMartialArtsDamageBonus(actor, attack.damageType) + (resourceUse?.damageBonus ?? 0) + (primed?.damageBonus ?? 0);
   const formulaBase = (bonus ? `${unarmedFormula} + ${bonus}` : unarmedFormula)
     + (chargeDie ? ` + ${chargeDie}` : '')
@@ -1327,6 +1329,8 @@ export async function rollItemUsage(item) {
   if (Object.keys(updates).length) await item.update(updates);
   if (food) await eatFromItem(actor, item);
   else if (water && actor && isSurvivalEnabled()) await drinkFromItem(actor, item);
+  // Gutbeeren (helpers/survival.mjs).
+  if (actor && item.getFlag('sksk', 'berry')) await eatBerry(actor);
 
   if (actor) {
     if (offTurn) { if (rpCost) await actor.update(spendReactionPoints(actor, rpCost)); }

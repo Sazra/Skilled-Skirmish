@@ -467,6 +467,10 @@ export default class SKSKSpell extends SKSKItemBase {
     schema.damages = new fields.ArrayField(new fields.SchemaField({
       // Only the creature hit directly takes it, not the others in the area (Feuerball).
       primaryOnly: new fields.BooleanField({ initial: false }),
+      // A heal of this element: it never damages; only Barriers and an immunity against the element stop it.
+      heal: new fields.BooleanField({ initial: false }),
+      // Only for creatures that had a poison before this cast.
+      vsPoisoned: new fields.BooleanField({ initial: false }),
       formula: new fields.StringField({ required: true, blank: true, initial: "1d6" }),
       damageType: new fields.StringField({ required: true, blank: false, initial: "fire" }),
       // "extraCost": gated on extraManaCosts (see above) instead of the
@@ -637,6 +641,8 @@ export default class SKSKSpell extends SKSKItemBase {
     schema.actions = new fields.ArrayField(new fields.SchemaField({
       label: new fields.StringField({ required: true, blank: true, initial: "" }),
       where: new fields.StringField({ required: true, blank: false, initial: "temporary", choices: ["card", "temporary"] }),
+      // Lebendreich: offered as a button at every turn of the caster while the area of the spell lasts.
+      atTurn: new fields.BooleanField({ initial: false }),
       // roll: its damage entries and saving throw. move: place the area anew. mode: choose the mode of the area.
       // attack: the attack of the cast again (Vampirische Berührung); scythe: conjure the scythe of Tod's Sense.
       kind: new fields.StringField({ required: true, blank: false, initial: "roll", choices: ["roll", "move", "mode", "attack", "scythe", "cast", "reinforce", "lower", "explode", "control", "detect", "release", "dismiss"] }),
@@ -917,6 +923,31 @@ export default class SKSKSpell extends SKSKItemBase {
       curseNoRepeat: flag(),
       // Dunkle Verbindung: the after-effect binds the creature to its caster.
       bond: flag(),
+      // Nature magic (helpers/natureSpells.mjs, natureRules.mjs).
+      // The poison of this spell: a failed save also moves a weaker one a step up; its cloud does not poison who does
+      // not breathe.
+      poison: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "poisonMild", "poisonMedium", "poisonSevere", "poisonDeadly"] }),
+      // A weapon can be coated for a minute: every hit that gets through saves against the poison ("poison"), against
+      // Gift der Lähmung ("paralysis") or Giftschwäche ("weakness"). Its damage per hit are the "enchant" damages.
+      coat: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "poison", "paralysis", "weakness"] }),
+      // A weapon spell: Mana per hit, the attribute its attacks use, and the materials the weapon has to be made of.
+      enchantMana: number(), enchantAttribute: text(), enchantMaterials: text(),
+      // Natürlicher Strom: the marker it puts on doubles the damage dice of the next damage or heal spell.
+      doubleDiceNext: flag(),
+      // So many more constructs per Überladung (Dornenpeitsche), and a wall a failed save cannot pass (Dornenwand).
+      constructPerOvercharge: number(), wallStops: flag(),
+      // Heilendes Totem: how often it can heal (formula) - the area offers the heal to who starts there or enters.
+      totemCharges: text(),
+      // Dice each Überladung adds to the heal of the totem.
+      overchargeDice: text(),
+      // Gutbeeren: the created items are these berries (they heal, still hunger for a day and vanish with it).
+      berries: flag(),
+      // A summoning without a token: what comes, its size and one step per Überladung ("1,1+,2,2+,3,3+").
+      summonName: text(), summonSize: text(), summonSteps: text(),
+      // Energiestrudel: the area of this spell is a vortex that halves or negates the spells cast in it.
+      vortex: flag(),
+      // Lebendreich: the attack roll belongs to the action, the cast itself attacks nobody.
+      actionAttacks: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle
@@ -989,9 +1020,11 @@ export default class SKSKSpell extends SKSKItemBase {
       addDamages: new fields.ArrayField(new fields.SchemaField({
         formula: new fields.StringField({ required: true, blank: true, initial: "1d6" }),
         damageType: new fields.StringField({ required: true, blank: false, initial: "fire" }),
-        trigger: new fields.StringField({ required: true, blank: false, initial: "unconditional", choices: ["attack", "save", "unconditional"] }),
+        trigger: new fields.StringField({ required: true, blank: false, initial: "unconditional", choices: ["attack", "save", "unconditional", "enchant"] }),
         savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
         extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+        heal: new fields.BooleanField({ initial: false }),
+        vsPoisoned: new fields.BooleanField({ initial: false }),
         ...outcomeFields(),
         // Only for damageType "@barrier" - see damages above.
         barrierStackable: new fields.BooleanField({ initial: false }),

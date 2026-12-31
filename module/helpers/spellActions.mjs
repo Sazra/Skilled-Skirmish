@@ -163,7 +163,7 @@ export async function useTemporaryAction(actor, effectId, index) {
     let paid = await payAction(actor, action);
     if (paid === null) return;
     paid += await spend();
-    if (action.kind === 'attack') return postSpellAttackCard(item, castOf(item), paid);
+    if (action.kind === 'attack') return postSpellAttackCard(item, castOf(item), paid, action.savingThrowIndex);
     return post(actor, item, await conjureScythe(actor, item) + (paid ? line(paid) : ''));
   }
   return rollAction(actor, item, action, index, castOf(item), spend);
@@ -268,6 +268,11 @@ export async function cardActionFromChat(element) {
   if (!action || !item.actor) return ui.notifications.warn(L('Gone'));
   if (!item.actor.isOwner) return ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
   if (action.kind === 'dismiss') return dismissSpell(item.actor, item, action);
+  if (action.kind === 'attack') {
+    if (!canPay(item.actor, action)) return;
+    const paid = await payAction(item.actor, action);
+    return paid === null ? undefined : postSpellAttackCard(item, cast, paid, action.savingThrowIndex);
+  }
   return rollAction(item.actor, item, action, index, cast);
 }
 

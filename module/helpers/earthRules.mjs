@@ -20,6 +20,8 @@ export const CONSTRUCT_KINDS = {
   storm: {},
   // Steinsäulensiegel: implodes once, on everyone inside.
   seal: { implode: true },
+  // Dornenpeitsche (Naturmagie): a creature of its own that lashes at enemies.
+  vine: { vine: true, stays: true },
 };
 
 /** A construct that Manaresonanz destroys (columns stay). */

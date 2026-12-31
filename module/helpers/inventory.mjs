@@ -68,5 +68,5 @@ export async function computeMaxCarryWeight(actor) {
   const formula = game.settings.get('sksk', 'carryWeightFormula');
   const roll = new Roll(formula, actor.getRollData());
   await roll.evaluate();
-  return Math.max(0, roll.total) * multiplier;
+  return Math.max(0, roll.total) * multiplier * (1 + (actor.system.carryWeightPercent ?? 0) / 100);
 }

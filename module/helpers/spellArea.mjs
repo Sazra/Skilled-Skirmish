@@ -15,10 +15,12 @@ import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { parseModes } from './spellActionRules.mjs';
 import { createHeatZones, padShape, centreOf, heatOf, advanceHeat, advanceHeatByTime, removeConcentrationHeat, temperatureAtPoint } from './temperature.mjs';
 import { averageOf } from './fireRules.mjs';
+import { lastPointOutside } from './natureRules.mjs';
 import { burnIsCold, renderShrinkButton } from './fireSpells.mjs';
 import { postBlastCard } from './spell-rolls.mjs';
 import { constructTurn } from './earthSpells.mjs';
-import { computeDamageBonus } from './spells.mjs';
+import { computeDamageBonus, computeSavingThrowBonusSum } from './spells.mjs';
+import { totemOffer } from './natureSpells.mjs';
 
 /** The area data of a Region placed by a spell, or null. */
 const areaOf = region => region.getFlag('sksk', 'area') ?? null;
@@ -66,6 +68,12 @@ function areaSettings(item, cast = {}) {
     ...(rules.centreRadius > 0 ? { centre: rules.centreRadius } : {}),
     ...(rules.construct === 'storm' && item.actor ? { storm: stormData(item) } : {}),
     ...(rules.crossingWall ? { wall: true } : {}), ...(rules.areaCarries ? { carries: true } : {}),
+    // Dornenwand: a failed save ends the movement at the wall.
+    ...(rules.wallStops ? { stops: true } : {}),
+    // Lebendreich: actions offered at every turn of the caster.
+    ...turnActions(item, cast),
+    ...(rules.totemCharges && item.actor ? { totem: totemData(item, cast) } : {}),
+    ...(rules.vortex && item.actor ? { vortex: vortexData(item) } : {}),
   };
   if (!inside.length && !aura.length && !Object.keys(modes).length && !grant && !Object.keys(earth).length
     && !fire.light && !fire.sideBand && !fire.follow && !fire.drains && !fire.blast && !fire.glow && !fire.darkness) return null;
@@ -77,6 +85,38 @@ function areaSettings(item, cast = {}) {
     rounds: rounds ? Math.max(1, evaluateResourceFormula(rounds, item.actor)) : null,
     concentration: !!item.system.castingMethods?.concentration,
   };
+}
+
+/** The actions a running area offers at the turn of its caster (data/spell.mjs#actions.atTurn). */
+function turnActions(item, cast) {
+  const list = (item.system.actions ?? []).map((action, index) => ({ action, index })).filter(({ action }) => action.atTurn);
+  if (!list.length) return {};
+  return {
+    turnActions: list.map(({ action, index }) => ({
+      itemUuid: item.uuid, index, cast: { overcharge: cast.overcharge ?? 0 },
+      label: `${action.label}${action.manaCost > 0 ? ` (${action.manaCost} Mana)` : ''}`,
+    })),
+  };
+}
+
+/** Heilendes Totem: its charges and what one of them heals, worked out for the caster. */
+function totemData(item, cast) {
+  const { actor } = item;
+  const rules = item.system.rules;
+  const damage = (item.system.damages ?? []).find(entry => entry.trigger === 'action');
+  if (!damage) return null;
+  const extra = Array.from({ length: cast.overcharge ?? 0 }, () => rules.overchargeDice);
+  const formula = [damage.formula, computeDamageBonus(damage, actor, item.system), ...extra].filter(Boolean).join(' + ');
+  return {
+    charges: Math.max(0, Math.floor(evaluateResourceFormula(rules.totemCharges, actor))),
+    formula: Roll.replaceFormulaData(formula, actor.getRollData(), { missing: '0' }), damageType: damage.damageType,
+  };
+}
+
+/** Energiestrudel: what the creator of the vortex contests the spells cast in it with. */
+function vortexData(item) {
+  const save = item.system.savingThrows?.[0];
+  return save ? { bonus: computeSavingThrowBonusSum(save, item.actor), label: save.label || item.name, testAttributes: save.testAttributes } : null;
 }
 
 /** What Manaresonanz does with a storm (helpers/earthSpells.mjs), worked out for its caster. */
@@ -230,7 +270,8 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     group, selfAura, itemUuid: itemUuid ?? area?.itemUuid ?? first?.spellUuid ?? null,
     follow: area?.follow ?? 0, drains: !!area?.drains, blast: area?.blast ?? null,
     ...(area?.sustainBound ? { sustainBound: true } : {}), ...(area?.centre ? { centre: area.centre } : {}), ...(area?.storm ? { storm: area.storm } : {}),
-    ...(area?.wall ? { wall: true } : {}), ...(area?.carries ? { carries: true } : {}),
+    ...(area?.wall ? { wall: true } : {}), ...(area?.carries ? { carries: true } : {}), ...(area?.stops ? { stops: true } : {}),
+    ...(area?.turnActions ? { turnActions: area.turnActions } : {}), ...(area?.totem ? { totem: area.totem } : {}), ...(area?.vortex ? { vortex: area.vortex } : {}),
   };
   // With modes the entries' labels name one mode each (Kontrolliere die Winde): the area keeps the spell's name.
   const labelled = first?.label && !area?.modeList?.length;
@@ -265,6 +306,11 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     });
   }
   const created = await scene.createEmbeddedDocuments('Region', documents);
+  // Who stands in a wall that stops when it appears saves when leaving it.
+  if (area?.stops) {
+    const trapped = scene.tokens.filter(token => token.actor && token.testInsideRegion(created[0])).map(token => token.id);
+    if (trapped.length) await created[0].setFlag('sksk', 'area.trapped', trapped);
+  }
   await createHeatZones(sceneId, zones);
   if (area?.glow || area?.darkness) await setAreaLight(scene, group, region.shapes[0], area.darkness);
   if (area?.grant) await grantAreaActions(area, scene, created, { placement, payloads, grantId, mode: chosen, heat });
@@ -456,7 +502,7 @@ registerGmRelayAction('setSpellAreaMode', applyAreaMode);
  * counts turn and entry together).
  * @return {Promise<string>}
  */
-async function tickToken(region, token, data, moment) {
+async function tickToken(region, token, data, moment, stop = null) {
   // A mode of the area, or only certain creatures (flying ones in a downwind).
   if (data.areaMode && areaOf(region).mode !== data.areaMode) return '';
   const only = String(data.onlyStatuses ?? '').split(',').map(id => id.trim()).filter(Boolean);
@@ -483,7 +529,8 @@ async function tickToken(region, token, data, moment) {
   }
   // Every entry of the area acts once a round on its own.
   const key = `${data.onEnter || data.timing === 'enter' ? token.id : `${token.id}-${moment}`}-${data.slot ?? 0}${data.centreOnly ? '-centre' : ''}`;
-  if (combat && areaOf(region).hit?.[key] === combat.round) return '';
+  // A wall that stops asks again at every further try.
+  if (!(stop && moment === 'enter') && combat && areaOf(region).hit?.[key] === combat.round) return '';
   if (combat) await region.setFlag('sksk', `area.hit.${key}`, combat.round);
   // Inferno: the damage follows the temperature of the spot.
   if (data.heatDivisor > 0) {
@@ -492,7 +539,7 @@ async function tickToken(region, token, data, moment) {
     data = { ...data, entries: [{ formula: String(amount), factor: 1, damageType: 'fire', onSave: 'none' }] };
   }
   // What holds and what pulls needs to know its area and its middle.
-  data = { ...data, areaGroup: area.group, ...(data.pull > 0 ? { areaPull: { sceneId: region.parent.id, tokenId: token.id, x: shape.x, y: shape.y } } : {}) };
+  data = { ...data, ...(stop ? { areaStop: { sceneId: region.parent.id, tokenId: token.id, x: stop.x, y: stop.y } } : {}), areaGroup: area.group, ...(data.pull > 0 ? { areaPull: { sceneId: region.parent.id, tokenId: token.id, x: shape.x, y: shape.y } } : {}) };
   return tickAreaPayload(token.actor, data, region.name, { offer: moment === 'turnStart' });
 }
 
@@ -523,6 +570,11 @@ export async function handleAreaTurn(actor, phase) {
   const strength = data => data.entries.reduce((sum, entry) => sum + averageOf(entry.formula) * (entry.factor ?? 1), 0);
   due.sort((a, b) => (a.data.group === 'burn' && b.data.group === 'burn' ? strength(b.data) - strength(a.data) : 0));
   for (const { region, data } of due) sections.push(await tickToken(region, token, data, phase));
+  if (phase === 'turnStart') {
+    for (const region of scene.regions.filter(region => areaOf(region)?.totem)) {
+      if (token.testInsideRegion(region)) sections.push(totemOffer(region, token));
+    }
+  }
   return sections.filter(Boolean);
 }
 
@@ -555,6 +607,10 @@ export async function handleAreaRounds(actor) {
     }
     // The columns act at their creator's turn.
     if (area.construct) sections.push(await constructTurn(region, actor));
+    // Lebendreich: what the caster may do with the area now.
+    for (const offer of area.ring ? [] : area.turnActions ?? []) {
+      sections.push(`<button type="button" class="sksk-apply-damage" data-action="spellCardAction" data-spell="${encodeURIComponent(JSON.stringify(offer))}">${foundry.utils.escapeHTML(offer.label)}</button>`);
+    }
     // A burning area that has cooled down goes out.
     if (!area.ring && area.payloads.some(data => data.group === 'burn') && burnIsCold(region)) {
       await region.delete();
@@ -583,7 +639,7 @@ export async function handleAreaRounds(actor) {
 
 /** The areas with "beim Betreten" a token stands in. */
 function enterRegions(token) {
-  return (token.parent?.regions.filter(region => areaOf(region)?.payloads.some(data => data.onEnter || data.timing === 'enter')) ?? [])
+  return (token.parent?.regions.filter(region => areaOf(region)?.totem || areaOf(region)?.payloads.some(data => data.onEnter || data.timing === 'enter')) ?? [])
     .filter(region => token.testInsideRegion(region));
 }
 
@@ -671,17 +727,27 @@ export function registerSpellAreaHooks() {
         if (!options.skskInAreas.includes(region.id) && !fresh.some(other => other.id === region.id)) fresh.push(region);
       }
     }
+    const post = async section => section && ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: token.actor }),
+      content: `<div class="sksk-chat-card sksk-action-card">${section}</div>`,
+    });
     for (const region of fresh) {
       // Already inside, now in the middle: only what belongs to the middle is new.
       const middleOnly = options.skskInAreas.includes(region.id);
+      if (areaOf(region).totem) await post(totemOffer(region, token));
+      // Dornenwand: where the movement ends on a failed save.
+      const stop = areaOf(region).stops && from?.uuid === token.uuid
+        ? lastPointOutside(from, tokenCentre(token), point => region.testPoint({ ...point, elevation: token._source.elevation ?? 0 })) ?? from : null;
       for (const data of areaOf(region).payloads.filter(data => actsOnEntry(data) && (!middleOnly || data.centreOnly))) {
-        const section = await tickToken(region, token, data, 'enter');
-        if (section) {
-          await ChatMessage.create({
-            speaker: ChatMessage.getSpeaker({ actor: token.actor }),
-            content: `<div class="sksk-chat-card sksk-action-card">${section}</div>`,
-          });
-        }
+        await post(await tickToken(region, token, data, 'enter', stop));
+      }
+    }
+    // Who was in a wall when it appeared saves on the way out.
+    for (const region of token.parent.regions.filter(region => areaOf(region)?.trapped?.includes(token.id))) {
+      if (token.testInsideRegion(region)) continue;
+      await region.setFlag('sksk', 'area.trapped', areaOf(region).trapped.filter(id => id !== token.id));
+      for (const data of areaOf(region).payloads.filter(actsOnEntry)) {
+        await post(await tickToken(region, token, data, 'enter', from?.uuid === token.uuid ? from : null));
       }
     }
   });

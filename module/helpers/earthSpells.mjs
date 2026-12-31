@@ -13,6 +13,7 @@ import { applyResolvedDamageEntries } from './damageApplication.mjs';
 import { setStatusStacks, registerRestrainedHook } from './statusEffects.mjs';
 import { applyWounds } from './wounds.mjs';
 import { getActorSkillLevel } from './skills.mjs';
+import { computeSpellAttackBonus } from './attackRolls.mjs';
 import { computeDamageBonus, computeSavingThrowValue, getSpellDurationMultiplier, getSpellSchool } from './spells.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
@@ -85,7 +86,8 @@ export async function renderEarthButtons(item, { overcharge = 0, radius = 0 } = 
   if (!actor) return '';
   const parts = [];
   if (rules.construct && rules.construct !== 'storm') {
-    const data = { itemUuid: item.uuid, overcharge, count: 1 };
+    // Dornenpeitsche: one more vine per Überladung.
+    const data = { itemUuid: item.uuid, overcharge, count: 1 + (rules.constructPerOvercharge ?? 0) * overcharge };
     if (rules.mineCount) {
       const formula = Roll.replaceFormulaData(rules.mineCount, actor.getRollData(), { missing: '0' });
       const roll = await new Roll(formula).evaluate();
@@ -150,9 +152,15 @@ function constructData(item, overcharge) {
       ...(save ? { save: { label: save.label || item.name, testAttributes: save.testAttributes, testSkills: save.testSkills, dc: computeSavingThrowValue(save, actor, overcharge, 0, system), contestBonus: null } } : {}),
     };
   }
-  if (kind.column || kind.implode) {
+  if (kind.column || kind.implode || kind.vine) {
     data.ac = value(rules.columnAc);
     data.life = value(rules.columnLife);
+  }
+  if (kind.vine) {
+    const attack = (system.damages ?? []).find(damage => damage.trigger === 'action');
+    data.range = rules.columnRange ?? 0;
+    data.hit = computeSpellAttackBonus(system, actor) + getActorSkillLevel(actor, 'magicControl');
+    data.formula = attack ? damageFormula(attack, item) : '';
   }
   if (kind.column) {
     data.range = (rules.columnRange ?? 0) + (rules.columnRangeGrowth ?? 0) * overcharge;
@@ -261,7 +269,7 @@ async function createConstruct({ sceneId, centre, size, construct }) {
       construct: data,
     } } },
   }]);
-  if (kind.column) await createColumns(scene, region, data, caster, [centre]);
+  if (kind.column || kind.vine) await createColumns(scene, region, data, caster, [centre]);
   if (seal) {
     await createColumns(scene, region, data, caster, seal.points);
     await scene.createEmbeddedDocuments('Wall', seal.walls.map(c => ({
@@ -271,26 +279,33 @@ async function createConstruct({ sceneId, centre, size, construct }) {
   }
   await syncInvestiture(scene);
   await post(caster, line(L('Placed', { name: escape(construct.name), rounds: construct.rounds ?? '∞' })), hidden ? { whisper: [...owners.map(user => user.id), ...ChatMessage.getWhisperRecipients('GM').map(user => user.id)] } : {});
+  // Dornenpeitsche: it lashes out as soon as it is there.
+  if (kind.vine) await post(caster, await vineAttack(region));
 }
 registerGmRelayAction('createConstruct', createConstruct);
 
 /** A column as a creature with Armor Class and Life; the columns of a seal share it. */
 async function createColumns(scene, region, construct, caster, points) {
   const casterToken = scene.tokens.find(token => token.actor?.uuid === construct.casterUuid);
-  const units = 2 / (scene.grid.distance * metresPerUnit(scene.grid.units));
+  // A column takes 2 m, a vine 1 m.
+  const isVine = !!CONSTRUCT_KINDS[construct.kind]?.vine;
+  const img = isVine ? 'icons/svg/oak.svg' : 'icons/svg/statue.svg';
+  const units = (isVine ? 1 : 2) / (scene.grid.distance * metresPerUnit(scene.grid.units));
   const width = Math.max(0.5, Math.round(units * 2) / 2);
   const actor = await Actor.create({
-    name: construct.name, type: 'npc', img: 'icons/svg/statue.svg', ownership: foundry.utils.deepClone(caster?.ownership ?? { default: 0 }),
-    prototypeToken: { actorLink: true, width, height: width, disposition: casterToken?.disposition ?? 1, texture: { src: 'icons/svg/statue.svg' } },
+    name: construct.name, type: 'npc', img, ownership: foundry.utils.deepClone(caster?.ownership ?? { default: 0 }),
+    prototypeToken: { actorLink: true, width, height: width, disposition: casterToken?.disposition ?? 1, texture: { src: img } },
     flags: { sksk: { column: { casterUuid: construct.casterUuid, regionId: region.id, sceneId: scene.id } } },
   });
-  const changes = ['life', 'earth', 'death', 'electricity']
+  const changes = (isVine ? [] : ['life', 'earth', 'death', 'electricity'])
     .map(element => ({ key: `system.skillLevelBonus.${element}Immunity`, type: 'add', value: '1', phase: 'initial', priority: 20 }));
   changes.push({ key: 'system.life.bonus', type: 'add', value: String(construct.life - actor.system.life.max), phase: 'initial', priority: 20 });
   await actor.createEmbeddedDocuments('ActiveEffect', [{ name: construct.name, img: construct.img, system: { changes } }]);
   await actor.update({
     'system.baseArmorClass': Math.max(0, (actor.system.baseArmorClass ?? 10) + construct.ac - (actor.system.armorClass ?? 10)),
     'system.life.value': actor.system.life.max,
+    // The vine resists magic as well as blows.
+    ...(isVine ? { 'system.customMagicResistanceBonus': (actor.system.customMagicResistanceBonus ?? 0) + construct.ac - (actor.system.magicResistance ?? 0) } : {}),
   });
   const offset = width * scene.grid.size / 2;
   const tokens = [];
@@ -603,6 +618,7 @@ async function springTrap(region, victim) {
  */
 export async function constructTurn(region, actor) {
   const construct = constructOf(region);
+  if (CONSTRUCT_KINDS[construct?.kind]?.vine) return vineAttack(region);
   if (!construct || !CONSTRUCT_KINDS[construct.kind]?.column) return '';
   const scene = region.parent;
   const list = constructList(scene);
@@ -635,6 +651,34 @@ export async function constructTurn(region, actor) {
   const lines = [line(`<strong>${escape(construct.name)}</strong> – ${L('Waves', { count: rolls.length })}`), ...rolls];
   for (const [token, amount] of hits) lines.push(line(`${escape(token.name)}: ${amount}`), ...await damage(token.actor, actor, amount, construct.damageType));
   return lines.join('');
+}
+
+/** Dornenpeitsche: the vine lashes at the nearest enemy in its reach - against the Armor Class, a miss deals half. */
+async function vineAttack(region) {
+  const construct = constructOf(region);
+  const scene = region.parent;
+  const caster = await fromUuid(construct.casterUuid);
+  if (!caster || !construct.formula) return '';
+  const scale = pixelsPerMetre(scene);
+  const middle = regionCentre(region);
+  const side = scene.tokens.find(token => token.actor?.uuid === construct.casterUuid)?.disposition ?? 1;
+  const [target] = scene.tokens
+    .filter(token => token.actor && !token.actor.getFlag('sksk', 'column') && side !== 0 && token.disposition === -side
+      && (token.actor.system.life?.value ?? 0) > 0 && distance(centreOf(token), middle) <= construct.range * scale)
+    .sort((a, b) => distance(centreOf(a), middle) - distance(centreOf(b), middle));
+  if (!target) return line(`<strong>${escape(construct.name)}</strong> – ${game.i18n.localize('SKSK.Nature.VineIdle')}`);
+  const attack = await new Roll(`1d20 + ${construct.hit}`).evaluate();
+  const natural = attack.dice[0]?.total;
+  const armorClass = target.actor.system.armorClass ?? 10;
+  const hit = natural === 20 || (natural !== 1 && attack.total >= armorClass);
+  const roll = await new Roll(construct.formula).evaluate();
+  const amount = hit ? roll.total : Math.ceil(roll.total / 2);
+  const { lines } = await applyResolvedDamageEntries(target.actor, caster, [{ damageType: construct.damageType, amount, school: 'nature' }], null, null, 0, { noSpecials: true, attackKind: 'spell' });
+  const result = game.i18n.localize(hit ? 'SKSK.Nature.VineHit' : 'SKSK.Nature.VineMiss');
+  return [
+    line(`<strong>${escape(construct.name)}</strong> → ${escape(target.name)}: ${result} (${amount})`),
+    await attack.render(), await roll.render(), ...lines.filter(Boolean),
+  ].join('');
 }
 
 /* -------------------------------------------- */
