@@ -314,7 +314,7 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   // (and its comment) for why: a <select> with only one saving throw shows
   // it pre-selected via plain browser default, which never fires a "change"
   // event on its own, so the field can stay unset in storage.
-  const matches = (entry) => entry.trigger === group && (group !== 'save' || (entry.savingThrowIndex ?? 0) === savingThrowIndex);
+  const matches = (entry) => entry.trigger === group && (!['save', 'saveSuccess'].includes(group) || (entry.savingThrowIndex ?? 0) === savingThrowIndex);
   const lines = [];
   const rules = item.system.rules ?? {};
   if (isSpellImmune(defender, item.name)
@@ -384,6 +384,16 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     if (!puts(entry, index)) continue;
     const template = item.effects.get(entry.effectId) ?? item.actor?.effects.get(entry.effectId);
     if (!template) continue;
+    // Schwere and Gravitationsreduktion: two effects that end each other.
+    const cancels = template.flags?.sksk?.cancels;
+    if (cancels) {
+      const old = defender.effects.filter(effect => effect.flags?.sksk?.gravity === cancels).map(effect => effect.id);
+      if (old.length) {
+        await defender.deleteEmbeddedDocuments('ActiveEffect', old);
+        lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Space.Cancelled', { name: defender.name })}</div>`);
+        continue;
+      }
+    }
     const effectData = template.toObject();
     delete effectData._id;
     effectData.disabled = false;

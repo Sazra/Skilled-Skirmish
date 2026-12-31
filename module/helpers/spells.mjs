@@ -1078,9 +1078,12 @@ export const repeatSurcharge = (actor, spellSystem) => spellSystem.rules?.repeat
  */
 export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, extraCostTier = 0, extraCostCounts = [], variableMana = null, ritualCast = false) {
   if (effectSpellPrice(actor, spellSystem)) return { cost: 0, increased: false };
+  // Raumzerrung: so much more for every level of its school.
+  const perLevel = actor && spellSystem.rules?.manaPerSchoolLevel > 0 && spellSystem.magicSchool
+    ? spellSystem.rules.manaPerSchoolLevel * getActorSkillLevel(actor, spellSystem.magicSchool) : 0;
   const baseCost = spellSystem.manaCostVariable
     ? Math.max(0, Number(variableMana ?? spellSystem.variableManaPaid ?? 0) || 0)
-    : (spellSystem.manaCost ?? 0);
+    : (spellSystem.manaCost ?? 0) + perLevel;
   // Manatransferton: what is given away is paid in full, nothing makes it cheaper.
   if (spellSystem.rules?.manaGift) {
     const paid = manaCostWith(actor?.system, baseCost);
@@ -1240,6 +1243,8 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
   const vocalCut = spellSystem.castingMethods?.vocal && !chantless && !spellSystem.apCostFixed && (spellSystem.apCostUnit ?? 'ap') === 'ap'
     ? Number(actor?.system?.vocalSpellApCut) || 0 : 0;
   if (vocalCut > 0 && apCost > 1) apCost = Math.max(1, apCost - vocalCut);
+  // Teleports: a casting time nothing shortens below so many AP.
+  if (spellSystem.rules?.apFloor > 0 && (spellSystem.apCostUnit ?? 'ap') === 'ap') apCost = Math.max(spellSystem.rules.apFloor, apCost);
 
   const floor = (spellSystem.rpCost ?? 0) > 0 ? 0 : 1;
   // Ritualmagier and Ursprüngliche Magie (Ritualmeister) together: a spell cast as a Ritual takes no longer at all.

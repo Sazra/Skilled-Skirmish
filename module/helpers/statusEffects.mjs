@@ -32,6 +32,7 @@ import { turnAuraSections, resetAuraBoosts } from './turnAura.mjs';
 import { handleZoneTurnStart } from './zones.mjs';
 import { handleOngoingTurn } from './ongoing.mjs';
 import { handleAreaTurn, handleAreaRounds } from './spellArea.mjs';
+import { handlePlaneTurn, handleEmbeddedTurnStart } from './spaceSpells.mjs';
 import { offerLifeSaveAbility } from './lifeSave.mjs';
 import { computeRollAuraMalus } from './rollAura.mjs';
 import { handleInspirationAuraTurnStart } from './inspirationAura.mjs';
@@ -2359,6 +2360,8 @@ export async function handleCombatTurnStart(actor, round) {
   ];
   // After-effects of spells and the areas the creature starts its turn in (helpers/ongoing.mjs, spellArea.mjs).
   extraSections.push(...await handleAreaRounds(actor), ...await handleOngoingTurn(actor, 'turnStart'), ...await handleAreaTurn(actor, 'turnStart'));
+  // Raummagie: back from the other plane, and the crushing of an obstacle one is stuck in.
+  extraSections.push(...await handlePlaneTurn(actor, 'turnStart'), ...await handleEmbeddedTurnStart(actor));
   const reminder = handleActiveEffectReminder(actor);
   if (reminder) extraSections.push(reminder);
   // Auras: the creature's own widened ones end, the ones it stands in ask for their saving throw.
@@ -2414,6 +2417,7 @@ export async function handleCombatTurnEnd(actor) {
   extraSections.push(...await handleRestrainedTurnEnd(actor));
   extraSections.push(...await handleTechniqueTurnEnd(actor));
   extraSections.push(...await handleOngoingTurn(actor, 'turnEnd'), ...await handleAreaTurn(actor, 'turnEnd'));
+  extraSections.push(...await handlePlaneTurn(actor, 'turnEnd'));
   // Resources (Ressourcen-Definitionen) with a "turn end" recovery rule (Blutdurst falls to 0).
   const resourceLines = await recoverResources(actor, { mode: 'turnEnd' });
   if (resourceLines.length) extraSections.push(...resourceLines.map(line => `<div class="sksk-roll-line">${line}</div>`));

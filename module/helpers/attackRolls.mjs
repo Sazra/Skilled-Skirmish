@@ -10,6 +10,7 @@ import { scaleMissEntries, faithStrikeMissPercent, renderFaithStrikeSaveHTML } f
 import { getAttackCriticalType, getNaturalD20, resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline } from './criticalRolls.mjs';
 import { coneDefenders } from './coneAttack.mjs';
 import { offerDefenderReactions } from './reactions.mjs';
+import { spaceAttackMalus } from './spaceSpells.mjs';
 import { getAttributeRollFloor, raiseRollToFloor, floorNoteHTML } from './attributeFloor.mjs';
 import { offerParry } from './parry.mjs';
 import { computeShieldArmorClass } from './defense.mjs';
@@ -843,6 +844,8 @@ async function evaluateHitAgainstDefender({
     ? (comparisonType === 'magicResistance' ? defender.system.magicResistance : defender.system.armorClass)
       + (defenderFlanks ? FLANKING_AC_BONUS : 0) - ignoredSpellAc - marked.bonus - ignoredMr + shieldMr + defenseBonus + patronAc + typedAc
     : null;
+  // Raumzerrung: an attack through it counts so much lower (the same as a higher AC/MR).
+  const warped = defender ? spaceAttackMalus(attacker, defender, damageDice) : { malus: 0, name: '' };
   // A Technique against the AC or MR (Gongschlag, Eklipse), or a Kampfkunst spell (Rüstungsschlag, Durchschlagender Hieb).
   const defenseRule = damageDice.find(die => die.defense)?.defense ?? null;
   const sizes = Object.keys(CONFIG.SKSK.sizeCategories);
@@ -859,6 +862,7 @@ async function evaluateHitAgainstDefender({
   // misses regardless of any target's stat, same as with a real defender.
   // The roll must EXCEED AC/MR (at least +1), unlike a saving throw against a
   // DC, where meeting it is enough.
+  const needed = statValue === null ? null : statValue + warped.malus;
   // Schwere Hand/Raufbold: a target with that status is always hit.
   const attackKind = classifyAttack({ comparisonType, killSkillKey, damageDice });
   const statusAutoHit = comparisonType === 'armorClass' ? findAttackStatusAutoHit(attacker, defender, attackKind) : null;
@@ -868,7 +872,7 @@ async function evaluateHitAgainstDefender({
     : { redirected: false, html: '' };
   // A spell aimed at a resonance column or a seal's column always hits (helpers/earthSpells.mjs).
   const columnHit = comparisonType === 'magicResistance' && !!defender?.getFlag?.('sksk', 'column');
-  const hit = mirror.redirected ? false : statusAutoHit || columnHit ? true : failureIgnored ? false : (defender ? resolveCheckSuccess(chosenTotal, statValue + 1, criticalType) : criticalType !== 'failure');
+  const hit = mirror.redirected ? false : statusAutoHit || columnHit ? true : failureIgnored ? false : (defender ? resolveCheckSuccess(chosenTotal, needed + 1, criticalType) : criticalType !== 'failure');
   let assassinated = false;
   let extraHTML = mirror.html + (defenderFlanks
     ? `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.FlankingDefenseBonus', { bonus: FLANKING_AC_BONUS, defender: defender.name })}</div>`
@@ -886,6 +890,7 @@ async function evaluateHitAgainstDefender({
   if (statValue !== unadjustedStat) {
     extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Technique.Auto.DefenseAdjusted', { stat: statLabel, before: unadjustedStat, after: statValue })}</div>`;
   }
+  if (warped.malus) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Space.AttackMalus', { area: foundry.utils.escapeHTML(warped.name), amount: warped.malus })}</div>`;
   if (patronAc) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.Patron.DefenseBonus', { amount: patronAc, defender: defender.name })}</div>`;
   if (typedAc) extraHTML += `<div class="sksk-roll-line">${game.i18n.format(damageDice.some(die => die.ranged) ? 'SKSK.AttackRoll.ArmorVsRanged' : 'SKSK.AttackRoll.ArmorVsMelee', { amount: typedAc, defender: defender.name })}</div>`;
   if (shieldMr > 0) extraHTML += `<div class="sksk-roll-line">${game.i18n.format('SKSK.AttackRoll.ShieldMagicResistance', { amount: shieldMr })}</div>`;
@@ -1154,9 +1159,11 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
   let critB = button.dataset.critB || null;
   let reactionHTML = '';
   let manualParry = { bonus: 0, html: '' };
+  let spaceHit = false;
   if (defender) {
     const reaction = await offerDefenderReactions({
       defender, attacker, comparisonType: button.dataset.comparisonType, damageDice, isArea: button.dataset.isArea === 'true',
+      lineProjectile: button.dataset.lineProjectile === 'true',
     });
     manualParry = reaction.kind === 'none' || reaction.kind === undefined
       ? await offerParry({
@@ -1171,14 +1178,18 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
       return ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: defender }),
         flavor: failTitle,
-        content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(failTitle)}${reactionHTML}<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.WeaponProperty.DisarmAttackFails')}</strong></div></div>`,
+        content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(failTitle)}${reactionHTML}<div class="sksk-roll-line"><strong>${reaction.failText ?? game.i18n.localize('SKSK.WeaponProperty.DisarmAttackFails')}</strong></div></div>`,
       });
     }
     if (reaction.kind === 'redirect') {
-      const redirected = await rollRedirectedPair(Number(button.dataset.attackBonus) || 0, attacker);
       evalDefender = reaction.target;
-      ({ rollA, rollB, critA, critB } = redirected);
-      reactionHTML += redirected.html;
+      // Umleitung (the spell) keeps the roll, Sündenbock puts the creature right into the attack.
+      if (reaction.autoHit) spaceHit = true;
+      else if (!reaction.keepRoll) {
+        const redirected = await rollRedirectedPair(Number(button.dataset.attackBonus) || 0, attacker);
+        ({ rollA, rollB, critA, critB } = redirected);
+        reactionHTML += redirected.html;
+      }
     }
   }
 
@@ -1187,7 +1198,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     rollA, rollB, critA, critB,
     comparisonType: button.dataset.comparisonType, damageDice, killSkillKey,
     noFp: button.dataset.noFp === 'true', defenseBonus: manualParry.bonus, lineProjectile: button.dataset.lineProjectile === 'true',
-    isArea: button.dataset.isArea === 'true',
+    isArea: button.dataset.isArea === 'true', autoHit: spaceHit,
   });
   const markerHTML = await consumeMarkerEffects(evalDefender, usedEffectIds);
 
@@ -1497,20 +1508,24 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   let reactionHTML = '';
   // An auto-hit (Hasserfüllte Macht) "can't be averted": no defender reaction.
   if (!reactionsBlocked && !autoHit) {
-    const reaction = await offerDefenderReactions({ defender, attacker, comparisonType, damageDice, isArea });
+    const reaction = await offerDefenderReactions({ defender, attacker, comparisonType, damageDice, isArea, lineProjectile });
     reactionHTML = reaction.html;
     if (reaction.kind === 'failed') {
       return {
         title: game.i18n.format('SKSK.AttackRoll.EvaluationTitle', { defender: defender.name }),
-        line: reactionHTML + `<div class="sksk-roll-line"><strong>${game.i18n.localize('SKSK.WeaponProperty.DisarmAttackFails')}</strong></div>`,
+        line: reactionHTML + `<div class="sksk-roll-line"><strong>${reaction.failText ?? game.i18n.localize('SKSK.WeaponProperty.DisarmAttackFails')}</strong></div>`,
         fpHTML: '', damageHTML: '',
       };
     }
     if (reaction.kind === 'redirect') {
-      const redirected = await rollRedirectedPair(attackBonus, attacker);
+      // Umleitung (the spell) keeps the roll, Sündenbock puts the creature right into the attack.
+      const redirected = reaction.autoHit || reaction.keepRoll
+        ? { rollA, rollB, critA, critB, html: '' }
+        : await rollRedirectedPair(attackBonus, attacker);
       const redirectArgs = {
         ...args, defenderUuid: reaction.target.uuid, attackerUuid: attacker?.uuid ?? null,
         rollA: redirected.rollA, rollB: redirected.rollB, critA: redirected.critA, critB: redirected.critB, noReactions: true,
+        ...(reaction.autoHit ? { autoHit: true } : {}),
       };
       if (!reaction.target.isOwner) {
         // The new target can't be written to here - the GM resolves it (own card).

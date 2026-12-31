@@ -16,6 +16,7 @@ import { parseOngoingAttribute, endConcentrationOngoing, getActorsInPlay, regist
 import { treatFromChat, createItemsFromChat } from './helpers/spellTreatment.mjs';
 import { cardActionFromChat, spellCheckFromChat } from './helpers/spellActions.mjs';
 import { counterFromChat, soulContestFromChat } from './helpers/martialSpells.mjs';
+import { teleportFromChat, registerAntimagicHooks } from './helpers/spaceSpells.mjs';
 import { chainFromChat, registerLightHooks, removeConcentrationDetections } from './helpers/lightSpells.mjs';
 import { lightJourneyFromChat, liftCurseFromChat } from './helpers/lightWindows.mjs';
 import { deathSpellActions } from './helpers/deathSpells.mjs';
@@ -292,6 +293,7 @@ Hooks.once('ready', async function () {
   registerSelfEffectEndHook();
   registerHoldDamageHooks();
   registerSpellAreaHooks();
+  registerAntimagicHooks();
   registerNatureHooks();
   registerLightHooks();
   registerEarthHooks();
@@ -615,7 +617,7 @@ Hooks.once('ready', async function () {
     applyToAudience: applyToAudienceFromChat,
     spellCardAction: cardActionFromChat, spellCheck: spellCheckFromChat, spellTransfer: transferFromChat, enchantWeapon: enchantFromChat,
     spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
-    martialCounter: counterFromChat, soulContest: soulContestFromChat,
+    martialCounter: counterFromChat, soulContest: soulContestFromChat, spaceTeleport: teleportFromChat,
   };
   Object.assign(spellActions, deathSpellActions, { curseBreak: curseBreakFromChat, curseRedirect: curseRedirectFromChat });
   Object.assign(spellActions, { lightChain: chainFromChat, lightJourney: lightJourneyFromChat, lightLift: liftCurseFromChat });

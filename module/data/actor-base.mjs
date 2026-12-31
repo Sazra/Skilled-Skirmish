@@ -306,6 +306,15 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // flightSpeedMin (Fliegen).
     schema.movementFactor = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 });
     schema.flightSpeedMin = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // A factor per movement type on top of movementFactor (Gravitationsreduktion), and above 0: neither flying nor
+    // hovering (Schwere).
+    schema.movementTypeFactor = new fields.SchemaField(Object.fromEntries(
+      ['walking', 'flying', 'hovering', 'swimming', 'climbing', 'digging']
+        .map(key => [key, new fields.NumberField({ required: true, nullable: false, initial: 1, min: 0 })])
+    ));
+    schema.flightBlocked = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Above 0: ranged weapon attacks and line/projectile spells are turned back or away (Umleitung).
+    schema.spellRedirect = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     // Windschild and the like: AC only against ranged or only against melee weapon attacks.
     schema.armorClassVsRanged = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.armorClassVsMelee = new fields.NumberField({ ...requiredInteger, initial: 0 });

@@ -554,7 +554,7 @@ export default class SKSKSpell extends SKSKItemBase {
       extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       trigger: new fields.StringField({
         required: true, blank: false, initial: "unconditional",
-        choices: ["attack", "save", "unconditional"]
+        choices: ["attack", "save", "saveSuccess", "unconditional"]
       }),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       // Picked at the cast (rules.choiceExtraMana): entries of one group are the alternatives. 0 = always.
@@ -1004,6 +1004,20 @@ export default class SKSKSpell extends SKSKItemBase {
       cardNote: text(),
       // Attacks of this spell compare with the Armor Class; their bonus is the modifier of this attribute and the school.
       armorClassAttack: flag(), attackAttribute: text(),
+      // Space magic (helpers/spaceSpells.mjs). "key:value, ..." of a teleport and its cost (spaceRules.mjs#teleportCost,
+      // "move:1" moves the caster); the Mana by the size of the target or by a message; Mana per level of the school.
+      teleport: text(), sizeMana: text(), messageCost: text(), manaPerSchoolLevel: number(),
+      // AP the casting time cannot go below.
+      apFloor: number(),
+      // An area: attacks through it count so much lower (a formula of the caster); teleports through it are disturbed
+      // ("damage:4d8, wounds:5, daze:5", "catch:1" keeps the creature); magic does not work inside.
+      crossingMalus: text(), warpsSpace: text(), antimagic: flag(),
+      // "distance:10, perExtra:2": a failed save moves the creature away from or towards the caster.
+      forcedTeleport: text(),
+      // Offered when an attack is made: "backstep" (Rückschritt) or "scapegoat" (Sündenbock).
+      reaction: text(),
+      // The target chooses whether it resists at all.
+      voluntarySave: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

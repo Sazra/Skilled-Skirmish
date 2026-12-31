@@ -7,6 +7,7 @@
  * The caster of an area with temporary actions gets an effect that lists them in the Actions window.
  */
 import { areaShape, metresPerUnit, planElapsed } from './ongoingRules.mjs';
+import { inAntimagic } from './spaceSpells.mjs';
 import { tickAreaPayload, ongoingAttribute, parseOngoingAttribute, releaseHeld, getActorsInPlay } from './ongoing.mjs';
 import { wallsOnPath, tokenCentre } from './walls.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
@@ -68,6 +69,9 @@ function areaSettings(item, cast = {}) {
     ...(rules.centreRadius > 0 ? { centre: rules.centreRadius } : {}),
     ...(rules.construct === 'storm' && item.actor ? { storm: stormData(item) } : {}),
     ...(rules.crossingWall ? { wall: true } : {}), ...(rules.areaCarries ? { carries: true } : {}),
+    // Raummagie (helpers/spaceSpells.mjs): attack malus, disturbed teleports, no magic.
+    ...(rules.crossingMalus && item.actor ? { malus: Math.max(0, evaluateResourceFormula(rules.crossingMalus, item.actor)) } : {}),
+    ...(rules.warpsSpace ? { warp: rules.warpsSpace } : {}), ...(rules.antimagic ? { antimagic: true } : {}),
     // Dornenwand: a failed save ends the movement at the wall.
     ...(rules.wallStops ? { stops: true } : {}),
     // Lebendreich: actions offered at every turn of the caster.
@@ -273,6 +277,7 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     follow: area?.follow ?? 0, drains: !!area?.drains, blast: area?.blast ?? null,
     ...(area?.sustainBound ? { sustainBound: true } : {}), ...(area?.centre ? { centre: area.centre } : {}), ...(area?.storm ? { storm: area.storm } : {}),
     ...(area?.wall ? { wall: true } : {}), ...(area?.carries ? { carries: true } : {}), ...(area?.stops ? { stops: true } : {}),
+    ...(area?.malus > 0 ? { malus: area.malus } : {}), ...(area?.warp ? { warp: area.warp } : {}), ...(area?.antimagic ? { antimagic: true } : {}),
     ...(area?.turnActions ? { turnActions: area.turnActions } : {}), ...(area?.totem ? { totem: area.totem } : {}), ...(area?.vortex ? { vortex: area.vortex } : {}),
   };
   // With modes the entries' labels name one mode each (Kontrolliere die Winde): the area keeps the spell's name.
@@ -511,6 +516,8 @@ async function tickToken(region, token, data, moment, stop = null) {
   if (only.length && !only.some(id => getStatusStacks(token.actor, id) > 0 || token.actor.statuses.has(id))) return '';
   const combat = game.combat;
   const area = areaOf(region);
+  // Antimagiefeld: spell areas do nothing to who stands in it.
+  if (inAntimagic(token.actor)) return '';
   if (data.centreOnly && !inCentre(region, token)) return '';
   if (data.outerOnly && inCentre(region, token)) return '';
   // Lowered for this round; an aura does not burn its own caster.
@@ -724,7 +731,7 @@ export function registerSpellAreaHooks() {
       || (areaOf(region).centre && inCentre(region, token) && !(options.skskInCentres ?? []).includes(region.id)));
     // A wall is also passed by who ends up beyond it.
     const from = options.skskMoveFrom;
-    if (from?.uuid === token.uuid) {
+    if (from?.uuid === token.uuid && !options.skskTeleport) {
       for (const region of wallsOnPath(token.parent, from, tokenCentre(token), token._source.elevation ?? 0)) {
         if (!options.skskInAreas.includes(region.id) && !fresh.some(other => other.id === region.id)) fresh.push(region);
       }

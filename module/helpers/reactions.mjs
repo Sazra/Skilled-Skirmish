@@ -1,3 +1,4 @@
+import { offerSpaceReactions } from './spaceSpells.mjs';
 import { getRollScore, automaticRollMode } from './rollRecommendation.mjs';
 import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
 import { hasEffectiveProperty } from './weaponProperties.mjs';
@@ -157,7 +158,10 @@ async function chooseDisarmCheck(attacker, weapon) {
  *   failed: the attacker was disarmed and the attack fails; redirect: the
  *   attack goes against `target` instead, with a new attack roll.
  */
-export async function offerDefenderReactions({ defender, attacker, comparisonType, damageDice = [], isArea = false }) {
+export async function offerDefenderReactions({ defender, attacker, comparisonType, damageDice = [], isArea = false, lineProjectile = false }) {
+  // The other plane, the Antimagiefeld and the space magic reactions come first (helpers/spaceSpells.mjs).
+  const space = await offerSpaceReactions({ defender, attacker, comparisonType, damageDice, isArea, lineProjectile });
+  if (space) return space;
   const none = { kind: 'none', html: '' };
   const inCombat = isCombatActive();
   if (!defender?.isOwner || (inCombat && (defender.system.reactionPoints?.value ?? 0) < REACTION_RP_COST)) return none;

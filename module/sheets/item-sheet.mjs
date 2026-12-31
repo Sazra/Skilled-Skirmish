@@ -1045,6 +1045,8 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       };
       context.elementList = Object.entries(CONFIG.SKSK.damageTypes).map(([key, label]) => ({ key, label }));
       context.spellTriggerChoices = CONFIG.SKSK.spellTriggers;
+      // Foundry effects may also come with a passed save.
+      context.effectTriggerChoices = { ...CONFIG.SKSK.spellTriggers, saveSuccess: 'SKSK.Space.SaveSuccess' };
       // Damage entries additionally allow the "extraCost" trigger (see
       // data/spell.mjs#damages.extraCostIndex) - Status/Foundry effects
       // keep using spellTriggerChoices above, which doesn't include it.

@@ -210,7 +210,12 @@ function applySpellSpeeds(actor, speeds) {
   const flight = Number(actor.system.flightSpeedMin) || 0;
   if (flight > 0) speeds.flying = Math.max(speeds.flying ?? 0, flight);
   const factor = Number(actor.system.movementFactor ?? 1);
-  if (factor !== 1) for (const key of Object.keys(speeds)) speeds[key] = Math.ceil(speeds[key] * factor - 1e-9);
+  for (const key of Object.keys(speeds)) {
+    const total = factor * Number(actor.system.movementTypeFactor?.[key] ?? 1);
+    if (total !== 1) speeds[key] = Math.ceil(speeds[key] * total - 1e-9);
+  }
+  // Schwere: neither flying nor hovering.
+  if (actor.system.flightBlocked > 0) for (const key of ['flying', 'hovering']) if (key in speeds) speeds[key] = 0;
 }
 
 /**

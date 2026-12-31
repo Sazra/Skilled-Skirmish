@@ -1,4 +1,5 @@
 import { meetsSpellRequirements, chooseSpellEffects, chooseStrike, performStrike, renderMartialLines, promptMetres } from './martialSpells.mjs';
+import { needsSpacePlan, planSpaceCast, resolveSpaceCast, inAntimagic, antimagicAllows, forcedTeleport } from './spaceSpells.mjs';
 import { gainedMana, isManaBlocked, manaPrice } from './deathRules.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
 import { buildDefenseProfile } from './barrierProfile.mjs';
@@ -234,7 +235,8 @@ function formatCastingMethodsLine(system) {
  */
 export async function chooseSpellCastOptions(actor, item) {
   const max = computeMaxOverchargeCount(actor);
-  const extraTiers = item.system.extraManaCosts ?? [];
+  // Dislokationswelle asks its reinforcements itself, together with the direction (helpers/spaceSpells.mjs).
+  const extraTiers = item.system.rules?.forcedTeleport ? [] : item.system.extraManaCosts ?? [];
   const hasExtraTiers = extraTiers.length > 0;
   const altResources = getManaAlternativeResources(actor, 'spells', item);
   const hasAltResources = altResources.length > 0;
@@ -304,7 +306,7 @@ export async function chooseSpellCastOptions(actor, item) {
   // A "?" Mana cost: ask for the base amount right here too (otherwise
   // rollSpellItem asks on its own).
   const isVariable = !!item.system.manaCostVariable && !item.system.manaFormula
-    && !item.system.rules?.revenge && !item.system.rules?.cursedCast;
+    && !item.system.rules?.revenge && !item.system.rules?.cursedCast && !needsSpacePlan(item.system.rules);
   const variableDefault = Math.max(1, item.system.variableManaPaid || 1);
   const variableFieldHTML = isVariable
     ? `<div class="form-group">
@@ -1249,6 +1251,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const damageDice = attackDamages.filter(damage => !damage.primaryOnly || attackDamages.every(other => other.primaryOnly)).map(damage => ({
       damageType: damage.damageType, dieSizes: getDamageDieSizes(damage.formula), ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}),
       school: getSpellSchool(system), ...(manaPaid > 0 ? { manaPaid } : {}),
+      // How far the spell reaches (Umleitung and Rückschritt, helpers/spaceSpells.mjs).
+      spellRange: Math.max(0, ...(system.ranges ?? []).map(range => range.distance ?? 0)),
       // Nebel der Pestilenz: aimed spells without a projectile have their own keys (helpers/rollRecommendation.mjs).
       ...(!hasLineOrProjectile(system) && (system.ranges ?? []).some(range => range.indicator === 'targeted') ? { targetedSpell: true } : {}),
     }));
@@ -1477,7 +1481,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
   }
   for (const [i, entry] of (system.foundryEffects ?? []).entries()) {
-    if (entry.trigger === 'save' && isSpellFoundryEffectActive(system, i, extraCostTier)) {
+    if (['save', 'saveSuccess'].includes(entry.trigger) && isSpellFoundryEffectActive(system, i, extraCostTier)) {
       saveIndexes.add(entry.savingThrowIndex ?? 0);
     }
   }
@@ -1830,6 +1834,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 
   // Blutbestie: no magic while it lasts.
   if ((actor?.system.spellcastingBlocked ?? 0) > 0) return ui.notifications.warn(game.i18n.localize('SKSK.Vampire.NoMagic'));
+  // Antimagiefeld: only mana gathered inside the body still works.
+  if (actor && !abilityOptions && inAntimagic(actor) && !antimagicAllows(system)) {
+    return ui.notifications.warn(game.i18n.format('SKSK.Space.Antimagic', { name: actor.name }));
+  }
   // Melodie des Friedens: nothing that attacks or harms; healing and protection still work.
   if (actor && isOffensiveSpell(system) && isAttackForbidden(actor)) return;
 
@@ -1901,7 +1909,19 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 
   let costLines = [];
   let built = null;
-  if (actor && !abilityOptions && system.rules?.climate > 0) {
+  // Raummagie: destination, target or message decide the cost (helpers/spaceSpells.mjs).
+  let space = null;
+  if (actor && !abilityOptions && needsSpacePlan(system.rules)) {
+    space = await planSpaceCast(actor, item);
+    if (!space) return;
+    costLines = space.lines;
+    variableMana = space.mana;
+    if (space.mana !== null) await item.update({ 'system.variableManaPaid': space.mana });
+    if (space.forced?.steps) {
+      extraCostTier = 1;
+      extraCostCounts = [space.forced.steps];
+    }
+  } else if (actor && !abilityOptions && system.rules?.climate > 0) {
     // Wärme kontrollieren: degrees and radius decide the Mana and the Unterhalt.
     const climate = await promptClimate(item);
     if (!climate) return;
@@ -1976,7 +1996,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // it). Only the plain "ap" unit has an AP amount to choose.
   let variableAp = null;
   if (actor && !abilityOptions && system.apCostVariable && system.apCostUnit === 'ap') {
-    variableAp = built ? built.ap : await promptVariableAp(item);
+    variableAp = built ? built.ap : space?.ap ?? await promptVariableAp(item);
     if (variableAp === null) return;
     if (variableAp !== system.variableApPaid) await item.update({ 'system.variableApPaid': variableAp });
   }
@@ -2188,6 +2208,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 
   // Bannbrecher: a charge back once Zauberkontrolle / Hebe Fluch auf had their effect.
   if (actor && !abilityOptions) parts.push(renderChargeReturnButtons(actor, item.name));
+  // The teleport of the cast, or its button if the casting has to be finished first.
+  if (space) parts.push(await resolveSpaceCast(actor, item, space, paid.deferred));
   const message = await postSpellChatCard(item, parts, abilityOptions?.name ?? item.name);
   // Kampfkunst: the attack the spell is cast with, on a card of its own.
   if (strike) await performStrike(actor, castItem, strike, { overcharge: effectOvercharge });
@@ -3031,6 +3053,21 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     return ui.notifications.info(game.i18n.localize('SKSK.DeathSpell.NotHit'));
   }
 
+  // Gravitationsreduktion: the target may take the spell without resisting.
+  if (item.system.rules?.voluntarySave) {
+    const resists = await foundry.applications.api.DialogV2.confirm({
+      window: { title: item.name }, content: `<p>${game.i18n.format('SKSK.Space.Resist', { name: foundry.utils.escapeHTML(actor.name) })}</p>`, rejectClose: false,
+    });
+    if (resists === null || resists === undefined) return;
+    if (!resists) {
+      const applied = await applySpellEffectGroup(itemUuid, 'save', saveIndex, actor, extraCostTier, extraCostCounts, element, variants, { cauter });
+      return ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(item.name)}${applied}</div>`,
+      });
+    }
+  }
+
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
     testAttributes: save.testAttributes, testSkills: save.testSkills, disadvantageStatuses: save.disadvantageStatuses,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
@@ -3048,8 +3085,12 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   if (!r.success) {
     appliedHTML += await applySpellEffectGroup(itemUuid, 'save', saveIndex, actor, extraCostTier, extraCostCounts, element, variants, { cauter })
       + await applyOngoingGroup(ongoing, 'save', saveIndex, actor);
+  } else if ((item.system.foundryEffects ?? []).some(entry => entry.trigger === 'saveSuccess')) {
+    appliedHTML += await applySpellEffectGroup(itemUuid, 'saveSuccess', saveIndex, actor, extraCostTier, extraCostCounts, element, variants, { cauter });
   }
   const rules = item.system.rules ?? {};
+  // Dislokationswelle: a failed save moves the creature.
+  if (!r.success && rules.forcedTeleport) appliedHTML += await forcedTeleport(realItem, actor);
   if (r.success && rules.immunityMinutes > 0) await addSpellImmunity(actor, item.name, rules.immunityMinutes);
   // Bezaubernd: a contest lost badly turns the spell on its caster.
   if (r.success && r.isContest && rules.reverseMargin > 0 && item.actor && item.actor !== actor && r.roll.total - r.dc >= rules.reverseMargin) {

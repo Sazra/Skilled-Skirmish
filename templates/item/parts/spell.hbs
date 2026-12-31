@@ -966,9 +966,9 @@
           </div>
           <div class="item-name">
             <select name="system.foundryEffects.{{index}}.trigger">
-              {{selectOptions ../spellTriggerChoices selected=fx.trigger localize=true}}
+              {{selectOptions ../effectTriggerChoices selected=fx.trigger localize=true}}
             </select>
-            {{#if (eq fx.trigger "save")}}
+            {{#if (or (eq fx.trigger "save") (eq fx.trigger "saveSuccess"))}}
             <select name="system.foundryEffects.{{index}}.savingThrowIndex">
               {{selectOptions ../savingThrowChoices selected=fx.savingThrowIndex}}
             </select>
