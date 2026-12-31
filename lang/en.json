@@ -5282,6 +5282,23 @@
       "BerryEaten": "{name} eats a goodberry: {life} Life, fed for a day.",
       "BerryStarved": "The goodberries stop working: {amount} level(s) of Exhaustion."
     },
+    "Song": {
+      "Heard": "Heard by: {names}",
+      "Paid": "{name} is sung on ({mana} Mana).",
+      "Echoes": "{name} echoes on.",
+      "Ended": "{name} fades away.",
+      "StillSounds": "{name} is no longer sung but still echoes.",
+      "ApplyAllies": "Apply to all allies",
+      "ApplyEnemies": "Apply to all enemies",
+      "ExtraHealDice": "Lied der Linderung: {total} ({formula}) additional healing",
+      "Consumed": "{name} discharges: +{total} damage, the spell ends.",
+      "CasterHealed": "{name} heals {amount} Life.",
+      "DearRevival": "Reviving {name} costs {percent}% more Mana (a lesser revival is not possible).",
+      "RevivalSurcharge": "{name}: the revival costs {percent}% more Mana.",
+      "ArmorMalusName": "{name}: armor -{total} AC",
+      "ArmorMalus": "{name}: the armor loses {total} AC for {rounds} rounds.",
+      "ArmorDamaged": "{armor} loses {amount} Durability."
+    },
     "DeathSpell": {
       "Unaffected": "Part of this damage does not affect {name}.",
       "MassHint": "Place the area (or target the creatures) first, then open the list.",

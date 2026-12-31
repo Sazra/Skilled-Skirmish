@@ -1522,6 +1522,22 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     // Vorteil/Nachteil on every roll that is not an attack (Gut ausgeruht).
     schema.nonAttackRollsAdvantage = recommendationField();
     schema.attackAdvantageAll = recommendationField();
+    // Saves against mental effects (mental damage, charm, fear) and against instant death (Lied der Macht).
+    schema.mentalSaveAdvantage = recommendationField();
+    schema.deathSaveAdvantage = recommendationField();
+    // Bard songs (helpers/songs.mjs). songModifier: an attribute modifier of songs - added to the modifier, the effects
+    // use "upgrade" so that only the strongest song counts. healExtraDice: every heal rolled with dice gets so many more.
+    // vocalSpellApCut: vocal spells take so many AP less (at least 1). songCooldownReduction: cooldowns of Techniques are
+    // so many rounds shorter (to none: once per round). songManaRegen: so many times the own passive Mana regeneration at
+    // the turn start. armorAcMalus: taken off the Armor Class of the armor (not below 0).
+    schema.songModifier = new fields.SchemaField(Object.fromEntries(
+      Object.keys(CONFIG.SKSK.attributes).map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
+    ));
+    schema.healExtraDice = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.vocalSpellApCut = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.songCooldownReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.songManaRegen = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.armorAcMalus = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.weaponAttackAdvantageAll = recommendationField();
     schema.spellAttackAdvantageAll = recommendationField();
     // Seen from the DEFENDER: every attack against this actor gets this

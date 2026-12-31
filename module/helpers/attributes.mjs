@@ -171,7 +171,7 @@ export function getAttributeSpecialBonusBreakdown(actor, attributeKey) {
  * @return {number}
  */
 export function computeModifierAttributeBonus(actor, attributeKey) {
-  return actor.system.attributeBonuses?.[attributeKey]?.modifier ?? 0;
+  return (actor.system.attributeBonuses?.[attributeKey]?.modifier ?? 0) + (actor.system.songModifier?.[attributeKey] ?? 0);
 }
 
 /**

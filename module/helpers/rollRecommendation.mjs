@@ -154,7 +154,11 @@ export function saveScore(actor, { testAttributes = {}, testSkills = [], modFiel
   const airborne = String(disadvantageStatuses ?? '').split(',').map(id => id.trim()).some(id => id && actor?.statuses?.has(id)) ? -1 : 0;
   // Saves against spells of a damage type (Dunkler Strahl): system.spellDamageSaveAdvantage.<type>.
   const typeScore = fromSpell ? sum(...[...new Set(damageTypes)].map(type => actor?.system?.spellDamageSaveAdvantage?.[type])) : 0;
-  return getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore + airborne + typeScore;
+  // Lied der Macht: saves against mental effects and against instant death.
+  const mind = damageTypes.includes('mental') || (statuses ?? []).some(id => id === 'charmed' || id === 'feared')
+    ? sum(actor?.system?.mentalSaveAdvantage) : 0;
+  const death = damageTypes.includes('kill') ? sum(actor?.system?.deathSaveAdvantage) : 0;
+  return getRollScore(actor, best ?? {}) + spellScore + spellSkillScore + statusScore + memoryScore + airborne + typeScore + mind + death;
 }
 
 /**

@@ -12,6 +12,8 @@ import { applyHolyAura } from './holyAura.mjs';
 import { handlePendingSpellTurnStart } from './spell-rolls.mjs';
 import { handleChannelTurnStart, cancelChannel } from './channel.mjs';
 import { handleBarrierTurnStart } from './barrier.mjs';
+import { handleSongTurnStart } from './songs.mjs';
+import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { handlePathAbilityTurnStart } from './soulPathRolls.mjs';
 import { handleAbilityTurnStart } from './abilityRolls.mjs';
 import { handleShapeTurnStart } from './shapeshift.mjs';
@@ -1946,7 +1948,10 @@ async function handleElementalChargeTurnStart(actor) {
  * @return {Promise<string[]>}   Description lines for the Mana gained.
  */
 async function handleManaRegenTurnStart(actor) {
-  const amount = actor.system.manaRegenTurnStart ?? 0;
+  // Entspannende Melodie (system.songManaRegen): so many times the own passive regeneration on top.
+  const song = (actor.system.songManaRegen ?? 0) > 0
+    ? actor.system.songManaRegen * Math.max(0, computePassiveManaRegenPerSegment(actor)) : 0;
+  const amount = (actor.system.manaRegenTurnStart ?? 0) + song;
   if (amount <= 0) return [];
   const mana = actor.system.mana;
   const newValue = clampResourceChange(mana.value, mana.max, gainedMana(actor, amount));
@@ -1967,7 +1972,8 @@ async function handleLifeRegenTurnStart(actor) {
   for (const effect of actor.effects ?? []) {
     const dice = effect.disabled ? 0 : effect.flags?.sksk?.champion?.regenDice ?? 0;
     if (!dice) continue;
-    const roll = await new Roll(`${dice}d4 + ${actor.system.attributes?.con?.mod ?? 0}`).evaluate();
+    // Lied der Linderung: more dice of the same size.
+    const roll = await new Roll(`${dice + (Number(actor.system.healExtraDice) || 0)}d4 + ${actor.system.attributes?.con?.mod ?? 0}`).evaluate();
     amount += Math.max(0, roll.total);
   }
   if (amount <= 0) return [];
@@ -2017,7 +2023,8 @@ async function handleRoundCostTurnStart(actor) {
  * @return {Promise<string[]>}   Description lines for any auto-deactivation.
  */
 async function handleSpellUpkeepTurnStart(actor) {
-  const spells = actor.items.filter(i => i.type === 'spell' && i.system.sustaining && i.system.manaCostPerRound);
+  // Songs pay for themselves (helpers/songs.mjs#handleSongTurnStart).
+  const spells = actor.items.filter(i => i.type === 'spell' && i.system.sustaining && i.system.manaCostPerRound && !i.system.rules?.song);
   if (!spells.length) return [];
 
   let mana = actor.system.mana.value;
@@ -2107,6 +2114,11 @@ async function handleTechniqueTurnStart(actor) {
       await grantSkillUsageFp(actor, 'technique', 'techniqueCooldownRound');
       const remaining = Math.max(0, item.system.roundsRemaining - 1);
       await item.update({ 'system.roundsRemaining': remaining });
+      // Treibende Melodie: the round it saved still gives its FP.
+      if (remaining === 0 && item.getFlag('sksk', 'songCut')) {
+        await grantSkillUsageFp(actor, 'technique', 'techniqueCooldownRound');
+        await item.unsetFlag('sksk', 'songCut');
+      }
       descriptionLines.push(remaining > 0
         ? game.i18n.format('SKSK.Technique.CooldownRemaining', { name: item.name, rounds: remaining })
         : game.i18n.format('SKSK.Technique.CooldownComplete', { name: item.name }));
@@ -2311,7 +2323,7 @@ export async function handleCombatTurnStart(actor, round) {
   await handleDetectionTurnStart(actor);
   const totemLines = await handleTotemTurnStart(actor);
   const techniqueLines = await handleTechniqueTurnStart(actor);
-  const spellUpkeepLines = await handleSpellUpkeepTurnStart(actor);
+  const spellUpkeepLines = [...await handleSongTurnStart(actor), ...await handleSpellUpkeepTurnStart(actor)];
   const elementalChargeLines = await handleElementalChargeTurnStart(actor);
   const pathAbilityLines = await handlePathAbilityTurnStart(actor);
   const abilityLines = await handleAbilityTurnStart(actor);

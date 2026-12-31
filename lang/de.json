@@ -5282,6 +5282,23 @@
           "BerryEaten": "{name} isst eine Gutbeere: {life} Leben, für einen Tag satt.",
           "BerryStarved": "Die Gutbeeren wirken nicht mehr: {amount} Stufe(n) Erschöpfung."
         },
+        "Song": {
+            "Heard": "Gehört von: {names}",
+            "Paid": "{name} wird weiter gesungen ({mana} Mana).",
+            "Echoes": "{name} hallt nach.",
+            "Ended": "{name} verklingt.",
+            "StillSounds": "{name} wird nicht mehr gesungen, klingt aber noch nach.",
+            "ApplyAllies": "Auf alle Verbündeten anwenden",
+            "ApplyEnemies": "Auf alle Gegner anwenden",
+            "ExtraHealDice": "Lied der Linderung: {total} ({formula}) zusätzliche Heilung",
+            "Consumed": "{name} entlädt sich: +{total} Schaden, der Zauber endet.",
+            "CasterHealed": "{name} heilt {amount} Leben.",
+            "DearRevival": "Die Wiederbelebung von {name} kostet {percent} % mehr Mana (eine kleinere Wiederbelebung ist nicht möglich).",
+            "RevivalSurcharge": "{name}: die Wiederbelebung kostet {percent} % mehr Mana.",
+            "ArmorMalusName": "{name}: Rüstung -{total} AC",
+            "ArmorMalus": "{name}: Die Rüstung verliert {total} AC für {rounds} Runden.",
+            "ArmorDamaged": "{armor} verliert {amount} Haltbarkeit."
+        },
         "DeathSpell": {
             "Unaffected": "Auf {name} wirkt ein Teil dieses Schadens nicht.",
             "MassHint": "Zuerst die Fläche setzen (oder die Kreaturen anvisieren), dann die Liste öffnen.",

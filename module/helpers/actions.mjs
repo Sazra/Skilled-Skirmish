@@ -910,7 +910,10 @@ export async function rollRegeneration(actor, { count = 1, noCharges = false, ap
   const extraDice = String(actor.system.regenerationExtraDice ?? '').trim();
   // Zäh: every die heals a flat amount more (system.regenerationHealBonus).
   const flatBonus = actor.system.regenerationHealBonus ?? 0;
-  const formula = [...dice, ...(extraDice ? [`(${extraDice})`] : []), conMod, healthLevel, ...(flatBonus ? [flatBonus] : [])].join(' + ');
+  // Lied der Linderung (system.healExtraDice): the heal gets so many more dice of its largest size.
+  const songDice = Number(actor.system.healExtraDice) || 0;
+  const songPart = songDice > 0 && dice.length ? [`${songDice}d${Math.max(...getRegenerationDieSizes(actor))}`] : [];
+  const formula = [...dice, ...songPart, ...(extraDice ? [`(${extraDice})`] : []), conMod, healthLevel, ...(flatBonus ? [flatBonus] : [])].join(' + ');
   const rolls = [];
   // Phönixhaut: every die heals its maximum (system.regenerationMaximized).
   const maximize = (Number(actor.system.regenerationMaximized) || 0) > 0;

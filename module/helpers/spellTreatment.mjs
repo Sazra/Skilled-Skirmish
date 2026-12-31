@@ -6,6 +6,7 @@
 import { resolveClickDefender } from './damageApplication.mjs';
 import { getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusInstances, getStatusEffectDefinitions } from './statusEffects.mjs';
 import { isDeadCreature } from './specialRules.mjs';
+import { computePassiveManaRegenPerSegment } from './rest.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { planCure, parseList, healCap, tierFormula } from './spellRules.mjs';
@@ -56,8 +57,19 @@ export async function computeFormulaMana(item, actor) {
     const level = target?.system.resources?.level?.value ?? 1;
     const wil = target?.system.attributes?.wil?.value ?? 0;
     const con = target?.system.attributes?.con?.value ?? 0;
-    const values = { ...asked, targetLevel: level, targetWil: wil, targetCon: con, targetWounds: target ? woundValueOf(target) : 0 };
-    const cost = evaluateResourceFormula(tierFormula(item.system.manaFormula, level), actor, values);
+    const values = {
+      ...asked, targetLevel: level, targetWil: wil, targetCon: con, targetWounds: target ? woundValueOf(target) : 0,
+      // Entspannende Melodie: the caster's own passive Mana regeneration.
+      manaRegen: Math.max(0, computePassiveManaRegenPerSegment(actor)),
+    };
+    let cost = evaluateResourceFormula(tierFormula(item.system.manaFormula, level), actor, values);
+    // Who died of a Schneidender Ton is dearer to revive (not by a spell that restores everything).
+    const surcharge = item.system.treatment?.kind === 'revive' && !item.system.treatment.fullRestore
+      ? Number(target?.getFlag('sksk', 'reviveSurcharge')) || 0 : 0;
+    if (surcharge > 0) {
+      cost = Math.ceil(cost * (100 + surcharge) / 100);
+      lines.push(line(game.i18n.format('SKSK.Song.RevivalSurcharge', { name: escape(target.name), percent: surcharge })));
+    }
     mana += cost;
     if (formulas[1]) upkeep += evaluateResourceFormula(formulas[1], actor, values);
     if (uses('@targetLevel')) {
@@ -223,6 +235,7 @@ async function revive(target, data) {
     }
   }
   await target.update(update);
+  if (target.getFlag('sksk', 'reviveSurcharge')) await target.unsetFlag('sksk', 'reviveSurcharge');
   const lines = [line(L('Revived', { target: escape(target.name) }))];
   if (data.exhaustion > 0) {
     await increaseStatusStacks(target, 'exhaustion', data.exhaustion);

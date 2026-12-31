@@ -75,7 +75,9 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
       const special = [SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType) || !!damage.heal;
       const bonus = computeDamageBonus(damage, actor, system) + (special ? 0 : overchargeBonus);
       const formula = Roll.replaceFormulaData(bonus ? `${damage.formula} + ${bonus}` : damage.formula, rollData, { missing: '0' });
-      const factor = special ? 1 : overchargeFactor * (actor ? getDamageFactor(actor, damage.damageType, 'spell') : 1) * (system.vortexFactor ?? 1);
+      // The Barrier of a song grows with its Überladungen (Schützender Gesang), nothing else of it does.
+      const factor = special ? (rules.song && damage.damageType === SPELL_BARRIER ? overchargeFactor : 1)
+        : overchargeFactor * (actor ? getDamageFactor(actor, damage.damageType, 'spell') : 1) * (system.vortexFactor ?? 1);
       return {
         formula, factor, damageType: damage.damageType, onSave: damage.onSave,
         negativeLifeShare: damage.negativeLifeShare, manaShare: damage.manaShare,
@@ -226,7 +228,8 @@ export async function applyOngoing(defender, data) {
   }
   const changes = (data.changes ?? []).map(({ key, value }) => ({ key, type: 'add', value, phase: 'initial', priority: 20 }));
   const [created] = await defender.createEmbeddedDocuments('ActiveEffect', [{
-    name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data } }, ...(changes.length ? { system: { changes } } : {}),
+    name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data, ...(data.song ? { song: data.song } : {}) } },
+    ...(changes.length ? { system: { changes } } : {}),
   }]);
   if (changes.length) await breakBlockedConcentration(defender);
   if (data.wash && created) await raiseOvercharge(defender, data.spellUuid);
@@ -347,8 +350,9 @@ async function rollTick(data, success, outside = false) {
     const { damageType, ignoresBarrier, school, negativeLifeShare, manaShare, barrier, undeadHeal, pain, livingOnly, pureHeal } = entry;
     const type = damageType === SPELL_BARRIER ? 'barrier' : damageType === SPELL_MANA_RESTORE ? 'manaRestore'
       : damageType === SPELL_MANA_LOSS ? 'manaLoss' : damageType;
+    const healDie = (type === 'life' || pureHeal) ? roll.dice[0]?.faces : null;
     entries.push({
-      damageType: type, amount,
+      damageType: type, amount, ...(healDie ? { healDie } : {}),
       ...(ignoresBarrier ? { ignoresBarrier } : {}), ...(school ? { school } : {}), ...(barrier ? { barrier } : {}),
       ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}),
       ...(data.drainToCaster ? { drainPercent: 100, drainMana: true } : {}),

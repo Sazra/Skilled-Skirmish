@@ -146,11 +146,15 @@ export function getEquippedArmorSkillKeys(actor) {
  * @param {Actor} actor
  * @return {Item[]}
  */
-export function getDurabilityAffectedArmor(actor) {
-  const wornArmor = getEquippedArmorByType(actor, 'lightArmor')[0]
+export function getWornArmor(actor) {
+  return getEquippedArmorByType(actor, 'lightArmor')[0]
     ?? getEquippedArmorByType(actor, 'heavyArmor')[0]
     ?? getEquippedArmorByType(actor, 'cloth')[0]
     ?? null;
+}
+
+export function getDurabilityAffectedArmor(actor) {
+  const wornArmor = getWornArmor(actor);
   const shields = getEquippedArmorByType(actor, 'shield');
   return wornArmor ? [wornArmor, ...shields] : shields;
 }
@@ -228,7 +232,8 @@ function computeArmorClassComponents(actor) {
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.ArmorSkillBonus'), perLevel: null, value: armorSkillBonus });
 
   const wornArmorBonus = wornArmor ? computeArmorPieceBonus(wornArmor) : 0;
-  const armorBonus = Math.max(wornArmorBonus, computeNaturalMaterialBonus(actor));
+  // Springender Ton (system.armorAcMalus): the armor's share gets smaller, the ground value and shields stay.
+  const armorBonus = Math.max(0, Math.max(wornArmorBonus, computeNaturalMaterialBonus(actor)) - (actor.system.armorAcMalus ?? 0));
   rows.push({ label: game.i18n.localize('SKSK.Breakdown.ArmorBonus'), perLevel: null, value: armorBonus });
 
   const shieldBonus = getEquippedArmorByType(actor, 'shield')

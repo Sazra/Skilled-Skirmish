@@ -61,6 +61,7 @@ import { isAreaSpell as hasAreaShape } from './reactions.mjs';
 import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ongoing.mjs';
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
+import { castSong, renderAudienceButton, spellNeedsConcentration } from './songs.mjs';
 import { renderAreaButton, placeSpellAreaFromChat, placeSelfAura } from './spellArea.mjs';
 import { renderEarthButtons, promptBuild, earthInvestiture } from './earthSpells.mjs';
 import { CONSTRUCT_KINDS } from './earthRules.mjs';
@@ -667,7 +668,7 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
   // A Barrier entry may use the Mana paid for the spell (@mana) and the
   // caster's passive Mana regeneration (@manaRegen) in its formula.
   const rollData = actor?.getRollData();
-  if (isBarrier && rollData) {
+  if ((isBarrier || isRestore) && rollData) {
     rollData.mana = source?.mana ?? 0;
     rollData.manaRegen = Math.max(0, computePassiveManaRegenPerSegment(actor));
   }
@@ -727,8 +728,10 @@ async function renderDamageRoll(damage, actor, overchargeCount = 0, spellSystem 
     return { html, entry: { damageType: 'barrier', amount, barrier } };
   }
   if (isRestore) return { html, entry: { damageType: isLoss ? 'manaLoss' : 'manaRestore', amount } };
-  if (damage.heal) return { html, entry: { damageType: damage.damageType, amount, pureHeal: true, ...barrierFlag } };
-  const entry = { damageType: damage.damageType, amount, ...barrierFlag };
+  const healDie = (damage.heal || damage.damageType === 'life') ? pickedRoll?.dice?.[0]?.faces : null;
+  const healFlag = healDie ? { healDie } : {};
+  if (damage.heal) return { html, entry: { damageType: damage.damageType, amount, pureHeal: true, ...healFlag, ...barrierFlag } };
+  const entry = { damageType: damage.damageType, amount, ...healFlag, ...barrierFlag };
   // What an auto-resolved attack needs for its automatic reroll (damageReroll.mjs#autoRerollDamage).
   const reroll = { entry, damageType: damage.damageType, roll: pickedRoll, postAdjust, attackContext: rerollContext, blockId };
   return { html, entry, reroll };
@@ -988,7 +991,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     ...(rules.drainOverflow ? { drainOverflow: true } : {}), ...(rules.doubleVsPlantsWater ? { doubleVsPlantsWater: true } : {}),
   };
   // A spell held by Concentration.
-  if (actor && system.castingMethods?.concentration && !actor.system.concentrationBlocked && getStatusStacks(actor, 'concentration') <= 0) {
+  if (actor && spellNeedsConcentration(system, actor) && !actor.system.concentrationBlocked && getStatusStacks(actor, 'concentration') <= 0) {
     await setStatusStacks(actor, 'concentration', 1);
   }
   // What the damage of this spell does to a Concentration.
@@ -1052,6 +1055,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     ...(rules.killFpSkill ? { killFp: { skill: rules.killFpSkill, soulLevel: rules.killSoulLevel ?? 0, name: item.name } } : {}),
     ...(rules.weaknessPerStack > 1 ? { weaknessPerStack: rules.weaknessPerStack } : {}), ...(rules.targetAcShare > 0 ? { targetAcShare: rules.targetAcShare } : {}),
     ...(rules.statusBonus ? { statusBonus: rules.statusBonus } : {}), ...(rules.judgement ? { judgement: true } : {}),
+    // Schneidender Ton: who dies of it is dearer to revive.
+    ...(rules.reviveSurcharge > 0 ? { reviveSurcharge: rules.reviveSurcharge } : {}),
   };
   // This spell's own Überladen rules (data/spell.mjs#overcharge): the
   // DC/range/damage scaling only applies in "scaling" mode (and with the
@@ -1128,7 +1133,9 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
     // A Mana restore entry is no damage either: no technique bonus, no extra damage.
     if (damage.damageType === SPELL_MANA_RESTORE || damage.damageType === SPELL_MANA_LOSS || damage.heal) {
-      const restoreRoll = await renderDamageRoll(damage, actor, effectiveOvercharge, system, null, { name: item.name, uuid: item.uuid, mana: 0 }, oc);
+      const restoreRoll = await renderDamageRoll(damage, actor, effectiveOvercharge, system, null, {
+        name: item.name, uuid: item.uuid, mana: system.manaCostVariable ? Math.max(0, Number(variableMana ?? system.variableManaPaid ?? 0) || 0) : 0,
+      }, oc);
       return { html: restoreRoll.html, entry: restoreRoll.entry, extras: [] };
     }
     const applyTech = technique && !techniqueDamageApplied;
@@ -1137,6 +1144,9 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const drain = Math.max(system.drainPercent ?? 0, applyTech ? plan?.drain ?? 0 : 0);
     // "Already poisoned": counts only against who was poisoned before this cast (helpers/natureSpells.mjs).
     if (damage.vsPoisoned) entry.vsPoisoned = castId;
+    if (rules.consumeSpell && rules.consumeBonus) {
+      entry.consume = { spell: rules.consumeSpell, dice: rules.consumeBonus, heal: rules.consumeHeal ? evaluateResourceFormula(rules.consumeHeal, actor) : 0 };
+    }
     Object.assign(entry, deathFlags, lightFlags, damage.trigger === 'attack' ? { attack: true } : {}, rules.killOnFail && damage.trigger === 'save' ? { skipIfKilled: true } : {},
       reflectFlag, schoolFlag, nearFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
       damage.negativeLifeShare ? { negativeLifeShare: damage.negativeLifeShare } : {}, damage.manaShare ? { manaShare: damage.manaShare } : {});
@@ -1395,7 +1405,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     parts.push(html);
     unconditionalDamageEntries.push(entry, ...extras);
   }
-  parts.push(renderApplyDamageButton(actor, unconditionalDamageEntries, null, takeTechniqueEffect()));
+  if (actor && rules.audience && !rules.song) parts.push(renderAudienceButton(item, unconditionalDamageEntries));
+  else parts.push(renderApplyDamageButton(actor, unconditionalDamageEntries, null, takeTechniqueEffect()));
   // A share of the damage for everyone around the target (Gedankenstachel with Schatteninfusion).
   parts.push(renderSplashButton(item, rolledTotal));
 
@@ -1508,7 +1519,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   }
 
   // 13. Status/Foundry effects and after-effects applied unconditionally - those of a spell on its caster by themselves.
-  if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.variantIndexes ?? [], { cauter: { overcharge: effectiveOvercharge } }));
+  if (actor && rules.song) {
+    if (lineNumber === 1) {
+      parts.push(await castSong(item, { overcharge: overchargeCount, paidOvercharge: paidOvercharge ?? overchargeCount, variableMana, payloads }));
+    }
+  } else if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.variantIndexes ?? [], { cauter: { overcharge: effectiveOvercharge } }));
   else parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads, cauterAttrs));
   // Natürlicher Strom: it waits on its caster for the next spell (one extra die per Überladung).
   if (actor && rules.doubleDiceNext) {
@@ -2965,7 +2980,9 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     testAttributes: save.testAttributes, testSkills: save.testSkills, disadvantageStatuses: save.disadvantageStatuses,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
     fromSpell: getSpellSchool(item.system) !== 'special', spellName: item.name,
-    damageTypes: (item.system.damages ?? []).map(damage => damage.damageType),
+    // A save that decides over instant death counts as one against death.
+    damageTypes: [...(item.system.damages ?? []).map(damage => damage.damageType),
+      ...(item.system.rules?.critFailKills || item.system.rules?.killOnFail ? ['kill'] : [])],
     statuses: (item.system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && (entry.savingThrowIndex ?? 0) === saveIndex).map(entry => entry.statusId),
   }));
   if (!mode) return;
@@ -2998,6 +3015,11 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
   const dealt = rules.judgement ? judgementEntries(damage, weak, r.success) : damage;
   let entries = r.success && negatedHTML ? [] : entriesForSave(dealt, r.success);
   if (r.success && rules.negativeLifeOnFail) entries = entries.map(({ negativeLifeShare, ...entry }) => entry);
+  // Schneidender Ton: nothing on a critical success, death on a critical failure.
+  if (rules.critSaveNone && r.criticalType === 'success') entries = [];
+  if (rules.critFailKills && r.criticalType === 'failure') {
+    entries = [...entries, { damageType: 'kill', amount: 1, school: getSpellSchool(item.system), ...(rules.reviveSurcharge > 0 ? { reviveSurcharge: rules.reviveSurcharge } : {}) }];
+  }
   // Dunkelspeerregen: the further the save is missed, the more dice.
   if (!r.success && rules.marginDamage) {
     const margin = await rollMarginDamage(item, failedBy(r.dc, r.roll.total), overchargeCount);

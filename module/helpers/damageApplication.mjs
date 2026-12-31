@@ -6,7 +6,7 @@ import { isPainImmune, hexDice, recurseButtons } from './curses.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
 import { gainedMana } from './deathRules.mjs';
 import { offerProtection, rewardProtection, hasForeignGuardian, splitGuardable } from './guardAlly.mjs';
-import { applyElementalDefense, getDurabilityAffectedArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
+import { applyElementalDefense, getDurabilityAffectedArmor, getWornArmor, computeWeaponDamageReduction, computeMagicDamageReduction } from './defense.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
   applyLifeChange, postCurseLine, negativeLifeOverflowHTML, getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
@@ -50,7 +50,7 @@ import { isSpellNegated } from './spellNegation.mjs';
 import { getSkillStacks, getActorSkillLevel, isActorSkillUnlocked, isElementImmune } from './skills.mjs';
 import { POISON_CHAIN } from './natureRules.mjs';
 import { applyPoison, applyCoats, wasPoisoned, hitMana } from './natureSpells.mjs';
-import { getActorSizeCategory } from './movement.mjs';
+import { getActorSizeCategory, computeMovementSpeeds } from './movement.mjs';
 import { getEquippedArmorSkillKeys } from './defense.mjs';
 import { exceedsSize } from './spellActionRules.mjs';
 import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
@@ -244,6 +244,29 @@ export async function applyTechniqueEffectBundle(itemUuid, defender) {
   return lines.join('');
 }
 
+/** Springender Ton: the armor protects less for a while (adds up, the newest cast sets the time) and wears down. */
+async function applyArmorMalus(item, caster, defender) {
+  const rules = item.system.rules;
+  const old = defender.effects.filter(effect => effect.getFlag('sksk', 'armorMalus') === item.name);
+  const total = rules.armorMalus + old.reduce((sum, effect) => sum + (Number(effect.getFlag('sksk', 'armorMalusValue')) || 0), 0);
+  if (old.length) await defender.deleteEmbeddedDocuments('ActiveEffect', old.map(effect => effect.id));
+  const factor = (item.system.metaDurationMultiplier ?? 1) * getSpellDurationMultiplier(caster, getSpellSchool(item.system));
+  const rounds = Math.max(1, Math.floor((rules.armorMalusRounds || 1) * factor + 1e-9));
+  await defender.createEmbeddedDocuments('ActiveEffect', [{
+    name: game.i18n.format('SKSK.Song.ArmorMalusName', { name: item.name, total }), img: item.img, origin: item.uuid,
+    duration: { value: rounds, units: 'rounds' }, flags: { sksk: { armorMalus: item.name, armorMalusValue: total } },
+    system: { changes: [{ key: 'system.armorAcMalus', type: 'add', value: String(total), phase: 'initial', priority: 20 }] },
+  }]);
+  const lines = [`<div class="sksk-roll-line">${game.i18n.format('SKSK.Song.ArmorMalus', { name: foundry.utils.escapeHTML(defender.name), total, rounds })}</div>`];
+  const armor = rules.durabilityByScaling && caster && isDurabilityEnabled() ? getWornArmor(defender) : null;
+  const scaling = armor && item.system.damages?.[0] ? computeDamageBonus(item.system.damages[0], caster, item.system) : 0;
+  if (scaling > 0) {
+    await armor.update({ 'system.durability.value': Math.max(0, armor.system.durability.value - scaling) });
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Song.ArmorDamaged', { armor: foundry.utils.escapeHTML(armor.name), amount: scaling })}</div>`);
+  }
+  return lines;
+}
+
 /**
  * Apply every "attack"/"save"/"unconditional"-triggered status/Foundry
  * effect entry a Spell carries (see data/spell.mjs#statusEffects/
@@ -274,7 +297,7 @@ export async function applyTechniqueEffectBundle(itemUuid, defender) {
  *   by it on the copy that lands on the defender.
  * @return {Promise<string>}
  */
-export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], { casterUuid = null, cauter = null } = {}) {
+export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, defender, extraCostTier = 0, extraCostCounts = [], element = null, variants = [], { casterUuid = null, cauter = null, song = null } = {}) {
   const realItem = itemUuid ? await fromUuid(itemUuid) : null;
   if (!realItem) return '';
   // The cast's active Varianten (helpers/spellVariants.mjs) may have added
@@ -350,6 +373,16 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     delete effectData._id;
     effectData.disabled = false;
     effectData.origin = item.uuid;
+    // An effect of a song is taken back by it (helpers/songs.mjs).
+    if (song) foundry.utils.setProperty(effectData, 'flags.sksk.song', song);
+    // Gesang der Schnelligkeit: no new ways of movement.
+    if (rules.ownSpeedsOnly && effectData.system?.changes) {
+      const speeds = computeMovementSpeeds(defender);
+      effectData.system.changes = effectData.system.changes.filter(change => {
+        const key = /^system\.movementBonus\.(\w+)$/.exec(change.key)?.[1];
+        return !key || (speeds[key] ?? 0) > 0;
+      });
+    }
     // "{formula}" in a value is worked out for the caster at the moment the effect is put on (Kriegsschrei: "{ceil(@lvl / 4)}").
     for (const change of effectData.system?.changes ?? []) {
       if (realItem.actor && typeof change.value === 'string' && change.value.includes('{')) {
@@ -452,6 +485,7 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     }
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectApplied', { name: entry.name || item.name, target: defender.name })}</div>`);
   }
+  if (group === 'save' && rules.armorMalus > 0) lines.push(...await applyArmorMalus(item, realItem.actor, defender));
   if (needsSpellLink(item.system)) await linkSpellEffects(item, defender, linked);
   return lines.join('');
 }
@@ -622,6 +656,35 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   const woundingHit = wounds > 0;
   // A "hitDice" entry (a heal of hit dice, e.g. Seelenenergie): the defender's own Regeneration dice are rolled.
   const hitDiceLines = [];
+  // Lied der Linderung (system.healExtraDice): a heal rolled with dice gets so many more of them.
+  const extraHealDice = Number(defender.system.healExtraDice) || 0;
+  if (extraHealDice > 0 && entries.some(entry => entry.healDie)) {
+    const healed = [];
+    for (const entry of entries) {
+      if (!entry.healDie) {
+        healed.push(entry);
+        continue;
+      }
+      const roll = await new Roll(`${extraHealDice}d${entry.healDie}`).evaluate();
+      hitDiceLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Song.ExtraHealDice', { formula: roll.formula, total: roll.total })}</div>`);
+      healed.push({ ...entry, amount: entry.amount + roll.total });
+    }
+    entries = healed;
+  }
+  // Überhitzte Vorstellung: a creature under the named spell takes more, that spell ends and the caster heals.
+  for (const [index, entry] of entries.entries()) {
+    if (!entry.consume) continue;
+    const found = defender.effects.filter(effect => effect.getFlag('sksk', 'ongoing')?.name === entry.consume.spell);
+    if (!found.length) continue;
+    const roll = await new Roll(entry.consume.dice).evaluate();
+    entries = entries.map((other, at) => (at === index ? { ...other, amount: other.amount + roll.total } : other));
+    await defender.deleteEmbeddedDocuments('ActiveEffect', found.map(effect => effect.id));
+    hitDiceLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Song.Consumed', { name: entry.consume.spell, total: roll.total })}</div>`);
+    if (entry.consume.heal > 0 && attacker?.isOwner) {
+      const { lifeDelta } = await applyLifeChange(attacker, entry.consume.heal);
+      hitDiceLines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Song.CasterHealed', { name: foundry.utils.escapeHTML(attacker.name), amount: lifeDelta })}</div>`);
+    }
+  }
   // A heal of an element (Naturmagie) is no damage: nothing that answers damage sees it (handled below).
   const pureHeals = entries.filter(entry => entry.pureHeal);
   // A coating without damage of its own only marks the hit; extra damage against the poisoned counts for those only.
@@ -1211,6 +1274,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   }
 
   const isDead = defender.system.life.value === 0 && defender.system.negativeLife.value <= 0;
+  // Schneidender Ton: who dies of it is dearer to revive (helpers/spellTreatment.mjs).
+  const surcharge = Math.max(0, ...entries.map(entry => entry.reviveSurcharge ?? 0));
+  if (isDead && !wasAlreadyDead && surcharge > 0 && defender.isOwner) {
+    await defender.setFlag('sksk', 'reviveSurcharge', surcharge);
+    lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Song.DearRevival', { name: foundry.utils.escapeHTML(defender.name), percent: surcharge })}</div>`);
+  }
   if (isDead && !wasAlreadyDead) {
     // Kill FP only for sources with a configured "kill" rate (weapon/Martial
     // Arts attacks - killSkillKey); a spell kill has none but is still

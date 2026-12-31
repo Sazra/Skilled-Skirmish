@@ -948,6 +948,21 @@ export default class SKSKSpell extends SKSKItemBase {
       vortex: flag(),
       // Lebendreich: the attack roll belongs to the action, the cast itself attacks nobody.
       actionAttacks: flag(),
+      // Bard magic (helpers/songs.mjs). Who is reached when nothing is targeted: "allies" or "enemies" of the scene.
+      audience: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "allies", "enemies"] }),
+      // A held song: its effects lie on everyone who hears it; rounds it echoes on per Überladung.
+      song: flag(), songEcho: number(),
+      // Of the movement bonuses only those for speeds the creature has already.
+      ownSpeedsOnly: flag(),
+      // Springender Ton: a failed save takes this much off the Armor Class of the armor for the duration (in rounds),
+      // and the worn armor loses as much Durability as the damage scales by.
+      armorMalus: number(), armorMalusRounds: number(), durabilityByScaling: flag(),
+      // Schneidender Ton: no damage on a critical success, death on a critical failure, dearer to revive (percent).
+      critSaveNone: flag(), critFailKills: flag(), reviveSurcharge: number(),
+      // Überhitzte Vorstellung: a creature under this spell takes these dice on top, it ends and the caster heals.
+      consumeSpell: text(), consumeBonus: text(), consumeHeal: text(),
+      // Manatransferton: the Mana is chosen and nothing makes it cheaper.
+      manaGift: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

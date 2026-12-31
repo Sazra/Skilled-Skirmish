@@ -26,6 +26,7 @@ import { cruelHandFromChat, burnShrinkFromChat, douseFlamesFromChat } from './he
 import { placeConstructFromChat, manaResonanceFromChat, registerEarthHooks } from './helpers/earthSpells.mjs';
 import { registerTemperatureHooks } from './helpers/temperature.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
+import { endConcentrationSongs, registerSongHooks, applyToAudienceFromChat } from './helpers/songs.mjs';
 import {
   conjureFromChat, createSimulacrumFromChat, repairSimulacrumFromChat, memoryAuraFromChat, finishNapFromChat, splashFromChat,
   registerSpellSpecialHooks,
@@ -294,6 +295,7 @@ Hooks.once('ready', async function () {
   registerEarthHooks();
   registerTemperatureHooks();
   registerSpellLinkHooks();
+  registerSongHooks();
   registerSpellSpecialHooks();
   registerCasterBoundHooks();
 
@@ -364,6 +366,7 @@ Hooks.once('ready', async function () {
     if (!(effect.parent instanceof Actor) || !effect.statuses.has('concentration')) return;
     endConcentrationOngoing(effect.parent, getActorsInPlay());
     endConcentrationLinks(effect.parent);
+    endConcentrationSongs(effect.parent);
     removeConcentrationAreas(effect.parent.uuid);
     removeConcentrationDetections(effect.parent);
   });
@@ -605,6 +608,7 @@ Hooks.once('ready', async function () {
     conjureWeapon: conjureFromChat, simulacrumCreate: createSimulacrumFromChat, simulacrumRepair: repairSimulacrumFromChat,
     memoryAura: memoryAuraFromChat, finishNap: finishNapFromChat, spellSplash: splashFromChat,
     spellSustain: button => sustainFromChat(button, setSpellSustaining),
+    applyToAudience: applyToAudienceFromChat,
     spellCardAction: cardActionFromChat, spellCheck: spellCheckFromChat, spellTransfer: transferFromChat, enchantWeapon: enchantFromChat,
     spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
   };

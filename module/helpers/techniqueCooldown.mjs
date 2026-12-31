@@ -14,8 +14,10 @@ function baseCooldownRounds(item) {
 export function techniqueCooldownStart(item) {
   const own = baseCooldownRounds(item);
   if (own <= 0) return 0;
-  if ((Number(item.actor?.system?.techniqueMastery) || 0) >= 2) return own > 1 ? 2 : 1;
-  return effectiveCooldownRounds(item) + 1;
+  // Treibende Melodie (system.songCooldownReduction): shorter down to none - the grace round stays, once per round.
+  const song = Math.floor(Number(item.actor?.system?.songCooldownReduction) || 0);
+  if ((Number(item.actor?.system?.techniqueMastery) || 0) >= 2) return Math.max(1, (own > 1 ? 2 : 1) - song);
+  return Math.max(0, effectiveCooldownRounds(item) - song) + 1;
 }
 
 /**

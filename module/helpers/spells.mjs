@@ -11,6 +11,7 @@ import { SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
 import { parseRangeGrowth } from './earthRules.mjs';
 import { halvingFactor } from './spellActionRules.mjs';
 import { tierFormula } from './spellRules.mjs';
+import { singingDurationFactor } from './songRules.mjs';
 import { getPatronElements } from './patronEnemies.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
@@ -1080,6 +1081,11 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
   const baseCost = spellSystem.manaCostVariable
     ? Math.max(0, Number(variableMana ?? spellSystem.variableManaPaid ?? 0) || 0)
     : (spellSystem.manaCost ?? 0);
+  // Manatransferton: what is given away is paid in full, nothing makes it cheaper.
+  if (spellSystem.rules?.manaGift) {
+    const paid = manaCostWith(actor?.system, baseCost);
+    return { cost: paid, increased: paid > baseCost };
+  }
   let cost = baseCost + computeExtraManaCostSum(spellSystem, extraCostTier, extraCostCounts);
   // Dunkle Magie: cheaper with a skill ("-20 * min(1, @skills.death)"), dearer after casting it again (Abschaum).
   const modifier = spellSystem.rules?.manaModifier;
@@ -1230,6 +1236,10 @@ export function computeSpellApCost(spellSystem, actor, overchargeCount = 0, vari
   // Fire in the heat (rules.apCutFinal): taken off after everything else, never below 1.
   const cut = Number(spellSystem.rules?.apCutFinal) || 0;
   if (cut > 0 && apCost > 1) apCost = Math.max(1, apCost - cut);
+  // Lied der dreifachen Zeit: vocal spells are faster, again after everything else and never below 1.
+  const vocalCut = spellSystem.castingMethods?.vocal && !chantless && !spellSystem.apCostFixed && (spellSystem.apCostUnit ?? 'ap') === 'ap'
+    ? Number(actor?.system?.vocalSpellApCut) || 0 : 0;
+  if (vocalCut > 0 && apCost > 1) apCost = Math.max(1, apCost - vocalCut);
 
   const floor = (spellSystem.rpCost ?? 0) > 0 ? 0 : 1;
   // Ritualmagier and Ursprüngliche Magie (Ritualmeister) together: a spell cast as a Ritual takes no longer at all.
@@ -1305,7 +1315,9 @@ export function getApCostMultiplier(actor, school) {
 export function getSpellDurationMultiplier(actor, school) {
   const system = actor?.system;
   if (!system) return 1;
-  return (system.spellDurationMultiplierBySchool?.[school] ?? 1) * (system.spellDurationMultiplierAll ?? 1);
+  // Singing 5: bard spells last twice as long (helpers/songRules.mjs).
+  const singing = school === 'bardic' ? singingDurationFactor(getActorSkillLevel(actor, 'singing')) : 1;
+  return (system.spellDurationMultiplierBySchool?.[school] ?? 1) * (system.spellDurationMultiplierAll ?? 1) * singing;
 }
 
 /**
