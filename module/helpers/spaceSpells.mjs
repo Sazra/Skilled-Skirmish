@@ -61,7 +61,15 @@ registerGmRelayAction('spaceMove', moveNow);
 /** Put the centre of a token on a point (the GM does it for a foreign token). */
 export async function moveToken(token, centre) {
   const size = token.parent.grid.size;
-  const data = { uuid: token.uuid, x: Math.round(centre.x - token.width * size / 2), y: Math.round(centre.y - token.height * size / 2) };
+  const [width, height] = [token.width * size, token.height * size];
+  // A jump beyond the edge of the map ends at the edge; Foundry would not move the token at all.
+  const map = token.parent.dimensions.sceneRect;
+  const within = (value, start, room) => Math.round(Math.min(Math.max(value, start), start + Math.max(0, room)));
+  const data = {
+    uuid: token.uuid,
+    x: within(centre.x - width / 2, map.x, map.width - width),
+    y: within(centre.y - height / 2, map.y, map.height - height),
+  };
   if (token.isOwner) return moveNow(data);
   return requestGmAction('spaceMove', data);
 }
@@ -223,9 +231,9 @@ export async function planSpaceCast(actor, item) {
     const spec = parseSpec(rules.messageCost);
     const answer = await Dialog().wait({
       window: { title: item.name },
-      content: `<div class="form-group"><label>${L('MessageLength')}</label><input type="number" name="length" min="0" step="1" value="5"></div>`
+      content: `<div class="form-group"><label>${L('MessageLength')}</label><input type="number" name="letters" min="0" step="1" value="5"></div>`
         + `<div class="form-group"><label>${L('RiftDuration')}</label><input type="number" name="seconds" min="0.5" step="0.5" value="0.5"></div>`,
-      buttons: [{ action: 'ok', label: L('Confirm'), default: true, callback: (event, pressed) => ({ length: Number(pressed.form.elements.length.value), seconds: Number(pressed.form.elements.seconds.value) }) }],
+      buttons: [{ action: 'ok', label: L('Confirm'), default: true, callback: (event, pressed) => ({ length: Number(pressed.form.elements.letters.value), seconds: Number(pressed.form.elements.seconds.value) }) }],
       rejectClose: false,
     });
     if (!answer || typeof answer !== 'object') return null;

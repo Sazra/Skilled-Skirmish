@@ -1488,6 +1488,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   for (const payload of payloads) if (payload.trigger === 'save') saveIndexes.add(payload.savingThrowIndex);
   // Dunkelspeerregen: the damage is rolled for each creature by how far it missed the save.
   if (rules.marginDamage) saveIndexes.add(0);
+  // Dislokationswelle: its save decides whether the creature is moved.
+  if (rules.forcedTeleport) saveIndexes.add(0);
   const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
   for (const index of actionSaves) saveIndexes.delete(index);
   // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
