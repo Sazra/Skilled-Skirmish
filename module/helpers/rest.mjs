@@ -31,6 +31,7 @@ import {
   isSurvivalActive, isDehydrated, settleSurvivalDays, searchForFood, planSurvivalPause, paySurvivalCosts, getSurvivalEnvironment,
 } from './survival.mjs';
 import { restManaGain, searchesLeft, SEARCH_DCS, SEARCH_TARGETS } from './survivalRules.mjs';
+import { restDivination } from './divinationSpells.mjs';
 
 /**
  * A time segment - the atomic unit "spending time" is measured in.
@@ -447,6 +448,8 @@ export async function applyRest(actor, options) {
   if (tier === 'anpassung' || tier === 'genesung') {
     if (actor.getFlag('sksk', 'napUses')) await actor.unsetFlag('sksk', 'napUses');
   }
+  // Wahrsagung: what ends with this pause, and the counters of Prophezeiung and Schnelles Begreifen.
+  await restDivination(actor, tier);
   // A Pause of at least the Erholungspause tier (the longer tiers include it) sets the Unsterbliche Wut DC back.
   if (tier && actor.system.lifeSaveUses > 0) updates['system.lifeSaveUses'] = 0;
 

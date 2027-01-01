@@ -1097,11 +1097,21 @@
             "Returned": "{name}: 1 Ladung zurück ({current}/{max})."
         },
         "Fate": {
+            "GuidanceTitle": "Leitung: 1W4 addieren",
+            "GuidanceRolled": "{name}: {value} kommt zum Wurf dazu.",
+            "FavorTitle": "Gunst des Glücks: zweiter W20",
+            "FavorOtherTitle": "Gunst des Glücks auf fremden Angriff (2 RP)",
+            "FavorPrompt": "Wer setzt den Effekt ein?",
+            "FavorRolled": "{name}: zweiter W20 zeigt {value}.",
+            "FavorAsk": "Den Wurf durch {value} ersetzen?",
+            "NotEnoughRp": "Dafür fehlen Reaktionspunkte ({rp} RP).",
             "AlreadyHasGift": "{name} hält bereits eine geschenkte Glücksladung.",
             "BattleDamage": "Schlacht des Schicksals: kritischer Schaden ×{factor}.",
             "BattleEnded": "Die Schlacht des Schicksals ist beendet.",
             "BattleStarted": "Schlacht des Schicksals gegen {name}: kritische Treffer zwischen beiden zählen {factor}-fach.",
             "Changed": {
+                "add": "{name}: +{value}, neues Ergebnis {total}.",
+                "favor": "{name}: W20 {to} statt {from}, neues Ergebnis {total}.",
                 "omen": "Omen ({name}): W20 {to} statt {from}, neues Ergebnis {total}.",
                 "subtract": "Dumm gelaufen ({name}): -{value}, W20 {to} statt {from}, neues Ergebnis {total}.",
                 "fumble": "Glück gehabt ({name}): mit Nachteil wiederholt, W20 {to} statt {from}, neues Ergebnis {total}."
@@ -1359,7 +1369,68 @@
             "Gigantic": "Gigantisch",
             "Titanic": "Titanisch"
         },
+        "Divination": {
+            "SelfCast": "Auf sich selbst gewirkt: kein Rettungswurf.",
+            "LearnButton": "Zauber verleihen (SL)",
+            "AnswerButton": "Antwort geben (SL)",
+            "LocateButton": "Peilung (SL)",
+            "SensorButton": "Sensor setzen",
+            "Reveal": {
+                "analysis": "Analyse ablesen",
+                "mana": "Manakapazität ablesen",
+                "effects": "Magie bestimmen",
+                "resistances": "Wirkung prüfen"
+            },
+            "OnlyGm": "Das macht die Spielleitung.",
+            "Answer": "Antwort",
+            "OwnAnswer": "Eigene Antwort",
+            "FalseOmen": "Falsches Omen (W100 {die} bei {chance} %): angezeigt wird „{answer}“.",
+            "TrueOmen": "Wahres Omen (W100 {die} bei {chance} %).",
+            "NoSpell": "Kein neuer Zauber der Stufe {level} vorhanden.",
+            "SpellOfLevel": "Zauber (Stufe {level})",
+            "Learned": "{name} kann vorübergehend „{spell}“ wirken.",
+            "Sought": "Gesucht",
+            "NothingThere": "— nichts —",
+            "NothingFound": "Nichts in Reichweite gefunden.",
+            "Bearing": "Richtung {direction}, etwa {metres} m.",
+            "NoToken": "{name} hat kein Token auf der Szene.",
+            "NoTarget": "Kein Ziel anvisiert.",
+            "NoTargetHere": "Dafür muss ein Ziel auf dieser Szene anvisiert sein.",
+            "NoEffects": "Keine Effekte.",
+            "Analysis": {
+                "Level": "Stufe",
+                "Life": "Leben",
+                "Mana": "Mana",
+                "ArmorClass": "Rüstungsklasse",
+                "MagicResistance": "Magieresistenz",
+                "Classes": "Klassen",
+                "Species": "Spezies",
+                "Statuses": "Statuseffekte",
+                "Skills": "Fertigkeiten"
+            },
+            "Defence": {
+                "normal": "normal",
+                "resisted": "resistent",
+                "weakened": "schwach",
+                "immune": "immun",
+                "absorbed": "absorbiert"
+            },
+            "EyeName": "Arkanes Auge ({name})",
+            "SensorName": "Sensor ({name})",
+            "Unseen": "Unsichtbarer Sensor",
+            "EyeBody": "Arkaner Körper (RK/MR 12)",
+            "SensorEffect": "Sensor",
+            "Study": {
+                "Headache": "Kopfschmerzen (Schnelles Begreifen)",
+                "AutoFail": "Überreizter Geist: Konzentration und Geistesproben misslingen",
+                "Step1": "Erneut gewirkt: Kopfschmerzen bis zur Genesungspause (Nachteil auf WIL, WAH, CHA und Konzentration).",
+                "Step2": "Zum dritten Mal gewirkt: 1 Stufe Erschöpfung.",
+                "Step3": "Zum vierten Mal gewirkt: 2 Stufen Erschöpfung, Konzentration und Geistesproben misslingen automatisch.",
+                "Step4": "Erneut gewirkt: Der Zaubernde verliert dauerhaft einen Attributspunkt (die Spielleitung wählt)."
+            }
+        },
         "CreatureCategory": {
+            "Unearthly": "Unirdisch",
             "Humanoid": "Humanoid",
             "Beast": "Bestie",
             "Plant": "Pflanze",
@@ -2995,6 +3066,8 @@
             "Mana": "Regeneration: +{amount} Mana"
         },
         "GenericRoll": {
+            "FailOnPurpose": "Absichtlich scheitern",
+            "FailedOnPurpose": "Absichtlich gescheitert.",
             "ChooseModeTitle": "Wurfmodus wählen",
             "ChooseModePrompt": "Welchen Modus soll dieser Wurf nutzen?",
             "ModeNeutral": "Neutral",

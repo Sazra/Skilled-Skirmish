@@ -3,6 +3,7 @@
  * Licht, the chains of the Himmelskettensiegel and Heiliger Hammer's Life dice.
  */
 import { compassDirection, lifeDiceFormula } from './lightRules.mjs';
+import { getSpellSchool } from './spells.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
 import { getEffectiveClassLife } from './religion.mjs';
 import { getActorsInPlay } from './ongoing.mjs';
@@ -43,7 +44,24 @@ function blocked(scene, from, to) {
   return !!CONFIG.Canvas.polygonBackends.sight.testCollision(from, to, { type: 'sight', mode: 'any' });
 }
 
-/** What a scan finds: every creature of the category within the radius, with its direction. */
+/** The schools of the spells whose effects are on a creature. */
+function magicSchools(actor) {
+  const schools = new Set();
+  for (const effect of actor.effects) {
+    if (effect.disabled || !effect.origin) continue;
+    const origin = fromUuidSync(effect.origin);
+    if (origin?.type !== 'spell') continue;
+    const school = getSpellSchool(origin.system);
+    const label = CONFIG.SKSK.simpleMagicSchools?.[school] ?? CONFIG.SKSK.advancedMagicSchools?.[school];
+    schools.add(label ? game.i18n.localize(label) : origin.name);
+  }
+  return [...schools];
+}
+
+/**
+ * What a scan finds within the radius, with its direction and distance: every creature of one of the categories
+ * ("fey,demon"), or - category "magic" - every creature with the effect of a spell.
+ */
 function scan(caster, data) {
   const own = tokenOf(caster);
   if (!own) return null;
@@ -51,12 +69,17 @@ function scan(caster, data) {
   const origin = centre(own);
   const scale = scene.grid.distance / scene.grid.size;
   const found = [];
+  const wanted = String(data.category).split(',').map(key => key.trim());
   for (const token of scene.tokens) {
-    if (!token.actor || token.id === own.id || !getActorCreatureCategories(token.actor).has(data.category)) continue;
+    if (!token.actor || token.id === own.id) continue;
+    const schools = data.category === 'magic' ? magicSchools(token.actor) : [];
+    if (data.category === 'magic' ? !schools.length : !wanted.some(key => getActorCreatureCategories(token.actor).has(key))) continue;
     const point = centre(token);
-    if (Math.hypot(point.x - origin.x, point.y - origin.y) * scale > data.radius + 0.5) continue;
+    const metres = Math.hypot(point.x - origin.x, point.y - origin.y) * scale;
+    if (metres > data.radius + 0.5) continue;
     found.push({
       name: token.name, direction: compassDirection(point.x - origin.x, point.y - origin.y), hidden: token.hidden,
+      metres: Math.round(metres), schools,
       hostile: token.disposition * own.disposition < 0, blocked: blocked(scene, origin, point),
     });
   }
@@ -73,17 +96,19 @@ async function runDetection({ casterUuid, effectId }) {
   // Without the extra Mana walls hide the creatures; hidden tokens are only named to the GM.
   const sensed = found.filter(entry => !entry.hidden && (data.walls || !entry.blocked));
   const directions = [...new Set(sensed.map(entry => entry.direction))];
-  const lines = directions.map(direction => {
-    const hostile = data.hostile && sensed.some(entry => entry.direction === direction && entry.hostile);
-    return line(`${L(`Direction.${direction}`)}${hostile ? ` <strong>(${L('Hostile')})</strong>` : ''}`);
-  });
+  const hostileMark = entry => (data.hostile && entry.hostile ? ` <strong>(${L('Hostile')})</strong>` : '');
+  const aura = entry => (entry.schools?.length ? `: ${entry.schools.map(escape).join(', ')}` : '');
+  // With the distance (or an aura) every creature has its line, else one line per direction.
+  const lines = data.distance || data.category === 'magic'
+    ? sensed.map(entry => line(`${L(`Direction.${entry.direction}`)}${data.distance ? `, ${entry.metres} m` : ''}${aura(entry)}${hostileMark(entry)}`))
+    : directions.map(direction => line(`${L(`Direction.${direction}`)}${hostileMark({ hostile: sensed.some(entry => entry.direction === direction && entry.hostile) })}`));
   const players = game.users.filter(user => user.isGM || caster.testUserPermission(user, 'OWNER')).map(user => user.id);
   await post(caster, line(`<strong>${escape(data.name)}</strong>: ${lines.length ? L('Sensed') : L('Nothing')}`) + lines.join(''), { whisper: players });
   if (!found.length) return;
   const notes = entry => [data.hostile && entry.hostile ? L('Hostile') : '', entry.blocked ? L(data.walls ? 'BehindWallSensed' : 'BehindWall') : '', entry.hidden ? L('HiddenToken') : '']
     .filter(Boolean).join(', ');
   await post(caster, line(`<strong>${escape(data.name)}</strong> (${L('ForGm')})`)
-    + found.map(entry => line(`${escape(entry.name)}: ${L(`Direction.${entry.direction}`)}${notes(entry) ? ` (${notes(entry)})` : ''}`)).join('')
+    + found.map(entry => line(`${escape(entry.name)}: ${L(`Direction.${entry.direction}`)}${data.distance ? `, ${entry.metres} m` : ''}${entry.schools?.length ? ` [${entry.schools.map(escape).join(', ')}]` : ''}${notes(entry) ? ` (${notes(entry)})` : ''}`)).join('')
     + (data.walls ? line(L('WallMaterials')) : ''), { whisper: ChatMessage.getWhisperRecipients('GM').map(user => user.id) });
 }
 registerGmRelayAction('lightDetect', runDetection);
@@ -103,7 +128,7 @@ export async function startDetection(item) {
   const [effect] = await caster.createEmbeddedDocuments('ActiveEffect', [{
     name: item.name, img: item.img, origin: item.uuid, duration: { value: 10, units: 'minutes' },
     flags: { sksk: { marker: true, detect: {
-      name: item.name, category: rules.detect, hostile: !!rules.detectHostile, walls: !!rules.detectWalls,
+      name: item.name, category: rules.detect, hostile: !!rules.detectHostile, walls: !!rules.detectWalls, distance: !!rules.detectDistance,
       radius: item.system.ranges?.[0]?.distance || 10, concentration: !!item.system.castingMethods?.concentration,
     } } },
   }]);
@@ -286,7 +311,7 @@ export async function chainSaveAction(actor, effectId) {
   const data = chainOf(actor.effects.get(effectId));
   if (!data) return;
   if (data.day === today()) return ui.notifications.warn(L('ChainAlreadyTried', { name: actor.name }));
-  const mode = await chooseGenericRollMode(recommendSaveMode(actor, chainOptions(actor, data)));
+  const mode = await chooseGenericRollMode(recommendSaveMode(actor, chainOptions(actor, data)), { allowFail: true });
   if (!mode) return;
   const html = await rollChainSave(actor, effectId, mode);
   if (html) await post(actor, html);

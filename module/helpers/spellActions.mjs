@@ -331,5 +331,6 @@ export async function spellCheckFromChat(element) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="sksk-chat-card sksk-action-card">${line(`<strong>${escape(label)}</strong> (DC ${dc})`)}${await roll.render()}${line(game.i18n.localize(success ? 'SKSK.Spell.Roll.Success' : 'SKSK.Spell.Roll.Failure'))}</div>`,
     rolls: [roll],
+    flags: { sksk: { checkRoll: true } },
   });
 }

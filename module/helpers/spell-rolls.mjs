@@ -1,3 +1,5 @@
+import { chooseDivinationOptions, divinationCastParts, noteAnalysisFailed } from './divinationSpells.mjs';
+import { missingRequirements } from './divinationRules.mjs';
 import { meetsSpellRequirements, chooseSpellEffects, chooseStrike, performStrike, renderMartialLines, promptMetres } from './martialSpells.mjs';
 import { needsSpacePlan, planSpaceCast, resolveSpaceCast, inAntimagic, antimagicAllows, forcedTeleport } from './spaceSpells.mjs';
 import { timeCastParts } from './timeSpells.mjs';
@@ -1078,6 +1080,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // What the paid extra-cost steps change besides the cost: additional
   // attacks, saving-throw DCs (ranges: see the range line below).
   const castFx = computeExtraCostEffects(system, extraCostTier, extraCostCounts);
+  // Wahrsagung: what was chosen at the cast (familiarity, questions) raises the DC of the saves.
+  const chosen = item.getFlag?.('sksk', 'cast');
+  if (chosen?.dc) (system.savingThrows ?? []).forEach((save, i) => { castFx.dcBonus[i] = (castFx.dcBonus[i] ?? 0) + chosen.dc; });
+  // Damage entries only for casters with the skills (Testende Treffer).
+  if (actor) damages = damages.filter(damage => !damage.requiresSkills || !missingRequirements(damage.requiresSkills, key => getActorSkillLevel(actor, key)).length);
   // Lebendreich: its attacks are those of its action, the cast itself makes none.
   const baseAttackCount = held || rules.strike || (rules.actionAttacks && !attackOnly) ? 0 : (system.attackRoll.enabled ? system.attackRoll.count : 0) + castFx.extraAttacks;
   // Only a spell that attacks at all gets the extra Überladungs-Angriffe.
@@ -1491,11 +1498,13 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   if (rules.marginDamage) saveIndexes.add(0);
   // Dislokationswelle: its save decides whether the creature is moved.
   if (rules.forcedTeleport) saveIndexes.add(0);
+  // Analyse: its save decides what the caster learns.
+  if (rules.reveal === 'analysis') saveIndexes.add(0);
   const actionSaves = new Set((system.actions ?? []).map(action => action.savingThrowIndex).filter(index => index !== null && index !== undefined));
   for (const index of actionSaves) saveIndexes.delete(index);
   // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
   // Schwächendes Licht asks its save with the spell it empowers (below), not with its own cast.
-  if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || triggered) saveIndexes.clear();
+  if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || triggered || chosen?.self) saveIndexes.clear();
   // A weapon spell that burns on every hit (Brennende Waffe) is saved against with the hit, not with the cast.
   if (damages.some(damage => damage.trigger === 'enchant')) for (const index of cauterSaves) saveIndexes.delete(index);
   // The save of each projectile stands with its attack.
@@ -1521,7 +1530,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
     // A coating is saved against with the hit, a vortex by whoever casts in it - not with the cast.
-    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.coat || rules.vortex || held || triggered) break;
+    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.coat || rules.vortex || held || triggered || chosen?.self) break;
     if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
@@ -1651,6 +1660,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (rules.fireShield) parts.push(await castFireShield(item, overchargeCount));
     if (rules.sustainOnCast && !system.sustaining) await setSpellSustaining(item, true);
     if (rules.detect) await startDetection(item);
+    parts.push(await divinationCastParts(item, { tier: extraCostTier }));
     if (rules.bindMana) parts.push(await bindMana(item, system.manaCost ?? 0));
     if (rules.vapourHeat) parts.push(await vapourCast(item));
     // Investitur des Feuers: the burning air around the caster moves with them.
@@ -2036,6 +2046,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (actor && !abilityOptions) {
     effectChoice = await chooseSpellEffects(actor, item);
     if (!effectChoice) return;
+    // Wahrsagung: familiarity, number of questions, spell level.
+    const divined = await chooseDivinationOptions(actor, item);
+    if (!divined) return;
+    effectChoice = { extraMana: effectChoice.extraMana + divined.extraMana, line: effectChoice.line + divined.line };
     if (system.rules?.strike) {
       strike = await chooseStrike(actor, item);
       if (!strike) return;
@@ -2431,7 +2445,7 @@ async function paySpellCast(item, ctx) {
     // 4. Mana cost.
     const manaResult = computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana, ritualCast);
     // Kampfkunst: further picked effects and an added spell cost on top.
-    manaCost = ctx.freeMana ? 0 : targetMr ?? manaResult.cost + (ctx.extraMana ?? 0);
+    manaCost = ctx.freeMana ? 0 : targetMr ?? Math.max(0, manaResult.cost + (ctx.extraMana ?? 0));
     // Hitzewirken: the warmth around the caster pays a part.
     if (manaCost > 0 && targetMr === null) {
       const drawn = await useHeatDraw(item, manaCost);
@@ -2875,6 +2889,7 @@ export async function resolveAndRollSavingThrow(rollingActor, casterItem, save, 
     luckHTML += formatSkillFpGrantLine(await grantSkillUsageFp(rollingActor, 'luck', 'doubleCriticalRoll'));
   }
   if (failureIgnored) luckHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Spell.Roll.CritFailureIgnoredSave')}</div>`;
+  if (criticalType === 'voluntary') luckHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.GenericRoll.FailedOnPurpose')}</div>`;
   if (caught) luckHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Earth.AutoFail')}</div>`;
 
   return { dc, roll, criticalType, success, saveLabel, outcome, luckHTML, best, result, isContest: contestTotal != null };
@@ -2967,7 +2982,7 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
     testAttributes: save.testAttributes, testSkills: save.testSkills, disadvantageStatuses: save.disadvantageStatuses,
     modField: ignoreSpecial ? 'modExcludingSpecial' : 'mod', getSkillLevel: key => getActorSkillLevel(actor, key),
     fromSpell: getSpellSchool(item.system) !== 'special', spellName: item.name,
-  }));
+  }), { allowFail: true });
   if (!mode) return;
 
   const r = await resolveAndRollSavingThrow(actor, item, save, saveIndex, overchargeCount, mode, ignoreSpecial, contestTotal, dcBonus);
@@ -3080,13 +3095,14 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
     damageTypes: [...(item.system.damages ?? []).map(damage => damage.damageType),
       ...(item.system.rules?.critFailKills || item.system.rules?.killOnFail ? ['kill'] : [])],
     statuses: (item.system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && (entry.savingThrowIndex ?? 0) === saveIndex).map(entry => entry.statusId),
-  }));
+  }), { allowFail: true });
   if (!mode) return;
 
   const r = await resolveAndRollSavingThrow(actor, item, save, saveIndex, overchargeCount, mode, ignoreSpecial, contestTotal, dcBonus);
   const negatedHTML = await recordNegatedSpell(actor, item, messageId, saveIndex, r.success);
   let appliedHTML = negatedHTML;
   if (!r.success) {
+    await noteAnalysisFailed(item, actor);
     appliedHTML += await applySpellEffectGroup(itemUuid, 'save', saveIndex, actor, extraCostTier, extraCostCounts, element, variants, { cauter })
       + await applyOngoingGroup(ongoing, 'save', saveIndex, actor);
   } else if ((item.system.foundryEffects ?? []).some(entry => entry.trigger === 'saveSuccess')) {

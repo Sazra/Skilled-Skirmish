@@ -285,6 +285,7 @@ SKSK.creatureCategories = {
   drake: 'SKSK.CreatureCategory.Drake',
   diera: 'SKSK.CreatureCategory.Diera',
   otherworldly: 'SKSK.CreatureCategory.Otherworldly',
+  unearthly: 'SKSK.CreatureCategory.Unearthly',
   construct: 'SKSK.CreatureCategory.Construct',
   // A destructible object (door, chest, ...) modelled as an NPC - Abreißend
   // (Rending) deals it double damage. See helpers/weaponProperties.mjs.

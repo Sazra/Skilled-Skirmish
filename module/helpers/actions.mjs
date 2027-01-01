@@ -122,7 +122,7 @@ function formatFlankingBonusLine(flank, bonus) {
  * @return {Promise<ChatMessage>}
  */
 export async function postActionChatCard(
-  actor, title, roll, apCost, extraHTML = '', criticalType = null, rpCost = 0, headingExtraHTML = ''
+  actor, title, roll, apCost, extraHTML = '', criticalType = null, rpCost = 0, headingExtraHTML = '', flags = null
 ) {
   const parts = [formatRollCardHeading(title, headingExtraHTML)];
   if (apCost) {
@@ -139,6 +139,7 @@ export async function postActionChatCard(
     flavor: title,
     content: `<div class="sksk-chat-card sksk-action-card">${parts.join('')}</div>`,
     rolls: roll ? [roll] : [],
+    ...(flags ? { flags: { sksk: flags } } : {}),
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
   return ChatMessage.create(messageData);

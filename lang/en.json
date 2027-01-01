@@ -1097,11 +1097,21 @@
         "Returned": "{name}: 1 charge back ({current}/{max})."
     },
     "Fate": {
+      "GuidanceTitle": "Guidance: add 1d4",
+      "GuidanceRolled": "{name}: {value} is added to the roll.",
+      "FavorTitle": "Fortune's favour: a second d20",
+      "FavorOtherTitle": "Fortune's favour on another's attack (2 RP)",
+      "FavorPrompt": "Whose effect is used?",
+      "FavorRolled": "{name}: the second d20 shows {value}.",
+      "FavorAsk": "Replace the roll with {value}?",
+      "NotEnoughRp": "Not enough Reaction Points ({rp} RP).",
       "AlreadyHasGift": "{name} already holds a gifted luck charge.",
       "BattleDamage": "Battle of fate: critical damage ×{factor}.",
       "BattleEnded": "The battle of fate has ended.",
       "BattleStarted": "Battle of fate against {name}: critical hits between the two count {factor} times.",
       "Changed": {
+        "add": "{name}: +{value}, new result {total}.",
+        "favor": "{name}: d20 {to} instead of {from}, new result {total}.",
         "omen": "Omen ({name}): d20 {to} instead of {from}, new result {total}.",
         "subtract": "Bad luck ({name}): -{value}, d20 {to} instead of {from}, new result {total}.",
         "fumble": "Lucky ({name}): repeated with disadvantage, d20 {to} instead of {from}, new result {total}."
@@ -1359,7 +1369,68 @@
       "Gigantic": "Gigantic",
       "Titanic": "Titanic"
     },
+    "Divination": {
+      "SelfCast": "Cast on oneself: no saving throw.",
+      "LearnButton": "Grant the spell (GM)",
+      "AnswerButton": "Give the answer (GM)",
+      "LocateButton": "Bearing (GM)",
+      "SensorButton": "Place the sensor",
+      "Reveal": {
+        "analysis": "Read the analysis",
+        "mana": "Read the Mana capacity",
+        "effects": "Identify the magic",
+        "resistances": "Check the effect"
+      },
+      "OnlyGm": "The GM does this.",
+      "Answer": "Answer",
+      "OwnAnswer": "Own answer",
+      "FalseOmen": "False omen (d100 {die} at {chance} %): shown is \"{answer}\".",
+      "TrueOmen": "True omen (d100 {die} at {chance} %).",
+      "NoSpell": "No new spell of level {level}.",
+      "SpellOfLevel": "Spell (level {level})",
+      "Learned": "{name} can temporarily cast \"{spell}\".",
+      "Sought": "Sought",
+      "NothingThere": "— nothing —",
+      "NothingFound": "Nothing found within range.",
+      "Bearing": "Direction {direction}, about {metres} m.",
+      "NoToken": "{name} has no token on the scene.",
+      "NoTarget": "No target.",
+      "NoTargetHere": "Target a creature on this scene first.",
+      "NoEffects": "No effects.",
+      "Analysis": {
+        "Level": "Level",
+        "Life": "Life",
+        "Mana": "Mana",
+        "ArmorClass": "Armor Class",
+        "MagicResistance": "Magic Resistance",
+        "Classes": "Classes",
+        "Species": "Species",
+        "Statuses": "Status effects",
+        "Skills": "Skills"
+      },
+      "Defence": {
+        "normal": "normal",
+        "resisted": "resistant",
+        "weakened": "weak",
+        "immune": "immune",
+        "absorbed": "absorbed"
+      },
+      "EyeName": "Arcane Eye ({name})",
+      "SensorName": "Sensor ({name})",
+      "Unseen": "Invisible sensor",
+      "EyeBody": "Arcane body (AC/MR 12)",
+      "SensorEffect": "Sensor",
+      "Study": {
+        "Headache": "Headache (quick study)",
+        "AutoFail": "Overloaded mind: Concentration and mental checks fail",
+        "Step1": "Cast again: headache until the recovery pause (disadvantage on WIL, PER, CHA and Concentration).",
+        "Step2": "Cast a third time: 1 level of Exhaustion.",
+        "Step3": "Cast a fourth time: 2 levels of Exhaustion; Concentration and mental checks fail automatically.",
+        "Step4": "Cast again: the caster permanently loses an attribute point (the GM chooses)."
+      }
+    },
     "CreatureCategory": {
+      "Unearthly": "Unearthly",
       "Humanoid": "Humanoid",
       "Beast": "Beast",
       "Plant": "Plant",
@@ -2995,6 +3066,8 @@
         "Mana": "Regeneration: +{amount} Mana"
     },
     "GenericRoll": {
+      "FailOnPurpose": "Fail on purpose",
+      "FailedOnPurpose": "Failed on purpose.",
       "ChooseModeTitle": "Choose Roll Mode",
       "ChooseModePrompt": "Which mode should this roll use?",
       "ModeNeutral": "Neutral",

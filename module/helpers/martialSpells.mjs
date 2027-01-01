@@ -17,6 +17,7 @@ import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
 import { chooseGenericRollMode, evaluateD20WithMode } from './criticalRolls.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
+import { missingRequirements } from './divinationRules.mjs';
 import { dodgeSaveDc, choiceMana, blockableDamage, parseOnHitSaves, reachForSize } from './martialRules.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.Martial.${key}`, data) : game.i18n.localize(`SKSK.Martial.${key}`));
@@ -26,9 +27,10 @@ const button = (action, data, label) => `<button type="button" class="sksk-roll-
 const decode = element => JSON.parse(decodeURIComponent(element.dataset.payload));
 const list = text => String(text ?? '').split(',').map(part => part.trim()).filter(Boolean);
 
-/** The magic schools of a list the actor has no level in, by their names. */
+/** The skills of a requirement ("a:2,b", "a|b:5") the actor does not meet, by their names and levels. */
 function missingSchools(actor, text) {
-  return list(text).filter(key => getActorSkillLevel(actor, key) < 1).map(key => game.i18n.localize(getSkillLabel(key)));
+  const name = ({ key, level }) => `${game.i18n.localize(getSkillLabel(key))}${level > 1 ? ` ${level}` : ''}`;
+  return missingRequirements(text, key => getActorSkillLevel(actor, key)).map(group => group.map(name).join(' / '));
 }
 
 /** Warns and says no if the actor lacks a school the spell needs. */

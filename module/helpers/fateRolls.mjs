@@ -6,6 +6,9 @@
  * - A critical failure of an ally is rolled again with disadvantage (Glück gehabt!, some times per day and ally).
  * - Glück gehabt!: a luck charge keeps an ally that would fall to 0 Life at 1.
  * - Weber der Schicksale: a luck charge is given to another creature.
+ * - Spells on the roller (effect flags.sksk.rollGift): Leitung ("guidance") adds 1d4 to one attribute or skill check;
+ *   Gunst des Glücks ("favor") rolls a second d20 to choose, after an own roll or for 2 RP after another's attack. The
+ *   effect ends with its use.
  *
  * The tools appear as icons next to every d20 roll in the chat, only for users who have something to use them with.
  * A roll whose damage was already applied (dimmed buttons of an automatically resolved attack) cannot be changed.
@@ -18,11 +21,13 @@ import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
 import { payPlainAbility, renderAbilityNote } from './abilityRolls.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { grantHeroPointOnCritical } from './heroPoints.mjs';
+import { isCombatActive } from './statusEffects.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = text => foundry.utils.escapeHTML(String(text ?? ''));
 const note = text => `<div class="sksk-roll-line sksk-fate-note">${text}</div>`;
 const GENERIC = Object.freeze({ success: 20, failure: 1 });
+const FAVOR_RP = 2;
 
 /* -------------------------------------------- */
 /*  Who can do what                             */
@@ -37,6 +42,8 @@ function ownActors() {
 
 const hasLuckCharge = actor => (actor.system.luckCharges?.value ?? 0) >= 1 && (actor.system.luckCharges?.max ?? 0) >= 1;
 const omenHolders = () => ownActors().filter(actor => (actor.system.omenValues?.length ?? 0) > 0);
+const giftOf = (actor, kind) => actor?.effects?.find(effect => !effect.disabled && effect.flags?.sksk?.rollGift === kind) ?? null;
+const favorHolders = roller => ownActors().filter(actor => actor !== roller && giftOf(actor, 'favor'));
 const saboteurs = roller => ownActors().filter(actor => actor !== roller && (actor.system.luckSabotage ?? 0) > 0 && hasLuckCharge(actor));
 
 /** How many critical failures per day a creature may repeat: the best of its allies' abilities. */
@@ -63,7 +70,9 @@ async function changedRoll(roll, change) {
   if (change.kind === 'fumble') {
     return new Roll(roll.formula.replace(/\d*d20(k[hl]\d*)?/, '2d20kl1')).evaluate();
   }
-  const next = change.kind === 'omen' ? replaceDie(natural, roll.total, change.value) : subtractFromDie(natural, roll.total, change.value);
+  if (change.kind === 'add') return forceRoll(roll, natural, roll.total + change.value);
+  const next = change.kind === 'omen' || change.kind === 'favor' ? replaceDie(natural, roll.total, change.value)
+    : subtractFromDie(natural, roll.total, change.value);
   return forceRoll(roll, next.natural, next.total);
 }
 
@@ -129,7 +138,7 @@ async function changeAttackBlock(message, blockId, change) {
     rolls = lower;
   } else {
     rolls = rolls.map((roll, index) => {
-      const next = change.kind === 'omen' ? replaceDie(naturals[index], totals[index], change.value)
+      const next = change.kind === 'omen' || change.kind === 'favor' ? replaceDie(naturals[index], totals[index], change.value)
         : subtractFromDie(naturals[index], totals[index], change.value);
       return forceRoll(roll, next.natural, next.total);
     });
@@ -215,6 +224,52 @@ registerGmRelayAction('fateFumbleUsed', async (data) => {
   if (actor) await actor.update({ 'system.fumbleRerollsUsed': data.used });
 });
 
+/** A die of a spell, shown to all (without tools of its own). */
+async function postGiftDie(actor, title, die, text) {
+  const messageData = {
+    speaker: ChatMessage.getSpeaker({ actor }),
+    flavor: title,
+    content: `<div class="sksk-chat-card sksk-action-card">${await die.render()}${note(text)}</div>`,
+    rolls: [die],
+    flags: { sksk: { noFateTools: true } },
+  };
+  ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
+  await ChatMessage.create(messageData);
+}
+
+/** Leitung: 1d4 on top of a check of the creature. */
+async function useGuidance(roll, roller) {
+  const effect = giftOf(roller, 'guidance');
+  if (!effect || !roller.isOwner) return;
+  const die = await new Roll('1d4').evaluate();
+  const name = effect.name;
+  await effect.delete();
+  await postGiftDie(roller, name, die, L('SKSK.Fate.GuidanceRolled', { name: esc(name), value: die.total }));
+  await applyChange({ ...roll, kind: 'add', value: die.total, by: name });
+}
+
+/** Gunst des Glücks: a second d20; its owner keeps the old result or takes the new one. */
+async function useFavor(roll, roller, holder) {
+  const effect = giftOf(holder, 'favor');
+  if (!effect || !holder.isOwner) return;
+  const other = holder !== roller;
+  if (other && isCombatActive()) {
+    const points = holder.system.reactionPoints?.value ?? 0;
+    if (points < FAVOR_RP) return ui.notifications.warn(L('SKSK.Fate.NotEnoughRp', { rp: FAVOR_RP }));
+    await holder.update({ 'system.reactionPoints.value': points - FAVOR_RP });
+  }
+  const die = await new Roll('1d20').evaluate();
+  const name = effect.name;
+  await effect.delete();
+  await postGiftDie(holder, name, die, L('SKSK.Fate.FavorRolled', { name: esc(name), value: die.total }));
+  const take = await foundry.applications.api.DialogV2.confirm({
+    window: { title: esc(name) },
+    content: `<p>${L('SKSK.Fate.FavorAsk', { value: die.total })}</p>`,
+    rejectClose: false,
+  });
+  if (take) await applyChange({ ...roll, kind: 'favor', value: die.total, by: name });
+}
+
 function icon(action, glyph, titleKey) {
   const element = document.createElement('a');
   element.className = 'sksk-fate-icon';
@@ -225,9 +280,14 @@ function icon(action, glyph, titleKey) {
 }
 
 /** Add the icons of everything this user could do to one roll. */
-function addIcons(host, roll, roller, failed) {
+function addIcons(host, roll, roller, failed, check = false) {
   const bar = document.createElement('span');
   bar.className = 'sksk-fate-icons';
+  if (check && roller?.isOwner && giftOf(roller, 'guidance')) bar.append(icon('guidance', 'fa-compass', 'SKSK.Fate.GuidanceTitle'));
+  if (roller?.isOwner && giftOf(roller, 'favor')) bar.append(icon('favor', 'fa-clover', 'SKSK.Fate.FavorTitle'));
+  // Another's attack roll, for Reaction Points.
+  const holders = roll.blockId ? favorHolders(roller) : [];
+  if (holders.length) bar.append(icon('favorOther', 'fa-clover', 'SKSK.Fate.FavorOtherTitle'));
   if (omenHolders().length) bar.append(icon('omen', 'fa-eye', 'SKSK.Fate.OmenTitle'));
   if (saboteurs(roller).length) bar.append(icon('sabotage', 'fa-hand-sparkles', 'SKSK.Fate.SabotageTitle'));
   if (failed && canRepeatFumble(roller)) bar.append(icon('fumble', 'fa-dice', 'SKSK.Fate.FumbleTitle'));
@@ -238,6 +298,13 @@ function addIcons(host, roll, roller, failed) {
     event.preventDefault();
     if (target.dataset.fateAction === 'omen') await useOmen(roll);
     else if (target.dataset.fateAction === 'sabotage') await useSabotage(roll, roller);
+    else if (target.dataset.fateAction === 'guidance') await useGuidance(roll, roller);
+    else if (target.dataset.fateAction === 'favor') await useFavor(roll, roller, roller);
+    else if (target.dataset.fateAction === 'favorOther') {
+      const options = favorHolders(roller).map(actor => ({ actor, label: actor.name }));
+      const choice = options.length === 1 ? options[0] : await pickOne(L('SKSK.Fate.FavorOtherTitle'), L('SKSK.Fate.FavorPrompt'), options);
+      if (choice) await useFavor(roll, roller, choice.actor);
+    }
     else await useFumbleRepeat(roll, roller);
   });
   host.append(bar);
@@ -259,7 +326,7 @@ function decorate(message, html) {
   if (roll?.terms?.[0]?.faces !== 20) return;
   const roller = ChatMessage.getSpeakerActor(message.speaker);
   const host = html.querySelector('.message-content') ?? html;
-  addIcons(host, { messageId: message.id, blockId: null }, roller, getCriticalType(getNaturalD20(roll), GENERIC) === 'failure');
+  addIcons(host, { messageId: message.id, blockId: null }, roller, getCriticalType(getNaturalD20(roll), GENERIC) === 'failure', !!message.flags?.sksk?.checkRoll);
 }
 
 /* -------------------------------------------- */

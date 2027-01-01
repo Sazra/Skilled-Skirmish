@@ -176,7 +176,7 @@ function constructData(item, overcharge, stream = null) {
 }
 
 /** The targeted creature's spot, or a spot picked on the map. */
-async function pickSpot(name, size, casterUuid, useTarget) {
+export async function pickSpot(name, size, casterUuid, useTarget) {
   const target = useTarget ? [...game.user.targets][0] : null;
   if (target) return { x: target.center.x, y: target.center.y };
   const picked = await pickArea(name, 'square', size, null, casterUuid);

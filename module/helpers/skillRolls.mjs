@@ -271,7 +271,9 @@ export async function rollSkillCheck(actor, skillKey, chosenAttributes, variant 
   const rerollPayload = { formula, mode, label, attributeKeys: chosenAttributes, ...(variantKey ? { variant: variantKey } : {}) };
   const rerollIcons = renderAttributeRerollButton(actor, chosenAttributes, 'generic', rerollPayload) + renderRerollButton(actor, 'generic', rerollPayload);
   return postActionChatCard(
-    actor, `[skill] ${label}`, roll, offTurn ? 0 : apCost, extraHTML, criticalType, offTurn ? rpCost : 0, wrapRerollIcons(rerollIcons)
+    actor, `[skill] ${label}`, roll, offTurn ? 0 : apCost, extraHTML, criticalType, offTurn ? rpCost : 0, wrapRerollIcons(rerollIcons),
+    // An attribute or skill check (Leitung may add its die to it).
+    { checkRoll: true }
   );
 }
 

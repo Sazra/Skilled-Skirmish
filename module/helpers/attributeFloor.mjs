@@ -31,7 +31,7 @@ export function getAttributeRollFloor(actor, attributeKeys, { attack = false } =
  * @return {boolean}   Whether the total was raised.
  */
 export function raiseRollToFloor(roll, criticalType, floor) {
-  if (!(floor > 0) || criticalType === 'failure' || !Number.isFinite(roll?.total) || roll.total >= floor) return false;
+  if (!(floor > 0) || criticalType === 'failure' || criticalType === 'voluntary' || !Number.isFinite(roll?.total) || roll.total >= floor) return false;
   roll._total = floor;
   return true;
 }

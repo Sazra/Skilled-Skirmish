@@ -1,3 +1,4 @@
+import { attributeDc } from './divinationRules.mjs';
 import { manaCostWith } from './deathRules.mjs';
 import { findSpellPrice } from './variantRules.mjs';
 import { evaluateBonusFormula, evaluateSkillFormula, getActorSkillLevel, getSkillLabel, isActorSkillUnlocked, resolveBonusSkill } from './skills.mjs';
@@ -63,8 +64,11 @@ function sumBonuses(attributeBonuses, skillBonuses, actor) {
  */
 export function computeSavingThrowValue(savingThrow, actor, overchargeCount = 0, extraDcBonus = 0, spellSystem = null) {
   // Tod: rolled against the value of an attribute of the caster.
-  const attribute = spellSystem?.rules?.dcAttributeValue;
-  const base = attribute ? actor?.system.attributes?.[attribute]?.value ?? 0 : savingThrow.baseValue ?? 0;
+  // Several ("per,wil") add up, times rules.dcFactor, rounded up (Analyse, Erkenne Gedanken).
+  const keys = String(spellSystem?.rules?.dcAttributeValue ?? '').split(',').map(key => key.trim()).filter(Boolean);
+  const base = keys.length
+    ? attributeDc(keys.map(key => actor?.system.attributes?.[key]?.value ?? 0), spellSystem.rules.dcFactor || 1)
+    : savingThrow.baseValue ?? 0;
   return base + overchargeCount + extraDcBonus
     + sumBonuses(savingThrow.attributeBonuses, savingThrow.skillBonuses, actor)
     + (actor ? getElementalDarkSaveDcBonus(actor) : 0)

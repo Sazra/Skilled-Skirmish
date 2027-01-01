@@ -136,7 +136,7 @@ export async function revengeSaveFromChat(element) {
   const mode = await chooseGenericRollMode(recommendSaveMode(actor, {
     testAttributes: save.testAttributes, testSkills: save.testSkills, fromSpell: true, spellName: item.name,
     getSkillLevel: key => getActorSkillLevel(actor, key),
-  }));
+  }), { allowFail: true });
   if (!mode) return;
   const r = await resolveAndRollSavingThrow(actor, item, save, 0, 0, mode, false);
   let html = line(`<strong>${escape(r.saveLabel)}</strong> (DC ${r.dc}): ${r.outcome}`) + await r.roll.render() + r.luckHTML;

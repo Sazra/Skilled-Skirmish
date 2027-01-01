@@ -11,7 +11,7 @@ import { readAbility, getChargeState, changeCharges, startChargeClocks } from '.
  * @return {Promise<boolean>}       Whether the roll succeeds after all.
  */
 export async function rescueFailedSave(actor, criticalType) {
-  if (criticalType === 'failure' || !actor?.isOwner) return false;
+  if (criticalType === 'failure' || criticalType === 'voluntary' || !actor?.isOwner) return false;
   for (const { item, index } of runningAbilities(actor, entry => !!entry.saveRescue)) {
     const ability = readAbility(item, index);
     const charges = getChargeState(actor, ability);

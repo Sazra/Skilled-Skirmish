@@ -194,7 +194,7 @@ export async function rollWeaponSaveFromChat(button) {
   const mode = await chooseGenericRollMode(recommendSaveMode(roller, {
     testAttributes: { [data.attribute]: true }, modField: 'mod', getSkillLevel: () => 0,
     statuses: data.failStatus ? [data.failStatus] : [],
-  }));
+  }), { allowFail: true });
   if (!mode) return;
   const mod = roller.system.attributes?.[data.attribute]?.mod ?? 0;
   const { roll, criticalType } = await evaluateD20WithMode(applyHolyAura(applyD20Malus(`1d20 + ${mod}`, roller, data.attribute), roller), roller.getRollData(), mode);

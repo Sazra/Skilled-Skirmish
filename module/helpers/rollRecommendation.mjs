@@ -181,6 +181,14 @@ export function remembersSpell(actor, spellName) {
  *   advantage for certain attacks only (conditions, "attackAdvantage").
  * @return {"advantage"|"disadvantage"|null}
  */
+/** Genauer Schlag (effect flags.sksk.attackMark, its origin is the caster's spell): the next attack against this creature. */
+function attackMarkScore(attacker, defender) {
+  if (!attacker || !defender) return 0;
+  const marked = defender.effects?.some(effect => !effect.disabled && effect.flags?.sksk?.attackMark && effect.origin
+    && fromUuidSync(effect.origin)?.actor === attacker);
+  return marked ? 1 : 0;
+}
+
 export function recommendAttackMode(attacker, { comparisonType = 'armorClass', killSkillKey = null, flanking = false, defender = null, damageDice = [], lineProjectile = false } = {}) {
   const system = attacker?.system;
   let score = (flanking ? 1 : 0) + sum(defender?.system?.attackedAdvantageAll);
@@ -189,6 +197,7 @@ export function recommendAttackMode(attacker, { comparisonType = 'armorClass', k
   // Companions: Vorteil while a companion is near (Tierpartner), Nachteil for attacks against a pack leader's side (Rudelführer).
   if (attacker?.system?.companionNearAdvantage > 0 && hasCompanionNear(attacker)) score += 1;
   score += packLeaderScore(defender);
+  score += attackMarkScore(attacker, defender);
   // Horde: a marked subordinate with an ally close by has Vorteil on its weapon (and Martial Arts) attacks.
   const allyRange = attacker?.system?.allyNearAttackAdvantage ?? 0;
   if (allyRange > 0 && comparisonType === 'armorClass' && getAllyTokens(attacker, allyRange).length) score += 1;

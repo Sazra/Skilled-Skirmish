@@ -832,7 +832,7 @@ export async function rollTechniqueEffectSaveFromChat(itemUuid) {
   const mode = await chooseGenericRollMode(recommendSaveMode(defender, {
     testAttributes: item.system.effectSavingThrowTestAttributes, testSkills: item.system.effectSavingThrowTestSkills,
     getSkillLevel: key => getActorSkillLevel(defender, key),
-  }));
+  }), { allowFail: true });
   if (!mode) return;
 
   const system = item.system;

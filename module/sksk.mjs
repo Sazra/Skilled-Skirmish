@@ -48,6 +48,7 @@ import { applyDamageFromChat, handleManualKillFromChat } from './helpers/damageA
 import { claimInspirationDie } from './helpers/inspiration.mjs';
 import { handleRerollFromChat, registerLuckRerollSync } from './helpers/luck.mjs';
 import { registerFateHooks } from './helpers/fateRolls.mjs';
+import { registerDivinationHooks, removeConcentrationSensors, revealFromChat, answerFromChat, learnFromChat, locateFromChat, sensorFromChat } from './helpers/divinationSpells.mjs';
 import { registerChannelHooks } from './helpers/channel.mjs';
 import { registerGrantedItemHooks } from './helpers/grantedItems.mjs';
 import { handleAttributeRerollFromChat } from './helpers/attributeReroll.mjs';
@@ -287,6 +288,7 @@ Hooks.once('ready', async function () {
   Hooks.on('hotbarDrop', createMacroFromDrop);
   registerLuckRerollSync();
   registerFateHooks();
+  registerDivinationHooks();
   registerChannelHooks();
   registerGrantedItemHooks();
   registerSoulPoisonHooks();
@@ -380,6 +382,7 @@ Hooks.once('ready', async function () {
     endConcentrationSongs(effect.parent);
     removeConcentrationAreas(effect.parent.uuid);
     removeConcentrationDetections(effect.parent);
+    removeConcentrationSensors(effect.parent);
   });
 
   // Makes an Active Effect change's "Custom" type actually do something -
@@ -596,7 +599,7 @@ Hooks.once('ready', async function () {
     const button = event.target.closest('[data-action="rollPendingSave"]');
     if (!button) return;
     event.preventDefault();
-    resolvePendingSave(button.dataset.actorUuid, button.dataset.pending, chooseSaveMode);
+    resolvePendingSave(button.dataset.actorUuid, button.dataset.pending, suggested => chooseSaveMode(suggested, { allowFail: true }));
   });
 
   // What a spell does besides damage and statuses, and what it creates (helpers/spellTreatment.mjs).
@@ -634,6 +637,7 @@ Hooks.once('ready', async function () {
     investRecast: button => investRecastFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
     totemHeal: totemHealFromChat,
   });
+  Object.assign(spellActions, { divineReveal: revealFromChat, divineAnswer: answerFromChat, divineLearn: learnFromChat, divineLocate: locateFromChat, divineSensor: sensorFromChat });
   document.addEventListener('click', (event) => {
     const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));
     if (!button) return;

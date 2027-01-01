@@ -245,7 +245,7 @@ export async function doHarvest(item, plan, overcharge) {
     parts.push(...applied.lines);
   }
   const save = { label: L('HarvestSave'), testAttributes: { con: true }, testSkills: [] };
-  const mode = await chooseGenericRollMode(recommendSaveMode(actor, { testAttributes: save.testAttributes, fromSpell: true, spellName: item.name, getSkillLevel: skill => getActorSkillLevel(actor, skill) })) ?? 'neutral';
+  const mode = await chooseGenericRollMode(recommendSaveMode(actor, { testAttributes: save.testAttributes, fromSpell: true, spellName: item.name, getSkillLevel: skill => getActorSkillLevel(actor, skill) }), { allowFail: true }) ?? 'neutral';
   const result = await resolveAndRollSavingThrow(actor, item, save, 0, 0, mode, false, plan.dc);
   parts.push(line(`${escape(result.saveLabel)} DC ${plan.dc}: ${result.outcome}`), await result.roll.render());
   if (!result.success) parts.push(await cauterize(actor, { key }));
@@ -480,7 +480,7 @@ async function chooseAttackTotal(totals) {
 
 async function save(defender, item, label, attribute, dc) {
   const test = { [attribute]: true };
-  const mode = await chooseGenericRollMode(recommendSaveMode(defender, { testAttributes: test, fromSpell: true, spellName: item.name, getSkillLevel: skill => getActorSkillLevel(defender, skill) }));
+  const mode = await chooseGenericRollMode(recommendSaveMode(defender, { testAttributes: test, fromSpell: true, spellName: item.name, getSkillLevel: skill => getActorSkillLevel(defender, skill) }), { allowFail: true });
   if (!mode) return null;
   return resolveAndRollSavingThrow(defender, item, { label, testAttributes: test, testSkills: [] }, 0, 0, mode, false, dc);
 }

@@ -2983,6 +2983,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         flavor: label,
         content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(headingLabel, wrapRerollIcons(rerollIcons))}${apCostHTML}${rpCostHTML}${wrapCriticalBlock(await roll.render(), criticalType)}${fpHTML}</div>`,
         rolls: [roll],
+        flags: { sksk: { checkRoll: true } },
       };
       ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
       return ChatMessage.create(messageData);

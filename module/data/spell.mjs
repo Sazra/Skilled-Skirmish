@@ -466,6 +466,8 @@ export default class SKSKSpell extends SKSKItemBase {
     schema.drainPercent = new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0, max: 100 });
     schema.damages = new fields.ArrayField(new fields.SchemaField({
       // Only the creature hit directly takes it, not the others in the area (Feuerball).
+      // Only for a caster with these skills ("divination:4", see helpers/divinationRules.mjs#parseRequirements).
+      requiresSkills: new fields.StringField({ required: true, blank: true, initial: "" }),
       primaryOnly: new fields.BooleanField({ initial: false }),
       // A heal of this element: it never damages; only Barriers and an immunity against the element stop it.
       heal: new fields.BooleanField({ initial: false }),
@@ -1025,12 +1027,45 @@ export default class SKSKSpell extends SKSKItemBase {
       targetLevelMana: number(), ageYears: number(),
       // No bonus damage of the caster (Zeitfraktur).
       noDamageBonus: flag(),
+      // Wahrsagung (helpers/divinationSpells.mjs).
+      // The DC comes from the sum of the dcAttributeValue values ("per,wil") times this, rounded up (0 = 1).
+      dcFactor: number(),
+      // A button "read": "analysis" (values of the target after a failed save), "mana", "effects" or "resistances".
+      reveal: text(),
+      // Cast on oneself only: this Mana cost, no saving throw.
+      selfMana: number(),
+      // Several units are paid at once (questions, spell levels): each further one unitMana, each one unitDc on the DC.
+      unitLabel: text(), unitMana: number(), unitDc: number(), unitMax: number(),
+      // The GM answers by a button, only the caster sees it ("a;b;c"); falseStep: chance in percent per further cast
+      // since the last Anpassungspause that a random answer is given instead.
+      gmAnswers: text(), falseStep: number(),
+      // The GM picks a spell for the caster (Schnelles Lernen).
+      learnSpell: flag(),
+      // Casting again before a Genesungspause has consequences (Schnelles Begreifen).
+      quickStudy: flag(),
+      // The GM picks a token: direction and distance to the caster.
+      locate: flag(),
+      // A sensor token the caster sees through: "eye" (moved by the caster), "static" or "follow" (moves with the target).
+      sensor: text(),
+      // A running detection also tells the distance.
+      detectDistance: flag(),
+      // Only one creature at a time keeps the effects of this spell.
+      oneActive: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle
     // around the caster or the target), how much ("@rolled", "@fireLevel", "@overcharge"), whether it adds or is the
     // least the spot then has, for how many rounds (blank = it wears off by 5 °C per round) and whether it lasts and
     // moves with the area of the spell.
+    // Choices made at the cast: of each group exactly one (the first is preselected), an "optional" one is a checkbox.
+    schema.castOptions = new fields.ArrayField(new fields.SchemaField({
+      group: new fields.StringField({ required: true, blank: true, initial: "" }),
+      label: new fields.StringField({ required: true, blank: true, initial: "" }),
+      mana: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      dc: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      optional: new fields.BooleanField({ initial: false }),
+    }));
+
     schema.heat = new fields.ArrayField(new fields.SchemaField({
       shape: new fields.StringField({ required: true, blank: false, initial: "template", choices: ["template", "caster", "target"] }),
       radius: new fields.NumberField({ required: true, nullable: false, initial: 2, min: 0 }),
