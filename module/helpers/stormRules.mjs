@@ -94,5 +94,5 @@ export function isHarmfulSpell(system) {
 
 /** What the shield does at a level: what it deals in melee and the save against Benommenheit. */
 export function stormShieldValues(level = 0, die = 8) {
-  return { formula: `(${2 + level})d${die}`, dc: 10 + level };
+  return { formula: `${2 + level}d${die}`, dc: 10 + level };
 }

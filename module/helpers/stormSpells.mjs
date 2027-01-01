@@ -169,12 +169,15 @@ export async function castBall(item, cast) {
   const from = tokenCentre(token);
   const angle = Math.atan2(point.y - from.y, point.x - from.x);
   const rounds = item.system.rules.ballRounds;
+  // One attack roll for the whole flight: every stretch is held against it.
+  const { roll } = await evaluateD20WithMode(`1d20 + ${computeSpellAttackBonus(item.system, item.actor)}`, item.actor.getRollData(), await chooseGenericRollMode() ?? 'neutral');
+  const attackHTML = line(L('BallAttack')) + await roll.render();
   const data = {
     sceneId: token.parent.id, x: from.x, y: from.y, angle,
-    ball: { itemUuid: item.uuid, casterUuid: item.actor.uuid, angle, moves: 0, rounds, cast: { overcharge: cast.overcharge ?? 0, variants: cast.variants ?? [] }, ending: false, previous: [] },
+    ball: { itemUuid: item.uuid, casterUuid: item.actor.uuid, angle, moves: 0, rounds, attack: roll.total, cast: { overcharge: cast.overcharge ?? 0, variants: cast.variants ?? [] }, ending: false, previous: [] },
   };
-  if (game.user.isGM) return (await createBall(data)) ?? '';
-  return requestGmAction('stormBall', data) ? line(L('BallRequested')) : line(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
+  if (game.user.isGM) return attackHTML + ((await createBall(data)) ?? '');
+  return attackHTML + (requestGmAction('stormBall', data) ? line(L('BallRequested')) : line(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply')));
 }
 
 const ballShape = (scene, point) => ({ type: 'circle', x: point.x, y: point.y, radius: BALL_RADIUS * pixelsPerMetre(scene) });
@@ -218,9 +221,8 @@ async function moveBall(region, item) {
   const rules = item.system.rules;
   const sideTraits = buildTraits({ metalTarget: rules.sideMetal, groundedTarget: rules.sideGrounded }, { name: item.name, casterUuid: ball.casterUuid });
   const sideEntries = side.entries.map(entry => ({ ...entry, traits: sideTraits ?? undefined }));
-  // Every stretch has its own attack roll: who it does not beat takes half.
-  const attack = await new Roll(`1d20 + ${item.actor ? computeSpellAttackBonus(item.system, item.actor) : 0}`).evaluate();
-  const parts = [line(L('BallMoves', { move: ball.moves + 1, rounds: ball.rounds })), line(L('BallAttack')), await attack.render(),
+  // Who the attack of the cast does not beat takes half.
+  const parts = [line(L('BallMoves', { move: ball.moves + 1, rounds: ball.rounds })), line(L('BallAttackKept', { total: ball.attack ?? 0 })),
     line(L('BallDirect')), direct.html, line(L('BallSide')), side.html];
   for (const { actor, direct: hit } of passed) {
     parts.push(line(`<strong>${escape(actor.name)}</strong>: ${L(hit ? 'BallDirect' : 'BallSide')}`));
@@ -228,7 +230,7 @@ async function moveBall(region, item) {
     if (wearsMetal(actor)) parts.push(line(L('BallMetal')));
     else if (!known) parts.push(button({ kind: 'dodge', itemUuid: item.uuid, cast: ball.cast, defenderUuid: actor.uuid }, L('BallDodge', { dc: dcOf(item, 1, ball.cast) })));
     parts.push(button({
-      kind: 'ballHit', itemUuid: item.uuid, cast: ball.cast, defenderUuid: actor.uuid, entries: hit ? direct.entries : sideEntries, stacks: hit ? 2 : 1, attack: attack.total,
+      kind: 'ballHit', itemUuid: item.uuid, cast: ball.cast, defenderUuid: actor.uuid, entries: hit ? direct.entries : sideEntries, stacks: hit ? 2 : 1, attack: ball.attack ?? 0,
       ...(hit ? { sceneId: scene.id, regionId: region.id } : {}),
     }, L('BallHit', { name: escape(actor.name) })));
   }

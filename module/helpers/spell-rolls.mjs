@@ -1325,7 +1325,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     // Who was attacked and hit, for what follows (jumps, the siege bolt); the roll mode chosen for the first target.
     const outcomes = [];
     const modes = new Map();
-    const followed = rules.chainJumps > 0 || rules.siegeBolt ? { onOutcome: (defender, hit) => outcomes.push({ defender, hit }), modeMemory: modes } : {};
+    const followed = rules.chainJumps > 0 || rules.siegeBolt || rules.hitApRefund > 0 ? { onOutcome: (defender, hit) => outcomes.push({ defender, hit }), modeMemory: modes } : {};
     const picked = number => ({ ...followed, ...(picks ? { targets: [picks[number - 1]].filter(Boolean) } : nearest ? { targets: nearest } : {}) });
     for (let i = 1; i <= attackCount; i++) {
       // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll, the spell hits.
@@ -1485,6 +1485,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       };
       parts.push(await runChain({ item, first: outcomes[0] ?? null, strike: strikeNext }));
     }
+    if (rules.hitApRefund > 0) parts.marked = outcomes.some(outcome => outcome.hit);
     if (actor && rules.siegeBolt) parts.push(await siegeAfterAttack(item, outcomes, { overcharge: effectiveOvercharge, variants: item.variantIndexes ?? [] }));
   }
 
@@ -1615,11 +1616,14 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // or effect of its own tied to it: still shown as a plain save button.
   // Saves that only belong to an after-effect are rolled with it.
   const repeatSaves = new Set((system.ongoing ?? []).filter(entry => entry.repeatSave !== 'none' || entry.washApCost > 0).map(entry => entry.repeatSaveIndex));
+  // Elektrisches Feld: the second save of an after-effect is rolled with it as well.
+  for (const entry of system.ongoing ?? []) if (entry.followStatus && entry.followSaveIndex !== null) repeatSaves.add(entry.followSaveIndex);
   const decidesSomething = idx => [damages, system.statusEffects, system.foundryEffects, payloads].some(rows => (rows ?? [])
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
     // A coating is saved against with the hit, a vortex by whoever casts in it - not with the cast.
-    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.bloodExchange || rules.coat || rules.vortex || held || triggered || chosen?.self) break;
+    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.bloodExchange || rules.coat || rules.vortex || rules.ballLightning || rules.blinkLine || rules.thunderstorm || rules.siegeBolt
+      || held || triggered || chosen?.self) break;
     if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.
@@ -2338,7 +2342,15 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   parts.push(...(await renderSpellInfoParts(castItem, ctx, !!abilityOptions)));
   if (actor) parts.push(effectChoice.line, renderMartialLines(actor, castItem));
   if (!paid.deferred) {
-    parts.push(...(await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount, ritualCast)));
+    const effectParts = await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount, ritualCast);
+    parts.push(...effectParts);
+    // Ionisierender Strom, Ladung: AP back for a marked target.
+    const refund = castItem.system.rules?.hitApRefund ?? 0;
+    if (refund > 0 && effectParts.marked && actor && !abilityOptions && !freeCast && !apFree && isCombatActive()) {
+      const points = actor.system.actionPoints;
+      await actor.update({ 'system.actionPoints.value': Math.min(points.max ?? points.value + refund, points.value + refund) });
+      parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Storm.ApBack', { ap: refund })}</div>`);
+    }
     // Verdopple (Metamagie): the spell takes effect a second time.
     if (castItem.system.metaDouble) {
       parts.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,

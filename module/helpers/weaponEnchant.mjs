@@ -196,7 +196,7 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
     // Sturmklinge: the save of every hit, and the arc from a creature in metal to another one.
     if (enchant.hitSave) result.html += renderOnHitSaveHTML(actor, enchant.hitSave, null);
     if (enchant.arc > 0) {
-      const entries = evaluated.amounts.map(([damageType, total]) => ({ damageType, amount: percentOf(total, enchant.percent ?? 100), reflectable: true }));
+      const entries = [...evaluated.amounts].map(([damageType, total]) => ({ damageType, amount: percentOf(total, enchant.percent ?? 100), reflectable: true }));
       const data = { kind: 'arc', attackerUuid: actor.uuid, distance: enchant.arc, name: effect.name, entries, hitSave: enchant.hitSave ?? null };
       result.html += `<button type="button" class="sksk-roll-hit-eval" data-action="storm" data-storm="${encodeURIComponent(JSON.stringify(data))}">${game.i18n.format('SKSK.Storm.ArcButton', { metres: enchant.arc })}</button>`;
     }

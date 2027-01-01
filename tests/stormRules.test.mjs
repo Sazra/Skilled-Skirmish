@@ -52,8 +52,8 @@ test('immuneReplacement swaps the dice of the other types', () => {
 });
 
 test('stormShieldValues grows with the level', () => {
-  assert.deepEqual(stormShieldValues(0), { formula: '(2)d8', dc: 10 });
-  assert.deepEqual(stormShieldValues(3, 10), { formula: '(5)d10', dc: 13 });
+  assert.deepEqual(stormShieldValues(0), { formula: '2d8', dc: 10 });
+  assert.deepEqual(stormShieldValues(3, 10), { formula: '5d10', dc: 13 });
 });
 
 test('isHarmfulSpell: attack, save or damage', () => {

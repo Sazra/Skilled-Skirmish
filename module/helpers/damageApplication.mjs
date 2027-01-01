@@ -335,7 +335,8 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   const untouched = timeImmuneLine(item, defender);
   if (untouched) return untouched;
   // Sturmschild: the effects of a harmful fire, air or storm spell do not reach its wearer.
-  if (isHarmfulSpell(item.system) && [...(item.system.statusEffects ?? []), ...(item.system.foundryEffects ?? [])].some(matches)) {
+  // (What casters put on themselves with a spell of their own passes.)
+  if (realItem.actor?.uuid !== defender.uuid && isHarmfulSpell(item.system) && [...(item.system.statusEffects ?? []), ...(item.system.foundryEffects ?? [])].some(matches)) {
     const taken = await stormShieldTakes(defender, stormKeyOf(item));
     if (taken.swallowed) return taken.line;
   }

@@ -1111,12 +1111,14 @@ export default class SKSKSpell extends SKSKItemBase {
       // Blitzschritt: the heat of metal armour on a critical failure. Gewitter: the DC of the well grounded.
       // Belagerungsbolzen: the radius of its blast.
       blinkHeat: text(), groundedDc: number(), blastRadius: number(),
+      // Ionisierender Strom, Ladung: AP given back when the cast hits (not for casts by an enchantment or ability).
+      hitApRefund: number(),
       // Longinuus: ignores resistances and never heals; immune to one of its types: the others deal "one", to two: "two".
       unresisted: flag(), immuneSwap: text(),
       // Ladung: damage without scaling of its own scales like a spell of its school.
       regularScaling: flag(),
       // The other storm spells with rules of their own (helpers/stormSpells.mjs).
-      blinkLine: flag(), blinkPass: flag(), thunderstorm: flag(), siegeBolt: flag(), longinus: flag(), ballLightning: flag(),
+      blinkLine: flag(), blinkPass: flag(), thunderstorm: flag(), siegeBolt: flag(), ballLightning: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle
