@@ -102,7 +102,7 @@ export async function useDispelAbility(actor, item, ability) {
 }
 
 /**
- * Zauberkontrolle with reduced cost: as a reaction (3 RP, 25 % of the Mana of the contested spell) or with AP (the AP of
+ * Zauberkontrolle with reduced cost: as a reaction (2 RP, 25 % of the Mana of the contested spell) or with AP (the AP of
  * the contested spell, 50 %); the ability's rate is the factor of those costs (0.5 = half). With
  * system.spellControlHealDivisor the user heals Mana / divisor (rounded up).
  * @param {Actor} actor
@@ -135,11 +135,11 @@ export async function useControlSpellAbility(actor, item, ability) {
   if (!choice) return;
   const reaction = choice.mode === 'reaction';
   const mana = fixedMana || Math.ceil(choice.mana * (reaction ? 0.25 : 0.5) * factor - 1e-9);
-  const ap = reaction ? 3 : choice.ap;
+  const ap = reaction ? 2 : choice.ap;
   const combatActive = isCombatActive();
-  const paid = await payAbilityCost(actor, ap, reaction ? 3 : 0, mana, ability.resourceCost);
+  const paid = await payAbilityCost(actor, ap, reaction ? 2 : 0, mana, ability.resourceCost);
   if (paid === null) return;
-  const costLines = [...onceAbilityCostLines({ ...ability, apCost: ap, rpCost: reaction ? 3 : 0, manaCost: mana }, combatActive && !isActorsOwnTurn(actor)), ...paid];
+  const costLines = [...onceAbilityCostLines({ ...ability, apCost: ap, rpCost: reaction ? 2 : 0, manaCost: mana }, combatActive && !isActorsOwnTurn(actor)), ...paid];
   const divisor = actor.system.spellControlHealDivisor ?? 0;
   let healHTML = '';
   if (divisor > 0 && choice.mana > 0) {

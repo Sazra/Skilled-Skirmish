@@ -40,7 +40,7 @@
  *   like with the Dodge action. Also at the start of the user's own turn a short reminder with the free count for the round
  *   (helpers/voidAbilities.mjs).
  * - "breakEffect" (no resource, Magiebrecher Magie brechen): the user picks one of the effects on itself and it ends.
- * - "controlSpell" (no resource, Magiebrecher): Zauberkontrolle as a reaction (3 RP, 25 % of the Mana of the contested spell) or with
+ * - "controlSpell" (no resource, Magiebrecher): Zauberkontrolle as a reaction (2 RP, 25 % of the Mana of the contested spell) or with
  *   AP (50 %); `rate` is the factor of the Mana (0.5 = half). With system.spellControlHealDivisor (Absorbieren) the user heals Mana / divisor.
  * - "consumeAll" (Mystiker Duale Verzehrung): the user picks a resource of the list in `cures` (one line each, "Yin=mana:5",
  *   "Yang=life:3") and uses up all of it for that much Mana or Life per point.

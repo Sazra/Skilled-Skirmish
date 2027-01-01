@@ -69,7 +69,7 @@
       "weight": 0.1
     },
     "damages": [],
-    "description": "Der Zaubernde wählt bis zu 4 Kreaturen innerhalb der Reichweite und verzaubert sie mit Luftmana. Die Fallgeschwindigkeit der Kreatur verringert sich für die Dauer auf 20m pro Runde. Wenn eine Kreatur landet bevor der Zauber endet, erleidet sie keinen Fallschaden und der Zauber endet für diese Kreatur. Dieser Zauber kann für 3 RP genutzt werden, wenn der Zaubernde anfängt zu fallen.\n\n[Opfergabe: Feder]",
+    "description": "Der Zaubernde wählt bis zu 4 Kreaturen innerhalb der Reichweite und verzaubert sie mit Luftmana. Die Fallgeschwindigkeit der Kreatur verringert sich für die Dauer auf 20m pro Runde. Wenn eine Kreatur landet bevor der Zauber endet, erleidet sie keinen Fallschaden und der Zauber endet für diese Kreatur. Dieser Zauber kann für 2 RP genutzt werden, wenn der Zaubernde anfängt zu fallen.\n\n[Opfergabe: Feder]",
     "drainPercent": 0,
     "duration": "1 Minute",
     "elementChoice": {
@@ -157,7 +157,7 @@
       "enabled": false,
       "rpCost": 0
     },
-    "rpCost": 3,
+    "rpCost": 2,
     "rules": {
       "acShareWithoutMagic": false,
       "actionAttacks": false,

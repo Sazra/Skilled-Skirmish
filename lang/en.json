@@ -2753,7 +2753,7 @@
       "ControlPrompt": "Spell control at {factor} % of the Mana cost. Enter the original Mana cost of the contested spell.",
       "ControlPromptFixed": "Spell control for a fixed {mana} Mana. Enter the original Mana cost of the contested spell.",
       "ControlMode": "Casting time",
-      "ControlReaction": "Reaction (3 RP, 25 % of the Mana cost)",
+      "ControlReaction": "Reaction (2 RP, 25 % of the Mana cost)",
       "ControlAp": "AP (the AP of the spell, 50 % of the Mana cost)",
       "ControlMana": "Mana cost of the contested spell",
       "ControlApCost": "AP of the contested spell (AP casting time only)",

@@ -14,7 +14,7 @@
   "sort": 0,
   "system": {
     "actions": [],
-    "apCost": 3,
+    "apCost": 2,
     "apCostFixed": false,
     "apCostMin": 1,
     "apCostUnit": "rp",

@@ -2753,7 +2753,7 @@
             "ControlPrompt": "Zauberkontrolle zu {factor} % der Manakosten. Trage die ursprünglichen Manakosten des umkämpften Zaubers ein.",
             "ControlPromptFixed": "Zauberkontrolle für fest {mana} Mana. Trage die ursprünglichen Manakosten des umkämpften Zaubers ein.",
             "ControlMode": "Wirkzeit",
-            "ControlReaction": "Reaktion (3 RP, 25 % der Manakosten)",
+            "ControlReaction": "Reaktion (2 RP, 25 % der Manakosten)",
             "ControlAp": "AP (AP des Zaubers, 50 % der Manakosten)",
             "ControlMana": "Manakosten des umkämpften Zaubers",
             "ControlApCost": "AP des umkämpften Zaubers (nur bei AP-Wirkzeit)",
