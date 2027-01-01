@@ -214,11 +214,7 @@ async function rollWeaponUse(item, options) {
         // The first attack only: primed Technique, attack resources, attack points and "after the attack".
         ...(index ? { further: true, skipUseFp: true } : {}),
       });
-      if (!made) {
-        // A target of a series may be too close for the weapon: the attacks at the others still happen.
-        if (!index || !series?.targets) break;
-        continue;
-      }
+      if (!made) break;
       first ??= made;
     }
     // The further attacks of a Technique (Trinität, Astral): each with its own attack and damage roll.

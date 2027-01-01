@@ -1,6 +1,7 @@
 {
     "SKSK": {
         "MultiAttack": {
+          "TooClose": "Zu nah für diese Waffe, ohne Angriff: {names}",
           "Title": "Multiangriff",
           "Hint": "Mehrere Angriffe in einem Einsatz der Waffe, für die AP eines Angriffs. Jeder Angriff hat eigene Würfe, alle stehen auf einer Karte.",
           "Mode": {

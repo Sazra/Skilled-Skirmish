@@ -1,6 +1,7 @@
 {
   "SKSK": {
       "MultiAttack": {
+        "TooClose": "Too close for this weapon, not attacked: {names}",
         "Title": "Multiattack",
         "Hint": "Several attacks in one use of the weapon, for the AP of one attack. Every attack has its own rolls, all on one card.",
         "Mode": {

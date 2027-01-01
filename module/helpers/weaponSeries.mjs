@@ -9,6 +9,8 @@ import { RANGED_WEAPON_TYPES } from '../data/weapon.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { peekPrimedTechnique } from './technique-rolls.mjs';
 import { buildAttackPlan } from './techniqueActions.mjs';
+import { ATTACK_MELEE_RANGE, hasEffectiveProperty } from './weaponProperties.mjs';
+import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.MultiAttack.${key}`, data) : game.i18n.localize(`SKSK.MultiAttack.${key}`));
 const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -119,6 +121,14 @@ function targetTokens(actor) {
   });
 }
 
+/** The targets a weapon can attack: a ranged one not those at melee distance. All of them if none is farther away. */
+function reachableTargets(item, tokens) {
+  const own = hasEffectiveProperty(item.system, 'ranged') ? getActorToken(item.actor) : null;
+  if (!own) return tokens;
+  const far = tokens.filter(token => measureTokenDistance(own, token) > ATTACK_MELEE_RANGE);
+  return far.length ? far : tokens;
+}
+
 /** Put the user's targets back the way they were. */
 export function restoreTargets(tokens) {
   for (const token of Array.from(game.user.targets)) token.setTarget(false, { releaseOthers: false });
@@ -172,7 +182,14 @@ export async function planSeries(item, limits) {
   const wanted = attackCount({ mode: setting.mode, max: setting.max, active: setting.active, chosen: setting.max });
   const possible = shotsPossible(wanted, limits);
   if (possible <= 1) return one;
-  const targets = targetTokens(item.actor);
+  const all = targetTokens(item.actor);
+  // The attacks only go at targets the weapon reaches; the others are left out of the distribution.
+  const targets = reachableTargets(item, all);
+  const narrowed = targets.length < all.length;
+  if (narrowed) {
+    const names = all.filter(token => !targets.includes(token)).map(token => token.name).join(', ');
+    ui.notifications.warn(L('TooClose', { names }));
+  }
   if (targets.length > 1) {
     const perTarget = await askDistribution(item, targets, possible);
     if (!perTarget) return null;
@@ -186,7 +203,7 @@ export async function planSeries(item, limits) {
     if (chosen === null) return null;
     count = attackCount({ mode: 'choice', max: possible, chosen });
   }
-  return { count, hitBonus: count > 1 ? setting.hitBonus : 0, targets: null };
+  return { count, hitBonus: count > 1 ? setting.hitBonus : 0, targets: narrowed ? Array(count).fill(targets[0]) : null };
 }
 
 /** The one card of all attacks of a use. */
