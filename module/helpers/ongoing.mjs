@@ -30,6 +30,7 @@ import { isSpellImmune } from './spellLinks.mjs';
 import { cauterize, renderDouseButton } from './fireSpells.mjs';
 import { sendSpellEvent } from './spellEvents.mjs';
 import { chooseWashWater } from './darkSpells.mjs';
+import { isBloodless } from './bloodSpells.mjs';
 
 const NO_REDUCTION = ['barrier', 'manaRestore', 'manaLoss', 'life'];
 
@@ -170,6 +171,9 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
           value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor, values) : 0)),
         })),
         ...(curse ? { curse } : {}), ...(rules.pain ? { pain: true } : {}), ...(choice ? { attribute: choice } : {}),
+        // Blutmagie: nothing on a creature without blood; the Geas of a Blutbindung runs as long as the generations say.
+        ...(rules.needsBlood ? { needsBlood: true } : {}),
+        ...(rules.bloodBinding && item.getFlag?.('sksk', 'binding')?.days > 0 ? { seconds: item.getFlag('sksk', 'binding').days * 86400 } : {}),
         ...(system.magicSchool === 'time' ? { timeMagic: true } : {}), ...(rules.ageYears > 0 ? { ageYears: rules.ageYears } : {}),
         // Dunkle Magie (helpers/darkSpells.mjs): a bond, ticks only for characters outside Combat, washing it off.
         ...(rules.bond ? { bond: true } : {}), ...(entry.outsideCharactersOnly ? { outsideCharactersOnly: true } : {}),
@@ -221,6 +225,7 @@ export async function applyOngoing(defender, data) {
   if ((data.timeMagic && isTimeImmune(defender)) || (data.ageYears && isTimeless(defender))) {
     return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
   }
+  if (data.needsBlood && isBloodless(defender)) return line(game.i18n.format('SKSK.Blood.NoEffect', { name: escape(defender.name) }));
   if ((data.pain && isPainImmune(defender)) || (data.curse && isSpellImmune(defender, data.name))
     || (data.immuneElement && isElementImmune(defender, data.immuneElement))) {
     return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
@@ -234,6 +239,7 @@ export async function applyOngoing(defender, data) {
   const changes = (data.changes ?? []).map(({ key, value }) => ({ key, type: 'add', value, phase: 'initial', priority: 20 }));
   const [created] = await defender.createEmbeddedDocuments('ActiveEffect', [{
     name, img: data.img, origin: data.spellUuid, flags: { sksk: { ongoing: data, ...(data.song ? { song: data.song } : {}) } },
+    ...(data.seconds > 0 ? { duration: { value: data.seconds, units: 'seconds' } } : {}),
     ...(changes.length ? { system: { changes } } : {}),
   }]);
   if (changes.length) await breakBlockedConcentration(defender);

@@ -1518,7 +1518,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   for (const index of actionSaves) saveIndexes.delete(index);
   // Tod's Sense asks its save on a hit with the scythe, Rache der Toten has its own button.
   // Schwächendes Licht asks its save with the spell it empowers (below), not with its own cast.
-  if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || triggered || chosen?.self) saveIndexes.clear();
+  // Vergossenes Blut asks its save only when the Mana overflows (a button of its own).
+  if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.bloodExchange || triggered || chosen?.self) saveIndexes.clear();
   // A weapon spell that burns on every hit (Brennende Waffe) is saved against with the hit, not with the cast.
   if (damages.some(damage => damage.trigger === 'enchant')) for (const index of cauterSaves) saveIndexes.delete(index);
   // The save of each projectile stands with its attack.
@@ -1544,7 +1545,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
     // A coating is saved against with the hit, a vortex by whoever casts in it - not with the cast.
-    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.coat || rules.vortex || held || triggered || chosen?.self) break;
+    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.bloodExchange || rules.coat || rules.vortex || held || triggered || chosen?.self) break;
     if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
     // A save that decides an effect only a paid step brings has no button without that step.

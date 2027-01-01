@@ -497,7 +497,7 @@ export function redCloudStrike(attacker, defender) {
 async function cloud({ attackerUuid, defenderUuid }) {
   const attacker = await fromUuid(attackerUuid);
   const defender = await fromUuid(defenderUuid);
-  if (!attacker || !defender || isBloodless(attacker)) return '';
+  if (!attacker || !defender) return '';
   for (const effect of flagged(defender, 'redCloud')) {
     const data = effect.flags.sksk.redCloud;
     const roll = await new Roll(data.formula).evaluate();
@@ -704,7 +704,12 @@ export async function marginWounds(item, defender, dc, total) {
   const first = item.system.damages?.[0];
   let html = line(L('MarginWounds', { steps })) + await roll.render() + await applyWounds(defender, steps);
   html += await gainBlood(item.actor, (rules.bpPerWound ?? 0) * steps);
-  return { html, entry: { damageType: first?.damageType ?? 'piercing', amount: roll.total, school: getSpellSchool(item.system), onSave: 'none' } };
+  return {
+    html, entry: {
+      damageType: first?.damageType ?? 'piercing', amount: roll.total, school: getSpellSchool(item.system), onSave: 'none',
+      ...(item.system.ignoresBarrier ? { ignoresBarrier: true } : {}),
+    },
+  };
 }
 
 /* -------------------------------------------- */
@@ -746,7 +751,9 @@ export async function chainRetryFromChat(element) {
   if (!item || !actor?.isOwner) return warn('NotYours');
   const passed = await rollBloodSave(item, actor);
   if (passed === null || !passed.success) return passed && post(actor, item.name, passed.html);
-  const ids = actor.effects.filter(effect => effect.flags?.sksk?.powerChain?.casterUuid === item.actor.uuid).map(effect => effect.id);
+  // The chain itself and the curse that came with it.
+  const ids = actor.effects.filter(effect => effect.flags?.sksk?.powerChain?.casterUuid === item.actor.uuid
+    || effect.flags?.sksk?.ongoing?.spellUuid === item.uuid).map(effect => effect.id);
   await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
   await post(actor, item.name, passed.html + line(L('ChainBroken', { name: escape(actor.name) })) + await chainRecoil(item));
 }
