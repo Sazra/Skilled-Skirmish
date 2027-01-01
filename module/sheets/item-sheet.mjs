@@ -36,6 +36,7 @@ import { ensureLinkedSpellEffect, getSpellEffectTemplate } from '../helpers/spel
 import { SKSKSoulPathElementsDialog } from '../apps/soul-path-elements-dialog.mjs';
 import { getWorldDeities, PACT_ABILITY_COUNT } from '../helpers/religion.mjs';
 import { checkOneHandedAllowed } from '../helpers/weaponProperties.mjs';
+import { multiAttackSheetData } from '../helpers/weaponSeries.mjs';
 import { getConditionChoices } from '../helpers/conditions.mjs';
 import { captureScrollPositions, restoreScrollPositions } from '../helpers/scrollPreservation.mjs';
 import { lineTier, maxShareFor, BLOODLINE_TIERS } from '../helpers/bloodlines.mjs';
@@ -904,11 +905,13 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.maxDurability = item.system.maxDurability;
       context.durabilityEnabled = isDurabilityEnabled();
       if (item.type === 'weapon') {
+        Object.assign(context, multiAttackSheetData(item));
         context.materialAttackBonus = item.system.materialAttackBonus;
         context.materialDamageBonus = item.system.materialDamageBonus;
       } else if (item.type === 'armor') {
         context.materialArmorBonus = item.system.materialArmorBonus;
       } else if (item.type === 'item') {
+        context.ammunitionModelOptions = Object.fromEntries(getWeaponModels().filter(m => m.kind === 'ammunition').map(m => [m.name, m.name]));
         context.materialRollBonus = item.system.materialRollBonus;
       }
     }

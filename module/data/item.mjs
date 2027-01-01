@@ -26,6 +26,13 @@ export default class SKSKItem extends SKSKItemBase {
     schema.gmNotes = new fields.StringField({ required: true, blank: true });
     schema.consumable = new fields.BooleanField({ initial: false });
 
+    // Ammunition for a Bow/Feuerwaffe (data/weapon.mjs#ammunitionItem): the quantity is the stock, "model" is the
+    // ammunition-kind Weapon Model whose dice, bonus and damage type the shots have.
+    schema.ammunition = new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      model: new fields.StringField({ required: true, blank: true, initial: "" }),
+    });
+
     // Survival rules (helpers/survival.mjs): a food item feeds its Nahrungspunkte per unit of the quantity (eaten by
     // itself with autoConsume); a water container holds "max" portions per unit, "value" of the whole stack are filled.
     schema.food = new fields.SchemaField({

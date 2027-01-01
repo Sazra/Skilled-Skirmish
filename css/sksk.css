@@ -1546,6 +1546,11 @@ body.theme-light .application.sksk.actor {
   font-size: 16px;
 }
 
+/* A switch in that row that is on (the weapon makes several attacks). */
+.sksk .action-roll-button.active {
+  box-shadow: inset 0 0 0 2px var(--color-warm-1, #c9593f);
+}
+
 .sksk .items-header {
   height: 28px;
   margin: 2px 0;

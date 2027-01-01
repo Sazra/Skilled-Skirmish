@@ -17,6 +17,7 @@ import { getMartialArtsAttacks, getShape } from './shapeRules.mjs';
 import { mergeSelfEffectVariants } from './naturalWeapons.mjs';
 import { useShapeshiftAbility, requestEndShapeshift } from './shapeshift.mjs';
 import { postActionChatCard, rollWeaponItem, rollMartialArtsAttack } from './actions.mjs';
+import { postWeaponCard } from './weaponSeries.mjs';
 import { isAttackForbidden, isCombatActive, isActorsOwnTurn, applyLifeChange, increaseStatusStacks, isStatusImmune } from './statusEffects.mjs';
 import { rollAttributeCheck } from './reactions.mjs';
 import { findSelfEffect, affordableAltCosts, promptSelfEffectPayment, placeSelfEffect, selfEffectMinutes, isSelfEffectEndless, promptSelfEffectVariant, promptSelfEffectPick, promptSelfEffectAmount, promptSelfEffectAttribute, expandSelfEffectVariant, grantSelfEffectBarrier, refillSelfEffectBarriers } from './selfEffect.mjs';
@@ -716,18 +717,22 @@ async function useWeaponAttackAbility(actor, item, ability) {
   };
   let hitBonus = 0;
   const onOutcome = hitBonusStep ? (defender, hit) => { if (hit) hitBonus += hitBonusStep; } : null;
+  // All attacks on one card, Vorteil/Nachteil asked once per target.
+  const card = [];
+  const modeMemory = new Map();
   try {
     for (let index = 0; index < attacks; index++) {
       if (wa.perTarget) originalTargets[index].setTarget(true, { releaseOthers: true });
       // Unarmed attacks are paid by the ability (free: no AP of their own).
-      if (martialArts) await rollMartialArtsAttack(actor, martialIndex, { followUp: name, free: true, noCrit: !!wa.noCrit, hitBonus, onOutcome });
-      else await rollWeaponItem(chosen[index % chosen.length], { ...options, skipUseFp: !!wa.fpOnce && index > 0 });
+      if (martialArts) await rollMartialArtsAttack(actor, martialIndex, { followUp: name, free: true, noCrit: !!wa.noCrit, hitBonus, onOutcome, card, modeMemory });
+      else await rollWeaponItem(chosen[index % chosen.length], { ...options, skipUseFp: !!wa.fpOnce && index > 0, card, modeMemory });
     }
   } finally {
     if (wa.perTarget) {
       for (const token of originalTargets) token.setTarget(true, { releaseOthers: false });
     }
   }
+  if (card.length) await postWeaponCard(actor, name, card);
 }
 
 /**

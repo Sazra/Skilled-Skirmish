@@ -27,6 +27,26 @@
     </div>
   </div>
 
+  <div class="grid grid-3col">
+    <div class="grid-span-1">
+      <label class="resource-label" title="{{localize 'SKSK.MultiAttack.Hint'}}">{{localize 'SKSK.MultiAttack.Title'}}</label>
+      <select name="system.multiAttack.mode">
+        {{selectOptions multiAttackModeChoices selected=system.multiAttack.mode}}
+      </select>
+      {{#if multiAttackNote}}<div class="hint">{{multiAttackNote}}</div>{{/if}}
+    </div>
+    {{#if multiAttackOwn}}
+    <div class="grid-span-1">
+      <label class="resource-label" title="{{localize 'SKSK.MultiAttack.CountHint'}}">{{localize 'SKSK.MultiAttack.Count'}}</label>
+      <input type="text" name="system.multiAttack.count" value="{{system.multiAttack.count}}" placeholder="@attributes.dex.mod" title="{{localize 'SKSK.MultiAttack.CountHint'}}" />
+    </div>
+    <div class="grid-span-1">
+      <label class="resource-label">{{localize 'SKSK.MultiAttack.HitBonus'}}</label>
+      <input type="text" name="system.multiAttack.hitBonus" value="{{system.multiAttack.hitBonus}}" data-dtype="Number" />
+    </div>
+    {{/if}}
+  </div>
+
   {{#if durabilityEnabled}}
   <div class="grid grid-2col">
     <div class="grid-span-1">
@@ -71,6 +91,15 @@
         {{/each}}
       </select>
     </div>
+    {{#if item.actor}}
+    <div class="grid-span-1">
+      <label class="resource-label" title="{{localize 'SKSK.MultiAttack.StackHint'}}">{{localize 'SKSK.MultiAttack.Stack'}}</label>
+      <select name="system.ammunitionItem">
+        <option value="">{{localize 'SKSK.MultiAttack.NoStack'}}</option>
+        {{selectOptions ammunitionStackChoices selected=system.ammunitionItem}}
+      </select>
+    </div>
+    {{/if}}
   </div>
   {{/if}}
 

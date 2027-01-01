@@ -7,6 +7,7 @@ import { getMartialArtsAttacks, getShape } from '../helpers/shapeRules.mjs';
 import { requestEndShapeshift } from '../helpers/shapeshift.mjs';
 import { computeWeaponRangeLabel } from '../helpers/attackRolls.mjs';
 import { addHandSwitchInfo, toggleHeldOneHanded } from '../helpers/weaponProperties.mjs';
+import { addMultiAttackInfo, toggleMultiAttack } from '../helpers/weaponSeries.mjs';
 import { rollSkillFromSheet } from '../helpers/skillRolls.mjs';
 import { castSpellFromSheet } from '../helpers/spell-rolls.mjs';
 import { decorateSpellForDisplay } from '../helpers/spells.mjs';
@@ -148,6 +149,7 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
       useShapeshifting: SKSKActionsDialog.#onUseShapeshifting,
       endShape: SKSKActionsDialog.#onEndShape,
       toggleHeldOneHanded: SKSKActionsDialog.#onToggleHeldOneHanded,
+      toggleMultiAttack: SKSKActionsDialog.#onToggleMultiAttack,
       rollSkill: SKSKActionsDialog.#onRollSkill,
       castSpell: SKSKActionsDialog.#onCastSpell,
       useTemporary: SKSKActionsDialog.#onUseTemporary,
@@ -219,6 +221,7 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
     context.equippedWeapons = actor.items.filter(i => i.type === 'weapon' && i.system.equipped);
     context.equippedWeapons.forEach(weapon => {
       weapon.rangeLabel = computeWeaponRangeLabel(weapon, actor);
+      addMultiAttackInfo(weapon);
       addHandSwitchInfo(actor, weapon);
     });
     // A "usable" Item is a Consumable, or an Equippable+Equipped+Enchanted one
@@ -726,6 +729,10 @@ export class SKSKActionsDialog extends HandlebarsApplicationMixin(ApplicationV2)
 
   static async #onToggleHeldOneHanded(event, target) {
     await toggleHeldOneHanded(this.actor, this.actor.items.get(target.dataset.itemId));
+  }
+
+  static async #onToggleMultiAttack(event, target) {
+    await toggleMultiAttack(this.actor.items.get(target.dataset.itemId));
   }
 
   static async #onRollSkill(event, target) {

@@ -49,6 +49,7 @@ import { prepareRuneSlots, useRune, isRunesEnabled } from '../helpers/runes.mjs'
 import { isSpellbookEnabled, prepareSpellbook, writeSpell, castFromSpellbook } from '../helpers/spellbook.mjs';
 import { computeWeaponAttackBonus } from '../helpers/attackRolls.mjs';
 import { addHandSwitchInfo, toggleHeldOneHanded } from '../helpers/weaponProperties.mjs';
+import { addMultiAttackInfo, toggleMultiAttack } from '../helpers/weaponSeries.mjs';
 import { getToolbarAvailability } from '../helpers/toolbar.mjs';
 import { getCombatStrengthDisplay } from '../helpers/combatStrength.mjs';
 import { renderBreakdownHtml } from '../helpers/tooltips.mjs';
@@ -201,6 +202,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
       useItem: SKSKActorSheet.#useItem,
       useShapeshifting: SKSKActorSheet.#useShapeshifting,
       toggleHeldOneHanded: SKSKActorSheet.#toggleHeldOneHanded,
+      toggleMultiAttack: SKSKActorSheet.#toggleMultiAttack,
       openActionsDialog: SKSKActorSheet.#openActionsDialog,
       openRestDialog: SKSKActorSheet.#openRestDialog,
       openTrainingDialog: SKSKActorSheet.#openTrainingDialog,
@@ -1110,6 +1112,7 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
         i.typeLabel = game.i18n.localize(CONFIG.SKSK.skills.weapons[i.system.weaponType]?.label ?? '');
         i.attackBonus = computeWeaponAttackBonus(this.actor, i);
         addHandSwitchInfo(this.actor, i);
+        addMultiAttackInfo(i);
         gear.push(i);
       }
       // Append to features.
@@ -2362,6 +2365,10 @@ export class SKSKActorSheet extends HandlebarsApplicationMixin(DocumentSheetV2) 
    */
   static async #toggleHeldOneHanded(event, target) {
     await toggleHeldOneHanded(this.actor, this.actor.items.get(target.dataset.itemId));
+  }
+
+  static async #toggleMultiAttack(event, target) {
+    await toggleMultiAttack(this.actor.items.get(target.dataset.itemId));
   }
 
   /**

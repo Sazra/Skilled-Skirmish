@@ -1389,7 +1389,7 @@ export function greyOutManualEvalButtons(html) {
  * @return {Promise<string>}
  */
 export async function autoResolveAttackForTargets(rolls, comparisonType, attacker, options = {}) {
-  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null, onOutcome = null, coneAttack = false, hitExtra = null } = options;
+  const { damageEntries = [], damageDice = [], killSkillKey = null, flanking = false, techniqueItemUuid = null, noFp = false, wounds = 0, isArea = false, lineProjectile = false, autoHit = false, noCrit = false, rerolls = [], damageStep = 0, onHit = null, onOutcome = null, coneAttack = false, hitExtra = null, modeMemory = null } = options;
   // autoHit (Hasserfüllte Macht): nothing was rolled - rolls may be null.
   const [rollA, rollB] = rolls ?? [null, null];
   // With a damageStep (Durchschuss) the targets are sorted by distance: each takes less damage than the one before.
@@ -1405,8 +1405,12 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   // Nothing left: the card keeps its buttons, so the attack can be turned on another creature.
   if (!defenders.length) return '';
 
-  const mode = autoHit ? 'neutral' : await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, damageDice, lineProjectile, defender: defenders.length === 1 ? defenders[0] : null }));
+  // modeMemory (a series of attacks): asked once for the same targets.
+  const memoryKey = defenders.map(defender => defender.uuid).join('|');
+  const mode = autoHit ? 'neutral' : modeMemory?.get(memoryKey)
+    ?? await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, damageDice, lineProjectile, defender: defenders.length === 1 ? defenders[0] : null }));
   if (!mode) return '';
+  if (!autoHit) modeMemory?.set(memoryKey, mode);
   // Rote Wolke: every melee attacker takes its damage, hit or not.
   if (damageEntries.some(entry => entry.melee)) for (const defender of defenders) redCloudStrike(attacker, defender);
 
@@ -1820,13 +1824,21 @@ export async function handleAbilityTriggerFromChat(button) {
     const options = { followUp: ability.name, free: !!ability.reaction.followUpFree, noCrit: !!ability.reaction.followUpNoCrit };
     const formula = String(ability.reaction.followUpCountFormula ?? '').trim();
     const count = formula ? Math.floor(evaluateChargeFormula(formula, attacker)) : (ability.reaction.followUpCount ?? 1);
-    for (let i = 0; i < Math.max(1, count); i++) {
+    // Several follow-up attacks: one card, Vorteil/Nachteil asked once.
+    const total = Math.max(1, count);
+    const card = total > 1 ? [] : null;
+    const series = card ? { ...options, card, modeMemory: new Map() } : options;
+    for (let i = 0; i < total; i++) {
       if (context.attack === 'martialArts') {
-        await rollMartialArtsAttack(attacker, context.index, options);
+        await rollMartialArtsAttack(attacker, context.index, series);
       } else {
         const weapon = await fromUuid(context.itemUuid);
-        if (weapon) await rollWeaponItem(weapon, options);
+        if (weapon) await rollWeaponItem(weapon, series);
       }
+    }
+    if (card?.length) {
+      const { postWeaponCard } = await import('./weaponSeries.mjs');
+      await postWeaponCard(attacker, ability.name, card);
     }
   } else if (payload.effect === 'castSpell') {
     await postCard(ability.name, costHTML + usedLine, attacker);

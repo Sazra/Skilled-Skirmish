@@ -1,5 +1,37 @@
 {
   "SKSK": {
+      "MultiAttack": {
+        "Title": "Multiattack",
+        "Hint": "Several attacks in one use of the weapon, for the AP of one attack. Every attack has its own rolls, all on one card.",
+        "Mode": {
+          "inherit": "Like the model",
+          "single": "Single attack",
+          "fixed": "Always X",
+          "choice": "Choose 1 to X",
+          "toggle": "Switch between 1 and X"
+        },
+        "Count": "Attacks (X)",
+        "CountHint": "A number or a formula, e.g. @attributes.dex.mod",
+        "HitBonus": "Attack bonus/penalty in a multiattack",
+        "FromModel": "From the model: {mode}, X = {count}",
+        "Label": "Multiattack: {count} attacks",
+        "LabelUpTo": "Multiattack: up to {count} attacks",
+        "SwitchOn": "Multiattack with {count} attacks is on",
+        "SwitchOff": "Single attack (switch to {count} attacks)",
+        "Number": "{n}/{count}",
+        "Attack": "Attack",
+        "HowMany": "How many attacks? (1 to {max})",
+        "Distribute": "Spread {count} attacks over the targets:",
+        "Ammunition": "Ammunition",
+        "AmmunitionHint": "Bows and firearms can shoot this stack: choose it on the weapon as its ammunition supply.",
+        "Stack": "Ammunition supply",
+        "StackHint": "The stack in the inventory the weapon shoots from. It loses 1 per shot and replaces the ammunition model.",
+        "NoStack": "– (not used up)",
+        "AmmunitionGone": "Ammunition stack is gone",
+        "AmmunitionMissing": "{weapon}: the chosen ammunition stack is no longer there.",
+        "OutOfAmmunition": "{weapon}: no ammunition left ({name}).",
+        "AmmunitionLeft": "{name}: {count} left"
+      },
       "Light": {
           "ManaBound": "The maximum Mana is lower by {amount} while what was made lasts (delete the effect afterwards).",
             "BarrierBlocked": "The Barrier stops this damage completely.",

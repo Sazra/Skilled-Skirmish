@@ -1,5 +1,6 @@
 import { getWeaponModels, getArmorModels, getModelPropertiesFor, clampSingleAttributeSelection } from '../helpers/models.mjs';
 import { collectPropertyParams } from '../helpers/properties.mjs';
+import { MULTI_ATTACK_MODES } from '../helpers/multiAttackRules.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -161,6 +162,7 @@ export class SKSKModelsConfig extends HandlebarsApplicationMixin(ApplicationV2) 
 
     context.attributeChoices = CONFIG.SKSK.attributes;
     context.damageTypeChoices = CONFIG.SKSK.damageTypes;
+    context.multiAttackModeChoices = Object.fromEntries(MULTI_ATTACK_MODES.map(mode => [mode, `SKSK.MultiAttack.Mode.${mode}`]));
     // Every weapon type shares the same property pool.
     context.weaponPropertyChoices = getModelPropertiesFor(['weapon']);
     // Armor properties are filtered per the model's own exact type now
@@ -239,6 +241,9 @@ export class SKSKModelsConfig extends HandlebarsApplicationMixin(ApplicationV2) 
         rangedRange: Number(m.rangedRange) || 0,
         reloadApCost: Number(m.reloadApCost) || 0,
         reloadMagazineSize: Math.max(1, Number(m.reloadMagazineSize) || 1),
+        multiAttackMode: MULTI_ATTACK_MODES.includes(m.multiAttackMode) ? m.multiAttackMode : 'single',
+        multiAttackCount: String(m.multiAttackCount ?? '').trim(),
+        multiAttackHitBonus: Number(m.multiAttackHitBonus) || 0,
         // Multiplies the Material's own base Haltbarkeit (Durability),
         // rounded up - see helpers/materials.mjs#resolveMaterialDurability
         // and data/weapon.mjs#prepareDerivedData. Default 1 (not 0) so a
@@ -278,6 +283,7 @@ export class SKSKModelsConfig extends HandlebarsApplicationMixin(ApplicationV2) 
       attributes: [], properties: [],
       heavyRequirement: 0, demandingRequirement: 0, drainingRequirement: 0, reachRange: 0, rangedRange: 0,
       reloadApCost: 0, reloadMagazineSize: 1, durabilityMultiplier: 1,
+      multiAttackMode: 'single', multiAttackCount: '2', multiAttackHitBonus: 0,
     });
     await game.settings.set('sksk', 'weaponModels', models);
     await this.render();

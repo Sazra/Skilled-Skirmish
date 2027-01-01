@@ -1,5 +1,37 @@
 {
     "SKSK": {
+        "MultiAttack": {
+          "Title": "Multiangriff",
+          "Hint": "Mehrere Angriffe in einem Einsatz der Waffe, für die AP eines Angriffs. Jeder Angriff hat eigene Würfe, alle stehen auf einer Karte.",
+          "Mode": {
+            "inherit": "Wie das Modell",
+            "single": "Einzelangriff",
+            "fixed": "Fest X",
+            "choice": "Wählbar 1 bis X",
+            "toggle": "Umschaltbar 1 oder X"
+          },
+          "Count": "Angriffe (X)",
+          "CountHint": "Zahl oder Formel, etwa @attributes.dex.mod",
+          "HitBonus": "Trefferbonus/-malus im Multiangriff",
+          "FromModel": "Vom Modell: {mode}, X = {count}",
+          "Label": "Multiangriff: {count} Angriffe",
+          "LabelUpTo": "Multiangriff: bis zu {count} Angriffe",
+          "SwitchOn": "Multiangriff mit {count} Angriffen ist an",
+          "SwitchOff": "Einzelangriff (umschalten auf {count} Angriffe)",
+          "Number": "{n}/{count}",
+          "Attack": "Angreifen",
+          "HowMany": "Wie viele Angriffe? (1 bis {max})",
+          "Distribute": "Verteile {count} Angriffe auf die Ziele:",
+          "Ammunition": "Munition",
+          "AmmunitionHint": "Bögen und Feuerwaffen können diesen Stapel verschießen: an der Waffe unter „Munitionsvorrat“ wählen.",
+          "Stack": "Munitionsvorrat",
+          "StackHint": "Der Stapel aus dem Inventar, aus dem die Waffe schießt. Er sinkt je Schuss um 1 und ersetzt das Munitionsmodell.",
+          "NoStack": "– (wird nicht verbraucht)",
+          "AmmunitionGone": "Munitionsstapel fehlt",
+          "AmmunitionMissing": "{weapon}: Der gewählte Munitionsstapel ist nicht mehr da.",
+          "OutOfAmmunition": "{weapon}: Keine Munition mehr ({name}).",
+          "AmmunitionLeft": "{name}: noch {count}"
+        },
         "Light": {
             "ManaBound": "Das maximale Mana ist um {amount} verringert, solange das Erschaffene besteht (Effekt danach löschen).",
             "BarrierBlocked": "Die Barriere hält diesen Schaden vollständig auf.",

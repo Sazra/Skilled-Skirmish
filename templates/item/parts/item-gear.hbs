@@ -29,6 +29,24 @@
     </label>
   </div>
 
+  <div class="grid grid-2col">
+    <div class="grid-span-1">
+      <label class="casting-method-option" title="{{localize 'SKSK.MultiAttack.AmmunitionHint'}}">
+        <input type="checkbox" name="system.ammunition.enabled" {{checked system.ammunition.enabled}} />
+        {{localize 'SKSK.MultiAttack.Ammunition'}}
+      </label>
+    </div>
+    {{#if system.ammunition.enabled}}
+    <div class="grid-span-1">
+      <label class="resource-label">{{localize 'SKSK.Models.AmmunitionModel'}}</label>
+      <select name="system.ammunition.model">
+        <option value="">{{localize 'SKSK.Models.NoModel'}}</option>
+        {{selectOptions ammunitionModelOptions selected=system.ammunition.model}}
+      </select>
+    </div>
+    {{/if}}
+  </div>
+
   {{#if isUsable}}
   <div class="grid grid-2col">
     <div class="grid-span-1">

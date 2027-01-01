@@ -1,7 +1,9 @@
 import SKSKItemBase from "./item-base.mjs";
 import {
   resolveMaterialBonus, computeTotalManaCapacity, resolveMaterialDurability, isDurabilityEnabled, computeDurabilityRatio,
+  getMaterial,
 } from "../helpers/materials.mjs";
+import { MULTI_ATTACK_MODES } from "../helpers/multiAttackRules.mjs";
 import { getWeaponModel, combineDiceFormulas } from "../helpers/models.mjs";
 import { computeEffectiveProperties } from "../helpers/properties.mjs";
 
@@ -121,6 +123,19 @@ export default class SKSKWeapon extends SKSKItemBase {
     // below. Attribute bonus, damage type, and properties still come from
     // the weapon Model alone - only the damage roll itself combines.
     schema.ammunitionModel = new fields.StringField({ required: true, blank: true, initial: "" });
+    // The stack of ammunition in the wielder's inventory this weapon shoots from (the id of an Item with
+    // system.ammunition): one is used up per shot and its Model replaces ammunitionModel. Blank: nothing is used up.
+    schema.ammunitionItem = new fields.StringField({ required: true, blank: true, initial: "" });
+    // Several attacks in one use (helpers/multiAttackRules.mjs). "inherit" takes the Weapon Model's setting;
+    // "active" is the switch of a weapon that is switched between one and several.
+    schema.multiAttack = new fields.SchemaField({
+      mode: new fields.StringField({
+        required: true, blank: false, initial: "inherit", choices: ["inherit", ...MULTI_ATTACK_MODES],
+      }),
+      count: new fields.StringField({ required: true, blank: true, initial: "2" }),
+      hitBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
+      active: new fields.BooleanField({ initial: false }),
+    });
     // Zero or more manual property add/remove overrides layered on top of
     // the properties granted by this weapon's Material and Model - e.g. a
     // bespoke weapon crafted to be throwable gains Throwable plus a Range
@@ -212,7 +227,12 @@ export default class SKSKWeapon extends SKSKItemBase {
     this.materialDamageBonus = materialBonus;
     this.totalManaCapacity = computeTotalManaCapacity(this);
     this.resolvedModel = getWeaponModel(this.model);
-    this.effectiveProperties = computeEffectiveProperties(this, this.resolvedModel);
+    // The ammunition stack of the wielder, if this weapon shoots from one: its Model and the properties of its
+    // material count (silver arrows), not the material's attack or damage bonus.
+    const ranged = RANGED_WEAPON_TYPES.includes(this.weaponType);
+    const stack = ranged && this.ammunitionItem ? this.parent?.actor?.items?.get(this.ammunitionItem) : null;
+    this.ammunitionStack = stack?.type === 'item' && stack.system.ammunition?.enabled ? stack : null;
+    this.effectiveProperties = computeEffectiveProperties(this, this.resolvedModel, [getMaterial(this.ammunitionStack?.system.material)]);
     // Leicht (X): the weapon weighs X*5% less than its listed weight, without
     // getting any weaker (mana capacity etc. keep using the listed weight).
     const lightLevel = this.effectiveProperties.find(entry => entry.property === 'light')?.value ?? 0;
@@ -220,8 +240,8 @@ export default class SKSKWeapon extends SKSKItemBase {
     // Only Bow/Feuerwaffen actually resolve an Ammunition Model - every
     // other weaponType ignores a stale system.ammunitionModel value left
     // over from before a switch away from one of those two types.
-    this.resolvedAmmunitionModel = RANGED_WEAPON_TYPES.includes(this.weaponType)
-      ? getWeaponModel(this.ammunitionModel) : null;
+    this.resolvedAmmunitionModel = ranged
+      ? getWeaponModel(this.ammunitionStack?.system.ammunition.model || this.ammunitionModel) : null;
 
     // Haltbarkeit (Durability) max - the Material's own base value (see
     // helpers/materials.mjs#resolveMaterialDurability), times the Model's

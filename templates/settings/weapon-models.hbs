@@ -81,6 +81,25 @@
               </div>
             </div>
 
+            <div class="grid grid-3col">
+              <div class="grid-span-1">
+                <label class="resource-label" title="{{localize 'SKSK.MultiAttack.Hint'}}">{{localize 'SKSK.MultiAttack.Title'}}</label>
+                <select name="weaponModels.{{entry.index}}.multiAttackMode">
+                  {{selectOptions ../../multiAttackModeChoices selected=entry.model.multiAttackMode localize=true}}
+                </select>
+              </div>
+              <div class="grid-span-1">
+                <label class="resource-label" title="{{localize 'SKSK.MultiAttack.CountHint'}}">{{localize 'SKSK.MultiAttack.Count'}}</label>
+                <input type="text" name="weaponModels.{{entry.index}}.multiAttackCount" value="{{entry.model.multiAttackCount}}"
+                  placeholder="2" title="{{localize 'SKSK.MultiAttack.CountHint'}}" />
+              </div>
+              <div class="grid-span-1">
+                <label class="resource-label">{{localize 'SKSK.MultiAttack.HitBonus'}}</label>
+                <input type="text" name="weaponModels.{{entry.index}}.multiAttackHitBonus"
+                  value="{{entry.model.multiAttackHitBonus}}" data-dtype="Number" placeholder="0" />
+              </div>
+            </div>
+
             <label class="resource-label">{{localize 'SKSK.Models.Attributes'}}</label>
             <div class="grid grid-4col model-checkbox-grid">
               {{#each ../../attributeChoices as |label key|}}

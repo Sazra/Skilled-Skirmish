@@ -90,6 +90,11 @@
         {{/if}}
       </div>
       <div class='item-controls'>
+        {{#if item.hasMultiSwitch}}
+        <a class='item-control' data-action='toggleMultiAttack' data-item-id='{{item._id}}' title='{{item.multiSwitchTitle}}'>
+          <i class='fas {{#if item.multiAttackActive}}fa-layer-group{{else}}fa-minus{{/if}}'></i>
+        </a>
+        {{/if}}
         {{#if item.hasHandSwitch}}
         <a class='item-control' data-action='toggleHeldOneHanded' data-item-id='{{item._id}}' title='{{item.handSwitchTitle}}'>
           <i class='fas {{#if item.heldOneHandedNow}}fa-hand{{else}}fa-hands{{/if}}'></i>

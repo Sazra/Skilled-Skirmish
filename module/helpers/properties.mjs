@@ -66,12 +66,14 @@ export function collectPropertyParams(formEntry) {
  * @param {object} itemSystem  A Weapon/Armor's system data.
  * @param {object|null} model  The item's resolved Weapon/Armor Model (see
  *   helpers/models.mjs#getWeaponModel/getArmorModel), or null if unset.
+ * @param {Array<object|null>} [furtherSources]   More property sources, e.g. the material of the ammunition.
  * @return {Array<{property: string, value: (number|undefined), formula: (string|undefined), attributes: (string[]|undefined)}>}
  */
-export function computeEffectiveProperties(itemSystem, model) {
+export function computeEffectiveProperties(itemSystem, model, furtherSources = []) {
   const map = new Map();
   mergeSourceProperties(map, getMaterial(itemSystem.material));
   mergeSourceProperties(map, model);
+  for (const source of furtherSources) mergeSourceProperties(map, source);
   for (const entry of itemSystem.propertyOverrides ?? []) {
     if (!entry.property) continue;
     if (entry.mode === 'remove') {

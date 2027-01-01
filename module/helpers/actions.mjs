@@ -1,4 +1,7 @@
 import { effectOnHitSaves, renderStrikeButtons } from './martialSpells.mjs';
+import {
+  ammunitionState, magazineState, planSeries, postWeaponCard, restoreTargets, useAmmunition, warnNoAmmunition,
+} from './weaponSeries.mjs';
 import { renderOnHitSaveButton } from './spell-rolls.mjs';
 import { cappedMana, gainedMana } from './deathRules.mjs';
 import { getActorSkillLevel } from "./skills.mjs";
@@ -167,7 +170,75 @@ async function rollWeaponReload(item, baseApCost, free = false) {
 }
 
 /**
- * Roll a weapon item: its Angriffswurf (attack roll) - two d20s plus
+ * Use a weapon. A use of the weapon itself can make several attacks (system.multiAttack, helpers/weaponSeries.mjs);
+ * all attacks of one use are on one card. Returns the message, {reloaded} for a reload, null if nothing happened.
+ * @param {Item} item
+ * @param {object} [options]   See rollWeaponAttack. options.card: collect the blocks in this list instead of
+ *   posting a card (abilities with several attacks).
+ * @return {Promise<ChatMessage|object|null>}
+ */
+export async function rollWeaponItem(item, options = {}) {
+  if (options.card) return rollWeaponAttack(item, options);
+  const card = [];
+  const after = [];
+  const result = await rollWeaponUse(item, { ...options, card, after });
+  return card.length ? postWeaponCard(item.actor, item.name, [...card, ...after]) : result;
+}
+
+/** The attacks of one use of the weapon. */
+async function rollWeaponUse(item, options) {
+  const actor = item.actor;
+  let series = null;
+  // Shift (attack resources) is read before any window of the series, by then the key is released.
+  const withResources = wantsAttackResources(actor);
+  // Several attacks only for a use of the weapon itself, not for the attack an ability or a spell adds.
+  if (actor && !isAttackForbidden(actor) && !options.followUp && !options.spell && !options.savePlan) {
+    const magazine = magazineState(item);
+    const ammunition = ammunitionState(item);
+    if (!(magazine && magazine.remaining <= 0) && !(ammunition && ammunition.stock <= 0)) {
+      series = await planSeries(item, { magazine: magazine?.remaining ?? null, stock: ammunition?.stock ?? null });
+      if (!series) return null;
+    }
+  }
+  const count = series?.count ?? 1;
+  const targets = Array.from(game.user.targets ?? []);
+  // The Advantage/Disadvantage of a target is asked once for all attacks at it.
+  const modeMemory = new Map();
+  let first = null;
+  try {
+    for (let index = 0; index < count; index++) {
+      series?.targets?.[index].setTarget(true, { releaseOthers: true });
+      const made = await rollWeaponAttack(item, {
+        ...options, modeMemory, withResources, hitBonus: series?.hitBonus ?? 0,
+        ...(count > 1 ? { series: { index, count } } : {}),
+        // The first attack only: primed Technique, attack resources, attack points and "after the attack".
+        ...(index ? { further: true, skipUseFp: true } : {}),
+      });
+      if (!made) {
+        // A target of a series may be too close for the weapon: the attacks at the others still happen.
+        if (!index || !series?.targets) break;
+        continue;
+      }
+      first ??= made;
+    }
+    // The further attacks of a Technique (Trinität, Astral): each with its own attack and damage roll.
+    if (first?.plan && !options.followUp) {
+      for (let n = 1; n < (first.plan.attacks ?? 1); n++) {
+        const made = await rollWeaponAttack(item, {
+          ...options, modeMemory, followUp: `${first.plan.name} ${n + 1}`, noCrit: first.plan.noCrit,
+          technique: first.technique.alone ?? first.technique, skipUseFp: true, further: true,
+        });
+        if (!made) break;
+      }
+    }
+  } finally {
+    if (series?.targets) restoreTargets(targets);
+  }
+  return first;
+}
+
+/**
+ * One attack of a weapon, its block added to options.card: its Angriffswurf (attack roll) - two d20s plus
  * computeWeaponAttackBonus, see helpers/attackRolls.mjs - followed by its
  * existing damage formula (or plain description, if it has no formula),
  * both in one chat card. See documents/item.mjs#roll, which routes every
@@ -199,42 +270,54 @@ async function rollWeaponReload(item, baseApCost, free = false) {
  * @param {number} [options.damageBonus]   Flat extra damage of this attack (Sturmangriff).
  * @param {object|null} [options.targetSave]   A saving throw of the target against a status, offered on the card whether
  *   the attack hits or not ({name, status, stacks, attribute, dc}).
- * @return {Promise<ChatMessage>}
+ * @param {boolean} [options.further]   A further attack of the same use: no Technique, resources, points or
+ *   "after the attack" anymore, and an empty magazine ends the series.
+ * @param {{index: number, count: number}} [options.series]   Numbers the heading.
+ * @param {number} [options.hitBonus]   Of the multi attack.
+ * @return {Promise<{plan: object|null, technique: object|null}|{reloaded: true}|null>}
  */
-export async function rollWeaponItem(item, options = {}) {
+async function rollWeaponAttack(item, options) {
   let { autoHit = false } = options;
+  const { further = false, series = null, hitBonus = 0 } = options;
   const { followUp = null, damageStep = 0, freeReload = false, fpGroup = null, skipUseFp = false, targetSave = null } = options;
   let { savePlan = null } = options;
   let { damageBonus = 0 } = options;
   let noCrit = options.noCrit ?? false;
   const actor = item.actor;
-  const reloadEntry = (item.system.effectiveProperties ?? []).find(e => e.property === 'reload');
-  let ammoRemaining = null;
-  if (reloadEntry) {
-    const magazineSize = Math.max(1, item.system.resolvedModel?.reloadMagazineSize || 1);
-    ammoRemaining = item.getFlag('sksk', 'ammoRemaining') ?? magazineSize;
-    if (ammoRemaining <= 0) return rollWeaponReload(item, reloadEntry.value ?? 0, freeReload);
+  // The stack of ammunition it shoots from, before anything else: without a shot there is no reload either.
+  const ammunition = actor ? ammunitionState(item) : null;
+  if (ammunition && ammunition.stock <= 0) {
+    warnNoAmmunition(item, ammunition);
+    return null;
+  }
+  const magazine = magazineState(item);
+  if (magazine && magazine.remaining <= 0) {
+    if (further) return null;
+    return (await rollWeaponReload(item, magazine.reload.value ?? 0, freeReload)) ? { reloaded: true } : null;
   }
 
-  if (actor && isAttackForbidden(actor)) return;
+  if (actor && isAttackForbidden(actor)) return null;
 
   // Fernkampf (Ranged): such a weapon can't attack a target at 2m or less.
   if (actor && hasEffectiveProperty(item.system, 'ranged') && isRangedAttackBlocked(actor)) {
-    return ui.notifications.warn(game.i18n.localize('SKSK.WeaponProperty.RangedBlocked'));
+    ui.notifications.warn(game.i18n.localize('SKSK.WeaponProperty.RangedBlocked'));
+    return null;
   }
   // Reach/Long/Very Long: an attack over more than 2m is rolled with the
   // attributes picked on those properties (if any) instead of the usual ones.
   const distant = actor ? isDistantAttack(actor) : false;
 
   // Resources that strengthen the attack (Mystiker: Yin/Yang), asked for with Shift held.
-  const resourceUse = actor && !followUp && wantsAttackResources(actor) ? await chooseAttackResources(actor) : null;
-  if (resourceUse?.aborted) return;
+  const resourceUse = actor && !followUp && !further && (options.withResources ?? wantsAttackResources(actor)) ? await chooseAttackResources(actor) : null;
+  if (resourceUse?.aborted) return null;
   if (resourceUse?.noCrit) noCrit = resourceUse.noCrit;
-  const parts = [formatRollCardHeading((options.spell ? `${options.spell.name}: ` : '') + (followUp ? `${item.name} (${followUp})` : item.name))];
+  const numbered = series ? ` ${game.i18n.format('SKSK.MultiAttack.Number', { n: series.index + 1, count: series.count })}` : '';
+  const parts = [formatRollCardHeading((options.spell ? `${options.spell.name}: ` : '') + (followUp ? `${item.name} (${followUp})` : item.name) + numbered)];
   if (resourceUse?.lines.length) parts.push(...resourceUse.lines);
   // Adlerauge: the next ranged attack hits by itself and deals the most its dice can.
   const ranged = hasEffectiveProperty(item.system, 'ranged') || RANGED_WEAPON_TYPES.includes(item.system.weaponType);
-  const primed = actor ? await consumePrimedAttack(actor, ranged ? 'ranged' : 'melee', hasEffectiveProperty(item.system, 'light')) : null;
+  // A primed attack (Adlerauge) counts for the first attack of a use.
+  const primed = actor && !further ? await consumePrimedAttack(actor, ranged ? 'ranged' : 'melee', hasEffectiveProperty(item.system, 'light')) : null;
   // A Kampfkunst spell cast with this weapon (helpers/martialSpells.mjs): it counts as such an attack too.
   const spell = options.spell ?? null;
   const spellPrimed = spell && actor ? await consumePrimedAttack(actor, 'unarmed') : null;
@@ -277,7 +360,7 @@ export async function rollWeaponItem(item, options = {}) {
   // any) applies to the damage roll further down.
   // A Technique with several attacks (Trinität) hands itself on to the further ones.
   // The attack of a spell takes a primed Technique too, if that works with this attack.
-  const technique = options.technique ?? (actor && !followUp ? await consumePrimedTechnique(actor, 'weapon', item) : null);
+  const technique = options.technique ?? (actor && !followUp && !further ? await consumePrimedTechnique(actor, 'weapon', item) : null);
   const plan = technique?.plan ?? null;
   const techniqueEffect = getTechniqueEffectPayload(technique);
   // The hit evaluation needs to know which Technique this attack used up (Schlag auf den Kopf).
@@ -305,7 +388,7 @@ export async function rollWeaponItem(item, options = {}) {
     conditionalContext.markFactor = plan?.markFactor ?? null;
     const attackBonus = computeWeaponAttackBonus(actor, item, { distant }) + (technique?.styleAttackBonus ?? 0) + (technique?.hitBonusAmount ?? 0) + flankBonus
       + computeConditionalHitBonus(actor, conditionalContext) + computeInfusionHitBonus(actor, item) + (resourceUse?.attackBonus ?? 0)
-      + enchantHitBonus(actor, item.id)
+      + enchantHitBonus(actor, item.id) + hitBonus
       // The attack bonus for Kampfkunst counts for the attack of its spells (Dualfokus).
       + (spell ? actor.system.weaponAttackBonus?.martialArts ?? 0 : 0);
     attackBlockIndex = parts.length;
@@ -325,15 +408,15 @@ export async function rollWeaponItem(item, options = {}) {
       }));
     }
     parts.push(formatFlankingBonusLine(flank, flankBonus));
-    const requirementLine = renderUnmetRequirementsLine(actor, item.system);
+    const requirementLine = further ? '' : renderUnmetRequirementsLine(actor, item.system);
     if (requirementLine) parts.push(requirementLine);
     if (distant && getDistantAttackAttributes(item.system).length) {
       parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.WeaponProperty.DistantAttributes')}</div>`);
     }
 
     if (!skipUseFp) parts.push(formatSkillFpGrantLine(await grantSkillUsageFp(actor, item.system.weaponType, 'weaponAttack')));
-    // Auslöser-Aktionen "attackMade".
-    parts.push(...await fireTriggerActions(actor, 'attackMade'));
+    // Auslöser-Aktionen "attackMade", once per use.
+    if (!further) parts.push(...await fireTriggerActions(actor, 'attackMade'));
     if (flank.flanking && !skipUseFp) parts.push(formatSkillFpGrantLine(await grantSkillUsageFp(actor, 'tactic', 'flankAttack')));
   }
 
@@ -469,7 +552,7 @@ export async function rollWeaponItem(item, options = {}) {
     const autoResolveHTML = await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
       damageEntries, damageDice, killSkillKey: item.system.weaponType, flanking: flank.flanking,
       techniqueItemUuid: techniqueEffect?.itemUuid ?? null, wounds: allWounds, noCrit, rerolls: rerollSpec ? [rerollSpec] : [],
-      autoHit, damageStep, coneAttack: true, onHit: hitSaves, hitExtra: spellPart?.hit ?? null,
+      autoHit, damageStep, coneAttack: true, onHit: hitSaves, hitExtra: spellPart?.hit ?? null, modeMemory: options.modeMemory,
     });
     resolved = !!autoResolveHTML;
     if (autoResolveHTML) {
@@ -488,9 +571,10 @@ export async function rollWeaponItem(item, options = {}) {
 
   // Triggered abilities (Schlaghagel: more attacks), not after a Technique or a follow-up - Resonante Magie goes with
   // every weapon attack.
-  if (actor && rolls) {
+  if (actor && rolls && !further) {
     const kind = classifyAttack({ comparisonType: 'armorClass', killSkillKey: item.system.weaponType, damageDice });
-    parts.push(renderTriggerButtons(actor, 'afterAttack', kind, {
+    // At the end of the card of a series.
+    (options.after ?? parts).push(renderTriggerButtons(actor, 'afterAttack', kind, {
       attack: 'weapon', itemUuid: item.uuid,
     }, buildAttackContext({
       attacker: actor, kind, weapon: item, defender: resolveAttackDefender(actor), damageTypes: damageDice.map(die => die.damageType),
@@ -514,28 +598,15 @@ export async function rollWeaponItem(item, options = {}) {
   const durabilityUpdate = isDurabilityEnabled()
     ? { 'system.durability.value': Math.max(0, item.system.durability.value - 1) }
     : {};
-  if (reloadEntry) {
-    await item.update({ ...durabilityUpdate, 'flags.sksk.ammoRemaining': ammoRemaining - 1 });
+  if (magazine) {
+    await item.update({ ...durabilityUpdate, 'flags.sksk.ammoRemaining': magazine.remaining - 1 });
   } else if (Object.keys(durabilityUpdate).length) {
     await item.update(durabilityUpdate);
   }
+  if (ammunition) parts.push(await useAmmunition(ammunition));
 
-  const messageData = {
-    speaker: ChatMessage.getSpeaker({ actor }),
-    flavor: item.name,
-    content: `<div class="sksk-chat-card sksk-action-card">${parts.join('')}</div>`,
-  };
-  ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
-  const message = await ChatMessage.create(messageData);
-  // The further attacks of a Technique (Trinität, Astral): each with its own attack and damage roll.
-  if (!followUp) {
-    for (let n = 1; n < (plan?.attacks ?? 1); n++) {
-      // An empty magazine ends the series - reloading is not part of the Technique.
-      if (reloadEntry && !(item.getFlag('sksk', 'ammoRemaining') > 0)) break;
-      await rollWeaponItem(item, { followUp: `${plan.name} ${n + 1}`, noCrit: plan.noCrit, technique: technique.alone ?? technique, skipUseFp: true });
-    }
-  }
-  return message;
+  options.card.push(parts.join(''));
+  return { plan, technique };
 }
 
 /**
@@ -662,6 +733,8 @@ export function computeMartialArtsDamageBonus(actor, damageType) {
 export async function rollMartialArtsAttack(actor, index, options = {}) {
   // hitBonus/onOutcome: a series of attacks whose bonus grows with every hit (Kratz-Fu).
   const { followUp = null, free = false, hitBonus = 0, onOutcome = null } = options;
+  // Several attacks of one use ask Vorteil/Nachteil once per target.
+  const modeMemory = options.modeMemory ?? new Map();
   let noCrit = options.noCrit ?? false;
   const attack = getMartialArtsAttacks(actor)[index];
   if (!attack) return;
@@ -700,13 +773,13 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const spell = options.spell ?? null;
   const strikes = options.strike ? 1 : Math.max(1, evaluateChargeFormula(attack.strikes || '1', actor));
   if (strikes > 1) {
-    let message;
+    const card = options.card ?? [];
     for (let n = 0; n < strikes; n++) {
-      const next = await rollMartialArtsAttack(actor, index, { ...options, strike: true, extraStrike: n > 0, free: free || n > 0, charge: n === 0 && charge, spell: n === 0 ? spell : null });
+      const next = await rollMartialArtsAttack(actor, index, { ...options, card, modeMemory, strike: true, extraStrike: n > 0, free: free || n > 0, charge: n === 0 && charge, spell: n === 0 ? spell : null });
       if (!next) break;
-      message = next;
     }
-    return message;
+    if (options.card || !card.length) return card.length;
+    return postWeaponCard(actor, attack.name || game.i18n.localize('SKSK.Action.MartialArtsAttack'), card);
   }
 
   // Resources that strengthen the attack (Mystiker: Yin/Yang), asked for with Shift held.
@@ -837,7 +910,7 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
   const autoResolveHTML = killSave ? '' : await autoResolveAttackForTargets(rolls, 'armorClass', actor, {
     damageEntries, damageDice, killSkillKey: 'martialArts', flanking: flank.flanking,
     techniqueItemUuid: techniqueEffect?.itemUuid ?? null, noCrit, rerolls: [rerollSpec], wounds, onHit, onOutcome, coneAttack: true, autoHit,
-    hitExtra: spellPart?.hit ?? null,
+    hitExtra: spellPart?.hit ?? null, modeMemory,
   });
   // Without targets the save button sits on this card; a resolved hit brings its own for the target.
   const onHitHTML = (autoResolveHTML ? '' : onHit.map(entry => renderOnHitSaveHTML(actor, entry)).join(''))
@@ -880,19 +953,20 @@ export async function rollMartialArtsAttack(actor, index, options = {}) {
       attacker: actor, kind: 'martialArts', defender: resolveAttackDefender(actor), damageTypes: damageDice.map(die => die.damageType),
     }))
     : '';
-  const messageData = {
-    speaker: ChatMessage.getSpeaker({ actor }),
-    flavor: title,
-    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(title)}${apCostHTML}${attackHTML}${renderedDamage}${extraDamage.html}${techniqueLine}${applyDamageHTML}${onHitHTML}${fpHTML}${autoResolveHTML}${triggerHTML}${consumedHTML}</div>`,
-  };
-  ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
-  const message = await ChatMessage.create(messageData);
+  const block = `${formatRollCardHeading(title)}${apCostHTML}${attackHTML}${renderedDamage}${extraDamage.html}${techniqueLine}${applyDamageHTML}${onHitHTML}${fpHTML}${autoResolveHTML}${triggerHTML}${consumedHTML}`;
+  // options.card: the caller puts all its attacks on one card.
+  const card = options.card ?? [];
+  card.push(block);
+  // The further attacks of a Technique (Trinität), on the same card.
   if (!followUp) {
     for (let n = 1; n < (plan?.attacks ?? 1); n++) {
-      await rollMartialArtsAttack(actor, index, { followUp: `${plan.name} ${n + 1}`, free: true, noCrit: plan.noCrit, technique: technique.alone ?? technique });
+      await rollMartialArtsAttack(actor, index, {
+        followUp: `${plan.name} ${n + 1}`, free: true, noCrit: plan.noCrit, technique: technique.alone ?? technique,
+        card, modeMemory,
+      });
     }
   }
-  return message;
+  return options.card ? card.length : postWeaponCard(actor, title, card);
 }
 
 /**
@@ -1266,9 +1340,12 @@ export async function useItem(actor, item) {
   const cost = item.type === 'weapon'
     ? secondWeaponCost(item.system.useApCost ?? 0, actor.system.secondWeaponApCostMax, isDualWielding(actor) && isSecondWeapon(actor, item))
     : (item.system.useApCost ?? 0);
-  if (offTurn ? !hasEnoughReactionPoints(actor, cost) : !hasEnoughActionPoints(actor, cost)) return;
+  // A reload pays its own AP (rollWeaponReload), not those of the attack.
+  const reloading = item.type === 'weapon' && magazineState(item)?.remaining <= 0;
+  if (!reloading && (offTurn ? !hasEnoughReactionPoints(actor, cost) : !hasEnoughActionPoints(actor, cost))) return;
 
-  await item.roll();
+  const result = await item.roll();
+  if (item.type === 'weapon' && (!result || result.reloaded)) return;
   await actor.update(offTurn ? spendReactionPoints(actor, cost) : spendActionPoints(actor, cost));
   if (offTurn && cost) {
     ui.notifications.info(game.i18n.format('SKSK.Action.ReactionRpSpent', { cost }));

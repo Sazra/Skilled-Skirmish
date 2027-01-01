@@ -134,12 +134,19 @@
               <span class="entry-main">
                 <span class="entry-name">{{weapon.name}}</span>
                 {{#if weapon.rangeLabel}}<span class="entry-sub">{{weapon.rangeLabel}}</span>{{/if}}
+                {{#if weapon.multiAttackLabel}}<span class="entry-sub">{{weapon.multiAttackLabel}}</span>{{/if}}
+                {{#if weapon.ammunitionLabel}}<span class="entry-sub">{{weapon.ammunitionLabel}}</span>{{/if}}
               </span>
               {{#if weapon.hasHandSwitch}}
               <span class="entry-state state-badge">{{#if weapon.heldOneHandedNow}}{{localize 'SKSK.ActionsDialog.OneHanded'}}{{else}}{{localize 'SKSK.ActionsDialog.TwoHanded'}}{{/if}}</span>
               {{/if}}
               <span class="entry-buttons">
                 <a class="edit-only entry-eye" data-action="toggleEntryHidden" title="{{localize 'SKSK.ActionsDialog.ToggleVisible'}}"><i class="fas fa-eye"></i><i class="fas fa-eye-slash"></i></a>
+                {{#if weapon.hasMultiSwitch}}
+                <button type="button" class="action-roll-button{{#if weapon.multiAttackActive}} active{{/if}}" data-action="toggleMultiAttack" data-item-id="{{weapon.id}}" title="{{weapon.multiSwitchTitle}}">
+                  <i class="fas {{#if weapon.multiAttackActive}}fa-layer-group{{else}}fa-minus{{/if}}"></i>
+                </button>
+                {{/if}}
                 {{#if weapon.hasHandSwitch}}
                 <button type="button" class="action-roll-button hand-switch" data-action="toggleHeldOneHanded" data-item-id="{{weapon.id}}" title="{{weapon.handSwitchTitle}}">
                   <i class="fas {{#if weapon.heldOneHandedNow}}fa-hand{{else}}fa-hands{{/if}}"></i>
