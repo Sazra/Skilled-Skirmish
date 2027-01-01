@@ -375,6 +375,9 @@ async function shiftInitiative({ uuid, delta }) {
   if (keep >= 0 && keep !== combat.turn) await combat.update({ turn: keep }, { skskKeepTurn: true });
   const lost = waiting && combat.turns.findIndex(entry => entry.id === combatant.id) < combat.turn;
   const actor = combatant.actor;
+  // The shift is used up: the marker of the spell goes.
+  const markers = actor.effects.filter(effect => effect.flags?.sksk?.initiativeShift).map(effect => effect.id);
+  if (markers.length) await actor.deleteEmbeddedDocuments('ActiveEffect', markers);
   await post(actor, L('ShiftTitle'), line(L('Shifted', { name: escape(actor.name), delta: delta > 0 ? `+${delta}` : delta }))
     + (lost ? line(L('ActsNow', { name: escape(actor.name) })) : ''));
   if (lost) {
@@ -494,18 +497,27 @@ export async function timeShieldFromChat(element) {
   await sendArea(data);
 }
 
+/** Creatures whose hold is being put on or taken off: a movement and its correction ask twice. */
+const holding = new Set();
+
 /** Who stands in a Zeitschild stands still (GM). */
 async function syncShields(scene) {
   if (!scene || !isActiveGm()) return;
   const shields = shieldsOf(scene);
   for (const token of scene.tokens) {
     const actor = token.actor;
-    if (!actor) continue;
+    if (!actor || holding.has(actor.uuid)) continue;
     const inside = shields.some(region => token.testInsideRegion(region));
-    const held = actor.effects.find(effect => effect.flags?.sksk?.frozen?.shield);
-    if (inside && !held && !isTimeImmune(actor)) {
-      await actor.createEmbeddedDocuments('ActiveEffect', [{ name: L('InShield'), img: 'icons/magic/time/clock-stopwatch-white-blue.webp', flags: { sksk: { frozen: { shield: true } } } }]);
-    } else if (!inside && held) await held.delete();
+    const held = actor.effects.filter(effect => effect.flags?.sksk?.frozen?.shield).map(effect => effect.id);
+    const hold = inside && !held.length && !isTimeImmune(actor);
+    if (!hold && (inside || !held.length)) continue;
+    holding.add(actor.uuid);
+    try {
+      if (hold) await actor.createEmbeddedDocuments('ActiveEffect', [{ name: L('InShield'), img: 'icons/magic/time/clock-stopwatch-white-blue.webp', flags: { sksk: { frozen: { shield: true } } } }]);
+      else await actor.deleteEmbeddedDocuments('ActiveEffect', held);
+    } finally {
+      holding.delete(actor.uuid);
+    }
   }
 }
 
@@ -620,7 +632,7 @@ export async function hasteExplosionFromChat(element) {
   for (const token of scene.tokens) {
     if (!token.actor || token === own || metresBetween(scene, tokenCentre(own), tokenCentre(token)) > radius + 0.5) continue;
     const { lines } = await applyResolvedDamageEntries(token.actor, null, [{ damageType: 'aether', amount }]);
-    html += lines.join('');
+    html += line(`<strong>${escape(token.actor.name)}</strong>`) + lines.join('');
   }
   await post(actor, L('ExplosionTitle'), (html || line(L('NoTarget'))) + line(L('Radiation', { radius })));
 }

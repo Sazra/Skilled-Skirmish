@@ -1023,6 +1023,8 @@ export default class SKSKSpell extends SKSKItemBase {
       // of a Zeitschild; the stopped time of Momentstop; Mana per level of the target; years an after-effect ages.
       timeKill: text(), timeBackfire: flag(), timeRest: flag(), timeShield: text(), momentStop: flag(),
       targetLevelMana: number(), ageYears: number(),
+      // No bonus damage of the caster (Zeitfraktur).
+      noDamageBonus: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

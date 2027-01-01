@@ -124,6 +124,8 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
     const gunst = actor && spellSystem && isScaled(damage) ? computeSpellPatronDamageBonus(spellSystem, actor, damage) : 0;
     return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor) + gunst;
   }
+  // "Profitiert nicht von Schadensboni": only what the entry itself scales with.
+  if (spellSystem?.rules?.noDamageBonus) return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor);
   const lehrenBonus = spellSystem
     ? computeLehrenTargetBonus(actor, 'damageBonus', { skillKey: spellSystem.magicSchool ?? null, kind: 'spell' })
     : 0;

@@ -78,7 +78,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
       const formula = Roll.replaceFormulaData(bonus ? `${damage.formula} + ${bonus}` : damage.formula, rollData, { missing: '0' });
       // The Barrier of a song grows with its Überladungen (Schützender Gesang), nothing else of it does.
       const factor = special ? (rules.song && damage.damageType === SPELL_BARRIER ? overchargeFactor : 1)
-        : overchargeFactor * (actor ? getDamageFactor(actor, damage.damageType, 'spell') : 1) * (system.vortexFactor ?? 1);
+        : overchargeFactor * (actor ? Math.min(rules.noDamageBonus ? 1 : Infinity, getDamageFactor(actor, damage.damageType, 'spell')) : 1) * (system.vortexFactor ?? 1);
       return {
         formula, factor, damageType: damage.damageType, onSave: damage.onSave,
         negativeLifeShare: damage.negativeLifeShare, manaShare: damage.manaShare,
