@@ -585,7 +585,74 @@
             "UsesToday": "Cast today: {count} of {limit}."
         },
     "Dark": {"Margin":"Missed by {margin}: {dice}","Souls":"Destroyed souls ({count})","SoulDestroyed":"{target}'s soul is destroyed: {caster} gains 1 maximum Mana.","BondMutual":"{a} and {b} have bound each other: both bonds break, both take 6d10 Dark damage.","BondHeal":"{name}: {target} is healed by {amount} as well.","Water":"Water","WaterCarried":"2 litres from {item} (1 portion)","WaterGather":"Wasser sammeln ({cost} Mana, without its effect)","WaterOther":"Water is at hand otherwise","NoWater":"{name} has neither 2 litres of water nor the spell \"Wasser sammeln\".","UsedCarried":"Uses water from {item}.","UsedGather":"Uses Wasser sammeln ({cost} Mana).","UsedOther":"Uses water at hand.","SurchargeReduced":"The surcharge of repeated spells drops by {amount} Mana."},
+    "Storm": {
+      "ShieldUp": "Storm shield on {name}: Armor Class and Magic Resistance +4, melee attackers take {formula} electricity.",
+      "ShieldRequested": "The GM places the storm shield.",
+      "NoShield": "{name} has no storm shield.",
+      "ShieldStronger": "Storm shield of {name}: level {level}, {formula} electricity, DC {dc} against Dazed.",
+      "ShieldSwallowed": "The storm shield of {name} swallows the spell.",
+      "Nearest": "Only the nearest target is struck: {names}",
+      "ImmuneSwap": "Immunity: the other elements deal {formula} instead.",
+      "ArcButton": "Arc to a creature within {metres} m (target the creature that was hit)",
+      "ArcNoMetal": "{name} wears no metal: no arc.",
+      "ArcTo": "The current arcs to {name}.",
+      "SaveAgainst": "{name}: {attribute} against DC {dc} or {status} ({stacks})",
+      "Requested": "{name}: applied by the GM.",
+      "NoToken": "No token on the scene.",
+      "NoTargets": "No target selected.",
+      "Nobody": "Nobody in range.",
+      "ChainJump": "Jump to {name} ({metres} m, {rest} m of range left)",
+      "ChainGrounded": "{name} is well grounded: the lightning ends here.",
+      "Direction": "Click the direction of flight",
+      "NoDirection": "No direction chosen: the ball lightning does not form.",
+      "BallRequested": "The GM places the ball lightning.",
+      "BallTitle": "Ball lightning",
+      "BallMoves": "The ball lightning flies (stretch {move} of {rounds}).",
+      "BallAttack": "Attack roll against Magic Resistance:",
+      "BallDirect": "Direct hit",
+      "BallSide": "Side bolt",
+      "BallMetal": "Wears metal: no dodging.",
+      "BallDodge": "Dodge (2 RP, Dexterity DC {dc})",
+      "BallHit": "The lightning strikes {name}",
+      "BallWillEnd": "The grounding takes the ball out of the air at the start of the caster's next round.",
+      "BallGrounded": "The ball lightning was grounded and vanishes.",
+      "BallField": "The ball lightning stays as {name}.",
+      "FieldMissing": "Spell \"{name}\" not found.",
+      "DazeAdvantage": "Well grounded: advantage against Dazed (recommended).",
+      "Escaped": "{name} gets out of the way.",
+      "BlinkSelf": "Own save (Constitution DC {dc})",
+      "BlinkAim": "Choose the destination and jump",
+      "Dazed": "{name} gains {stacks} Dazed ({total} in total).",
+      "TooFar": "Too far: {metres} m, at most {max} m.",
+      "BlinkWaiting": "Creatures near the path may step in. Then \"Carry out the jump\".",
+      "BlinkBlock": "{name}: step in (2 RP, Dexterity DC {dc})",
+      "BlinkGo": "Carry out the jump",
+      "BlinkArrived": "{name} arrives at the destination.",
+      "BlinkStopped": "{name} is stopped by {blocker}.",
+      "Strike": "Lightning strike on the targets",
+      "StrikeMetal": "Wears metal: the lightning strikes automatically.",
+      "StrikeHit": "The lightning strikes {name}",
+      "StrikeDodge": "Dodge (Dexterity DC {dc})",
+      "SiegeNoTarget": "No target selected: the attack roll has no effect.",
+      "SiegeDeath": "{name}: save against death (Constitution DC {dc})",
+      "SiegeMiss": "{name} is missed and takes half damage.",
+      "SiegeBlast": "Impact: everyone around"
+    },
+    "TargetTrait": {
+      "Cool": "Armor cooled",
+      "Cooled": "The armor of {name} has cooled down.",
+      "NotHot": "No heated armor.",
+      "GroundedAs": "Well grounded: only {percent} % damage.",
+      "GroundedNone": "Well grounded: no damage.",
+      "GroundedShare": "Well grounded: only {percent} % of the damage.",
+      "HeatedArmor": "Heated armor",
+      "MetalDaze": "Metal: {name} gains {stacks} Dazed ({total} in total).",
+      "MetalFactor": "Metal: damage x{factor}.",
+      "MetalFire": "Metal: {amount} fire damage on top.",
+      "MetalFails": "{name} wears metal and fails automatically."
+    },
     "Ongoing": {
+      "Again": "again",
       "WashButton": "{name}: wash off – {ap} AP (yourself or the targeted creature)",
       "WashNothing": "{name} is not affected by {spell}.",
       "Washed": "{name} is free of {spell}.",
@@ -5063,6 +5130,18 @@
       "Applied": "{target} suffers {count}x {name}: +{gained} Wound value (total {total})."
     },
     "StatusEffect": {
+        "Metallic": {
+            "Name": "Metallic",
+            "Description": "Wears or consists of metal: lightning strikes harder."
+        },
+        "WellGrounded": {
+            "Name": "Well grounded",
+            "Description": "Firmly earthed: lightning does little or nothing."
+        },
+        "Deafened": {
+            "Name": "Deafened",
+            "Description": "Cannot hear."
+        },
         "Chained": {
             "Name": "Chained",
             "Description": "Bound by heavenly chains: no movement, no attacks, no spells that need movement. With magic only the chains can be targeted."
@@ -5330,6 +5409,10 @@
       "Cloth": "Cloth"
     },
     "ModelProperty": {
+        "Metallic": {
+            "Name": "Metallic",
+            "Hint": "Conducts: lightning strikes wearers of such armor harder."
+        },
       "Heavy": {
         "Name": "Heavy",
         "Hint": "This item is heavy and requires a Strength score of at least the given requirement to use effectively. Below it, all attribute and skill bonuses of the wielder for this item are lost (the Material bonus stays). A two-handed weapon with this modifier can only be held one-handed with Strength of at least X + 25% of X (rounded up)."

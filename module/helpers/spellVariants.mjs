@@ -406,5 +406,10 @@ export function renderVariantLines(realItem, indexes) {
  */
 export async function consumeVariantMarkers(actor, markerIds) {
   if (!actor || !markerIds.size) return '';
-  return consumeUsedEffects(actor, { kind: 'spell', rolled: false }, markerIds);
+  const used = await consumeUsedEffects(actor, { kind: 'spell', rolled: false }, markerIds);
+  // Ladung: lasts its time, but the next spell it changes takes it (flags.sksk.untilUsed).
+  const taken = actor.effects.filter(effect => markerIds.has(effect.id) && effect.flags?.sksk?.untilUsed);
+  if (!taken.length) return used;
+  await actor.deleteEmbeddedDocuments('ActiveEffect', taken.map(effect => effect.id));
+  return used + taken.map(effect => `<div class="sksk-roll-line sksk-roll-effect-consumed">${game.i18n.format('SKSK.Roll.EffectConsumed', { name: foundry.utils.escapeHTML(effect.name) })}</div>`).join('');
 }

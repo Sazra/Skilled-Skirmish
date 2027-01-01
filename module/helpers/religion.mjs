@@ -349,6 +349,19 @@ export function computePatronDamageBonus(actor, { skillKey, damageType } = {}) {
 }
 
 /**
+ * The Patron damage bonus of a combined school with its own rule (helpers/spellLinkRules.mjs#COMBINED_SCHOOL_RULES): only
+ * a Patron who has the school itself as Patron ability, or one of the school's element.
+ * @param {Actor} actor
+ * @param {string} school
+ * @param {string[]} elements
+ * @returns {number}
+ */
+export function computePatronCombinedBonus(actor, school, elements) {
+  return bestPatronBonus(actor, deity => deity.combinedSchoolOverride === school || deity.faithMagic === school
+    || isPatronSkill(deity, school) || elements.some(element => isPatronElement(deity, element)));
+}
+
+/**
  * The highest combined-magic-school-override level any of the actor's
  * "active" Patrons (their own Religion choice incl. Zusatzpatrone, plus every owned
  * Glaubensklasse Class item's own effective Patron) grants for the given

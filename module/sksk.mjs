@@ -29,6 +29,8 @@ import { enchantFromChat } from './helpers/weaponEnchant.mjs';
 import { totemHealFromChat, registerNatureHooks } from './helpers/natureSpells.mjs';
 import { placeSpellAreaFromChat, removeConcentrationAreas, registerSpellAreaHooks } from './helpers/spellArea.mjs';
 import { cruelHandFromChat, burnShrinkFromChat, douseFlamesFromChat } from './helpers/fireSpells.mjs';
+import { coolArmorFromChat } from './helpers/targetTraits.mjs';
+import { stormFromChat } from './helpers/stormSpells.mjs';
 import { placeConstructFromChat, manaResonanceFromChat, registerEarthHooks } from './helpers/earthSpells.mjs';
 import { registerTemperatureHooks } from './helpers/temperature.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
@@ -640,6 +642,7 @@ Hooks.once('ready', async function () {
     totemHeal: totemHealFromChat,
   });
   Object.assign(spellActions, bloodSpellActions);
+  Object.assign(spellActions, { coolArmor: coolArmorFromChat, storm: stormFromChat });
   Object.assign(spellActions, { divineReveal: revealFromChat, divineAnswer: answerFromChat, divineLearn: learnFromChat, divineLocate: locateFromChat, divineSensor: sensorFromChat });
   document.addEventListener('click', (event) => {
     const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));

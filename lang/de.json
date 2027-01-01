@@ -585,7 +585,74 @@
             "UsesToday": "Heute gewirkt: {count} von {limit}."
         },
     "Dark": {"Margin":"Um {margin} verfehlt: {dice}","Souls":"Zerstörte Seelen ({count})","SoulDestroyed":"{target}s Seele ist zerstört: {caster} erhält 1 maximales Mana.","BondMutual":"{a} und {b} haben sich gegenseitig verbunden: beide Verbindungen brechen, beide erleiden 6d10 Dunkelschaden.","BondHeal":"{name}: {target} wird um {amount} mitgeheilt.","Water":"Wasser","WaterCarried":"2 Liter aus {item} (1 Portion)","WaterGather":"Wasser sammeln ({cost} Mana, ohne dessen Wirkung)","WaterOther":"Wasser ist anderweitig vorhanden","NoWater":"{name} hat weder 2 Liter Wasser noch den Zauber „Wasser sammeln“.","UsedCarried":"Wasser aus {item} genutzt.","UsedGather":"Wasser sammeln genutzt ({cost} Mana).","UsedOther":"Vorhandenes Wasser genutzt.","SurchargeReduced":"Die Zusatzkosten wiederholter Zauber sinken um {amount} Mana."},
+    "Storm": {
+      "ShieldUp": "Sturmschild auf {name}: Rüstungsklasse und Magieresistenz +4, Nahkampfangreifer erleiden {formula} Elektrizität.",
+      "ShieldRequested": "Der Sturmschild wird vom GM gesetzt.",
+      "NoShield": "{name} trägt keinen Sturmschild.",
+      "ShieldStronger": "Sturmschild von {name}: Stufe {level}, {formula} Elektrizität, SG {dc} gegen Benommenheit.",
+      "ShieldSwallowed": "Der Sturmschild von {name} schluckt den Zauber.",
+      "Nearest": "Getroffen wird nur das nächste Ziel: {names}",
+      "ImmuneSwap": "Immunität: die anderen Elemente verursachen stattdessen {formula}.",
+      "ArcButton": "Überschlag auf Kreatur innerhalb von {metres} m (getroffenes Ziel anvisieren)",
+      "ArcNoMetal": "{name} trägt kein Metall: kein Überschlag.",
+      "ArcTo": "Der Strom schlägt auf {name} über.",
+      "SaveAgainst": "{name}: {attribute} gegen SG {dc}, sonst {status} ({stacks})",
+      "Requested": "{name}: wird vom GM angewendet.",
+      "NoToken": "Kein Token auf der Szene.",
+      "NoTargets": "Kein Ziel anvisiert.",
+      "Nobody": "Niemand in Reichweite.",
+      "ChainJump": "Überschlag auf {name} ({metres} m, Restreichweite {rest} m)",
+      "ChainGrounded": "{name} ist gut geerdet: hier endet der Blitz.",
+      "Direction": "Flugrichtung anklicken",
+      "NoDirection": "Keine Richtung gewählt: der Kugelblitz entsteht nicht.",
+      "BallRequested": "Der Kugelblitz wird vom GM gesetzt.",
+      "BallTitle": "Kugelblitz",
+      "BallMoves": "Der Kugelblitz fliegt (Strecke {move} von {rounds}).",
+      "BallAttack": "Angriffswurf gegen die Magieresistenz:",
+      "BallDirect": "Direkter Treffer",
+      "BallSide": "Seitenblitz",
+      "BallMetal": "Trägt Metall: kein Ausweichen.",
+      "BallDodge": "Ausweichen (2 RP, Geschick SG {dc})",
+      "BallHit": "Blitz trifft {name}",
+      "BallWillEnd": "Die Erdung zieht den Kugelblitz zu Beginn der nächsten Runde des Wirkers aus der Luft.",
+      "BallGrounded": "Der Kugelblitz wurde geerdet und verschwindet.",
+      "BallField": "Der Kugelblitz bleibt als {name} stehen.",
+      "FieldMissing": "Zauber „{name}“ nicht gefunden.",
+      "DazeAdvantage": "Gut geerdet: Vorteil gegen die Benommenheit (Empfehlung).",
+      "Escaped": "{name} weicht aus.",
+      "BlinkSelf": "Eigene Rettung (Konstitution SG {dc})",
+      "BlinkAim": "Zielpunkt wählen und springen",
+      "Dazed": "{name} erhält {stacks} Benommenheit (gesamt {total}).",
+      "TooFar": "Zu weit: {metres} m, höchstens {max} m.",
+      "BlinkWaiting": "Kreaturen nahe der Bahn können sich dazwischenwerfen. Danach „Sprung ausführen“.",
+      "BlinkBlock": "{name}: dazwischenwerfen (2 RP, Geschick SG {dc})",
+      "BlinkGo": "Sprung ausführen",
+      "BlinkArrived": "{name} kommt am Ziel an.",
+      "BlinkStopped": "{name} wird von {blocker} aufgehalten.",
+      "Strike": "Blitzschlag auf die anvisierten Ziele",
+      "StrikeMetal": "Trägt Metall: der Blitz trifft automatisch.",
+      "StrikeHit": "Blitz trifft {name}",
+      "StrikeDodge": "Ausweichen (Geschick SG {dc})",
+      "SiegeNoTarget": "Kein Ziel anvisiert: Angriffswurf ohne Folgen.",
+      "SiegeDeath": "{name}: Rettung gegen den Tod (Konstitution SG {dc})",
+      "SiegeMiss": "{name} wird verfehlt und erleidet halben Schaden.",
+      "SiegeBlast": "Einschlag: alle im Umkreis"
+    },
+    "TargetTrait": {
+      "Cool": "Rüstung abgekühlt",
+      "Cooled": "Die Rüstung von {name} ist abgekühlt.",
+      "NotHot": "Keine erhitzte Rüstung.",
+      "GroundedAs": "Gut geerdet: nur {percent} % Schaden.",
+      "GroundedNone": "Gut geerdet: kein Schaden.",
+      "GroundedShare": "Gut geerdet: nur {percent} % des Schadens.",
+      "HeatedArmor": "Erhitzte Rüstung",
+      "MetalDaze": "Metall: {name} erhält {stacks} Benommenheit (gesamt {total}).",
+      "MetalFactor": "Metall: Schaden x{factor}.",
+      "MetalFire": "Metall: zusätzlich {amount} Feuerschaden.",
+      "MetalFails": "{name} trägt Metall und scheitert automatisch."
+    },
     "Ongoing": {
+      "Again": "erneut",
       "WashButton": "{name}: abwaschen – {ap} AP (sich oder das angezielte Ziel)",
       "WashNothing": "{name} ist nicht von {spell} betroffen.",
       "Washed": "{name} ist von {spell} befreit.",
@@ -5063,6 +5130,18 @@
             "Applied": "{target} erleidet {count}x {name}: +{gained} Wundenwert (gesamt {total})."
         },
         "StatusEffect": {
+            "Metallic": {
+                "Name": "Metallisch",
+                "Description": "Trägt oder besteht aus Metall: Blitze treffen härter."
+            },
+            "WellGrounded": {
+                "Name": "Gut geerdet",
+                "Description": "Fest mit dem Boden verbunden: Blitze richten wenig oder nichts aus."
+            },
+            "Deafened": {
+                "Name": "Taub",
+                "Description": "Kann nichts hören."
+            },
             "Chained": {
                 "Name": "Angekettet",
                 "Description": "In den Himmelsketten: keine Bewegung, keine Angriffe, keine Zauber mit Bewegung. Mit Magie kann nur auf die Ketten gezielt werden."
@@ -5330,6 +5409,10 @@
             "Cloth": "Kleidung"
         },
         "ModelProperty": {
+            "Metallic": {
+                "Name": "Metallisch",
+                "Hint": "Leitet Strom: Blitze treffen Träger solcher Rüstung härter."
+            },
             "Heavy": {
                 "Name": "Schwer",
                 "Hint": "Dieser Gegenstand ist schwer und benötigt zur effektiven Benutzung mindestens den angegebenen Stärkewert. Wird der Wert unterschritten, entfallen alle Attributs- und Fertigkeitsboni des Trägers für diesen Gegenstand (der Materialbonus bleibt). Eine zweihändige Waffe mit diesem Modifikator kann erst einhändig geführt werden, wenn die Stärke mindestens X + 25% von X (aufgerundet) beträgt."

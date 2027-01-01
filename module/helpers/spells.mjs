@@ -8,14 +8,15 @@ import { chantlessPossible, chantlessSavedAp, chantlessSurchargePercent, isChant
 import { findQuickCast } from './fateRules.mjs';
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
-import { SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
+import { COMBINED_SCHOOL_RULES, SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
+import { combinedScaling } from './stormRules.mjs';
 import { parseRangeGrowth } from './earthRules.mjs';
 import { halvingFactor } from './spellActionRules.mjs';
 import { tierFormula } from './spellRules.mjs';
 import { singingDurationFactor } from './songRules.mjs';
 import { getPatronElements, getFaithDeities } from './patronEnemies.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
-import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
+import { computePatronCombinedBonus, computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
 
 /**
@@ -121,6 +122,14 @@ export function computeSavingThrowBonusSum(savingThrow, actor) {
  * @return {number}
  */
 export function computeDamageBonus(damage, actor, spellSystem = null) {
+  // Ladung (Longinuus): damage without scaling of its own scales like a spell of its school.
+  if (spellSystem?.rules?.regularScaling && !isScaled(damage)) {
+    damage = {
+      ...damage,
+      attributeBonuses: [{ attribute: 'wil', useModifier: true, formula: '@value' }],
+      skillBonuses: [{ skill: 'magicControl', formula: '@value' }],
+    };
+  }
   // Barrier is scaled only by its own entry's attribute/skill bonuses - the
   // general damage bonuses (damage type, school, Elementarist, ...) are for damage.
   if ([SPELL_BARRIER, SPELL_MANA_RESTORE, SPELL_MANA_LOSS].includes(damage.damageType)) {
@@ -163,7 +172,19 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
   const skills = share
     ? Math.floor((sumBonuses([], damage.skillBonuses, actor) + patronBonus) * share / 100) - sumBonuses([], damage.skillBonuses, actor) - patronBonus
     : 0;
-  return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor) + skills + lehrenBonus + damageTypeBonus + patronBonus + allSpellsDamageBonus + schoolDamageBonus + fireChargeBonus;
+  return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor) + skills + lehrenBonus + damageTypeBonus + patronBonus + allSpellsDamageBonus + schoolDamageBonus + fireChargeBonus
+    + (actor && isScaled(damage) ? computeCombinedSchoolScaling(spellSystem, actor) : 0);
+}
+
+/**
+ * What the skills a combined spell asks for add to its scaled damage (only the schools of COMBINED_SCHOOL_RULES).
+ * @param {object|null} spellSystem
+ * @param {Actor} actor
+ * @return {number}
+ */
+export function computeCombinedSchoolScaling(spellSystem, actor) {
+  if (spellSystem?.spellType !== 'combined' || !COMBINED_SCHOOL_RULES[spellSystem.combinedSchool]) return 0;
+  return combinedScaling((spellSystem.combinedSkills ?? []).map(entry => getActorSkillLevel(actor, entry.skill)));
 }
 
 /**
@@ -182,6 +203,8 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
  * @return {number}
  */
 function computeSpellPatronDamageBonus(spellSystem, actor, damage) {
+  const combined = spellSystem.spellType === 'combined' ? COMBINED_SCHOOL_RULES[spellSystem.combinedSchool] : null;
+  if (combined) return computePatronCombinedBonus(actor, spellSystem.combinedSchool, combined.elements);
   const own = computeSpellPatronSkillBonus(spellSystem, actor, damage.damageType);
   const school = spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced' ? spellSystem.magicSchool : null;
   if (!school || !isScaled(damage)) return own;

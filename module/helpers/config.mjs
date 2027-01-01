@@ -245,6 +245,19 @@ SKSK.predefinedStatusEffects = [
     id: 'activeManaCore', img: 'icons/svg/regen.svg',
     nameKey: 'SKSK.StatusEffect.ActiveManaCore.Name', descriptionKey: 'SKSK.StatusEffect.ActiveManaCore.Description',
   },
+  // Sturmmagie (helpers/targetTraits.mjs): wearing metal without metal armour, and being well grounded.
+  {
+    id: 'metallic', img: 'icons/svg/anchor.svg',
+    nameKey: 'SKSK.StatusEffect.Metallic.Name', descriptionKey: 'SKSK.StatusEffect.Metallic.Description',
+  },
+  {
+    id: 'wellGrounded', img: 'icons/svg/down.svg',
+    nameKey: 'SKSK.StatusEffect.WellGrounded.Name', descriptionKey: 'SKSK.StatusEffect.WellGrounded.Description',
+  },
+  {
+    id: 'deafened', img: 'icons/svg/deaf.svg',
+    nameKey: 'SKSK.StatusEffect.Deafened.Name', descriptionKey: 'SKSK.StatusEffect.Deafened.Description',
+  },
 ];
 
 // Restrained's own escape-check timing choices - see
@@ -888,6 +901,8 @@ SKSK.modelProperties = {
   rending: { label: 'SKSK.ModelProperty.Rending.Name', hint: 'SKSK.ModelProperty.Rending.Hint', appliesTo: ['weapon'] },
   stunning: { label: 'SKSK.ModelProperty.Stunning.Name', hint: 'SKSK.ModelProperty.Stunning.Hint', appliesTo: ['weapon'] },
   disarming: { label: 'SKSK.ModelProperty.Disarming.Name', hint: 'SKSK.ModelProperty.Disarming.Hint', appliesTo: ['weapon', 'lightArmor', 'heavyArmor', 'shield'] },
+  // A material that conducts: lightning strikes creatures in armour of it harder (helpers/targetTraits.mjs).
+  metallic: { label: 'SKSK.ModelProperty.Metallic.Name', hint: 'SKSK.ModelProperty.Metallic.Hint', appliesTo: ['weapon', 'lightArmor', 'heavyArmor', 'shield'], sources: ['material'] },
   ranged: { label: 'SKSK.ModelProperty.Ranged.Name', hint: 'SKSK.ModelProperty.Ranged.Hint', appliesTo: ['weapon'], hasRange: true },
   // Feuerwaffen-Eigenschaft (aber wie jede andere Property nicht auf einen
   // Waffentyp beschränkt - siehe helpers/actions.mjs#rollWeaponItem): after

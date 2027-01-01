@@ -9,6 +9,15 @@ export const SCHOOL_ELEMENTS = Object.freeze({
   light: ['light'], nature: ['nature'], dark: ['dark'], trickery: ['mental', 'dark'],
 });
 
+/**
+ * The combined schools whose spells add the skills they ask for to their damage (helpers/stormRules.mjs#combinedScaling),
+ * and whose Gunst counts only from a Patron of the school itself or of its element. The other schools follow in their own
+ * passes.
+ */
+export const COMBINED_SCHOOL_RULES = Object.freeze({
+  stormancy: { elements: ['electricity'] },
+});
+
 /** The D20 result from which an attack goes to a duplicate, by the number of duplicates left (Spiegelbild). */
 export function mirrorThreshold(count) {
   if (count >= 5) return 2;

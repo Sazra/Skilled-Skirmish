@@ -34,6 +34,7 @@ import { turnAuraSections, resetAuraBoosts } from './turnAura.mjs';
 import { handleZoneTurnStart } from './zones.mjs';
 import { handleOngoingTurn } from './ongoing.mjs';
 import { handleAreaTurn, handleAreaRounds } from './spellArea.mjs';
+import { handleBallTurns } from './stormSpells.mjs';
 import { handlePlaneTurn, handleEmbeddedTurnStart } from './spaceSpells.mjs';
 import { offerLifeSaveAbility } from './lifeSave.mjs';
 import { computeRollAuraMalus } from './rollAura.mjs';
@@ -2396,7 +2397,7 @@ export async function handleCombatTurnStart(actor, round) {
   const lifeLeft = () => actor.system.life.value + actor.system.negativeLife.value;
   const beforeAreas = lifeLeft();
   // After-effects of spells and the areas the creature starts its turn in (helpers/ongoing.mjs, spellArea.mjs).
-  extraSections.push(...await handleAreaRounds(actor), ...await handleOngoingTurn(actor, 'turnStart'), ...await handleAreaTurn(actor, 'turnStart'));
+  extraSections.push(...await handleBallTurns(actor), ...await handleAreaRounds(actor), ...await handleOngoingTurn(actor, 'turnStart'), ...await handleAreaTurn(actor, 'turnStart'));
   // Raummagie: back from the other plane, and the crushing of an obstacle one is stuck in.
   extraSections.push(...await handlePlaneTurn(actor, 'turnStart'), ...await handleEmbeddedTurnStart(actor));
   // Über-Beschleunigung: what hurts at a turn start hurts twice.

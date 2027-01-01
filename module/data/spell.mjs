@@ -637,6 +637,13 @@ export default class SKSKSpell extends SKSKItemBase {
       onlyStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
       // "breathe": at the turn start the creature chooses to breathe (it takes the tick) or to hold its breath.
       choice: new fields.StringField({ required: true, blank: true, initial: "", choices: ["", "breathe"] }),
+      // Elektrisches Feld: once per turn of whoever's turn it is; a second save after a failed one, whose failure stacks a
+      // status and brings the damage back at the next turn.
+      perTurn: new fields.BooleanField({ initial: false }),
+      followSaveIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      followStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
+      followStacks: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
+      followRepeat: new fields.BooleanField({ initial: false }),
       // The caster gets the Life (and Mana) taken.
       drainToCaster: new fields.BooleanField({ initial: false }),
       // Outside of Combat it only ticks every so many minutes (0 = every round), then with this formula (blank = as usual).
@@ -665,6 +672,10 @@ export default class SKSKSpell extends SKSKItemBase {
       manaCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       oncePerRound: new fields.BooleanField({ initial: false }),
       spell: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // "cast": other dice than the spell's own (Blitzhagel: 2d12).
+      formula: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Only after a cast with this variant (its number from 1), negative: only without it (Blitzhagel, Ladung).
+      onlyVariant: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
       apCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       rpCost: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       // Fewer AP from this skill level on (Investitur: Reflexe 3 -> 1 AP).
@@ -1078,6 +1089,34 @@ export default class SKSKSpell extends SKSKItemBase {
       freeConcentrationWith: text(),
       // Raising the maximum Life raises the current Life as much (Starkes Blut).
       lifeWithMax: flag(),
+      // What metal armour and good grounding make of the spell's damage (helpers/targetTraits.mjs), as "key:value, ...":
+      // metal "factor:2, daze:2, heat:5x1d6, fire:1d10, autoHit, autoFail"; grounded "factor:0", "factor:0.5, as:fire",
+      // "excluded" (no target at all).
+      metalTarget: text(), groundedTarget: text(),
+      // Sturmschild: the die of its lightning (0 = no such shield) and what it adds to Armour Class and Magic Resistance.
+      stormShield: number(), shieldDefense: number(),
+      // A spell that jumps on after a hit (Kettenblitz): how often, which dice from which target on ("2=5d6|5=3d6"),
+      // and only to creatures in metal (Ionisierender Funken).
+      chainJumps: number(), chainDice: text(), chainMetalOnly: flag(),
+      // A cone that takes only so many creatures, the nearest ones (Elektrischer Stoß).
+      nearestTargets: number(),
+      // A mark that does nothing on a miss instead of half (Ionisierender Funken).
+      noHalfOnMiss: flag(),
+      // A weapon spell: on a metal target it arcs to another creature this near (Sturmklinge); it also jumps to a second weapon.
+      arcDistance: number(), weaponJumps: flag(), enchantSave: flag(),
+      // Sturmrufen: no attack with the cast, each bolt brings its own.
+      noCastAttack: flag(),
+      // Kugelblitz: how many rounds it flies, its side bolts against metal and grounding, and what it becomes.
+      ballRounds: number(), sideMetal: text(), sideGrounded: text(), ballBecomes: text(),
+      // Blitzschritt: the heat of metal armour on a critical failure. Gewitter: the DC of the well grounded.
+      // Belagerungsbolzen: the radius of its blast.
+      blinkHeat: text(), groundedDc: number(), blastRadius: number(),
+      // Longinuus: ignores resistances and never heals; immune to one of its types: the others deal "one", to two: "two".
+      unresisted: flag(), immuneSwap: text(),
+      // Ladung: damage without scaling of its own scales like a spell of its school.
+      regularScaling: flag(),
+      // The other storm spells with rules of their own (helpers/stormSpells.mjs).
+      blinkLine: flag(), blinkPass: flag(), thunderstorm: flag(), siegeBolt: flag(), longinus: flag(), ballLightning: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

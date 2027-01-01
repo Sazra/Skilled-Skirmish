@@ -28,6 +28,8 @@ import { isPainImmune, curseButtons, applyDecay, breakBlockedConcentration } fro
 import { isTimeImmune, isTimeless } from './timeSpells.mjs';
 import { isSpellImmune } from './spellLinks.mjs';
 import { cauterize, renderDouseButton } from './fireSpells.mjs';
+import { castTags, failsByMetal, renderCoolButton } from './targetTraits.mjs';
+import { stormShieldTakes } from './stormShield.mjs';
 import { sendSpellEvent } from './spellEvents.mjs';
 import { chooseWashWater } from './darkSpells.mjs';
 import { isBloodless } from './bloodSpells.mjs';
@@ -67,6 +69,8 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
   const school = system.spellType === 'systemless' ? null : getSpellSchool(system);
   const rules = system.rules ?? {};
   const values = { rolled, tier: extraCostTier, overcharge };
+  // Metal, grounding and Sturmschild (helpers/targetTraits.mjs).
+  const tags = castTags(item);
   const payloads = [];
   for (const [index, entry] of (system.ongoing ?? []).entries()) {
     const gate = entry.extraCostIndex;
@@ -89,6 +93,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...(school ? { school } : {}),
         ...(rules.undeadHeal ? { undeadHeal: rules.undeadHeal } : {}), ...(rules.pain ? { pain: true } : {}),
         ...(rules.livingOnly ? { livingOnly: true } : {}),
+        ...(special || damage.damageType === 'life' ? {} : tags),
         ...(damage.damageType === SPELL_BARRIER ? {
           barrier: { stackable: !!damage.barrierStackable, value: damage.barrierDuration ?? 0, units: damage.barrierDurationUnit ?? 'rounds', name: item.name, origin: item.uuid, profile: buildDefenseProfile(item.actor) },
         } : {}),
@@ -135,6 +140,17 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
       };
     }
 
+    // A second save after a failed one (Elektrisches Feld): statuses, and the damage once more at the next turn.
+    const followEntry = (entry.followSaveIndex ?? null) === null ? null : system.savingThrows?.[entry.followSaveIndex];
+    const follow = followEntry ? {
+      save: {
+        label: followEntry.label || game.i18n.format('SKSK.Spell.SavingThrow.Numbered', { number: entry.followSaveIndex + 1 }),
+        testAttributes: followEntry.testAttributes, testSkills: followEntry.testSkills, contestBonus: null,
+        dc: computeSavingThrowValue(followEntry, actor, 0, (dcBonus[entry.followSaveIndex] ?? 0) + overcharge, system),
+      },
+      status: entry.followStatus, stacks: entry.followStacks, repeat: !!entry.followRepeat,
+    } : null;
+
     // Fackellicht: another formula for who stands on the very centre.
     const centreEntries = entry.centreFormula && entries.length
       ? [{ ...entries[0], formula: Roll.replaceFormulaData(entry.centreFormula, rollData, { missing: '0' }) }] : null;
@@ -154,6 +170,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         outsideMinutes: entry.outsideMinutes, outsideFormula: entry.outsideFormula, pendingSeconds: 0,
         group: entry.group, casterBound: entry.casterBound, expireStatusId: entry.expireStatusId,
         zone: entry.zone, heatDivisor: entry.heatDivisor, resistSkill: entry.resistSkill,
+        ...tags, ...(follow ? { follow } : {}), ...(entry.perTurn ? { perTurn: true } : {}),
         ...(centreEntries ? { centreEntries } : {}), ...(rules.dispelMana > 0 ? { dispelMana: rules.dispelMana } : {}),
         ...(entry.centreOnly ? { centreOnly: true } : {}),
         // Areas of the water magic: a pull, what only holds inside, an effect of the spell for a failed save.
@@ -226,6 +243,10 @@ export async function applyOngoing(defender, data) {
     return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
   }
   if (data.needsBlood && isBloodless(defender)) return line(game.i18n.format('SKSK.Blood.NoEffect', { name: escape(defender.name) }));
+  if (data.stormKey && data.casterUuid !== defender.uuid) {
+    const taken = await stormShieldTakes(defender, data.stormKey);
+    if (taken.swallowed) return taken.line;
+  }
   if ((data.pain && isPainImmune(defender)) || (data.curse && isSpellImmune(defender, data.name))
     || (data.immuneElement && isElementImmune(defender, data.immuneElement))) {
     return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
@@ -253,7 +274,7 @@ export async function applyOngoing(defender, data) {
   }
   if (data.curse && created) return line(format('Applied', { name: escape(name), target: escape(defender.name), length: data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining }) })) + curseButtons(defender, created);
   const length = data.remaining === null ? format('Unlimited', {}) : format('Rounds', { rounds: data.remaining });
-  return line(format('Applied', { name: escape(name), target: escape(defender.name), length }));
+  return line(format('Applied', { name: escape(name), target: escape(defender.name), length })) + (data.coolable && created ? renderCoolButton(created) : '');
 }
 registerGmRelayAction('applyOngoing', async ({ defenderUuid, data }) => {
   const defender = await fromUuid(defenderUuid);
@@ -430,6 +451,8 @@ export async function endOngoing(actor, effect, data, { expired = false } = {}) 
   await effect.delete();
   if (data.saveMana) await endCasterEffects(data);
   const lines = expired && data.expireStatusId ? await giveStatuses(actor, { statuses: [{ statusId: data.expireStatusId, stacks: 1 }] }, 1) : [];
+  // Heated armour: the next, weaker phase.
+  if (expired && data.next) lines.push(await applyOngoing(actor, data.next));
   if (!data.endsEffects) return lines;
   for (const statusId of data.endStatuses ?? []) {
     if (getStatusStacks(actor, statusId) > 0) await setStatusStacks(actor, statusId, 0);
@@ -441,6 +464,11 @@ export async function endOngoing(actor, effect, data, { expired = false } = {}) 
 
 /** Damage and statuses of one tick, by the outcome of its save (null: it has none). */
 async function dealTick(actor, data, success) {
+  // Sturmschild: nothing of the tick reaches the wearer.
+  if (data.stormKey && data.casterUuid !== actor.uuid) {
+    const taken = await stormShieldTakes(actor, data.stormKey);
+    if (taken.swallowed) return [taken.line];
+  }
   const rolled = await rollTick(data, success);
   const { rolls } = rolled;
   // Hitzeresistenz and the like take a point off per level (Fackellicht).
@@ -458,8 +486,32 @@ async function dealTick(actor, data, success) {
     lines.push(...await pullCreature(actor, data));
     if (success === false) lines.push(...await stopCreature(actor, data.areaStop));
   } else if (data.hold) lines.push(...await releaseHeld(actor, data.areaGroup));
+  if (data.follow && success === false) {
+    lines.push(await offerPendingSave(actor, 'followSave', { name: data.name, data }, { label: saveButtonLabel({ ...data, save: data.follow.save }) }));
+  }
   return lines;
 }
+
+// The second save after a failed one: its failure stacks statuses and brings the damage back at the next turn.
+registerPendingSaveKind('followSave', {
+  suggest: (actor, { data }) => recommendSaveMode(actor, saveOptions(actor, { ...data, save: data.follow.save })),
+  resolve: async (actor, { name, data }, mode) => {
+    const save = await rollRepeatSave(actor, { ...data, save: data.follow.save }, mode);
+    const lines = [tickHeading(name, actor), save.html];
+    if (!save.success) {
+      const { status, stacks, repeat } = data.follow;
+      if (status && stacks > 0) lines.push(...await giveStatuses(actor, { statuses: [{ statusId: status, stacks }] }, 1));
+      if (repeat) {
+        const { follow, traits, areaStop, areaPull, areaGroup, ...rest } = data;
+        lines.push(await applyOngoing(actor, {
+          ...rest, label: format('Again', {}), save: null, repeatSave: 'none', statuses: [], timing: 'turnStart', remaining: 1,
+          stackable: true, onEnter: false, changes: [], casterBound: false, concentration: false,
+        }));
+      }
+    }
+    return { html: lines.join(''), done: true };
+  },
+});
 
 /** The statuses of a tick; those of a holding area do not pile up and are noted, a restraint gets its escape DC. */
 async function holdingStatuses(actor, data, key) {
@@ -791,12 +843,17 @@ export async function tickAreaPayload(actor, data, name, { offer = false } = {})
     }
     return lines.join('');
   }
-  if (data.save && offer) {
+  // Metal armour: no save, the damage lands.
+  const forced = !!data.save && failsByMetal(actor, data.traits);
+  if (data.save && offer && !forced) {
     lines.push(await offerPendingSave(actor, 'areaTick', { name, data }, { label: saveButtonLabel(data) }));
     return lines.join('');
   }
   let success = null;
-  if (data.save) {
+  if (forced) {
+    success = false;
+    lines.push(line(game.i18n.format('SKSK.TargetTrait.MetalFails', { name: escape(actor.name) })));
+  } else if (data.save) {
     const save = await rollRepeatSave(actor, data);
     success = save.success;
     lines.push(save.html);

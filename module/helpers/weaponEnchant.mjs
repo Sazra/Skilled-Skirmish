@@ -9,6 +9,9 @@ import { evaluateExtraFormula } from './extraDamage.mjs';
 import { percentOf } from './spellActionRules.mjs';
 import { hasMaterial } from './natureRules.mjs';
 import { renderOnHitSaveButton } from './spell-rolls.mjs';
+import { renderOnHitSaveHTML } from './weaponAttack.mjs';
+import { tokenOf } from './spaceSpells.mjs';
+import { measureTokenDistance } from './tokenDistance.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.WeaponEnchant.${key}`, data) : game.i18n.localize(`SKSK.WeaponEnchant.${key}`));
 const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -83,12 +86,30 @@ export async function enchantFromChat(element) {
     rejectClose: false,
   });
   if (!picked) return;
-  const request = { ...data, targetUuid: target.uuid, weaponId: picked.weaponId };
-  if (target.isOwner) return putEnchant(request);
+  await sendEnchant({ ...data, targetUuid: target.uuid, weaponId: picked.weaponId });
+  // Charged (Sturmklinge): it jumps on to the weapon of the nearest creature within what is left of the range.
+  if (!(data.jumpRange > 0)) return;
+  const owner = data.casterUuid ? await fromUuid(data.casterUuid) : caster;
+  const from = tokenOf(owner)?.object;
+  const first = tokenOf(target)?.object;
+  if (!from || !first) return;
+  const rest = data.jumpRange - measureTokenDistance(from, first);
+  const armed = token => token.actor.items.find(weapon => weapon.type === 'weapon' && weapon.system.equipped);
+  const next = canvas.tokens.placeables
+    .filter(token => token.actor && !token.document.hidden && token.actor.uuid !== target.uuid && token.actor.uuid !== owner?.uuid && armed(token))
+    .map(token => ({ token, distance: measureTokenDistance(first, token) }))
+    .filter(entry => entry.distance <= rest)
+    .sort((a, b) => a.distance - b.distance)[0];
+  if (next) await sendEnchant({ ...data, targetUuid: next.token.actor.uuid, weaponId: armed(next.token).id });
+}
+
+async function sendEnchant(request) {
+  const target = await fromUuid(request.targetUuid);
+  if (target?.isOwner) return putEnchant(request);
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false, coat = null, attribute = '', manaPerHit = 0, woundBonus = null }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false, coat = null, attribute = '', manaPerHit = 0, woundBonus = null, hitSave = null, arc = 0 }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -100,7 +121,7 @@ export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, fo
     name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
     // A coating of poison does not make the weapon magical.
     system: { changes: coat ? [] : [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId), ...(coat ? { coat } : {}), ...(attribute ? { attribute } : {}), ...(manaPerHit > 0 ? { manaPerHit } : {}), ...(woundBonus ? { woundBonus } : {}) } } },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId), ...(coat ? { coat } : {}), ...(attribute ? { attribute } : {}), ...(manaPerHit > 0 ? { manaPerHit } : {}), ...(woundBonus ? { woundBonus } : {}), ...(hitSave ? { hitSave } : {}), ...(arc > 0 ? { arc } : {}) } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({
@@ -172,6 +193,13 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
       lines.push(line(L('Heavy', { amount: heavy })));
     }
     result.html += `<div class="sksk-roll-damage sksk-roll-extra-damage"><strong>${game.i18n.localize('SKSK.Roll.ExtraDamage')}</strong> (${escape(effect.name)})</div>${await evaluated.roll.render()}${lines.join('')}`;
+    // Sturmklinge: the save of every hit, and the arc from a creature in metal to another one.
+    if (enchant.hitSave) result.html += renderOnHitSaveHTML(actor, enchant.hitSave, null);
+    if (enchant.arc > 0) {
+      const entries = evaluated.amounts.map(([damageType, total]) => ({ damageType, amount: percentOf(total, enchant.percent ?? 100), reflectable: true }));
+      const data = { kind: 'arc', attackerUuid: actor.uuid, distance: enchant.arc, name: effect.name, entries, hitSave: enchant.hitSave ?? null };
+      result.html += `<button type="button" class="sksk-roll-hit-eval" data-action="storm" data-storm="${encodeURIComponent(JSON.stringify(data))}">${game.i18n.format('SKSK.Storm.ArcButton', { metres: enchant.arc })}</button>`;
+    }
     const spell = cast ? await fromUuid(effect.origin) : null;
     if (spell) result.html += await renderOnHitSaveButton(spell, ` data-cast="${cast}" data-fire-damage="${fire}"`);
   }

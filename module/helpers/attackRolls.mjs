@@ -33,6 +33,7 @@ import {
 import { offerSaveDodge, renderCounterButton, actorsAround } from './martialSpells.mjs';
 import { getActorSizeCategory } from './movement.mjs';
 import { checkFlanking } from './flanking.mjs';
+import { drawnByMetal } from './targetTraits.mjs';
 import { recommendAttackMode } from './rollRecommendation.mjs';
 import { passAttackWards } from './attackWard.mjs';
 import { computePatronRollBonus } from './religion.mjs';
@@ -1199,7 +1200,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     rollA, rollB, critA, critB,
     comparisonType: button.dataset.comparisonType, damageDice, killSkillKey,
     noFp: button.dataset.noFp === 'true', defenseBonus: manualParry.bonus, lineProjectile: button.dataset.lineProjectile === 'true',
-    isArea: button.dataset.isArea === 'true', autoHit: spaceHit,
+    isArea: button.dataset.isArea === 'true', autoHit: spaceHit || drawnByMetal(evalDefender, cardDamageEntries(button)),
   });
   const markerHTML = await consumeMarkerEffects(evalDefender, usedEffectIds);
 
@@ -1233,8 +1234,8 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
     : '';
   // Konter / Reflektieren: a failed attack against the defender - the damage of a spell is read from the attack's own card.
   const missPercent = hit ? 0 : faithStrikeMissPercent(damageDice, button.dataset.comparisonType);
-  const readEntries = apply => { try { return JSON.parse(decodeURIComponent(apply.dataset.damageEntries || '[]')); } catch (error) { return []; } };
-  const applyButtons = [...(button.closest('.sksk-chat-card')?.querySelectorAll('button.sksk-apply-damage') ?? [])];
+  const readEntries = readApplyEntries;
+  const applyButtons = applyButtonsOf(button);
   const manualEntries = !hit && button.dataset.comparisonType === 'magicResistance' ? applyButtons.flatMap(readEntries) : [];
   // Gottes Hammer: the damage of a missed attack (of this one attack: the Apply button after its roll), and the
   // save against being dazed after a hit.
@@ -1275,7 +1276,7 @@ export async function resolveHitEvaluationFromChat(button, forceHit = false) {
  * @param {Actor|null} attacker
  * @return {Actor[]}
  */
-function getOtherTargetedActors(attacker) {
+export function getOtherTargetedActors(attacker) {
   const seen = new Set();
   const actors = [];
   for (const token of game.user.targets ?? []) {
@@ -1441,7 +1442,7 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
     const attackerFp = !several ? null : relayedCount ? 'none' : granted;
     if (!defender.isOwner) {
       // The GM resolves it; whether it hit is only estimated here (no reactions of the defender).
-      report(defender, autoHit || estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType));
+      report(defender, autoHit || drawnByMetal(defender, defenderEntries) || estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType));
       relayedCount += requestGmAction('autoResolveHit', {
         defenderUuid: defender.uuid, attackerUuid: attacker?.uuid ?? null, mode,
         rollA: rollA?.total ?? 0, rollB: rollB?.total ?? 0, critA, critB,
@@ -1477,6 +1478,11 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
   return `<div class="sksk-auto-resolved">${relayNote}${blocks.join('')}</div>`;
 }
 
+/** The Apply Damage buttons of the card a button sits on, and what one of them deals. */
+const applyButtonsOf = button => [...(button.closest('.sksk-chat-card')?.querySelectorAll('button.sksk-apply-damage') ?? [])];
+const readApplyEntries = apply => { try { return JSON.parse(decodeURIComponent(apply.dataset.damageEntries || '[]')); } catch (error) { return []; } };
+const cardDamageEntries = button => applyButtonsOf(button).flatMap(readApplyEntries);
+
 /** Whether an attack pair beats a defender's AC or MR, without any of its side effects. */
 function estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType) {
   const pickB = mode !== 'neutral' && (mode === 'advantage' ? rollB.total > rollA.total : rollB.total < rollA.total);
@@ -1505,9 +1511,11 @@ function estimateHit(defender, mode, rollA, rollB, critA, critB, comparisonType)
 async function resolveAndApplyOneAttack(defender, attacker, args) {
   const {
     mode, rollA, rollB, critA, critB, comparisonType, damageDice, killSkillKey, damageEntries, techniqueItemUuid,
-    noFp = false, wounds = 0, attackBonus = 0, isArea = false, noReactions = false, autoHit = false, lineProjectile = false, noHeroPoint = false,
+    noFp = false, wounds = 0, attackBonus = 0, isArea = false, noReactions = false, lineProjectile = false, noHeroPoint = false,
     onHit = null, attackerFp = null, hitExtra = null,
   } = args;
+  // Kettenblitz: metal draws it - a creature in metal is hit without a roll that could miss.
+  const autoHit = !!args.autoHit || drawnByMetal(defender, damageEntries);
 
   // Pff, Reaktionen: the creatures this attacker attacks cannot react.
   const reactionsBlocked = noReactions || Number(attacker?.system?.noReactionsTriggered) > 0;
@@ -1626,7 +1634,8 @@ async function resolveAndApplyOneAttack(defender, attacker, args) {
   } else if (parried && comparisonType === 'magicResistance') {
     damageHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Parry.SpellParried')}</div>`;
   } else if (comparisonType === 'magicResistance' && !defender.system.improvedMagicResistance) {
-    const halved = halveDamageEntries(damageEntries);
+    // A mark (Ionisierender Funken) does nothing on a miss.
+    const halved = halveDamageEntries(damageEntries.filter(entry => !entry.hitOnly));
     if (halved.length) {
       damageHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.SpellMissHalfDamage')}</div>`;
       const { lines } = await applyResolvedDamageEntries(defender, attacker, halved, killSkillKey, null);

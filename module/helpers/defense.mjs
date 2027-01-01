@@ -524,7 +524,7 @@ export function computeHitBonusAgainst(defender, damageTypes) {
  *   instead of the real amount so players can't reverse-engineer an NPC's
  *   exact Resistance/Weakness/Life total from it.
  */
-export function applyElementalDefense(actor, damageType, amount, attacker = null, { nonMagical = false, reductionBudget = null, weaknessPerStack = 1 } = {}) {
+export function applyElementalDefense(actor, damageType, amount, attacker = null, { nonMagical = false, reductionBudget = null, weaknessPerStack = 1, unresisted = false } = {}) {
   if (amount <= 0) return { amount: 0, healing: false, outcome: 'normal' };
   // Damage of this type heals the actor instead (Pestilenzdoktor Geißel der Plage: Krankheitsschaden).
   if ((Number(actor.system.damageHealed?.[damageType]) || 0) > 0) return { amount, healing: true, outcome: 'absorbed' };
@@ -563,7 +563,8 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
   const resistanceLevel = immunityDowngraded
     ? immunityLevel
     : Math.max(0, getActorSkillLevel(actor, `${damageType}Resistance`) + (nonMagical ? (Number(actor.system.nonMagicalResistance?.[damageType]) || 0) : 0) + enemyResistance - penetration);
-  const resistancePercent = Math.min(99, resistanceLevel * 10);
+  // "Ignoriert Resistenzen" (Longinuus): immunities and weaknesses still count.
+  const resistancePercent = unresisted ? 0 : Math.min(99, resistanceLevel * 10);
   const weaknessStacks = actor.system.ignoreWeaknesses || (actor.system.weaknessIgnored?.[damageType] ?? 0) > 0 ? 0 : getSkillStacks(actor, `${damageType}Weakness`);
   // Heilig: every instance of the Weakness counts several times.
   const netFraction = 1 + weaknessStacks * Math.max(1, weaknessPerStack) - resistancePercent / 100;

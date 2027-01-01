@@ -6,6 +6,7 @@
  */
 import { pickArea, moveArea, setAreaMode, lowerArea, detonate } from './spellArea.mjs';
 import { reinforceShield, shieldTargetOf } from './fireSpells.mjs';
+import { reinforceStormShield, stormShieldOf } from './stormShield.mjs';
 import { actionApCost, parseModes } from './spellActionRules.mjs';
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import { isActorsOwnTurn, isCombatActive, payManaCost } from './statusEffects.mjs';
@@ -56,6 +57,8 @@ export function getTemporaryActions(actor) {
   for (const { effect, item, area } of bySpell.values()) {
     for (const [index, action] of (item.system.actions ?? []).entries()) {
       if (action.where !== 'temporary' || (['move', 'mode', 'lower'].includes(action.kind) && !area)) continue;
+      // Only after a cast with (or without) a variant: Blitzhagel charged casts Sturmschrot instead.
+      if (action.onlyVariant && (castOf(item).variants ?? []).includes(Math.abs(action.onlyVariant) - 1) !== action.onlyVariant > 0) continue;
       const cost = [actionCostLabel(costOf(actor, action)), action.manaCost ? `${action.manaCost} Mana` : ''].filter(Boolean).join(' / ');
       result.push({
         effectId: effect.id, index, spell: item.name, img: item.img, label: action.label || item.name,
@@ -141,7 +144,7 @@ export async function useTemporaryAction(actor, effectId, index) {
   if (['lower', 'explode', 'reinforce', 'cast'].includes(action.kind)) {
     if (!canPay(actor, action)) return;
     // "cast": another spell of the caster for free (Investitur: Hitzestrahl).
-    const spell = action.kind === 'cast' ? actor.items.find(other => other.type === 'spell' && other.name === action.spell) : null;
+    const spell = action.kind === 'cast' ? castableSpell(actor, action) : null;
     if (action.kind === 'cast' && !spell) return ui.notifications.warn(L('SpellMissing', { name: action.spell }));
     const paid = await payAction(actor, action);
     if (paid === null) return;
@@ -155,11 +158,12 @@ export async function useTemporaryAction(actor, effectId, index) {
       await detonate(item.uuid);
       return post(actor, item, line(escape(action.label)) + (all ? line(all) : ''));
     }
-    const target = await shieldTargetOf(actor, effect);
-    return post(actor, item, await reinforceShield(target ?? actor) + (all ? line(all) : ''));
+    const target = await shieldTargetOf(actor, effect) ?? actor;
+    const grown = stormShieldOf(target) ? await reinforceStormShield(target) : await reinforceShield(target);
+    return post(actor, item, grown + (all ? line(all) : ''));
   }
   if (action.kind === 'attack' || action.kind === 'scythe') {
-    if (!canPay(actor, action)) return;
+    if (!canPay(actor, action) || !await aim(actor, item, action)) return;
     let paid = await payAction(actor, action);
     if (paid === null) return;
     paid += await spend();
@@ -167,6 +171,37 @@ export async function useTemporaryAction(actor, effectId, index) {
     return post(actor, item, await conjureScythe(actor, item) + (paid ? line(paid) : ''));
   }
   return rollAction(actor, item, action, index, castOf(item), spend);
+}
+
+/**
+ * The spell an action casts: the caster's own, otherwise the world's (Blitzhagel casts what its caster need not know);
+ * with the dice of the action instead of its own.
+ */
+function castableSpell(actor, action) {
+  const named = other => other.type === 'spell' && other.name === action.spell;
+  const own = actor.items.find(named);
+  const source = own ?? game.items.find(named);
+  if (!source || (own && !action.formula)) return source ?? null;
+  let system = source.system;
+  if (action.formula) {
+    const data = source.system.toObject();
+    for (const damage of data.damages) damage.formula = action.formula;
+    system = new source.system.constructor(data, { parent: source });
+  }
+  return new Proxy(source, {
+    get(target, prop) {
+      if (prop === 'actor') return actor;
+      if (prop === 'system') return system;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+/** An attack with a template of its own (Sturmrufen's bolt): place it, which targets who stands in it. */
+async function aim(actor, item, action) {
+  if (!action.indicator || !(action.distance > 0)) return true;
+  return !!await pickArea(`${item.name}: ${action.label}`, action.indicator, action.distance, null, actor.uuid);
 }
 
 /** Whether the AP (or RP) for an action are there, without taking them. */
@@ -272,7 +307,7 @@ export async function cardActionFromChat(element) {
     // Lebendreich: the attack of the cast is paid with the spell, the one of every further turn costs its Mana.
     const mana = upkeep ? action.manaCost : 0;
     if (mana > item.actor.system.mana.value) return ui.notifications.warn(game.i18n.format('SKSK.Fire.NotEnoughMana', { cost: action.manaCost }));
-    if (!canPay(item.actor, action)) return;
+    if (!canPay(item.actor, action) || !await aim(item.actor, item, action)) return;
     let paid = await payAction(item.actor, action);
     if (paid === null) return;
     if (mana) {

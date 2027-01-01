@@ -44,8 +44,10 @@ import { applyHolyAura } from './holyAura.mjs';
 import { applyFaithStrike, queueSpellFaithStrike, clearSpellFaithStrike, takeSpellFaithStrike, rollFaithStrikeDamage } from './faithStrike.mjs';
 import {
   computeSpellAttackBonus, rollAttackPair, renderAttackPairHTML, getDamageDieSizes,
-  autoResolveAttackForTargets, greyOutManualEvalButtons, stripRerollButton,
+  autoResolveAttackForTargets, greyOutManualEvalButtons, stripRerollButton, getOtherTargetedActors,
 } from './attackRolls.mjs';
+import { sortActorsByDistance } from './tokenDistance.mjs';
+import { renderOnHitSaveHTML } from './weaponAttack.mjs';
 import {
   resolveCheckSuccess, wrapCriticalBlock, wrapCriticalInline, chooseGenericRollMode, evaluateD20WithMode,
 } from './criticalRolls.mjs';
@@ -67,6 +69,10 @@ import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ong
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { castSong, renderAudienceButton, spellNeedsConcentration } from './songs.mjs';
+import { castStormShield, markStormCast } from './stormShield.mjs';
+import { castTags } from './targetTraits.mjs';
+import { castBall, renderBlinkButtons, renderStrikeButton, runChain, siegeAfterAttack } from './stormSpells.mjs';
+import { chainDice } from './stormRules.mjs';
 import { askBloodCast, runBloodCast, marginWounds, siphonMana, chainRecoil, payByChain, payByTarget, isDraconicLocked, woundValue } from './bloodSpells.mjs';
 import { noteConcentrationCast, releaseConcentration } from './concentration.mjs';
 import { renderAreaButton, placeSpellAreaFromChat, placeSelfAura } from './spellArea.mjs';
@@ -873,6 +879,13 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
   }).join(' + ');
   const level = system.magicSchool ? getActorSkillLevel(actor, system.magicSchool) : 0;
   const save = system.savingThrows?.[0];
+  // Sturmklinge: every hit asks the spell's save.
+  const struck = rules.enchantSave && save ? (system.statusEffects ?? []).find(entry => entry.trigger === 'save' && entry.statusId) : null;
+  const hitSave = struck ? {
+    name: item.name, attribute: Object.keys(save.testAttributes ?? {}).find(key => save.testAttributes[key]) ?? 'con',
+    dc: computeSavingThrowValue(save, actor, overchargeCount, 0, system), status: struck.statusId, stacks: struck.stacks || 1,
+  } : null;
+  const reach = Math.max(0, ...(system.ranges ?? []).map(range => range.distance ?? 0));
   const coat = rules.coat ? {
     kind: rules.coat, poison: rules.coat === 'poison' ? rules.poison : '', name: item.name, img: item.img, itemUuid: item.uuid, casterUuid: actor.uuid,
     label: save?.label || item.name, dc: save ? computeSavingThrowValue(save, actor, overchargeCount, 0, system) : 0,
@@ -881,6 +894,9 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
   return renderEnchantButton({
     itemUuid: item.uuid, name: item.name, img: item.img, formula: first ? `${formula}[${first.damageType}]` : '', damageType: first?.damageType ?? '',
     ...(coat ? { coat } : {}),
+    ...(hitSave ? { hitSave } : {}),
+    ...(rules.arcDistance > 0 ? { arc: rules.arcDistance } : {}),
+    ...(rules.weaponJumps ? { jumpRange: reach, casterUuid: actor.uuid } : {}),
     minutes: (rules.enchantMinutes || 1) + (rules.enchantOverchargeMinutes || 0) * overchargeCount,
     rangePercent: (rules.enchantRangePercent || 0) * level, rangeMin: (rules.enchantRangeMin || 0) * level,
     bodyPercent: rules.enchantBodyPercent || 0, healCut: rules.healCut || 0,
@@ -904,7 +920,9 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
  * @param {object} cast   Noted at cast time.
  * @param {string} paid   The line about the AP paid.
  */
-export async function postSpellActionCard(item, index, cast = {}, paid = '') {
+export async function postSpellActionCard(realItem, index, cast = {}, paid = '') {
+  // The variants of the cast hold for its actions as well (Ladung, natural storm).
+  const item = createVariantItem(realItem, cast.variants ?? []);
   const actor = item.actor;
   const system = item.system;
   const action = system.actions?.[index];
@@ -913,6 +931,7 @@ export async function postSpellActionCard(item, index, cast = {}, paid = '') {
   const oc = getCastOverchargeSettings(system, actor, !!system.castingMethods?.ritual);
   const school = system.spellType === 'systemless' ? null : getSpellSchool(system);
   const flags = actor && !isAbilitySpellCopy(item) ? { reflectable: true, ...(school ? { school } : {}) } : {};
+  if (actor) Object.assign(flags, castTags(item));
   const parts = [formatRollCardHeading(`${item.name}: ${action.label}`)];
   if (paid) parts.push(`<div class="sksk-roll-line">${paid}</div>`);
   if (action.note) parts.push(`<div class="sksk-roll-line">${foundry.utils.escapeHTML(action.note)}</div>`);
@@ -987,6 +1006,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const rules = system.rules ?? {};
   // Fire: entries of this cast are tagged, so that a cauterized Wound can take half of what reached the creature.
   const castId = foundry.utils.randomID();
+  // Sturmschild: a new cast counts once, however often it strikes (helpers/stormShield.mjs).
+  if (actor && lineNumber === 1 && !attackOnly) await markStormCast(item);
   let fireKey = `${item.uuid}|${castId}`;
   let fireRolled = 0;
   let areaRolled = 0;
@@ -1095,7 +1116,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // Only a spell that attacks at all gets the extra Überladungs-Angriffe.
   const overchargeAttackCount = oc.effect === 'extraAttack' && baseAttackCount > 0 ? overchargeCount : 0;
   const attackCount = baseAttackCount + overchargeAttackCount;
-  const attacksEnabled = attackCount > 0;
+  // Sturmrufen: the attack comes with each bolt (an action), not with the cast.
+  const attacksEnabled = attackCount > 0 && (attackOnly || !rules.noCastAttack);
   // A spell that is cast with an attack leaves the Technique to that attack (helpers/martialSpells.mjs).
   const technique = actor && !rules.strike ? await consumePrimedTechnique(actor, 'spell') : null;
   // Adlerauge: the next spell that attacks or harms hits by itself and deals the most its dice can.
@@ -1135,6 +1157,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const schoolFlag = extraSchool && !isAbilitySpellCopy(item) ? { school: extraSchool } : {};
   // Lufthammer: more damage on a target close to the caster, checked when the damage is applied.
   const nearFlag = rules.nearBonus > 0 && rules.nearRange > 0 && actor ? { near: { metres: rules.nearRange, bonus: rules.nearBonus, casterUuid: actor.uuid } } : {};
+  // Metal, grounding and Sturmschild: what the damage carries for who is hit.
+  const tags = actor ? { ...castTags(item), ...(rules.immuneSwap ? { immuneSwap: rules.immuneSwap } : {}) } : {};
   if (rules.nearRange > 0 && rules.nearBonus > 0) parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.Near', { metres: rules.nearRange, bonus: rules.nearBonus })}</div>`);
   // What the conditions of an ability's attackBonus (Kinetiker Momentum) see for this spell's attack.
   const conditionalContext = (damageTypes = []) => {
@@ -1178,7 +1202,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
       entry.consume = { spell: rules.consumeSpell, dice: rules.consumeBonus, heal: rules.consumeHeal ? evaluateResourceFormula(rules.consumeHeal, actor) : 0 };
     }
     Object.assign(entry, deathFlags, lightFlags, damage.trigger === 'attack' ? { attack: true } : {}, rules.killOnFail && damage.trigger === 'save' ? { skipIfKilled: true } : {},
-      reflectFlag, schoolFlag, nearFlag, isHarmfulDamage(damage) ? concentrationRule : {}, drain ? { drainPercent: drain } : {},
+      reflectFlag, schoolFlag, nearFlag, isHarmfulDamage(damage) ? { ...concentrationRule, ...tags } : {}, drain ? { drainPercent: drain } : {},
+      rules.noHalfOnMiss && damage.trigger === 'attack' ? { hitOnly: true } : {},
       damage.negativeLifeShare ? { negativeLifeShare: damage.negativeLifeShare } : {}, damage.manaShare ? { manaShare: damage.manaShare } : {});
     let fullHTML = html;
     if (applyTech) {
@@ -1199,7 +1224,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     }
     dealtTypes.add(entry.damageType);
     const extra = await rollExtraDamage(actor, { kind: 'spell', damageType: entry.damageType, school: extraSchool }, {
-      entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag, ...deathFlags }, used: usedEffects,
+      entryFlags: { ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...reflectFlag, ...schoolFlag, ...deathFlags, ...tags }, used: usedEffects,
       attackContext: conditionalContext([entry.damageType]), maximize,
     });
     let planHTML = '';
@@ -1246,8 +1271,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   const targets = targetCount(rules.targetLimit, rules.overchargeTargets, overchargeCount);
   if (targets > 0) parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.TargetCount', { count: targets })}</div>`);
   // What the temporary actions of this cast are rolled with later (helpers/spellActions.mjs).
-  const cast = { overcharge: effectiveOvercharge, element, variableMana, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])), extraCostTier, extraCostCounts };
-  if (actor && lineNumber === 1 && (system.actions ?? []).some(action => action.where === 'temporary' && ['roll', 'attack'].includes(action.kind))) {
+  const cast = { overcharge: effectiveOvercharge, element, variableMana, dcBonus: Object.fromEntries((system.savingThrows ?? []).map((save, i) => [i, (castFx.dcBonus[i] ?? 0) + ocDc])), extraCostTier, extraCostCounts, variants: item.variantIndexes ?? [] };
+  if (actor && lineNumber === 1 && (system.actions ?? []).some(action => action.where === 'temporary' && ['roll', 'attack', 'cast'].includes(action.kind))) {
     await item.setFlag?.('sksk', 'actionCast', cast);
   }
 
@@ -1292,7 +1317,16 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (actor && !system.metaAutoHit && !autoHit) await consumeTargetHitBonus(actor, conditionalContext());
     // Heilig, Himmlische Projektile: each beam or projectile at its own target.
     const picks = rules.splitTargets && actor ? await assignTargets(item, attackCount) : null;
-    const picked = number => (picks ? { targets: [picks[number - 1]].filter(Boolean) } : {});
+    // Elektrischer Stoß: of the targeted creatures only the nearest ones are struck.
+    const nearest = rules.nearestTargets > 0 && actor ? sortActorsByDistance(actor, getOtherTargetedActors(actor)).slice(0, rules.nearestTargets) : null;
+    if (nearest?.length) {
+      parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Storm.Nearest', { names: nearest.map(target => foundry.utils.escapeHTML(target.name)).join(', ') })}</div>`);
+    }
+    // Who was attacked and hit, for what follows (jumps, the siege bolt); the roll mode chosen for the first target.
+    const outcomes = [];
+    const modes = new Map();
+    const followed = rules.chainJumps > 0 || rules.siegeBolt ? { onOutcome: (defender, hit) => outcomes.push({ defender, hit }), modeMemory: modes } : {};
+    const picked = number => ({ ...followed, ...(picks ? { targets: [picks[number - 1]].filter(Boolean) } : nearest ? { targets: nearest } : {}) });
     for (let i = 1; i <= attackCount; i++) {
       // Hasserfüllte Macht (Gezielter/Maximaler Hass): no attack roll, the spell hits.
       if (system.metaAutoHit || autoHit) {
@@ -1414,6 +1448,44 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
         }
       }
     }
+    // Kettenblitz, Ionisierender Funken: the further jumps, each with an attack of its own.
+    if (actor && rules.chainJumps > 0) {
+      const mode = [...modes.values()][0] ?? 'neutral';
+      const strikeNext = async (defender, number) => {
+        const dice = chainDice(rules.chainDice, number);
+        const rolls = await rollAttackPair(attackBonus, actor);
+        const html = [await renderAttackPairHTML(rolls, comparison, actor, {
+          damageDice, bonus: attackBonus, noFp: true, lineProjectile: hasLineOrProjectile(system), attributeKeys: ['wil'],
+          label: game.i18n.format('SKSK.Spell.Roll.Attack', { number }),
+        })];
+        const entries = [];
+        for (const damage of attackDamages) {
+          const rolled = await rollDamageWithTechnique(dice ? { ...damage, formula: dice } : damage);
+          html.push(rolled.html);
+          entries.push(rolled.entry, ...rolled.extras);
+        }
+        let hit = false;
+        const resolved = await autoResolveAttackForTargets(rolls, comparison, actor, {
+          damageEntries: entries, damageDice, killSkillKey: null, noFp: true, lineProjectile: hasLineOrProjectile(system), targets: [defender],
+          modeMemory: { get: () => mode, set: () => {} }, onOutcome: (target, wasHit) => { hit = wasHit; },
+        });
+        if (resolved) html.push(resolved);
+        if (hit) {
+          // The saves and marks of the spell for the creature that was jumped to.
+          for (const status of (system.statusEffects ?? []).filter(entry => entry.trigger === 'save' && entry.statusId)) {
+            html.push(renderStatusSave(item, status, defender, ocDc + (castFx.dcBonus[status.savingThrowIndex ?? 0] ?? 0)));
+          }
+          if (spellHasEffectsForGroup(system, 'attack', extraCostTier)) {
+            const data = { itemUuid: item.uuid, group: 'attack', defenderUuid: defender.uuid, extraCostTier, extraCostCounts, element, variants: item.variantIndexes ?? [], ongoing: [], casterUuid: actor.uuid };
+            if (defender.isOwner) await postSpellEffect(data);
+            else requestGmAction('applySpellEffect', data);
+          }
+        }
+        return { html: html.join(''), hit };
+      };
+      parts.push(await runChain({ item, first: outcomes[0] ?? null, strike: strikeNext }));
+    }
+    if (actor && rules.siegeBolt) parts.push(await siegeAfterAttack(item, outcomes, { overcharge: effectiveOvercharge, variants: item.variantIndexes ?? [] }));
   }
 
   // 10. Schaden - save-triggered damage, grouped by savingThrowIndex: rolled here, with one saving-throw button per
@@ -1522,6 +1594,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.bloodExchange || triggered || chosen?.self) saveIndexes.clear();
   // A weapon spell that burns on every hit (Brennende Waffe) is saved against with the hit, not with the cast.
   if (damages.some(damage => damage.trigger === 'enchant')) for (const index of cauterSaves) saveIndexes.delete(index);
+  // Sturmklinge: so is its save.
+  if (rules.enchantSave) saveIndexes.delete(0);
   // The save of each projectile stands with its attack.
   if (attackCount > 1) for (const index of projectileSaves) saveIndexes.delete(index);
   if (saveIndexes.size && rules.saveAfterHit) parts.push(`<div class="sksk-roll-line">${game.i18n.localize('SKSK.DeathSpell.SaveAfterHit')}</div>`);
@@ -1640,7 +1714,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     // An action with its own template (Luftspeer's explosion, the gust of Investitur) places it itself.
     const placedByConstruct = (rules.construct && rules.construct !== 'storm') || rules.resonator;
     // A coating goes on a weapon: there is nothing to place.
-    if (area && area.distance > 0 && lineNumber === 1 && !placedByConstruct && !rules.coat && !(system.actions ?? []).some(action => action.indicator)) {
+    if (area && area.distance > 0 && lineNumber === 1 && !placedByConstruct && !rules.coat && (rules.areaRange > 0 || !(system.actions ?? []).some(action => action.indicator))) {
       // A wall grows by every Überladung.
       const grown = (value, step) => (value ? value + (step ?? 0) * overchargeCount : value);
       // Verzögerte Explosion: from the first Überladung on the blast reaches 10 m further.
@@ -1680,6 +1754,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (rules.climate > 0 && item.getFlag?.('sksk', 'climate')) parts.push(await doClimate(item, item.getFlag('sksk', 'climate')));
     if (rules.heatDraw > 0) parts.push(await markHeatDraw(item));
     if (rules.fireShield) parts.push(await castFireShield(item, overchargeCount));
+    if (rules.stormShield > 0) parts.push(await castStormShield(item));
+    const stormCast = { overcharge: effectiveOvercharge, variants: item.variantIndexes ?? [] };
+    if (rules.ballLightning) parts.push(await castBall(item, stormCast));
+    if (rules.blinkLine) parts.push(renderBlinkButtons(item, stormCast));
+    if (rules.thunderstorm) parts.push(renderStrikeButton(item, stormCast));
     if (rules.sustainOnCast && !system.sustaining) await setSpellSustaining(item, true);
     if (rules.detect) await startDetection(item);
     parts.push(await divinationCastParts(item, { tier: extraCostTier }));
@@ -1776,7 +1855,9 @@ export async function postBlastCard(item, blast) {
   return postSpellChatCard(item, parts, item.name);
 }
 
-export async function postSpellAttackCard(item, cast = {}, paid = '', saveIndex = null) {
+export async function postSpellAttackCard(realItem, cast = {}, paid = '', saveIndex = null) {
+  // The variants of the cast hold for its attacks as well (Ladung, natural storm).
+  const item = createVariantItem(realItem, cast.variants ?? []);
   const { overcharge = 0, element = null, extraCostTier = 0, extraCostCounts = [], variableMana = null } = cast;
   const parts = [formatRollCardHeading(item.name)];
   if (paid) parts.push(`<div class="sksk-roll-line">${paid}</div>`);
@@ -1788,6 +1869,16 @@ export async function postSpellAttackCard(item, cast = {}, paid = '', saveIndex 
     parts.push(await renderSpellEffectSaveButtonHTML(item, saveIndex, 0, cast.dcBonus?.[saveIndex] ?? 0, extraCostTier, extraCostCounts, element, ongoingAttribute(payloads)));
   }
   return postSpellChatCard(item, parts, item.name);
+}
+
+/** The save button of one creature against a status of the spell (a jumped-to target). */
+function renderStatusSave(item, status, defender, dcBonus = 0) {
+  const save = item.system.savingThrows?.[status.savingThrowIndex ?? 0];
+  if (!save) return '';
+  const attribute = Object.keys(save.testAttributes ?? {}).find(key => save.testAttributes[key]) ?? 'con';
+  return renderOnHitSaveHTML(item.actor, {
+    name: item.name, attribute, dc: computeSavingThrowValue(save, item.actor, 0, dcBonus, item.system), status: status.statusId, stacks: status.stacks || 1,
+  }, defender.uuid, 'SKSK.Storm.SaveAgainst');
 }
 
 /** The saving throw a hit with the weapon of a spell asks for (the scythe of Tod's Sense: Qual). */

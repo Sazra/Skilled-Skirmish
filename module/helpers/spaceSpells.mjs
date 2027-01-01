@@ -130,7 +130,7 @@ export async function teleportTo(token, to) {
 /* -------------------------------------------- */
 
 /** A click on the map (a small template shows the spot); null if closed. */
-async function pickPoint(name) {
+export async function pickPoint(name) {
   ui.notifications.info(L('PickPoint'));
   const scene = canvas.scene;
   const region = await canvas.regions.placeRegion({

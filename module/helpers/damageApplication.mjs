@@ -59,6 +59,10 @@ import { exceedsSize } from './spellActionRules.mjs';
 import { getActorToken, measureTokenDistance } from './tokenDistance.mjs';
 import { sendSpellEvent } from './spellEvents.mjs';
 import { armorWardEffect } from './darkSpells.mjs';
+import { immuneReplacement, parseSpec } from './stormRules.mjs';
+import { applyTargetTraits } from './targetTraits.mjs';
+import { stormKeyOf, stormShieldFilter, stormShieldTakes } from './stormShield.mjs';
+import { isHarmfulSpell } from './stormRules.mjs';
 import { parseSizeFactors } from './darkRules.mjs';
 import { absorbBiteWithResource, applyBiteHit, recordHurtTypes } from './bloodAbilities.mjs';
 import { rollAttackStatuses, applyStatusGains } from './attackStatus.mjs';
@@ -143,7 +147,7 @@ export function resolveClickRoller() {
 export function mergeDamageEntries(entries) {
   const totals = new Map();
   for (const entry of entries) {
-    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near, healCut, undeadHeal, weaknessPerStack, targetAcShare, statusBonus } = entry;
+    const { damageType, amount, ignoresBarrier, barrier, school, drainPercent, fpGroup, negativeLifeShare, manaShare, drainMana, concentration, near, healCut, undeadHeal, weaknessPerStack, targetAcShare, statusBonus, traits, stormKey } = entry;
     // Dark magic: hits that inflict Wounds, only some creatures, size factors, what a kill brings.
     const dark = Object.fromEntries(['inflict', 'onlyCategories', 'sizeFactors', 'killFp', 'fireKey', 'pureHeal', 'coat', 'vsPoisoned', 'manaGain',
       // Bard songs and spells: the die of a heal, what a creature under another spell takes on top, dearer revival.
@@ -151,7 +155,9 @@ export function mergeDamageEntries(entries) {
       // Rüstungsschlag: the share of the AC without what magic adds.
       'acShareWithoutMagic',
       // Blutmagie (helpers/bloodSpells.mjs#bloodDamage).
-      'needsBlood', 'onlyWounded', 'woundSteps', 'woundBonus']
+      'needsBlood', 'onlyWounded', 'woundSteps', 'woundBonus',
+      // Longinuus (rules.immuneSwap).
+      'immuneSwap']
       .filter(name => entry[name]).map(name => [name, entry[name]]));
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
@@ -160,8 +166,8 @@ export function mergeDamageEntries(entries) {
     // A Barrier grant (damageType "barrier", see helpers/barrier.mjs) only
     // merges with another one of the same kind and duration.
     const { biteResource } = entry;
-    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}|${healCut ?? 0}|${undeadHeal ?? 0}|${weaknessPerStack ?? 0}|${targetAcShare ?? 0}|${statusBonus ?? ''}|${JSON.stringify(dark)}`;
-    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...(healCut ? { healCut } : {}), ...(undeadHeal ? { undeadHeal } : {}), ...(weaknessPerStack ? { weaknessPerStack } : {}), ...(targetAcShare ? { targetAcShare } : {}), ...(statusBonus ? { statusBonus } : {}), ...dark, ...flags };
+    const key = `${damageType}|${ignoresBarrier ? 1 : 0}|${barrier ? JSON.stringify(barrier) : ''}|${ENTRY_FLAG_KEYS.filter(k => flags[k]).join(',')}|${school ?? ''}|${drainPercent ?? 0}|${fpGroup ?? ''}|${biteResource ?? ''}|${negativeLifeShare ?? 0}|${manaShare ?? 0}|${drainMana ? 1 : 0}|${concentration ? JSON.stringify(concentration) : ''}|${near ? JSON.stringify(near) : ''}|${healCut ?? 0}|${undeadHeal ?? 0}|${weaknessPerStack ?? 0}|${targetAcShare ?? 0}|${statusBonus ?? ''}|${JSON.stringify(dark)}|${traits?.name ?? ''}|${stormKey ?? ''}`;
+    const existing = totals.get(key) ?? { damageType, amount: 0, ...(ignoresBarrier ? { ignoresBarrier: true } : {}), ...(barrier ? { barrier } : {}), ...(school ? { school } : {}), ...(drainPercent ? { drainPercent } : {}), ...(fpGroup ? { fpGroup } : {}), ...(biteResource ? { biteResource } : {}), ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}), ...(drainMana ? { drainMana: true } : {}), ...(concentration ? { concentration } : {}), ...(near ? { near } : {}), ...(healCut ? { healCut } : {}), ...(undeadHeal ? { undeadHeal } : {}), ...(weaknessPerStack ? { weaknessPerStack } : {}), ...(targetAcShare ? { targetAcShare } : {}), ...(statusBonus ? { statusBonus } : {}), ...(traits ? { traits } : {}), ...(stormKey ? { stormKey } : {}), ...dark, ...flags };
     existing.amount += amount;
     totals.set(key, existing);
   }
@@ -328,6 +334,11 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   // Zeitmagie: an immune creature, and one in a Zeitkäfig, where everything waits (helpers/timeSpells.mjs).
   const untouched = timeImmuneLine(item, defender);
   if (untouched) return untouched;
+  // Sturmschild: the effects of a harmful fire, air or storm spell do not reach its wearer.
+  if (isHarmfulSpell(item.system) && [...(item.system.statusEffects ?? []), ...(item.system.foundryEffects ?? [])].some(matches)) {
+    const taken = await stormShieldTakes(defender, stormKeyOf(item));
+    if (taken.swallowed) return taken.line;
+  }
   if (rules.needsBlood && isBloodless(defender)) {
     // Only where this group had something to put on - the ongoing effects say it themselves (helpers/ongoing.mjs).
     if (![...(item.system.statusEffects ?? []), ...(item.system.foundryEffects ?? [])].some(matches)) return '';
@@ -991,6 +1002,27 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     entries = entries.filter(entry => !(entry.damageType === 'fire' && entry.spellLevel > 0));
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Fire.ShieldSwallowed', { name: foundry.utils.escapeHTML(defender.name) })}</div>`);
   }
+  // Sturmschild: what fire, air and storm spells do to the wearer is swallowed and feeds the shield.
+  const swallowed = await stormShieldFilter(defender, entries);
+  entries = swallowed.entries;
+  lines.push(...swallowed.lines);
+  // Metal armour and good grounding (helpers/targetTraits.mjs).
+  const traits = await applyTargetTraits(defender, entries);
+  entries = traits.entries;
+  lines.push(...traits.lines);
+  // Longinuus: immune to some of its elements, the others deal other dice instead of their own.
+  const swapping = entries.filter(entry => entry.immuneSwap);
+  if (swapping.length) {
+    const immune = type => ['immune', 'absorbed'].includes(applyElementalDefense(defender, type, 1000, attacker).outcome);
+    const { entries: left, swapped } = immuneReplacement(swapping, immune, parseSpec(swapping[0].immuneSwap));
+    if (swapped) {
+      const amounts = new Map();
+      for (const entry of left) amounts.set(entry, (await new Roll(swapped).evaluate()).total);
+      entries = entries.filter(entry => !entry.immuneSwap || left.includes(entry))
+        .map(entry => (amounts.has(entry) ? { ...entry, amount: amounts.get(entry) } : entry));
+      lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Storm.ImmuneSwap', { formula: swapped })}</div>`);
+    }
+  }
   // Wasserwand: fire that passes through it is halved (not the ticks of after-effects).
   if (attacker && !options.noMitigation && entries.some(entry => entry.damageType === 'fire') && wallBetween(attacker, defender)) {
     entries = entries.map(entry => (entry.damageType === 'fire' ? { ...entry, amount: Math.ceil(entry.amount / 2) } : entry));
@@ -1100,7 +1132,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
     const defended = weakness > 0
       ? { amount: Math.floor(amount * (1 + weakness)), healing: false, outcome: 'weakened' }
-      : applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: budget, weaknessPerStack: entry.weaknessPerStack });
+      : applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: budget, weaknessPerStack: entry.weaknessPerStack, unresisted: !!entry.unresisted });
+    // Longinuus: what would heal the creature does nothing.
+    if (defended.healing && entry.noHeal) Object.assign(defended, { amount: 0, healing: false, outcome: 'immune' });
     if (weakness > 0) heresyNotes.add(game.i18n.localize('SKSK.Patron.WeaknessToAether'));
     const { healing, outcome } = defended;
     // Herkuläische Stärke: the damage of this attack counts twice.
@@ -1417,6 +1451,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     lines.push(...await applyHitBackDamage(defender, attacker, entries, reflectEntries, { wounded: woundingHit }));
   }
 
+  // Heated armour and Benommenheit of metal come with the damage.
+  lines.push(...await traits.after());
   return { lines, damageDealt };
 }
 
@@ -1669,7 +1705,8 @@ export async function applyDamageFromChat(button) {
         ChatMessage.applyRollMode(resistedMessage, game.settings.get('core', 'rollMode'));
         return ChatMessage.create(resistedMessage);
       }
-      entries = halveDamageEntries(entries);
+      // A mark (Ionisierender Funken) does nothing on a miss.
+      entries = halveDamageEntries(entries.filter(entry => !entry.hitOnly));
       noteHTML = `<div class="sksk-roll-line">${game.i18n.localize('SKSK.AttackRoll.SpellMissHalfDamage')}</div>`;
     }
   }

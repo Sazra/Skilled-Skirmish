@@ -11,6 +11,7 @@ import { inAntimagic } from './spaceSpells.mjs';
 import { tickAreaPayload, ongoingAttribute, parseOngoingAttribute, releaseHeld, getActorsInPlay } from './ongoing.mjs';
 import { wallsOnPath, tokenCentre } from './walls.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
+import { passedByGrounded } from './targetTraits.mjs';
 import { getStatusStacks } from './statusEffects.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { parseModes } from './spellActionRules.mjs';
@@ -520,6 +521,8 @@ async function tickToken(region, token, data, moment, stop = null) {
   if (inAntimagic(token.actor)) return '';
   if (data.centreOnly && !inCentre(region, token)) return '';
   if (data.outerOnly && inCentre(region, token)) return '';
+  // The well grounded are no target of it.
+  if (passedByGrounded(token.actor, data.traits)) return '';
   // Lowered for this round; an aura does not burn its own caster.
   if (combat && area.lowered === combat.round) return '';
   if (area.selfAura && token.actor.uuid === area.casterUuid) return '';
@@ -539,8 +542,10 @@ async function tickToken(region, token, data, moment, stop = null) {
   // Every entry of the area acts once a round on its own.
   const key = `${data.onEnter || data.timing === 'enter' ? token.id : `${token.id}-${moment}`}-${data.slot ?? 0}${data.centreOnly ? '-centre' : ''}`;
   // A wall that stops asks again at every further try.
-  if (!(stop && moment === 'enter') && combat && areaOf(region).hit?.[key] === combat.round) return '';
-  if (combat) await region.setFlag('sksk', `area.hit.${key}`, combat.round);
+  // Elektrisches Feld: once per turn of whoever's turn it is, not once per round.
+  const stamp = combat ? (data.perTurn ? combat.round * 1000 + (combat.turn ?? 0) : combat.round) : 0;
+  if (!(stop && moment === 'enter') && combat && areaOf(region).hit?.[key] === stamp) return '';
+  if (combat) await region.setFlag('sksk', `area.hit.${key}`, stamp);
   // Inferno: the damage follows the temperature of the spot.
   if (data.heatDivisor > 0) {
     const amount = Math.floor(temperatureAtPoint(region.parent, centre) / data.heatDivisor);
