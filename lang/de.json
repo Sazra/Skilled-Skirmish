@@ -5465,7 +5465,7 @@
             "Line": "Prozentualer Schadensmodifikator ({percent} %): {amount}"
         },
         "Martial": {
-            "MissingSchools": "{name}: dafür fehlt {schools} (mindestens Stufe 1).",
+            "MissingSchools": "{name}: dafür fehlt {schools}.",
             "Needs": "braucht {schools}",
             "ChooseSeveral": "Wähle die Effekte. Jeder weitere kostet {mana} Mana zusätzlich.",
             "ChooseOne": "Wahl {number}",

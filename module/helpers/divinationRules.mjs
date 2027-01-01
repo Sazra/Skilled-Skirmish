@@ -42,6 +42,15 @@ export function unitTotals(count, mana, dc) {
   return { units, mana: (units - 1) * (mana || 0), dc: units * (dc || 0) };
 }
 
+/** A spell's duration text ("10 Minuten", "bis zu einer Stunde") as the duration of an effect; {} if it names no time. */
+export function durationFromText(text) {
+  const source = String(text ?? '');
+  const amount = Number(source.match(/\d+/)?.[0]) || 1;
+  if (/Stunde/i.test(source)) return { value: amount, units: 'hours' };
+  if (/Minute/i.test(source)) return { value: amount, units: 'minutes' };
+  return {};
+}
+
 /** The chance (percent) that an omen is false: rises with every cast after the first. */
 export function falseChance(casts, step) {
   return Math.min(100, Math.max(0, casts - 1) * (step || 0));

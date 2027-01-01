@@ -2,6 +2,7 @@
  * What the spells of Light magic do beyond their cast: sensing creatures (Erkenne ...), the charges of Schwächendes
  * Licht, the chains of the Himmelskettensiegel and Heiliger Hammer's Life dice.
  */
+import { durationFromText } from './divinationRules.mjs';
 import { compassDirection, lifeDiceFormula } from './lightRules.mjs';
 import { getSpellSchool } from './spells.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
@@ -126,10 +127,10 @@ export async function startDetection(item) {
   const old = detections(caster).filter(effect => effect.origin === item.uuid).map(effect => effect.id);
   if (old.length) await caster.deleteEmbeddedDocuments('ActiveEffect', old);
   const [effect] = await caster.createEmbeddedDocuments('ActiveEffect', [{
-    name: item.name, img: item.img, origin: item.uuid, duration: { value: 10, units: 'minutes' },
+    name: item.name, img: item.img, origin: item.uuid, duration: { value: 10, units: 'minutes', ...durationFromText(item.system.duration) },
     flags: { sksk: { marker: true, detect: {
       name: item.name, category: rules.detect, hostile: !!rules.detectHostile, walls: !!rules.detectWalls, distance: !!rules.detectDistance,
-      radius: item.system.ranges?.[0]?.distance || 10, concentration: !!item.system.castingMethods?.concentration,
+      radius: Math.max(0, ...(item.system.ranges ?? []).map(range => range.distance || 0)) || 10, concentration: !!item.system.castingMethods?.concentration,
     } } },
   }]);
   if (effect) await requestDetection(caster, effect.id);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseRequirements, missingRequirements, optionTotals, unitTotals, falseChance, attributeDc, analysisTiers, sensorSight, parseAnswers,
+  parseRequirements, missingRequirements, optionTotals, unitTotals, falseChance, attributeDc, analysisTiers, sensorSight, parseAnswers, durationFromText,
 } from '../module/helpers/divinationRules.mjs';
 
 const levels = table => key => table[key] ?? 0;
@@ -51,4 +51,11 @@ test('the eye sees further with every paid step', () => {
 
 test('answers are split at semicolons', () => {
   assert.deepEqual(parseAnswers(' ja; nein ;; vielleicht'), ['ja', 'nein', 'vielleicht']);
+});
+
+test('the duration of an effect from the text of a spell', () => {
+  assert.deepEqual(durationFromText('10 Minuten'), { value: 10, units: 'minutes' });
+  assert.deepEqual(durationFromText('Konzentration, bis zu einer Stunde'), { value: 1, units: 'hours' });
+  assert.deepEqual(durationFromText('Konzentration, bis zu einer Minuten'), { value: 1, units: 'minutes' });
+  assert.deepEqual(durationFromText(''), {});
 });

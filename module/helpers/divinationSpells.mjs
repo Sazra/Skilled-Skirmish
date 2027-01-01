@@ -10,14 +10,14 @@
  *
  * The pure rules are in divinationRules.mjs.
  */
-import { optionTotals, unitTotals, falseChance, analysisTiers, sensorSight, parseAnswers } from './divinationRules.mjs';
+import { optionTotals, unitTotals, falseChance, analysisTiers, sensorSight, parseAnswers, durationFromText } from './divinationRules.mjs';
 import { registerGmRelayAction, requestGmAction } from './gmRelay.mjs';
 import { getActorSkillLevel, getSkillLabel } from './skills.mjs';
 import { setStatusStacks, getStatusStacks } from './statusEffects.mjs';
 import { applyElementalDefense } from './defense.mjs';
 import { compassDirection } from './lightRules.mjs';
 import { pickSpot } from './earthSpells.mjs';
-import { getSpellSchool } from './spells.mjs';
+import { getSpellSchool, computeSpellManaCost } from './spells.mjs';
 import { getActorsInPlay } from './ongoing.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.Divination.${key}`, data) : game.i18n.localize(`SKSK.Divination.${key}`));
@@ -95,7 +95,8 @@ export async function chooseDivinationOptions(actor, item) {
   let units = 1;
   const lines = [];
   if (self) {
-    extraMana += rules.selfMana - (item.system.manaCost ?? 0);
+    // The cheaper price goes through the same reductions as the full one.
+    extraMana += computeSpellManaCost({ ...item.system.toObject(), manaCost: rules.selfMana }, actor).cost - computeSpellManaCost(item.system, actor).cost;
     lines.push(line(L('SelfCast')));
   }
   if (options.length) {
@@ -344,15 +345,6 @@ export async function locateFromChat(element) {
 const SENSOR = 'sensor';
 const sensorEffects = actor => [...(actor?.effects ?? [])].filter(effect => effect.flags?.sksk?.[SENSOR]);
 
-/** "Bis zu 10 Minuten", "Bis zu eine Stunde" -> an effect duration. */
-function durationOf(text) {
-  const source = String(text ?? '');
-  const amount = Number(source.match(/\d+/)?.[0]) || 1;
-  if (/Stunde/i.test(source)) return { value: amount, units: 'hours' };
-  if (/Minute/i.test(source)) return { value: amount, units: 'minutes' };
-  return {};
-}
-
 async function createSensor({ sceneId, x, y, itemUuid, targetUuid, tier }) {
   const scene = game.scenes.get(sceneId);
   const item = await fromUuid(itemUuid);
@@ -385,11 +377,11 @@ async function createSensor({ sceneId, x, y, itemUuid, targetUuid, tier }) {
     ],
   });
   if (!actor) return;
-  if (eye) await actor.update({ 'system.life.max': 10, 'system.life.value': 10 });
+  if (eye) await actor.update({ 'system.life.bonus': 10, 'system.life.value': 10 });
   const size = scene.grid.size;
   const [placed] = await scene.createEmbeddedDocuments('Token', [{ ...token, actorId: actor.id, x: Math.round(x - size / 4), y: Math.round(y - size / 4) }]);
   await caster.createEmbeddedDocuments('ActiveEffect', [{
-    name: `${L('SensorEffect')}: ${item.name}`, img: item.img, origin: item.uuid, duration: durationOf(item.system.duration),
+    name: `${L('SensorEffect')}: ${item.name}`, img: item.img, origin: item.uuid, duration: durationFromText(item.system.duration),
     flags: { sksk: { marker: true, [SENSOR]: {
       actorId: actor.id, tokenUuid: placed.uuid, spellUuid: item.uuid, follow: kind === 'follow' ? targetUuid ?? '' : '',
       concentration: !!item.system.castingMethods?.concentration,
@@ -407,9 +399,10 @@ export async function sensorFromChat(element) {
   const kind = item.system.rules?.sensor;
   let spot = null;
   let targetUuid = null;
-  if (kind === 'follow') {
-    const target = targetTokens()[0]?.document ?? (targets?.[0] ? await fromUuid(targets[0]) : null);
-    if (!target || target.parent.id !== canvas.scene.id) return ui.notifications.warn(L('NoTargetHere'));
+  // Without a token of what is observed (a thing, a creature not on the map) the sensor is put by hand and stays there.
+  const target = kind === 'follow' ? targetTokens()[0]?.document ?? (targets?.[0] ? await fromUuid(targets[0]) : null) : null;
+  if (target) {
+    if (target.parent.id !== canvas.scene.id) return ui.notifications.warn(L('NoTargetHere'));
     spot = middle(target);
     targetUuid = target.uuid;
   } else {

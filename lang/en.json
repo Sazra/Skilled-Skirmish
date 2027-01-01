@@ -5465,7 +5465,7 @@
       "Line": "Percent damage modifier ({percent}%): {amount}"
     },
         "Martial": {
-            "MissingSchools": "{name}: {schools} is missing (at least level 1).",
+            "MissingSchools": "{name}: {schools} is missing.",
             "Needs": "needs {schools}",
             "ChooseSeveral": "Choose the effects. Every further one costs {mana} Mana more.",
             "ChooseOne": "Choice {number}",

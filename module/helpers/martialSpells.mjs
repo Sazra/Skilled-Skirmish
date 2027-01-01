@@ -29,7 +29,7 @@ const list = text => String(text ?? '').split(',').map(part => part.trim()).filt
 
 /** The skills of a requirement ("a:2,b", "a|b:5") the actor does not meet, by their names and levels. */
 function missingSchools(actor, text) {
-  const name = ({ key, level }) => `${game.i18n.localize(getSkillLabel(key))}${level > 1 ? ` ${level}` : ''}`;
+  const name = ({ key, level }) => `${game.i18n.localize(getSkillLabel(key))} ${level}`;
   return missingRequirements(text, key => getActorSkillLevel(actor, key)).map(group => group.map(name).join(' / '));
 }
 
