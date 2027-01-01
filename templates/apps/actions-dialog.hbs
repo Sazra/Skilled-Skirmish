@@ -147,6 +147,11 @@
                   <i class="fas {{#if weapon.multiAttackActive}}fa-layer-group{{else}}fa-minus{{/if}}"></i>
                 </button>
                 {{/if}}
+                {{#if weapon.canChooseAmmunition}}
+                <button type="button" class="action-roll-button" data-action="chooseAmmunition" data-item-id="{{weapon.id}}" title="{{localize 'SKSK.MultiAttack.Stack'}}">
+                  <i class="fas fa-box"></i>
+                </button>
+                {{/if}}
                 {{#if weapon.hasHandSwitch}}
                 <button type="button" class="action-roll-button hand-switch" data-action="toggleHeldOneHanded" data-item-id="{{weapon.id}}" title="{{weapon.handSwitchTitle}}">
                   <i class="fas {{#if weapon.heldOneHandedNow}}fa-hand{{else}}fa-hands{{/if}}"></i>

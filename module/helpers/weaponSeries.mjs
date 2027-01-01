@@ -20,6 +20,33 @@ export function weaponMultiAttack(item) {
   return { ...setting, max, active: !!item.system.multiAttack?.active };
 }
 
+/** The stacks of the wielder a weapon can shoot from: arrows for a Bow, bolts and bullets for Feuerwaffen. */
+function fittingStacks(item) {
+  if (!item.actor || !RANGED_WEAPON_TYPES.includes(item.system.weaponType)) return [];
+  return item.actor.items.filter(other => {
+    if (other.type !== 'item' || !other.system.ammunition?.enabled) return false;
+    const model = getWeaponModel(other.system.ammunition.model);
+    return !model || model.weaponType === item.system.weaponType;
+  });
+}
+
+/** Switch the stack a weapon shoots from (Actions tab). */
+export async function chooseAmmunition(item) {
+  if (!item) return;
+  const chosen = item.system.ammunitionItem;
+  const button = (action, label) => ({ action, label, default: action === (chosen || 'none') });
+  const answer = await foundry.applications.api.DialogV2.wait({
+    window: { title: item.name },
+    content: `<p>${L('StackHint')}</p>`,
+    buttons: [
+      ...fittingStacks(item).map(stack => button(stack.id, `${escape(stack.name)} (${stack.system.quantity})`)),
+      button('none', L('NoStack')),
+    ],
+    rejectClose: false,
+  });
+  if (answer) await item.update({ 'system.ammunitionItem': answer === 'none' ? '' : answer });
+}
+
 /** What the weapon sheet shows for the multi attack and the ammunition stack. */
 export function multiAttackSheetData(item) {
   const modes = Object.fromEntries(['inherit', ...MULTI_ATTACK_MODES].map(mode => [mode, L(`Mode.${mode}`)]));
@@ -27,13 +54,7 @@ export function multiAttackSheetData(item) {
   const setting = weaponMultiAttack(item);
   const note = own === 'inherit' && setting.mode !== 'single'
     ? L('FromModel', { mode: L(`Mode.${setting.mode}`), count: setting.formula }) : '';
-  // Stacks of the wielder that fit: arrows for a Bow, bolts and bullets for Feuerwaffen.
-  const fits = stack => {
-    const model = getWeaponModel(stack.system.ammunition.model);
-    return !model || model.weaponType === item.system.weaponType;
-  };
-  const stacks = (item.actor?.items.filter(other => other.type === 'item' && other.system.ammunition?.enabled && fits(other)) ?? [])
-    .map(stack => [stack.id, `${stack.name} (${stack.system.quantity})`]);
+  const stacks = fittingStacks(item).map(stack => [stack.id, `${stack.name} (${stack.system.quantity})`]);
   const chosen = item.system.ammunitionItem;
   if (chosen && !stacks.some(([id]) => id === chosen)) stacks.push([chosen, L('AmmunitionGone')]);
   return {
@@ -52,6 +73,7 @@ export function addMultiAttackInfo(weapon) {
   if (weapon.hasMultiSwitch) weapon.multiSwitchTitle = L(setting.active ? 'SwitchOn' : 'SwitchOff', { count: setting.max });
   weapon.multiAttackLabel = setting.max > 1 && (setting.mode !== 'toggle' || setting.active)
     ? L(setting.mode === 'choice' ? 'LabelUpTo' : 'Label', { count: setting.max }) : '';
+  weapon.canChooseAmmunition = !!weapon.system.ammunitionItem || fittingStacks(weapon).length > 0;
   const ammunition = ammunitionState(weapon);
   weapon.ammunitionLabel = !ammunition ? '' : ammunition.missing ? L('AmmunitionGone') : `${ammunition.stack.name}: ${ammunition.stock}`;
 }
