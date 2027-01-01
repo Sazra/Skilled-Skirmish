@@ -4,7 +4,7 @@
   "_stats": {
     "coreVersion": "14.371",
     "systemId": "sksk",
-    "systemVersion": "1.88.0"
+    "systemVersion": "1.91.0"
   },
   "effects": [],
   "flags": {},
@@ -69,6 +69,7 @@
       "enabled": false
     },
     "castHoursPerLevel": 0,
+    "castOptions": [],
     "castingMethods": {
       "concentration": false,
       "medium": false,
@@ -107,7 +108,9 @@
         "negativeLifeShare": 0,
         "onSave": "half",
         "ongoingIndex": null,
+        "onlyWounded": false,
         "primaryOnly": false,
+        "requiresSkills": "",
         "savingThrowIndex": 0,
         "skillBonuses": [
           {
@@ -120,7 +123,8 @@
           }
         ],
         "trigger": "save",
-        "vsPoisoned": false
+        "vsPoisoned": false,
+        "woundSteps": 0
       },
       {
         "actionIndex": null,
@@ -142,7 +146,9 @@
         "negativeLifeShare": 0,
         "onSave": "none",
         "ongoingIndex": 0,
+        "onlyWounded": false,
         "primaryOnly": false,
+        "requiresSkills": "",
         "savingThrowIndex": null,
         "skillBonuses": [
           {
@@ -155,7 +161,8 @@
           }
         ],
         "trigger": "ongoing",
-        "vsPoisoned": false
+        "vsPoisoned": false,
+        "woundSteps": 0
       },
       {
         "actionIndex": null,
@@ -177,7 +184,9 @@
         "negativeLifeShare": 0,
         "onSave": "none",
         "ongoingIndex": 1,
+        "onlyWounded": false,
         "primaryOnly": false,
+        "requiresSkills": "",
         "savingThrowIndex": null,
         "skillBonuses": [
           {
@@ -190,7 +199,8 @@
           }
         ],
         "trigger": "ongoing",
-        "vsPoisoned": false
+        "vsPoisoned": false,
+        "woundSteps": 0
       },
       {
         "actionIndex": 1,
@@ -206,11 +216,14 @@
         "negativeLifeShare": 0,
         "onSave": "none",
         "ongoingIndex": null,
+        "onlyWounded": false,
         "primaryOnly": false,
+        "requiresSkills": "",
         "savingThrowIndex": null,
         "skillBonuses": [],
         "trigger": "action",
-        "vsPoisoned": false
+        "vsPoisoned": false,
+        "woundSteps": 0
       },
       {
         "actionIndex": 1,
@@ -232,7 +245,9 @@
         "negativeLifeShare": 0,
         "onSave": "only",
         "ongoingIndex": null,
+        "onlyWounded": false,
         "primaryOnly": false,
+        "requiresSkills": "",
         "savingThrowIndex": null,
         "skillBonuses": [
           {
@@ -245,7 +260,8 @@
           }
         ],
         "trigger": "action",
-        "vsPoisoned": false
+        "vsPoisoned": false,
+        "woundSteps": 0
       }
     ],
     "description": "Der Zaubernde erschafft innerhalb der Reichweite eine Wand aus magischen Flammen, die 20m lang, 10m hoch und 2m breit ist. Wenn die Wand erscheint müssen alle Kreaturen innerhalb des Wirkungsbereiches der Feuerwand einen Rettungswurf schaffen oder erleiden 7d8 + Skalierung Feuerschaden, ansonsten die Hälfte. Eine Seite der Wand, gewählt vom Zaubernden, verursacht 5d8 + Skalierung Feuerschaden, wenn Kreaturen ihren Zug innerhalb von 6m Entfernung zur Feuerwand beenden. Die andere Seite ist harmlos. Wenn eine Kreatur die Wand betritt oder ihren Zug innerhalb dieser beendet erhält diese ebenfalls 7d8 + Skalierung Feuerschaden. Das Gebiet, das die Feuerwand besetzt, gilt als schwieriges Gelände. Sobald und solange der Zaubernde die Wand aufrecht erhält, kann er 1 AP nutzen um die Wand für eine Runde zu senken. Der Zaubernde kann, während er die Wand aurecht erhält, für 2 AP 15 Mana zahlen, um die Wand bis zu 30m in eine Richtung zu bewegen. Alle Kreaturen, die sich im Bewegungsbereich der Wand befinden, müssen einen Rettungswurf schaffen oder werden von ihr mitgerissen und nehmen für jede 2m die sich die Wand mit ihnen bewegt 1d8 Feuerschaden (kein Bonus durch Fertigkeiten). Ist der Rettungswurf erfolgreich, dann nimmt die Kreatur 7d8 + Skalierung Feuerschaden und wird nicht mitgerissen. Sollte dieser Zauber überladen werden, dann erhöht sich stattdessen die Größe der Wand um 4m Länge, 2m Breite und 2m Höhe pro Überladungsstufe. Die Temperatur steigt im Wirkungsbereich für die Wirkungsdauer um 50°C und in anliegenden Feldern um 30°C. Hitze: Besetzt die Feuerwand ein Gebiet, das mindestens eine Temperatur von 200°C besitzt, dann erhöht sich die Größe des besetzten Gebiets um 10m in Länge, 2m in der Breite und 2m in der Höhe. Der Schaden erhöht sich um 2d8. Die nötige Hitze zur weiteren Vergrößerung der Feuerwand erhöht sich um 50°C.",
@@ -437,6 +453,7 @@
       "acShareWithoutMagic": false,
       "actionAttacks": false,
       "againstBaseAc": false,
+      "ageYears": 0,
       "antimagic": false,
       "apCutFinal": 0,
       "apFloor": 0,
@@ -461,7 +478,12 @@
       "blastMax": 0,
       "blindSave": 0,
       "blockDamage": false,
+      "bloodBinding": false,
+      "bloodExchange": "",
+      "bloodWard": false,
       "bond": false,
+      "bpPerBloodline": 0,
+      "bpPerWound": 0,
       "breakConcentrationFormula": "",
       "breakCount": 1,
       "breaksOnAp": 0,
@@ -469,6 +491,7 @@
       "breaksOnSpell": false,
       "buildCalculator": false,
       "burnRadius": 0,
+      "burningBlood": false,
       "cardNote": "",
       "castTimeSkill": "",
       "cauterWounds": "",
@@ -516,15 +539,18 @@
       "damageTiers": "",
       "darkness": false,
       "dcAttributeValue": "",
+      "dcFactor": 0,
       "decayDays": 0,
       "decayMin": 0,
       "detect": "",
+      "detectDistance": false,
       "detectHostile": false,
       "detectWalls": false,
       "dispelMana": 0,
       "doubleDiceNext": false,
       "doubleUnarmored": false,
       "doubleVsPlantsWater": false,
+      "dragonBlood": false,
       "drainOverflow": false,
       "durabilityByScaling": false,
       "effectChanges": "",
@@ -550,13 +576,17 @@
       "escapeFailDamage": "",
       "escapeFailType": "earth",
       "excludeCaster": false,
+      "falseStep": 0,
       "fireShield": false,
       "flameHeat": 0,
       "flameRadius": 0,
       "forcedTeleport": "",
+      "freeConcentrationWith": "",
+      "gmAnswers": "",
       "growLength": 4,
       "growWidth": 2,
       "halveManaElement": "",
+      "halveManaPatronSkill": "",
       "halveManaSkill": "",
       "halveStealth": false,
       "harvestRadius": 0,
@@ -572,19 +602,26 @@
       "killFpSkill": "",
       "killOnFail": false,
       "killSoulLevel": 0,
+      "learnSpell": false,
       "lifeDiceCount": 0,
+      "lifeWithMax": false,
       "liftCurse": false,
       "lightJourney": false,
       "lightRange": 0,
+      "lineCurse": false,
+      "lineGift": false,
       "lines": "",
       "livingFlame": false,
       "livingOnly": false,
+      "locate": false,
       "manaFromTargetMr": false,
       "manaGift": false,
       "manaModifier": "",
       "manaPerMetre": 0,
       "manaPerSchoolLevel": 0,
       "marginDamage": "",
+      "marginDice": "",
+      "marginStep": 0,
       "massKill": "",
       "memory": false,
       "messageCost": "",
@@ -592,11 +629,15 @@
       "mirrorBonus": 0,
       "mirrorCount": 0,
       "mirrorValue": "",
+      "momentStop": false,
       "napMinutes": 0,
       "napUses": 1,
       "nearBonus": 0,
       "nearRange": 0,
+      "needsBlood": false,
       "negativeLifeOnFail": false,
+      "noDamageBonus": false,
+      "oneActive": false,
       "onlyCategories": "",
       "overchargeChanges": "",
       "overchargeDice": "",
@@ -604,12 +645,16 @@
       "ownSpeedsOnly": false,
       "pain": false,
       "poison": "",
+      "powerChain": false,
       "pulseFormula": "",
       "pulseRadius": 0,
+      "quickStudy": false,
       "rangeGrowth": "",
       "rangeTiers": "",
       "reaction": "",
       "recurseRp": 0,
+      "redCloud": "",
+      "redCloudType": "death",
       "repeatCostKey": "",
       "repeatCostStep": 0,
       "requiresSkills": "",
@@ -618,6 +663,7 @@
       "resonanceRadius": 0,
       "resonanceScaling": false,
       "resonator": false,
+      "reveal": "",
       "revenge": false,
       "reverseMargin": 0,
       "reviveSurcharge": 0,
@@ -629,10 +675,13 @@
       "sealRadius": 0,
       "selfAura": 0,
       "selfEffects": false,
+      "selfMana": 0,
+      "sensor": "",
       "shieldGroup": "",
       "sideBand": 6,
       "simulacrum": false,
       "simulacrumManaRegen": false,
+      "siphon": false,
       "sizeFactors": "",
       "sizeMana": "",
       "sizeRanges": "",
@@ -657,6 +706,7 @@
       "sustainOnCast": false,
       "tallyStatus": "",
       "targetAcShare": 0,
+      "targetLevelMana": 0,
       "targetLimit": 0,
       "targets": {
         "extraAp": 0,
@@ -667,10 +717,18 @@
       },
       "teleport": "",
       "tierSkill": "",
+      "timeBackfire": false,
+      "timeKill": "",
+      "timeRest": false,
+      "timeShield": "",
       "totemCharges": "",
       "transferConcentration": false,
       "trapRadius": 0,
       "undeadHeal": 0,
+      "unitDc": 0,
+      "unitLabel": "",
+      "unitMana": 0,
+      "unitMax": 0,
       "upgradeImmunity": false,
       "upkeepFormula": "",
       "upkeepLife": false,
@@ -698,6 +756,7 @@
         "contest": false,
         "disadvantageStatuses": "",
         "extraCostIndex": null,
+        "extraTargetAttribute": "",
         "label": "Erschaffung",
         "skillBonuses": [],
         "testAttributes": {
@@ -726,6 +785,7 @@
         "contest": false,
         "disadvantageStatuses": "",
         "extraCostIndex": null,
+        "extraTargetAttribute": "",
         "label": "Bewegung",
         "skillBonuses": [],
         "testAttributes": {

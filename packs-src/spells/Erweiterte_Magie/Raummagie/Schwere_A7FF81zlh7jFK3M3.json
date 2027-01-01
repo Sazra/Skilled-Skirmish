@@ -4,7 +4,7 @@
   "_stats": {
     "coreVersion": "14.371",
     "systemId": "sksk",
-    "systemVersion": "1.88.0"
+    "systemVersion": "1.91.0"
   },
   "effects": [
     {
@@ -39,7 +39,7 @@
             "phase": "initial",
             "priority": 20,
             "type": "multiply",
-            "value": "0.5"
+            "value": 0.5
           }
         ]
       },
@@ -79,70 +79,70 @@
             "phase": "initial",
             "priority": 20,
             "type": "multiply",
-            "value": "0.25"
+            "value": 0.25
           },
           {
             "key": "system.flightBlocked",
             "phase": "initial",
             "priority": 20,
             "type": "upgrade",
-            "value": "1"
+            "value": 1
           },
           {
             "key": "system.weaponAttackAdvantage.axe",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-1"
+            "value": -1
           },
           {
             "key": "system.weaponAttackAdvantage.bow",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-1"
+            "value": -1
           },
           {
             "key": "system.weaponAttackAdvantage.bluntWeapon",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-1"
+            "value": -1
           },
           {
             "key": "system.weaponAttackAdvantage.dagger",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-1"
+            "value": -1
           },
           {
             "key": "system.weaponAttackAdvantage.firearms",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-1"
+            "value": -1
           },
           {
             "key": "system.weaponAttackAdvantage.martialArts",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-1"
+            "value": -1
           },
           {
             "key": "system.weaponAttackAdvantage.polearms",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-1"
+            "value": -1
           },
           {
             "key": "system.weaponAttackAdvantage.sword",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-1"
+            "value": -1
           }
         ]
       },
@@ -168,6 +168,7 @@
       "enabled": false
     },
     "castHoursPerLevel": 0,
+    "castOptions": [],
     "castingMethods": {
       "concentration": false,
       "medium": false,
@@ -288,6 +289,7 @@
       "acShareWithoutMagic": false,
       "actionAttacks": false,
       "againstBaseAc": false,
+      "ageYears": 0,
       "antimagic": false,
       "apCutFinal": 0,
       "apFloor": 0,
@@ -312,7 +314,12 @@
       "blastMax": 0,
       "blindSave": 0,
       "blockDamage": false,
+      "bloodBinding": false,
+      "bloodExchange": "",
+      "bloodWard": false,
       "bond": false,
+      "bpPerBloodline": 0,
+      "bpPerWound": 0,
       "breakConcentrationFormula": "",
       "breakCount": 1,
       "breaksOnAp": 0,
@@ -320,6 +327,7 @@
       "breaksOnSpell": false,
       "buildCalculator": false,
       "burnRadius": 0,
+      "burningBlood": false,
       "cardNote": "",
       "castTimeSkill": "",
       "cauterWounds": "",
@@ -367,15 +375,18 @@
       "damageTiers": "",
       "darkness": false,
       "dcAttributeValue": "",
+      "dcFactor": 0,
       "decayDays": 0,
       "decayMin": 0,
       "detect": "",
+      "detectDistance": false,
       "detectHostile": false,
       "detectWalls": false,
       "dispelMana": 0,
       "doubleDiceNext": false,
       "doubleUnarmored": false,
       "doubleVsPlantsWater": false,
+      "dragonBlood": false,
       "drainOverflow": false,
       "durabilityByScaling": false,
       "effectChanges": "",
@@ -401,13 +412,17 @@
       "escapeFailDamage": "",
       "escapeFailType": "earth",
       "excludeCaster": false,
+      "falseStep": 0,
       "fireShield": false,
       "flameHeat": 0,
       "flameRadius": 0,
       "forcedTeleport": "",
+      "freeConcentrationWith": "",
+      "gmAnswers": "",
       "growLength": 0,
       "growWidth": 0,
       "halveManaElement": "",
+      "halveManaPatronSkill": "",
       "halveManaSkill": "",
       "halveStealth": false,
       "harvestRadius": 0,
@@ -423,19 +438,26 @@
       "killFpSkill": "",
       "killOnFail": false,
       "killSoulLevel": 0,
+      "learnSpell": false,
       "lifeDiceCount": 0,
+      "lifeWithMax": false,
       "liftCurse": false,
       "lightJourney": false,
       "lightRange": 0,
+      "lineCurse": false,
+      "lineGift": false,
       "lines": "",
       "livingFlame": false,
       "livingOnly": false,
+      "locate": false,
       "manaFromTargetMr": false,
       "manaGift": false,
       "manaModifier": "",
       "manaPerMetre": 0,
       "manaPerSchoolLevel": 0,
       "marginDamage": "",
+      "marginDice": "",
+      "marginStep": 0,
       "massKill": "",
       "memory": false,
       "messageCost": "",
@@ -443,11 +465,15 @@
       "mirrorBonus": 0,
       "mirrorCount": 0,
       "mirrorValue": "",
+      "momentStop": false,
       "napMinutes": 0,
       "napUses": 1,
       "nearBonus": 0,
       "nearRange": 0,
+      "needsBlood": false,
       "negativeLifeOnFail": false,
+      "noDamageBonus": false,
+      "oneActive": false,
       "onlyCategories": "",
       "overchargeChanges": "",
       "overchargeDice": "",
@@ -455,12 +481,16 @@
       "ownSpeedsOnly": false,
       "pain": false,
       "poison": "",
+      "powerChain": false,
       "pulseFormula": "",
       "pulseRadius": 0,
+      "quickStudy": false,
       "rangeGrowth": "",
       "rangeTiers": "",
       "reaction": "",
       "recurseRp": 0,
+      "redCloud": "",
+      "redCloudType": "death",
       "repeatCostKey": "",
       "repeatCostStep": 0,
       "requiresSkills": "",
@@ -469,6 +499,7 @@
       "resonanceRadius": 0,
       "resonanceScaling": false,
       "resonator": false,
+      "reveal": "",
       "revenge": false,
       "reverseMargin": 0,
       "reviveSurcharge": 0,
@@ -480,10 +511,13 @@
       "sealRadius": 0,
       "selfAura": 0,
       "selfEffects": false,
+      "selfMana": 0,
+      "sensor": "",
       "shieldGroup": "",
       "sideBand": 0,
       "simulacrum": false,
       "simulacrumManaRegen": false,
+      "siphon": false,
       "sizeFactors": "",
       "sizeMana": "tiny:20, small:40, medium:80, large:160, huge:320, gigantic:640, titanic:1280",
       "sizeRanges": "",
@@ -508,6 +542,7 @@
       "sustainOnCast": false,
       "tallyStatus": "",
       "targetAcShare": 0,
+      "targetLevelMana": 0,
       "targetLimit": 0,
       "targets": {
         "extraAp": 0,
@@ -518,10 +553,18 @@
       },
       "teleport": "",
       "tierSkill": "",
+      "timeBackfire": false,
+      "timeKill": "",
+      "timeRest": false,
+      "timeShield": "",
       "totemCharges": "",
       "transferConcentration": false,
       "trapRadius": 0,
       "undeadHeal": 0,
+      "unitDc": 0,
+      "unitLabel": "",
+      "unitMana": 0,
+      "unitMax": 0,
       "upgradeImmunity": false,
       "upkeepFormula": "",
       "upkeepLife": false,
@@ -543,6 +586,7 @@
         "contest": false,
         "disadvantageStatuses": "",
         "extraCostIndex": null,
+        "extraTargetAttribute": "",
         "label": "",
         "skillBonuses": [
           {

@@ -7,7 +7,7 @@ import {
   manaSiphon, marginSteps, spilledMana, tappedLife, woundSteps,
 } from './bloodRules.mjs';
 import {
-  applyLifeChange, getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusInstancesTotal, isCombatActive,
+  applyLifeChange, getStatusStacks, setStatusStacks, increaseStatusStacks, addStatusInstance, getStatusInstancesTotal, isCombatActive,
   isActorsOwnTurn,
 } from './statusEffects.mjs';
 import { cappedMana, gainedMana, manaCostWith } from './deathRules.mjs';
@@ -735,7 +735,7 @@ async function recoil({ casterUuid }) {
   if (!caster) return '';
   const roll = await new Roll('2d10').evaluate();
   const result = await applyResolvedDamageEntries(caster, null, [{ damageType: 'aether', amount: roll.total }], null);
-  await increaseStatusStacks(caster, 'maxLifeDamage', roll.total);
+  await addStatusInstance(caster, 'maxLifeDamage', roll.total);
   return await roll.render() + line(L('Recoil', { name: escape(caster.name), amount: roll.total })) + result.lines.filter(Boolean).join('');
 }
 registerGmRelayAction('bloodRecoil', async data => {
@@ -863,6 +863,17 @@ export function registerBloodHooks() {
     if (game.user.id !== game.users.activeGM?.id || !effect.flags?.sksk?.draconicLock) return;
     if (effect.parent?.documentName === 'Actor') pauseDraconic({ casterUuid: effect.parent.uuid, paused: false });
   });
+  // Halved maximum pools (Linienfluch): what is over the new maximum is gone.
+  Hooks.on('createActiveEffect', (effect, options, userId) => {
+    const actor = effect.parent;
+    if (game.user.id !== userId || actor?.documentName !== 'Actor') return;
+    if (effect.system?.changes?.some(change => change.key === 'system.maxPoolsHalved')) clampPools(actor);
+  });
+}
+
+async function clampPools(actor) {
+  const { life, mana } = actor.system;
+  await actor.update({ 'system.life.value': Math.min(life.value, life.max), 'system.mana.value': Math.min(mana.value, mana.max) });
 }
 
 /** A lock that ran out at the start of the turn is taken off. */
