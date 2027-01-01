@@ -2,7 +2,7 @@ import { offerCurseRepeats } from './curses.mjs';
 import { restTimeEffects } from './timeSpells.mjs';
 import { advanceDecayByPause } from './ongoing.mjs';
 import { healRevengeDamage } from './deathSpells.mjs';
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import {
   getActorSkillLevel, isActorSkillUnlocked, getTrainedSkillLevel, findSkillDefinition, computeSkillBonusTotals,
 } from './skills.mjs';
@@ -435,7 +435,7 @@ export async function applyRest(actor, options) {
 
   const manaGain = computeRestMana(actor, segments, tier);
   const mana = actor.system.mana;
-  const newMana = Math.min(mana.max, mana.value + manaGain);
+  const newMana = cappedMana(mana, manaGain);
   if (newMana !== mana.value) {
     updates['system.mana.value'] = newMana;
     lines.push(game.i18n.format('SKSK.Rest.ManaGained', { amount: newMana - mana.value }));

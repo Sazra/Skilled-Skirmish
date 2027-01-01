@@ -11,7 +11,7 @@
  * Kinds: "plagueMana" (restores the maximum of a Meditation), "plagueDrain" (the targeted sick creature takes the damage
  * of its stage and the user heals that much).
  */
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import { saveScore, automaticRollMode } from './rollRecommendation.mjs';
 import { getStatusStacks, setStatusStacks, increaseStatusStacks, isStatusImmune, applyLifeChange, getStatusEffectName } from './statusEffects.mjs';
 import { changeResource, findResource } from './resourceUse.mjs';
@@ -122,7 +122,7 @@ export async function usePlagueManaAbility(actor, item, ability) {
   const factor = Math.max(1, Number(actor.system.meditationManaMultiplier) || 1);
   const total = (aura + skillBonus + (Number(actor.system.meditationManaBonus) || 0)) * factor + (Number(actor.system.meditationManaExtra) || 0);
   const mana = actor.system.mana;
-  const value = Math.min(mana.max, mana.value + gainedMana(actor, total));
+  const value = cappedMana(mana, gainedMana(actor, total));
   await actor.update({ 'system.mana.value': value });
   return postActionChatCard(actor, L('SKSK.Ability.Used', { name: ability.name }), null, 0,
     costLines.join('') + line(L('SKSK.StatusGain.ManaLine', { name: esc(ability.name), amount: value - mana.value })));

@@ -34,6 +34,9 @@ export default class SKSKBloodline extends SKSKItemBase {
     // A vampire line: its share is the vampire's Blutreinheit; the rank itself comes from the species
     // (species.system.vampireRank). maxRank: the line never counts higher than that rank (Mischblut: baron).
     schema.vampireLine = new fields.BooleanField({ initial: false });
+    // Of a line on a creature: which generation it is (1 = the Ursprung of the line, smaller is older, 0 = unknown).
+    // Blutmagie asks (helpers/bloodSpells.mjs).
+    schema.generation = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.maxRank = new fields.StringField({ required: true, blank: true, initial: "" });
 
     // Bonuses by vampire rank and bonuses the owner chooses (helpers/bloodlines.mjs#lineRankBonuses). rank "" = like the

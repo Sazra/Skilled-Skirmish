@@ -424,6 +424,8 @@ export default class SKSKSpell extends SKSKItemBase {
       disadvantageStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
       // Creatures with one of these statuses fail without a chance (Kontinentalbeben: prone creatures are caught).
       autoFailStatuses: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // The roller adds this attribute's modifier on top of what it tests (Fluch der Machtketten: Aura + Konstitution).
+      extraTargetAttribute: new fields.StringField({ required: true, blank: true, initial: "" }),
       attributeBonuses: new fields.ArrayField(new fields.SchemaField({
         attribute: new fields.StringField({ required: true, blank: false, initial: "wil" }),
         // true: the attribute's modifier: false: its full value.
@@ -473,6 +475,10 @@ export default class SKSKSpell extends SKSKItemBase {
       heal: new fields.BooleanField({ initial: false }),
       // Only for creatures that had a poison before this cast.
       vsPoisoned: new fields.BooleanField({ initial: false }),
+      // Only for creatures that were wounded before (Blutdorn), or once per started so many points of the target's
+      // Wound value before the hit (Blutreißerwaffe; 0 = once).
+      onlyWounded: new fields.BooleanField({ initial: false }),
+      woundSteps: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
       formula: new fields.StringField({ required: true, blank: true, initial: "1d6" }),
       damageType: new fields.StringField({ required: true, blank: false, initial: "fire" }),
       // "extraCost": gated on extraManaCosts (see above) instead of the
@@ -1051,6 +1057,27 @@ export default class SKSKSpell extends SKSKItemBase {
       detectDistance: flag(),
       // Only one creature at a time keeps the effects of this spell.
       oneActive: flag(),
+      // Blutmagie (helpers/bloodSpells.mjs). Nothing of it works on creatures without blood.
+      needsBlood: flag(),
+      // "life" (Leben anzapfen), "autophagy", "lifeblood" or "spilled" (Vergossenes Blut): the card asks for the amount.
+      bloodExchange: text(),
+      // Every so many points the save is missed by: one die more of marginDice and one Wound more.
+      marginStep: number(), marginDice: text(),
+      // Blutpunkte for a caster who can collect them: per Wound this spell inflicts and per own Blutlinie on top.
+      bpPerWound: number(), bpPerBloodline: number(),
+      // Halved Mana when a Patron of the caster has this skill as Patronsfertigkeit.
+      halveManaPatronSkill: text(),
+      // Damage of this dice formula for whoever attacks the bearer in melee (frozen at cast), half of it heals the caster.
+      redCloud: text(), redCloudType: text("death"),
+      // Offered when damage would reach the caster: as much Mana as damage turns it into healing (Antikes Blut).
+      bloodWard: flag(),
+      // Manavampirismus, Blutbindung, Linienweihe, Fluch der Machtketten, Drachenblut, Brennendes Blut, Linienfluch.
+      siphon: flag(), bloodBinding: flag(), lineGift: flag(), powerChain: flag(), dragonBlood: flag(),
+      burningBlood: flag(), lineCurse: flag(),
+      // A concentration spell needs none while an effect of this name is on the caster (Rasende Wut).
+      freeConcentrationWith: text(),
+      // Raising the maximum Life raises the current Life as much (Starkes Blut).
+      lifeWithMax: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

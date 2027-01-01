@@ -44,6 +44,11 @@ export function findAbilityLock(actor, item) {
  * @return {boolean}
  */
 export function abilityLockedOrWarn(actor, item, name) {
+  // Drachenblut: the draconic Blutlinien rest (helpers/bloodSpells.mjs).
+  if (Number(actor?.system?.draconicLock) > 0 && item?.type === 'bloodline' && item.system.exclusiveGroup === 'drakonisch') {
+    ui.notifications.warn(game.i18n.format('SKSK.Blood.LockedSpell', { name }));
+    return true;
+  }
   const category = findAbilityLock(actor, item);
   if (!category) return false;
   ui.notifications.warn(game.i18n.format('SKSK.AbilityLock.Blocked', {

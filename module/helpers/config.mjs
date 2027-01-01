@@ -174,6 +174,15 @@ SKSK.predefinedStatusEffects = [
     id: 'maxLifeDamage', img: 'icons/svg/skull.svg',
     nameKey: 'SKSK.StatusEffect.MaxLifeDamage.Name', descriptionKey: 'SKSK.StatusEffect.MaxLifeDamage.Description',
   },
+  // Blutmagie (helpers/bloodSpells.mjs): the stacks of Bluttoxizität are its stage.
+  {
+    id: 'manaPoisoning', img: 'icons/svg/degen.svg',
+    nameKey: 'SKSK.StatusEffect.ManaPoisoning.Name', descriptionKey: 'SKSK.StatusEffect.ManaPoisoning.Description',
+  },
+  {
+    id: 'bloodToxicity', img: 'icons/svg/blood.svg',
+    nameKey: 'SKSK.StatusEffect.BloodToxicity.Name', descriptionKey: 'SKSK.StatusEffect.BloodToxicity.Description',
+  },
   {
     id: 'cauterization', img: 'icons/svg/fire.svg',
     nameKey: 'SKSK.StatusEffect.Cauterization.Name', descriptionKey: 'SKSK.StatusEffect.Cauterization.Description',

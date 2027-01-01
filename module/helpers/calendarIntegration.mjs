@@ -1,4 +1,5 @@
 import { gainedMana } from './deathRules.mjs';
+import { bloodDaysPassed } from './bloodSpells.mjs';
 import { countActiveSummons } from './summoning.mjs';
 import { advanceOngoingByTime } from './ongoing.mjs';
 import { advanceAreasByTime } from './spellArea.mjs';
@@ -158,7 +159,7 @@ async function tickRegenForElapsedTime(seconds) {
 async function applyNaturalManaRegen(actor, segments) {
   const mana = actor.system.mana;
   if (!mana || mana.value >= mana.max) return;
-  const gained = Math.min(mana.max - mana.value, gainedMana(actor, segments * Math.max(0, computePassiveManaRegenPerSegment(actor))));
+  const gained = Math.min(Math.max(0, mana.max - mana.value), gainedMana(actor, segments * Math.max(0, computePassiveManaRegenPerSegment(actor))));
   if (gained <= 0) return;
   const update = { 'system.mana.value': mana.value + gained };
   // Counts for Manaregeneration's own FP like every other passive regeneration.
@@ -303,6 +304,8 @@ export function registerCalendariaIntegration() {
       if (!actor.items.some(item => item.type === 'class' || item.type === 'species' || item.type === 'talent')) continue;
       await postChargeLines(actor, await recoverChargesOnDayChange(actor, days));
     }
+    // Blutmagie: Bluttoxizität, its Constitution damage, Manavampirismus and what it left behind.
+    for (const actor of getTechniqueTickActors()) await bloodDaysPassed(actor, days);
     // Pestilenz: one Constitution save per day.
     for (const actor of getTechniqueTickActors()) await checkPestilenceDays(actor, days);
     // The "change of day" recovery rules of resources (Ressourcen-Definitionen).

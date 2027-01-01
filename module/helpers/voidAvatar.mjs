@@ -4,7 +4,7 @@
  * - "combo" (Mutation des Avatars): the Mutation abilities of the three Leeren classes at once.
  */
 
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { payPlainAbility, evaluateAbilityFormula } from './abilityRolls.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
@@ -45,7 +45,7 @@ export async function useGainRestoreAbility(actor, item, ability) {
   let result;
   if (choice === 'mana') {
     const mana = actor.system.mana;
-    const value = Math.min(mana.max, mana.value + gainedMana(actor, amount));
+    const value = cappedMana(mana, gainedMana(actor, amount));
     await actor.update({ 'system.mana.value': value });
     result = L('SKSK.Void.ManaRestored', { amount: Math.max(0, value - mana.value) });
   } else {

@@ -10,7 +10,7 @@
  *   failure the damage is dealt a second time.
  */
 
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import { attackKindMatches, attackStatusApplies } from './attackStatusRules.mjs';
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { evaluateConditions } from './conditions.mjs';
@@ -155,7 +155,7 @@ export async function applyStatusGains(attacker, statusIds) {
       html += `<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusGain.LifeLine', values)}</div>`;
     } else {
       const mana = attacker.system.mana;
-      await attacker.update({ 'system.mana.value': Math.min(mana.max, mana.value + gainedMana(attacker, amount)) });
+      await attacker.update({ 'system.mana.value': cappedMana(mana, gainedMana(attacker, amount)) });
       html += `<div class="sksk-roll-line">${game.i18n.format('SKSK.StatusGain.ManaLine', values)}</div>`;
     }
   }

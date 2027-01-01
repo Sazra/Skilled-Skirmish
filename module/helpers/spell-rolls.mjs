@@ -67,6 +67,7 @@ import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ong
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { castSong, renderAudienceButton, spellNeedsConcentration } from './songs.mjs';
+import { askBloodCast, runBloodCast, marginWounds, siphonMana, chainRecoil, payByChain, payByTarget, isDraconicLocked, woundValue } from './bloodSpells.mjs';
 import { noteConcentrationCast, releaseConcentration } from './concentration.mjs';
 import { renderAreaButton, placeSpellAreaFromChat, placeSelfAura } from './spellArea.mjs';
 import { renderEarthButtons, promptBuild, earthInvestiture } from './earthSpells.mjs';
@@ -858,7 +859,10 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
   const system = item.system;
   const rules = system.rules ?? {};
   // A coating (Naturmagie) may have no damage of its own; what only counts against the poisoned is kept apart.
-  const rows = damages.filter(damage => damage.trigger === 'enchant' && !damage.vsPoisoned);
+  const rows = damages.filter(damage => damage.trigger === 'enchant' && !damage.vsPoisoned && !(damage.woundSteps > 0));
+  // Blutreißerwaffe: so much more per started 10 of the target's Wound value, counted when the hit lands.
+  const wounding = damages.find(damage => damage.trigger === 'enchant' && damage.woundSteps > 0);
+  const woundBonus = wounding ? { step: wounding.woundSteps, per: Math.floor(evaluateResourceFormula(wounding.formula, actor)) } : null;
   if (!rows.length && !rules.coat) return '';
   const vsRows = damages.filter(damage => damage.trigger === 'enchant' && damage.vsPoisoned);
   const extra = scaledOvercharge > 0 ? evaluateResourceFormula(oc.bonusFormula, actor) * scaledOvercharge : 0;
@@ -880,6 +884,7 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     minutes: (rules.enchantMinutes || 1) + (rules.enchantOverchargeMinutes || 0) * overchargeCount,
     rangePercent: (rules.enchantRangePercent || 0) * level, rangeMin: (rules.enchantRangeMin || 0) * level,
     bodyPercent: rules.enchantBodyPercent || 0, healCut: rules.healCut || 0,
+    ...(woundBonus ? { woundBonus } : {}),
     ...(rules.enchantInflicts ? { inflicts: rules.enchantInflicts } : {}), ...(rules.enchantLocks ? { locks: true } : {}),
     ...(rules.enchantMundane ? { mundane: true } : {}),
     ...(rules.enchantAttribute ? { attribute: rules.enchantAttribute } : {}),
@@ -1137,6 +1142,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const target = resolveClickDefender();
     return buildAttackContext({ attacker: actor, kind: 'spell', defender: target && target !== actor ? target : null, damageTypes, school: getSpellSchool(system) });
   };
+  // Who was wounded before this cast (Blutdorn).
+  const woundedAtCast = { wounded: [], unwounded: [] };
+  for (const token of game.user.targets ?? []) {
+    if (token.actor) woundedAtCast[woundValue(token.actor) > 0 ? 'wounded' : 'unwounded'].push(token.actor.uuid);
+  }
   const rollDamageWithTechnique = async (damage) => {
     // A Barrier entry is no damage: no technique bonus, no extra damage, and
     // it does not count as "an attack/damage was rolled" for "Bis Nutzung".
@@ -1160,6 +1170,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     const drain = Math.max(system.drainPercent ?? 0, applyTech ? plan?.drain ?? 0 : 0);
     // "Already poisoned": counts only against who was poisoned before this cast (helpers/natureSpells.mjs).
     if (damage.vsPoisoned) entry.vsPoisoned = castId;
+    // Blutmagie: nothing on the bloodless, only on who was wounded, once per started 10 of the Wound value.
+    if (rules.needsBlood) entry.needsBlood = true;
+    if (damage.onlyWounded) entry.onlyWounded = woundedAtCast;
+    if (damage.woundSteps > 0) entry.woundSteps = damage.woundSteps;
     if (rules.consumeSpell && rules.consumeBonus) {
       entry.consume = { spell: rules.consumeSpell, dice: rules.consumeBonus, heal: rules.consumeHeal ? evaluateResourceFormula(rules.consumeHeal, actor) : 0 };
     }
@@ -1547,13 +1561,20 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     parts.push(`<div class="sksk-roll-line"><strong>${foundry.utils.escapeHTML(weakener.name)}</strong></div>`, await renderSpellEffectSaveButtonHTML(weakener, 0));
   }
 
+  // Blutmagie: what the cast itself does (helpers/bloodSpells.mjs).
+  if (actor && lineNumber === 1 && !attackOnly && !isAbilitySpellCopy(item)) {
+    parts.push(await runBloodCast(item, actor, item.getFlag?.('sksk', 'bloodCast') ?? null));
+    if (item.getFlag?.('sksk', 'bloodCast')) await item.setFlag('sksk', 'bloodCast', null);
+  }
+
   // 13. Status/Foundry effects and after-effects applied unconditionally - those of a spell on its caster by themselves.
   if (actor && rules.song) {
     if (lineNumber === 1) {
       parts.push(await castSong(item, { overcharge: overchargeCount, paidOvercharge: paidOvercharge ?? overchargeCount, variableMana, payloads }));
     }
   } else if (actor && rules.selfEffects) parts.push(await applySpellEffectGroup(item.uuid, 'unconditional', null, actor, extraCostTier, extraCostCounts, element, item.variantIndexes ?? [], { cauter: { overcharge: effectiveOvercharge } }));
-  else parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads, cauterAttrs));
+  // (Drachenblut and Brennendes Blut put theirs on by themselves.)
+  else if (!rules.dragonBlood && !rules.burningBlood) parts.push(renderSpellEffectApplyButtonHTML(item, 'unconditional', extraCostTier, extraCostCounts, element, payloads, cauterAttrs));
   // Natürlicher Strom: it waits on its caster for the next spell (one extra die per Überladung).
   if (actor && rules.doubleDiceNext) {
     const old = actor.effects.filter(effect => effect.flags?.sksk?.doubleDice).map(effect => effect.id);
@@ -1864,6 +1885,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 
   // Kampfkunst: the schools the spell needs.
   if (actor && !abilityOptions && !meetsSpellRequirements(actor, item)) return;
+  // Drachenblut: a Draken without the medium has no draconic powers for some rounds.
+  if (actor && !abilityOptions && isDraconicLocked(actor, item)) return ui.notifications.warn(game.i18n.format('SKSK.Blood.LockedSpell', { name: item.name }));
   // Dualfokus: the Life it takes on top of the Mana has to be there.
   if (actor && !abilityOptions && system.rules?.upkeepLife && actor.system.life.value < (system.manaCost ?? 0)) {
     return ui.notifications.warn(game.i18n.localize('SKSK.Martial.NotEnoughLife'));
@@ -1920,6 +1943,16 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // prompt aborts the cast.
   // A spell with a number of uses per day (the essences).
   if (actor && !abilityOptions && !(await checkDailyUses(actor, item))) return;
+
+  // Blutmagie: what a spell has to ask before it is paid (helpers/bloodSpells.mjs).
+  let bloodAsk;
+  if (actor && !abilityOptions) {
+    bloodAsk = await askBloodCast(item, actor);
+    if (bloodAsk === null) return;
+    if (bloodAsk !== undefined) await item.setFlag('sksk', 'bloodCast', bloodAsk);
+    // Autophagie: the Mana is as much as the days given.
+    if (bloodAsk?.mana !== undefined) variableMana = bloodAsk.mana;
+  }
 
   let costLines = [];
   let built = null;
@@ -2063,6 +2096,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     : 1;
   const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast, apFree,
     extraMana: effectChoice.extraMana + (strike?.extraMana ?? 0), noDeferral: !!strike,
+    manaFactor: bloodAsk?.manaFactor ?? 1, manaShare: bloodAsk?.manaShare ?? 0, shareTargetUuid: bloodAsk?.targetUuid ?? '',
     ...(built?.ritual ? { apFree: true, apNote: game.i18n.format('SKSK.Earth.BuildTime', { minutes: built.minutes }) } : {}) };
   // Spruchlose Magie travels with the variants (helpers/metamagic.mjs "chantless"), so a pending cast keeps it. The AP saved
   // count against the casting time of the spell as cast (with its other variants).
@@ -2446,6 +2480,8 @@ async function paySpellCast(item, ctx) {
     const manaResult = computeSpellManaCost(system, actor, overchargeCount, extraCostTier, extraCostCounts, variableMana, ritualCast);
     // Kampfkunst: further picked effects and an added spell cost on top.
     manaCost = ctx.freeMana ? 0 : targetMr ?? Math.max(0, manaResult.cost + (ctx.extraMana ?? 0));
+    // Blutbindung with older blood.
+    if (ctx.manaFactor > 0 && ctx.manaFactor !== 1) manaCost = Math.ceil(manaCost * ctx.manaFactor);
     // Hitzewirken: the warmth around the caster pays a part.
     if (manaCost > 0 && targetMr === null) {
       const drawn = await useHeatDraw(item, manaCost);
@@ -2463,6 +2499,20 @@ async function paySpellCast(item, ctx) {
 
     // Zyklus umkehren: the spell fills the Mana up instead of using it.
     const inverted = isCycleInverted(actor);
+    // Linienweihe: the target pays its agreed part. Fluch der Machtketten: a creature in the chains pays all.
+    if (!inverted && manaCost > 0 && ctx.manaShare > 0) {
+      const share = Math.min(ctx.manaShare, manaCost);
+      payByTarget(ctx.shareTargetUuid, share);
+      manaCost -= share;
+      parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Blood.Shared', { amount: share, own: manaCost })}</div>`);
+    }
+    if (!inverted && manaCost > 0) {
+      const payer = await payByChain(actor, manaCost);
+      if (payer !== null) {
+        parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Blood.PaidByChain', { name: foundry.utils.escapeHTML(payer), amount: manaCost })}</div>`);
+        manaCost = 0;
+      }
+    }
     if (inverted && manaCost > 0) {
       const mana = actor.system.mana;
       const restored = Math.max(0, Math.min(mana.max, mana.value + gainedMana(actor, manaCost)) - mana.value);
@@ -2845,7 +2895,12 @@ export async function resolveAndRollSavingThrow(rollingActor, casterItem, save, 
   }
   best ??= { label: '', value: 0, attributeKey: null };
 
-  const dc = contestTotal ?? computeSavingThrowValue(save, casterItem.actor, overchargeCount, dcBonus, casterItem.system);
+  // Blutfluch: saves against Wounds are harder for who is under it.
+  const wounds = (casterItem.system.statusEffects ?? []).some(entry => entry.statusId === 'wound' && entry.trigger === 'save' && (entry.savingThrowIndex ?? 0) === saveIndex);
+  const dc = contestTotal ?? computeSavingThrowValue(save, casterItem.actor, overchargeCount, dcBonus, casterItem.system)
+    + (wounds ? Number(rollingActor.system.woundSaveDc) || 0 : 0);
+  // Fluch der Machtketten: a second attribute on top.
+  const extraAttribute = save.extraTargetAttribute ? rollingActor.system.attributes?.[save.extraTargetAttribute]?.[modField] ?? 0 : 0;
   // Saves against a spell get the flat bonus of the key system.saveBonusVsMagic (Runenaura).
   const magicBonus = (casterItem.type === 'spell' ? (rollingActor.system.saveBonusVsMagic ?? 0) : 0)
     + (rollingActor.system.saveBonusAll ?? 0);
@@ -2859,7 +2914,7 @@ export async function resolveAndRollSavingThrow(rollingActor, casterItem, save, 
   // A Concentration check: the skill and its bonus come on top of the attribute.
   const concentration = save.concentration
     ? getActorSkillLevel(rollingActor, 'concentration') + (Number(rollingActor.system.concentrationBonus) || 0) : 0;
-  const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus + mirrorBonus + concentration}`, rollingActor, best.attributeKey), rollingActor);
+  const formula = applyHolyAura(applyD20Malus(`1d20 + ${best.value + magicBonus - damageMalus + mirrorBonus + concentration + extraAttribute}`, rollingActor, best.attributeKey), rollingActor);
   const result = await evaluateD20WithMode(formula, rollingActor.getRollData(), mode);
   const { roll, doubleCritical } = result;
   // Magische Erfahrung: a critical failure of a save (or contest) against a spell is a normal roll.
@@ -2987,13 +3042,16 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
 
   const r = await resolveAndRollSavingThrow(actor, item, save, saveIndex, overchargeCount, mode, ignoreSpecial, contestTotal, dcBonus);
   const negatedHTML = await recordNegatedSpell(actor, item, messageId, saveIndex, r.success);
+  let bloodHTML = '';
+  if (item.system.rules?.siphon && item.actor) bloodHTML += await siphonMana(item, actor, r.success);
+  if (item.system.rules?.powerChain && r.success && item.actor) bloodHTML += await chainRecoil(item);
 
   const vsLabel = r.isContest ? game.i18n.format('SKSK.Spell.Roll.VsContestTotal', { total: r.dc }) : `DC ${r.dc}`;
   const flavor = `${r.saveLabel} (${r.best.label}) ${game.i18n.localize('SKSK.Spell.Roll.Vs')} ${vsLabel}: ${r.outcome}`;
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor,
-    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}${renderSaveReminders(actor, item)}${negatedHTML}</div>`,
+    content: `<div class="sksk-chat-card sksk-action-card">${formatRollCardHeading(r.saveLabel)}${wrapCriticalBlock(await r.roll.render(), r.criticalType)}${r.luckHTML}${renderSaveReminders(actor, item)}${negatedHTML}${bloodHTML}</div>`,
     rolls: [r.roll],
   };
   ChatMessage.applyRollMode(messageData, game.settings.get('core', 'rollMode'));
@@ -3144,6 +3202,16 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
       entries = [...entries, margin.entry];
     }
   }
+  // Innblutstachel: the further the save is missed, the more dice and Wounds.
+  if (!r.success && rules.marginStep > 0) {
+    const extra = await marginWounds(item, actor, r.dc, r.roll.total);
+    if (extra) {
+      appliedHTML += extra.html;
+      entries = [...entries, extra.entry];
+    }
+  }
+  if (rules.siphon && item.actor) appliedHTML += await siphonMana(item, actor, r.success);
+  if (rules.powerChain && r.success && item.actor) appliedHTML += await chainRecoil(item);
   const technique = !r.success && techniqueItemUuid ? { itemUuid: techniqueItemUuid } : null;
   if (entries.length || technique) {
     if (r.success && dealt.some(entry => entry.onSave === 'half')) appliedHTML += `<div class="sksk-roll-line">${game.i18n.localize('SKSK.Ongoing.HalfDamage')}</div>`;

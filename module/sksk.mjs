@@ -33,6 +33,7 @@ import { placeConstructFromChat, manaResonanceFromChat, registerEarthHooks } fro
 import { registerTemperatureHooks } from './helpers/temperature.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
 import { endConcentrationSongs, registerSongHooks, applyToAudienceFromChat } from './helpers/songs.mjs';
+import { bloodSpellActions, registerBloodHooks } from './helpers/bloodSpells.mjs';
 import { registerConcentrationHooks, endConcentrationSustained } from './helpers/concentration.mjs';
 import {
   conjureFromChat, createSimulacrumFromChat, repairSimulacrumFromChat, memoryAuraFromChat, finishNapFromChat, splashFromChat,
@@ -307,6 +308,7 @@ Hooks.once('ready', async function () {
   registerTemperatureHooks();
   registerSpellLinkHooks();
   registerSongHooks();
+  registerBloodHooks();
   registerConcentrationHooks();
   registerSpellSpecialHooks();
   registerCasterBoundHooks();
@@ -637,6 +639,7 @@ Hooks.once('ready', async function () {
     investRecast: button => investRecastFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
     totemHeal: totemHealFromChat,
   });
+  Object.assign(spellActions, bloodSpellActions);
   Object.assign(spellActions, { divineReveal: revealFromChat, divineAnswer: answerFromChat, divineLearn: learnFromChat, divineLocate: locateFromChat, divineSensor: sensorFromChat });
   document.addEventListener('click', (event) => {
     const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));

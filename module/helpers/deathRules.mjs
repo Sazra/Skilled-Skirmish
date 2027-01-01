@@ -21,7 +21,11 @@ export function manaGain(system, amount) {
   return full > 0 && value(system, 'manaGainHalved') > 0 ? Math.floor(full / 2) : full;
 }
 
-export const gainedMana = (actor, amount) => manaGain(actor?.system, amount);
+// Manafrost (system.manaGainBlocked): nothing fills the Mana.
+export const gainedMana = (actor, amount) => (Number(actor?.system?.manaGainBlocked) > 0 ? 0 : manaGain(actor?.system, amount));
+
+/** The Mana after a gain that stops at the maximum - what is above it already (Vergossenes Blut) stays. */
+export const cappedMana = (pool, gained) => Math.max(pool.value, Math.min(pool.max, pool.value + gained));
 
 /** Manaverschwendung (system.manaCostIncreasePercent): what a Mana price becomes, rounded up. */
 export function manaCostWith(system, cost) {

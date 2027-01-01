@@ -54,6 +54,7 @@ import { triggerResources } from './resourceTriggers.mjs';
 import { findAttackStatusAutoHit, rollAttackStatuses, findSneakSave, statusLabel, applyStatusGains } from './attackStatus.mjs';
 import { renderSneakSaveHTML, renderOnHitSaveHTML } from './weaponAttack.mjs';
 import { noteConcealedAttack, isConcealedFrom, hasTargetedConcealment, endTargetedConcealment, noteAssassination } from './rogueAbilities.mjs';
+import { redCloudStrike } from './bloodSpells.mjs';
 
 /**
  * Tactic level 10's own flat AC bonus (see helpers/flanking.mjs) - a
@@ -1406,6 +1407,8 @@ export async function autoResolveAttackForTargets(rolls, comparisonType, attacke
 
   const mode = autoHit ? 'neutral' : await chooseAttackMode(recommendAttackMode(attacker, { comparisonType, killSkillKey, flanking, damageDice, lineProjectile, defender: defenders.length === 1 ? defenders[0] : null }));
   if (!mode) return '';
+  // Rote Wolke: every melee attacker takes its damage, hit or not.
+  if (damageEntries.some(entry => entry.melee)) for (const defender of defenders) redCloudStrike(attacker, defender);
 
   // The damage rerolls of the attacker's abilities (Zweihandwaffenkampf, Elementexperte):
   // the damage is applied right below, so they happen now, once, for all targets. The

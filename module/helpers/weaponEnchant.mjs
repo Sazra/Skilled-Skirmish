@@ -88,7 +88,7 @@ export async function enchantFromChat(element) {
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false, coat = null, attribute = '', manaPerHit = 0 }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false, coat = null, attribute = '', manaPerHit = 0, woundBonus = null }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -100,7 +100,7 @@ export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, fo
     name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
     // A coating of poison does not make the weapon magical.
     system: { changes: coat ? [] : [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId), ...(coat ? { coat } : {}), ...(attribute ? { attribute } : {}), ...(manaPerHit > 0 ? { manaPerHit } : {}) } } },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId), ...(coat ? { coat } : {}), ...(attribute ? { attribute } : {}), ...(manaPerHit > 0 ? { manaPerHit } : {}), ...(woundBonus ? { woundBonus } : {}) } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({
@@ -142,6 +142,8 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
     // Profane / Ätzende Waffe: the hit also wounds, once per weapon spell.
     let inflicts = enchant.inflicts ?? '';
     let manaPerHit = enchant.manaPerHit ?? 0;
+    // Blutreißerwaffe: the bonus per Wound value rides on the first damage and is counted when the hit lands.
+    let woundBonus = enchant.woundBonus ?? null;
     for (const [damageType, total] of evaluated.amounts) {
       const amount = percentOf(total, enchant.percent ?? 100);
       if (damageType === 'fire') fire += amount;
@@ -150,11 +152,16 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
         ...(cast && damageType === 'fire' ? { fireKey: `${effect.origin}|${cast}` } : {}),
         ...(enchant.drainPercent > 0 ? { drainPercent: enchant.drainPercent } : {}), ...(enchant.healCut > 0 ? { healCut: enchant.healCut } : {}),
         ...(inflicts && amount > 0 ? { inflict: inflicts } : {}), ...(coat ? { coat } : {}),
+        ...(woundBonus && amount > 0 ? { woundBonus: { ...woundBonus, base: total, percent: enchant.percent ?? 100 } } : {}),
         // Ursprüngliche Waffe: a hit that gets through gives its wielder Mana back.
         ...(manaPerHit && amount > 0 ? { manaGain: { actorUuid: actor.uuid, amount: manaPerHit } } : {}),
       });
       if (amount > 0) manaPerHit = 0;
       if (amount > 0) inflicts = '';
+      if (amount > 0 && woundBonus) {
+        lines.push(line(game.i18n.format('SKSK.Blood.PerWound', { per: woundBonus.per, step: woundBonus.step })));
+        woundBonus = null;
+      }
       const label = game.i18n.localize(CONFIG.SKSK.damageTypes[damageType] ?? damageType);
       lines.push(line(`${label}: <strong>${amount}</strong>${(enchant.percent ?? 100) < 100 ? ` (${enchant.percent} %)` : ''}`));
     }

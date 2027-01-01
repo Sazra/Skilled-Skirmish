@@ -8,6 +8,10 @@
       <input type="number" name="system.share" value="{{system.share}}" min="0" max="{{bloodlineMaxShare}}" step="1" data-dtype="Number" />
       <span class="hint">{{bloodlineTierLabel}}</span>
     </div>
+    <div class="resource">
+      <label class="resource-label" title="{{localize 'SKSK.Bloodline.GenerationHint'}}">{{localize 'SKSK.Bloodline.Generation'}}</label>
+      <input type="number" name="system.generation" value="{{system.generation}}" min="0" step="1" data-dtype="Number" />
+    </div>
     {{/if}}
   </div>
 </header>

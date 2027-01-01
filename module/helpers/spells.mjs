@@ -13,7 +13,7 @@ import { parseRangeGrowth } from './earthRules.mjs';
 import { halvingFactor } from './spellActionRules.mjs';
 import { tierFormula } from './spellRules.mjs';
 import { singingDurationFactor } from './songRules.mjs';
-import { getPatronElements } from './patronEnemies.mjs';
+import { getPatronElements, getFaithDeities } from './patronEnemies.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { computePatronDamageBonus, getActivePatronCombinedSchoolLevel, getActorPatron, getActorPatrons, isPatronSkill } from './religion.mjs';
 import { getElementalFireDamageBonus, getElementalDarkSaveDcBonus } from './elementalChargeEffects.mjs';
@@ -1104,7 +1104,9 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
   const halving = spellSystem.rules ?? {};
   cost *= halvingFactor(
     !!halving.halveManaSkill && !!actor && getActorSkillLevel(actor, halving.halveManaSkill) >= 1,
-    !!halving.halveManaElement && !!actor && getPatronElements(actor).includes(halving.halveManaElement),
+    (!!halving.halveManaElement && !!actor && getPatronElements(actor).includes(halving.halveManaElement))
+      // Blutreißerwaffe: a Patron with this Patronsfertigkeit.
+      || (!!halving.halveManaPatronSkill && !!actor && getFaithDeities(actor).some(deity => deity.skills?.includes(halving.halveManaPatronSkill))),
   );
   // A spell declared free (Mana cost 0, e.g. Hasserfüllte Macht, which costs Life
   // instead) stays free - the minimum of 1 below is for reduced costs only.

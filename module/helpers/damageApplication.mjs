@@ -5,10 +5,11 @@ import { wallBetween } from './walls.mjs';
 import { adjustHealing, entriesForCreature } from './deathRules.mjs';
 import { isPainImmune, hexDice, recurseButtons } from './curses.mjs';
 import { getActorCreatureCategories } from './weaponProperties.mjs';
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import { offerProtection, rewardProtection, hasForeignGuardian, splitGuardable } from './guardAlly.mjs';
 import { applyElementalDefense, getDurabilityAffectedArmor, getWornArmor, computeWeaponDamageReduction, computeMagicDamageReduction, computeSpellArmorClassBonus } from './defense.mjs';
 import { offerManaBlock } from './martialSpells.mjs';
+import { bloodDamage, offerBloodWard, bloodAfterDamage, prepareBloodEffect, isBloodless, gainBlood } from './bloodSpells.mjs';
 import { isDurabilityEnabled } from './materials.mjs';
 import {
   applyLifeChange, postCurseLine, negativeLifeOverflowHTML, getStatusStacks, setStatusStacks, increaseStatusStacks, getStatusEffectDefinitions, setRestrainedConfig,
@@ -148,7 +149,9 @@ export function mergeDamageEntries(entries) {
       // Bard songs and spells: the die of a heal, what a creature under another spell takes on top, dearer revival.
       'healDie', 'consume', 'reviveSurcharge',
       // Rüstungsschlag: the share of the AC without what magic adds.
-      'acShareWithoutMagic']
+      'acShareWithoutMagic',
+      // Blutmagie (helpers/bloodSpells.mjs#bloodDamage).
+      'needsBlood', 'onlyWounded', 'woundSteps', 'woundBonus']
       .filter(name => entry[name]).map(name => [name, entry[name]]));
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
@@ -325,6 +328,10 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   // Zeitmagie: an immune creature, and one in a Zeitkäfig, where everything waits (helpers/timeSpells.mjs).
   const untouched = timeImmuneLine(item, defender);
   if (untouched) return untouched;
+  if (rules.needsBlood && isBloodless(defender)) {
+    return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Blood.NoEffect', { name: foundry.utils.escapeHTML(defender.name) })}</div>`;
+  }
+  const lifeMaxBefore = defender.system.life?.max ?? 0;
   const kept = await queueForCage(defender, { kind: 'spell', args: [itemUuid, group, savingThrowIndex, extraCostTier, extraCostCounts, element, variants, { casterUuid, song }] });
   if (kept) return kept;
   // What the spell put on the creature, to take it back later (helpers/spellLinks.mjs).
@@ -346,6 +353,8 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     // A Wound rolls its own damage (helpers/wounds.mjs) instead of stacking.
     if (entry.statusId === 'wound') {
       lines.push(await applyWounds(defender, stacks));
+      // Blutdorn, Innblutstachel: Blutpunkte for the caster per Wound.
+      if (rules.bpPerWound > 0) lines.push(await gainBlood(realItem.actor, rules.bpPerWound * stacks));
       continue;
     }
     // A cauterized Wound takes half the fire damage of this cast (helpers/fireSpells.mjs).
@@ -509,6 +518,7 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
       lines.push(...speed.lines);
       if (!speed.create) continue;
     }
+    prepareBloodEffect(item, defender, effectData);
     const created = await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
     if (created?.length) {
       linked.effects.push(...created.map(effect => effect.id));
@@ -526,6 +536,9 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectApplied', { name: entry.name || item.name, target: defender.name })}</div>`);
   }
   if (group === 'save' && rules.armorMalus > 0) lines.push(...await applyArmorMalus(item, realItem.actor, defender));
+  // Starkes Blut: the current Life rises with the maximum.
+  const lifeRise = (defender.system.life?.max ?? 0) - lifeMaxBefore;
+  if (rules.lifeWithMax && lifeRise > 0) await applyLifeChange(defender, lifeRise, { cost: true });
   if (needsSpellLink(item.system)) await linkSpellEffects(item, defender, linked);
   return lines.join('');
 }
@@ -746,6 +759,13 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   // Granitwaffe: its extra blunt damage counts only against heavy armour.
   const heavy = getEquippedArmorSkillKeys(defender).includes('heavyArmor');
   entries = entries.filter(entry => !entry.heavyOnly || heavy);
+  // Blutmagie: the blood of the creature, its Wounds so far, what a Blood-rage adds to a weapon hit.
+  const blood = bloodDamage(defender, attacker, entries, {
+    woundValue: getStatusInstancesTotal(defender, 'wound'),
+    weaponHit: !options.noSpecials && !options.noMitigation && (options.attackKind ?? classifyDamageKind(entries, killSkillKey)) !== 'spell' && (killSkillKey === 'martialArts' || isWeaponAttackSkill(killSkillKey)),
+  });
+  entries = blood.entries;
+  wounds += blood.wounds;
   // Death spells (helpers/deathRules.mjs): what the creature is decides what reaches it.
   const deathLines = [];
   const creature = getActorCreatureCategories(defender);
@@ -858,6 +878,11 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }
   }
 
+  // Antikes Blut: what would arrive heals instead, and nothing else of the hit happens.
+  if (reactionsAllowed && !protection && attacker !== defender) {
+    const ward = await offerBloodWard(defender, entries);
+    if (ward) return { lines: [...pacifiedLines, ...burnLines, ...mitigationLines, ward], damageDealt: 0 };
+  }
 
   // A pure Barrier grant is not a hit - armor durability only suffers from damage.
   // Zerschmetternd (Shattering): such a weapon deals five times the durability
@@ -1236,7 +1261,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     const gained = Math.min(taken, manaDrained);
     if (gained > 0 && attacker?.isOwner && attacker !== defender) {
       const pool = attacker.system.mana;
-      await attacker.update({ 'system.mana.value': Math.min(pool.max, pool.value + gainedMana(attacker, gained)) });
+      await attacker.update({ 'system.mana.value': cappedMana(pool, gainedMana(attacker, gained)) });
       lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Ongoing.ManaDrained', { name: foundry.utils.escapeHTML(attacker.name), amount: gained })}</div>`);
     }
   }
@@ -1282,6 +1307,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     }]);
     lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Curse.HealCutApplied', { name: foundry.utils.escapeHTML(defender.name), amount: healCut })}</div>`);
   }
+  lines.push(...await bloodAfterDamage(defender, attacker, damageDealt, { wasDead: wasAlreadyDead }));
   // Resource triggers (data/abilityResources.mjs): the defender took damage, the attacker dealt it.
   if (damageDealt > 0) {
     const schools = [...new Set(entries.map(entry => entry.school).filter(Boolean))];
@@ -1366,7 +1392,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
       const gain = Math.max(0, (defender.system.resources?.level?.value ?? 0) * (attacker.system.attributes?.wil?.mod ?? 0));
       if (gain) {
         const mana = attacker.system.mana;
-        await attacker.update({ 'system.mana.value': Math.min(mana.max, mana.value + gainedMana(attacker, gain)) });
+        await attacker.update({ 'system.mana.value': cappedMana(mana, gainedMana(attacker, gain)) });
         await applyLifeChange(attacker, gain);
         lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.DeathSpell.Reaped', { name: foundry.utils.escapeHTML(attacker.name), amount: gain })}</div>`);
       }

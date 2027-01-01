@@ -1,4 +1,4 @@
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import {
   getStatusEffectDefinitions, getStatusStacks, applyLifeChange,
 } from './statusEffects.mjs';
@@ -102,7 +102,7 @@ export async function applyElapsedRegen(actor, { tenMinuteTicks = 0, thirtyMinut
   }
   if (mana > 0) {
     const current = actor.system.mana;
-    const newValue = Math.min(current.max, current.value + gainedMana(actor, mana));
+    const newValue = cappedMana(current, gainedMana(actor, mana));
     if (newValue > current.value) {
       await actor.update({ 'system.mana.value': newValue });
       lines.push(game.i18n.format('SKSK.Regen.Mana', { amount: newValue - current.value }));

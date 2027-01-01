@@ -31,6 +31,9 @@ async function card(actor, html) {
 /** Whether a spell of this caster needs Concentration (bard magic does not from Singing 10 on). */
 export function spellNeedsConcentration(system, actor) {
   if (!system.castingMethods?.concentration) return false;
+  // Beißende Wut, Blutrausch: no Concentration while the Rasende Wut runs.
+  const free = system.rules?.freeConcentrationWith;
+  if (free && [...(actor?.effects ?? [])].some(effect => !effect.disabled && effect.name.startsWith(free))) return false;
   return getSpellSchool(system) !== 'bardic' || singingNeedsConcentration(getActorSkillLevel(actor, 'singing'));
 }
 

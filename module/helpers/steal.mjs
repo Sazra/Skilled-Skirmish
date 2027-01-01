@@ -7,7 +7,7 @@
  * Both creatures carry a marker (flags.sksk.steal) that undoes its own side when it ends; attributes and skill
  * levels are changes of that effect itself.
  */
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import { evaluateChargeFormula } from './abilityCharges.mjs';
 import { payPlainAbility } from './abilityRolls.mjs';
 import { postActionChatCard } from './actions.mjs';
@@ -127,7 +127,7 @@ async function endSteal(effect) {
     }
   } else if (data.kind === 'mana') {
     const value = data.role === 'target'
-      ? Math.min(actor.system.mana.max, actor.system.mana.value + data.amount)
+      ? cappedMana(actor.system.mana, data.amount)
       : Math.max(0, actor.system.mana.value - data.amount);
     await actor.update({ 'system.mana.value': value });
   }

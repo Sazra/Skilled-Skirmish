@@ -1,6 +1,7 @@
 import { handleTimeTurnStart, queueForCage } from './timeSpells.mjs';
 import { offerChainSaves, handleDetectionTurnStart } from './lightSpells.mjs';
-import { adjustHealing, gainedMana, manaCostWith, isManaBlocked } from './deathRules.mjs';
+import { toxicityOnHeal, handleToxicityTurnStart, handleBurningBloodTurnStart, expireDraconicLock } from './bloodSpells.mjs';
+import { cappedMana, adjustHealing, gainedMana, manaCostWith, isManaBlocked } from './deathRules.mjs';
 import { postActionChatCard } from './actions.mjs';
 import { checkSpellLinks } from './spellLinks.mjs';
 import { techniqueCooldownStart } from './techniqueCooldown.mjs';
@@ -338,6 +339,9 @@ export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffe
       await postCurseLine(actor, 'HealingHarms', { amount: healing.amount });
       delta = -healing.amount;
     } else delta = healing.amount;
+    // Bluttoxizität: half the healing from stage 2, none at stage 4.
+    const toxic = delta > 0 ? getStatusStacks(actor, 'bloodToxicity') : 0;
+    if (toxic >= 2) delta = toxic >= 4 ? 0 : Math.floor(delta / 2);
     if (!delta) return { lifeDelta: 0, negativeLifeDelta: 0 };
   }
   // Dem Tod trotzen: whatever damage would take the Life to 0 (poison, Wounds ...) - asked once; an attack's damage was
@@ -384,6 +388,7 @@ export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffe
   }
   // Dunkle Verbindung (helpers/darkSpells.mjs) passes on what really changed.
   if (!noBond && (lifeDelta || negativeLifeDelta)) await sendSpellEvent('lifeChanged', { actor, lifeDelta, negativeLifeDelta });
+  if (!cost && lifeDelta > 0) await toxicityOnHeal(actor);
   return { lifeDelta, negativeLifeDelta };
 }
 
@@ -634,6 +639,7 @@ export async function setStatusStacks(actor, id, stacks) {
     return;
   }
   if (id === 'exhaustion') clamped = Math.min(clamped, 10);
+  if (id === 'bloodToxicity') clamped = Math.min(clamped, 4);
   // Pestilenz: the symptom stage goes up to 20 (helpers/pestilence.mjs).
   if (id === 'pestilence') clamped = Math.min(clamped, 20);
   // A status definition may cap its stacks (Fluch der Starrheit: 5) and give them a lifetime (Flüche: 1 minute).
@@ -658,6 +664,10 @@ export async function setStatusStacks(actor, id, stacks) {
   const def = getStatusEffectDefinitions().find(d => d.id === id);
   const name = `${def?.name || id} (${clamped})`;
   const changes = buildStatModifierChanges(def, clamped);
+  // Bluttoxizität, stage 4: +5 on every physical attribute.
+  if (id === 'bloodToxicity' && clamped >= 4) {
+    for (const key of ['str', 'dex', 'con', 'per', 'app']) changes.push({ key: `system.attributeBonuses.${key}.special`, mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: '5' });
+  }
   // fpGainBonuses can't be reduced to an ADD-mode system.changes key (see
   // buildStatModifierChanges' own doc comment) - baked into a flag instead,
   // pre-scaled by the current stack count same as changes' own per-stack
@@ -1549,7 +1559,8 @@ async function handleFrostbiteTurnStart(actor) {
  * @return {Promise<TurnStartTickResult>}
  */
 async function handleWoundTurnStart(actor) {
-  const total = getStatusInstancesTotal(actor, 'wound');
+  // Blutfluch (system.woundDamagePercent): Wounds hurt that much more.
+  const total = Math.floor(getStatusInstancesTotal(actor, 'wound') * (100 + (Number(actor.system.woundDamagePercent) || 0)) / 100);
   if (!total) return { damage: 0, descriptionLines: [], extraSections: [] };
   const lifeChange = await applyLifeChange(actor, -total);
   const descriptionLines = [formatTurnStartLifeLine(actor, total, false, getStatusEffectName('wound'))];
@@ -1808,7 +1819,7 @@ export async function activateActiveManaCore(actor, effect) {
     changes: [...(effect.changes ?? []), { key: 'system.mana.bonus', mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: String(bonus) }],
   });
   const mana = actor.system.mana;
-  await actor.update({ 'system.mana.value': Math.min(mana.max, mana.value + bonus) });
+  await actor.update({ 'system.mana.value': cappedMana(mana, bonus) });
   if (getStatusStacks(actor, 'concentration') <= 0) {
     await setStatusStacks(actor, 'concentration', 1);
   }
@@ -1944,7 +1955,7 @@ async function handleElementalChargeTurnStart(actor) {
   const manaGen = getElementalNatureManaGen(actor);
   if (manaGen > 0) {
     const oldValue = actor.system.mana.value;
-    const newValue = Math.min(actor.system.mana.max, oldValue + gainedMana(actor, manaGen));
+    const newValue = cappedMana(actor.system.mana, gainedMana(actor, manaGen));
     if (newValue !== oldValue) {
       await actor.update({ 'system.mana.value': newValue });
       lines.push(game.i18n.format('SKSK.StatusEffect.ElementalChargeManaGen', { amount: newValue - oldValue }));
@@ -2348,6 +2359,9 @@ export async function handleCombatTurnStart(actor, round) {
   const frostbite = await handleFrostbiteTurnStart(actor);
   const wound = await handleWoundTurnStart(actor);
   const custom = await handleCustomTurnStart(actor);
+  await expireDraconicLock(actor);
+  const burning = await handleBurningBloodTurnStart(actor);
+  const toxicity = await handleToxicityTurnStart(actor);
   const restrainedSections = [...await handleRestrainedTurnStart(actor), ...await offerChainSaves(actor)];
   // Erkenne ...: what is sensed now.
   await handleDetectionTurnStart(actor);
@@ -2366,10 +2380,11 @@ export async function handleCombatTurnStart(actor, round) {
   const barrierLines = await handleBarrierTurnStart(actor);
   const manaRegenLines = [...await handleManaRegenTurnStart(actor), ...await handleLifeRegenTurnStart(actor), ...await handleRoundCostTurnStart(actor)];
 
-  const totalDamage = poison.damage + frostbite.damage + wound.damage + custom.damage;
+  const totalDamage = poison.damage + frostbite.damage + wound.damage + custom.damage + burning.damage + toxicity.damage;
   const descriptionLines = [
     ...dazedLines,
     ...poison.descriptionLines, ...frostbite.descriptionLines, ...wound.descriptionLines, ...custom.descriptionLines,
+    ...burning.descriptionLines, ...toxicity.descriptionLines,
     ...totemLines, ...techniqueLines, ...spellUpkeepLines, ...elementalChargeLines, ...pathAbilityLines, ...abilityLines, ...barrierLines, ...manaRegenLines,
     ...devoured.lines,
   ];

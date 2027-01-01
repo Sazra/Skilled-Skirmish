@@ -6,6 +6,7 @@
  */
 import { CONSTRUCT_KINDS, isDestroyed, resonanceBonus, energyCount, assignHeld, trapAffects, pathPoints, hexagon, buildCost } from './earthRules.mjs';
 import { outcomeShare, metresPerUnit } from './ongoingRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import { rollRepeatSave, concludeEndSave, endOngoing } from './ongoing.mjs';
 import { pickArea } from './spellArea.mjs';
 import { centreOf, tokenOf } from './temperature.mjs';
@@ -462,7 +463,7 @@ async function manaResonance({ sceneId, itemUuid, overcharge, radius }) {
       if (construct.mana > 0 && creator) {
         const amount = construct.mana * destroyed.length;
         if (amount > 0) {
-          await creator.update({ 'system.mana.value': Math.min(creator.system.mana.max, creator.system.mana.value + amount) });
+          await creator.update({ 'system.mana.value': cappedMana(creator.system.mana, gainedMana(creator, amount)) });
           sections.push(line(L('ColumnMana', { name: escape(creator.name), amount })));
         }
       }
@@ -629,7 +630,7 @@ export async function constructTurn(region, actor) {
   if (construct.kind === 'energy') {
     const amount = energyCount(column, list, construct.range);
     if (!amount) return '';
-    await actor.update({ 'system.mana.value': Math.min(actor.system.mana.max, actor.system.mana.value + amount) });
+    await actor.update({ 'system.mana.value': cappedMana(actor.system.mana, gainedMana(actor, amount)) });
     return line(L('ColumnMana', { name: escape(actor.name), amount }));
   }
   if (construct.kind !== 'pulse' || !construct.pulse) return '';

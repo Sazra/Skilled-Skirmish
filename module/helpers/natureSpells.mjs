@@ -8,7 +8,7 @@ import { getActorCreatureCategories } from './weaponProperties.mjs';
 import { rollRepeatSave, applyOngoing, getActorsInPlay } from './ongoing.mjs';
 import { applyResolvedDamageEntries } from './damageApplication.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.Nature.${key}`, data) : game.i18n.localize(`SKSK.Nature.${key}`));
 const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -159,7 +159,7 @@ export async function contestVortex(actor, region, manaPaid) {
 async function gainMana({ actorUuid, mana }) {
   const actor = await fromUuid(actorUuid);
   const pool = actor?.system.mana;
-  if (pool) await actor.update({ 'system.mana.value': Math.min(pool.max, pool.value + gainedMana(actor, mana)) });
+  if (pool) await actor.update({ 'system.mana.value': cappedMana(pool, gainedMana(actor, mana)) });
 }
 registerGmRelayAction('natureMana', gainMana);
 

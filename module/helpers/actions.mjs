@@ -1,6 +1,6 @@
 import { effectOnHitSaves, renderStrikeButtons } from './martialSpells.mjs';
 import { renderOnHitSaveButton } from './spell-rolls.mjs';
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import { getActorSkillLevel } from "./skills.mjs";
 import { getMartialArtsAttacks } from './shapeRules.mjs';
 import { RANGED_WEAPON_TYPES } from "../data/weapon.mjs";
@@ -1017,7 +1017,7 @@ export async function rollMeditation(actor, { count = 1, noCharges = false, apCo
   const total = Math.floor(((rolls.reduce((sum, r) => sum + r.total, 0) + count * (Number(actor.system.meditationManaBonus) || 0)) * manaFactor + manaExtra) * factor);
 
   const mana = actor.system.mana;
-  const newValue = Math.min(mana.max, mana.value + gainedMana(actor, total));
+  const newValue = cappedMana(mana, gainedMana(actor, total));
   const restored = newValue - mana.value;
   await actor.update({
     ...spendActionPoints(actor, totalAp),

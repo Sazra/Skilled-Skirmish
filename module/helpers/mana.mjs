@@ -60,6 +60,11 @@ function computeManaComponents(actor) {
       pushAbility(item.name, item.system.manaBonusFormula);
     }
   }
+  const gained = Number(actor.system.mana?.gained) || 0;
+  if (gained) rows.push({ label: game.i18n.localize('SKSK.Blood.ManaGainedForGood'), perLevel: null, value: gained });
+  const drawn = Number(actor.system.mana?.damage) || 0;
+  if (drawn) rows.push({ label: game.i18n.localize('SKSK.Blood.ManaDrawnOut'), perLevel: null, value: -drawn });
+
   const flatBonus = Number(actor.system.manaBonusFlat) || 0;
   if (flatBonus) rows.push({ label: game.i18n.localize('SKSK.Breakdown.EffectBonus'), perLevel: null, value: flatBonus });
 

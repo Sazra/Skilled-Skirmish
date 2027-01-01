@@ -16,7 +16,8 @@ import { computeNaturalMaterialBonus, computeArmorClass, computeMagicResistance 
 import { buildExtraDamageSchema } from '../helpers/extraDamage.mjs';
 import { buildRetaliationSchema } from '../helpers/retaliation.mjs';
 import { selfEffectSlug, isSelfEffectRunning, getChoiceRollData } from '../helpers/selfEffect.mjs';
-import { countActiveBloodlines, bloodlineAbilityValues, bloodGrade } from '../helpers/bloodlines.mjs';
+import { countActiveBloodlines, bloodlineAbilityValues, bloodGrade, hasEffect as hasBloodlineShare } from '../helpers/bloodlines.mjs';
+import { soloProgenitor } from '../helpers/bloodRules.mjs';
 import { collectBloodlineBoost } from '../helpers/bloodlineBoost.mjs';
 import { applyResistanceStacking } from '../helpers/resistanceStacking.mjs';
 import { SKILL_VARIANT_KEYS } from '../helpers/rogueRules.mjs';
@@ -92,7 +93,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       max: new fields.NumberField({ ...requiredInteger, initial: 5 }),
       // Flat bonus added on top of the computed max mana - not meant to be
       // hand-edited, but targeted by Active Effects via "system.mana.bonus".
-      bonus: new fields.NumberField({ ...requiredInteger, initial: 0 })
+      bonus: new fields.NumberField({ ...requiredInteger, initial: 0 }),
+      // Manavampirismus: maximum Mana drawn out of the creature (heals 1 per 6 days) and gained for good.
+      damage: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      gained: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 })
     });
     schema.actionPoints = new fields.SchemaField({
       value: new fields.NumberField({ ...requiredInteger, initial: 3, min: 0 }),
@@ -1711,7 +1715,12 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.healingReceivedReduction = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0, max: 100 });
     // Death magic curses (helpers/deathRules.mjs): fixed points off every healing, healing that harms, Mana gains halved,
     // Mana costs raised by a percentage, no use of Mana at all; and immunity to pain (Schmerz, Qual, Pein).
-    for (const key of ['healingReductionFlat', 'healingHarms', 'manaGainHalved', 'manaCostIncreasePercent', 'manaBlocked', 'painImmunity']) {
+    // Blutmagie (helpers/bloodSpells.mjs): no blood; no Mana gain; percent of the damage dealt healed; Wounds every
+    // weapon or Martial Arts hit inflicts and damage per started 10 of the target's Wound value; Wound damage in percent,
+    // added to saves against Wounds, damage of Blutmagie taken in percent; and the locked powers of a Drake.
+    for (const key of ['healingReductionFlat', 'healingHarms', 'manaGainHalved', 'manaCostIncreasePercent', 'manaBlocked', 'painImmunity',
+      'bloodless', 'manaGainBlocked', 'lifeStealPercent', 'weaponHitWounds', 'woundTenDamage', 'woundDamagePercent', 'woundSaveDc',
+      'bloodMagicVulnerability', 'draconicLock', 'physicalHalved', 'maxPoolsHalved']) {
       schema[key] = new fields.NumberField({ ...requiredInteger, initial: 0 });
     }
     // Transzendentes Wachstum: every gain of skill points counts this many times.
@@ -2202,6 +2211,12 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       // added to this one attribute's own "reiner" roll (attributes.hbs),
       // not to skill checks that merely use it as one of their modifiers.
       attribute.unlimitedBonus = this.parent ? computeUnlimitedAttributeBonus(this.parent, key) : 0;
+      // Linienfluch: the physical values count half.
+      if ((this.physicalHalved ?? 0) > 0 && ['str', 'dex', 'con', 'per', 'app'].includes(key)) {
+        attribute.value = Math.floor(attribute.value / 2);
+        attribute.mod = Math.floor((attribute.value - 10) / 2) + modifierBonus;
+        attribute.modExcludingSpecial = Math.floor(attribute.value / 2) - 5 + modifierBonus;
+      }
     }
 
     // Magischer Körper: after the loop, Willenskraft has to be computed first. baseValue/baseMod stay (maximum Life).
@@ -2234,6 +2249,11 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
       this.life.max = shape?.options.life === 'form' ? shape.values.life : computeMaxLife(this.parent);
       this.negativeLife.max = computeMaxNegativeLife(this.parent);
       this.mana.max = computeMaxMana(this.parent);
+      // Linienfluch: half the maximum Life and Mana.
+      if ((this.maxPoolsHalved ?? 0) > 0) {
+        this.life.max = Math.floor(this.life.max / 2);
+        this.mana.max = Math.floor(this.mana.max / 2);
+      }
       this.actionPoints.max = computeMaxActionPoints(this.parent);
       this.reactionPoints.max = computeMaxReactionPoints(this.parent);
       // naturalMaterialBonus.value must be computed before armorClass,
@@ -2356,6 +2376,9 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     data.bloodGrade = bloodGrade(this.bloodlineExtraCharges, this.bloodlineBoost);
     data.bloodlines = countActiveBloodlines(ownedItems)
       + [...ownedItems].filter(item => item.type === 'talent' && item.system.talentType === 'bloodline').length;
+    // "@soloProgenitor" = 1 for the Ursprung of the only Blutlinie (Blutdorn, Blutklauen, Blutklinge).
+    data.soloProgenitor = soloProgenitor([...ownedItems]
+      .filter(item => item.type === 'bloodline' && hasBloodlineShare(item.system.share)).map(item => item.system));
 
     // "@channelUses" = the uses per day of the Kanalisiere Göttlichkeit of the actor's Patron ("(2x am Tag)" in its text; 0 if none).
     data.channelUses = getPatronChannelUses(this.parent);

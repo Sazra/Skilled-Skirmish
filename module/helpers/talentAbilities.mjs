@@ -7,7 +7,7 @@
  *   speaker's Inspiration skill and Barrier of the formula in resourceUse.bonus.
  */
 
-import { gainedMana } from './deathRules.mjs';
+import { cappedMana, gainedMana } from './deathRules.mjs';
 import { postActionChatCard, rollRegeneration } from './actions.mjs';
 import { payAbilityCost, evaluateAbilityFormula, payPlainAbility, renderAbilityNote } from './abilityRolls.mjs';
 import { findResource, changeResource } from './resourceUse.mjs';
@@ -286,7 +286,7 @@ export async function useNextSpellAbility(actor, item, ability) {
   let result = '';
   if (picked === 'mana') {
     const before = actor.system.mana.value;
-    const after = Math.min(actor.system.mana.max, before + gainedMana(actor, mana));
+    const after = cappedMana(actor.system.mana, gainedMana(actor, mana));
     await actor.update({ 'system.mana.value': after });
     result = line(L('SKSK.NextSpell.ManaRestored', { amount: after - before }));
   } else {
