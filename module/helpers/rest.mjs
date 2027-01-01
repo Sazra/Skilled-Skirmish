@@ -1,4 +1,5 @@
 import { offerCurseRepeats } from './curses.mjs';
+import { restTimeEffects } from './timeSpells.mjs';
 import { advanceDecayByPause } from './ongoing.mjs';
 import { healRevengeDamage } from './deathSpells.mjs';
 import { gainedMana } from './deathRules.mjs';
@@ -400,6 +401,7 @@ export async function applyRest(actor, options) {
   let search = null;
   const searchTier = isBreak ? determineRestTier(segments) : null;
   const searchCount = isSurvivalActive(actor) ? Math.min(Number(options.searches) || 0, computeSearchMax(actor, searchTier)) : 0;
+  // A magical Pause (Zeitige Rast) costs no food or water.
   if (searchCount > 0) {
     const { chooseSkillRollAttributeAndMode } = await import('./skillRolls.mjs');
     const choice = await chooseSkillRollAttributeAndMode('survival', findSkillDefinition('survival'), actor);
@@ -428,7 +430,7 @@ export async function applyRest(actor, options) {
   // The day's food and water first (without Calendaria), then what was searched for, then the costs of this Pause.
   if (isSurvivalActive(actor) && restSettlesDay(tier)) lines.push(...await settleSurvivalDays(actor, 1));
   if (search) lines.push(...await searchForFood(actor, search));
-  const survival = planSurvivalPause(actor, computeSurvivalWants(actor, { segments, tier, regenForHealing, regenForExhaustion }));
+  const survival = options.magical ? null : planSurvivalPause(actor, computeSurvivalWants(actor, { segments, tier, regenForHealing, regenForExhaustion }));
 
   const manaGain = computeRestMana(actor, segments, tier);
   const mana = actor.system.mana;
@@ -677,6 +679,9 @@ export async function applyRest(actor, options) {
   if (!isCalendariaActive() && (tier === 'anpassung' || tier === 'genesung')) await checkPestilenceDays(actor, 1);
   // Resources with a half-life (Blutpool) decay twice as fast during a Pause, unless the creature is immune (Vampire).
   if (tier && !actor.system.noPauseDecayAcceleration) await applyHalfLifeDecay(actor, segments * SEGMENT_MINUTES * 60);
+
+  // Zeitige Rast counts from the last long rest.
+  lines.push(...await restTimeEffects(actor, tier));
 
   // Charges of "once" abilities: per Abschnitt of a Pause, and - without
   // Calendaria - the "change of day" recovery after an Anpassungspause.

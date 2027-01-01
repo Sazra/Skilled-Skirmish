@@ -1,5 +1,6 @@
 import { meetsSpellRequirements, chooseSpellEffects, chooseStrike, performStrike, renderMartialLines, promptMetres } from './martialSpells.mjs';
 import { needsSpacePlan, planSpaceCast, resolveSpaceCast, inAntimagic, antimagicAllows, forcedTeleport } from './spaceSpells.mjs';
+import { timeCastParts } from './timeSpells.mjs';
 import { gainedMana, isManaBlocked, manaPrice } from './deathRules.mjs';
 import { fireTriggerActions } from './triggerActions.mjs';
 import { buildDefenseProfile } from './barrierProfile.mjs';
@@ -1655,6 +1656,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     // Investitur des Feuers: the burning air around the caster moves with them.
     if (rules.selfAura > 0) await placeSelfAura(item, payloads.filter(payload => payload.trigger === 'area'), rules.selfAura);
     parts.push(await livingFlameAfterCast(item));
+    parts.push(await timeCastParts(item, { overcharge: overchargeCount }));
   }
 
   // "Bis Nutzung": an effect this cast used (an attack/damage was rolled) is

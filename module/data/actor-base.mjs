@@ -332,6 +332,16 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
         .map(key => [key, new fields.NumberField({ ...requiredInteger, initial: 0 })])
     ));
     schema.movementBonusAll = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Zeitmagie (helpers/timeSpells.mjs): a bonus or penalty only for the ways of movement the creature has.
+    schema.movementBonusOwn = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // A slow takes so many maximum Action Points, but not below the floor.
+    schema.actionPointLoss = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    schema.actionPointLossFloor = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+    // Above 0: no effect of time magic / an endless lifespan.
+    schema.timeImmunity = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    schema.timeless = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Damage of a turn start counts so many times (Über-Beschleunigung: 2).
+    schema.turnDamageMultiplier = new fields.NumberField({ ...requiredInteger, initial: 0 });
     // Above 0: the flying speed is at least the walking speed (Active Effect target; Leerenplünderer Mutation: wings).
     schema.flightFromWalking = new fields.NumberField({ required: true, nullable: false, initial: 0 });
     // A bonus in percent of the base speed per movement type (Active Effect target; Krieger der Natur: +60 % walking).

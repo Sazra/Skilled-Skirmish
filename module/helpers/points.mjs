@@ -1,5 +1,6 @@
 import { getActorSkillLevel } from './skills.mjs';
 import { computeLehrenTargetBonus } from './lehren.mjs';
+import { apAfterLoss } from './timeRules.mjs';
 
 /**
  * An actor's maximum Action Points - no longer directly user-editable (see
@@ -15,7 +16,8 @@ export function computeMaxActionPoints(actor) {
   const reflexesLevel = getActorSkillLevel(actor, 'reflexes');
   const bonus = actor.system.actionPoints?.bonus ?? 0;
   const lehrenBonus = computeLehrenTargetBonus(actor, 'actionPoints');
-  return Math.max(0, Math.round(3 + Math.min(reflexesLevel, 3) + bonus + lehrenBonus));
+  const max = Math.max(0, Math.round(3 + Math.min(reflexesLevel, 3) + bonus + lehrenBonus));
+  return apAfterLoss(max, actor.system.actionPointLoss ?? 0, actor.system.actionPointLossFloor ?? 0);
 }
 
 /**

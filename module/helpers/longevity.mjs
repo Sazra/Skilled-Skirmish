@@ -184,8 +184,8 @@ export async function applyPendingLongevityGrowth(actor) {
  * @param {number} years
  * @return {string|null} The new age string, or null if it has no leading number.
  */
-function addYearsToAge(age, years) {
-  const match = /^(\s*)(\d+)(.*)$/s.exec(age ?? '');
+export function addYearsToAge(age, years) {
+  const match = /^(\s*)(-?\d+)(.*)$/s.exec(age ?? '');
   if (!match) return null;
   return `${match[1]}${Number(match[2]) + years}${match[3]}`;
 }

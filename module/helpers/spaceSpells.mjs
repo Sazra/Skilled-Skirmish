@@ -15,6 +15,7 @@ import { applyResolvedDamageEntries } from './damageApplication.mjs';
 import { rollSpellItem } from './spell-rolls.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
+import { timeShieldBlocks } from './timeSpells.mjs';
 import {
   parseSpec, teleportCost, messageMana, sizeMana, pointAway, pointToward, firstPointInside, reflects,
 } from './spaceRules.mjs';
@@ -195,7 +196,7 @@ async function chooseDestination(actor, item, spec) {
 const schoolLevel = (actor, system) => (system.magicSchool ? getActorSkillLevel(actor, system.magicSchool) : 0);
 
 /** Whether a cast of this spell needs planning (planSpaceCast). */
-export const needsSpacePlan = rules => !!(rules?.teleport || rules?.sizeMana || rules?.messageCost || rules?.forcedTeleport);
+export const needsSpacePlan = rules => !!(rules?.teleport || rules?.sizeMana || rules?.messageCost || rules?.forcedTeleport || rules?.targetLevelMana);
 
 /**
  * What is decided before a Raum spell is paid: destination, target or message and so its cost.
@@ -227,6 +228,16 @@ export async function planSpaceCast(actor, item) {
     const size = getActorSizeCategory(targets[0]);
     plan.mana = sizeMana(rules.sizeMana, size);
     plan.lines.push(line(L('SizeCost', { name: escape(targets[0].name), size: game.i18n.localize(CONFIG.SKSK.sizeCategories[size] ?? size), mana: plan.mana })));
+  } else if (rules.targetLevelMana) {
+    // Zeitkäfig: the Mana by the level of the target.
+    const targets = [...(game.user.targets ?? [])].map(token => token.actor).filter(Boolean);
+    if (targets.length !== 1) {
+      ui.notifications.warn(game.i18n.format('SKSK.Water.NeedTarget', { name: item.name }));
+      return null;
+    }
+    const level = Math.max(1, targets[0].system.resources?.level?.value ?? 1);
+    plan.mana = rules.targetLevelMana * level;
+    plan.lines.push(line(game.i18n.format('SKSK.Time.LevelCost', { name: escape(targets[0].name), level, mana: plan.mana })));
   } else if (rules.messageCost) {
     const spec = parseSpec(rules.messageCost);
     const answer = await Dialog().wait({
@@ -597,6 +608,8 @@ async function reflectAttack({ defender, attacker, damageDice, lineProjectile })
  */
 export async function offerSpaceReactions({ defender, attacker, damageDice = [], isArea = false, lineProjectile = false, comparisonType }) {
   if (!defender) return null;
+  const stuck = timeShieldBlocks(attacker, defender, damageDice);
+  if (stuck) return { kind: 'failed', failText: L('AttackFails'), html: stuck };
   if (isPhasedOut(defender)) {
     const reaches = game.user.isGM && await Dialog().confirm({
       window: { title: L('PhaseTitle') }, content: `<p>${L('PhasePrompt', { name: escape(defender.name) })}</p>`, rejectClose: false,

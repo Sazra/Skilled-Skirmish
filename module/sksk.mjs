@@ -17,6 +17,10 @@ import { treatFromChat, createItemsFromChat } from './helpers/spellTreatment.mjs
 import { cardActionFromChat, spellCheckFromChat } from './helpers/spellActions.mjs';
 import { counterFromChat, soulContestFromChat } from './helpers/martialSpells.mjs';
 import { teleportFromChat, registerAntimagicHooks } from './helpers/spaceSpells.mjs';
+import {
+  registerTimeHooks, timeKillFromChat, timeInitiativeFromChat, timeRestFromChat, timeShieldFromChat, momentStepFromChat,
+  momentEndFromChat, hasteExplosionFromChat,
+} from './helpers/timeSpells.mjs';
 import { chainFromChat, registerLightHooks, removeConcentrationDetections } from './helpers/lightSpells.mjs';
 import { lightJourneyFromChat, liftCurseFromChat } from './helpers/lightWindows.mjs';
 import { deathSpellActions } from './helpers/deathSpells.mjs';
@@ -294,6 +298,7 @@ Hooks.once('ready', async function () {
   registerHoldDamageHooks();
   registerSpellAreaHooks();
   registerAntimagicHooks();
+  registerTimeHooks();
   registerNatureHooks();
   registerLightHooks();
   registerEarthHooks();
@@ -618,6 +623,8 @@ Hooks.once('ready', async function () {
     spellCardAction: cardActionFromChat, spellCheck: spellCheckFromChat, spellTransfer: transferFromChat, enchantWeapon: enchantFromChat,
     spellLine: button => spellLineFromChat(button, parseOngoingAttribute(button.dataset.params), parseVariantAttribute(button.dataset.variants)),
     martialCounter: counterFromChat, soulContest: soulContestFromChat, spaceTeleport: teleportFromChat,
+    timeKill: timeKillFromChat, timeInitiative: timeInitiativeFromChat, timeRest: timeRestFromChat, timeShield: timeShieldFromChat,
+    momentStep: momentStepFromChat, momentEnd: momentEndFromChat, hasteExplosion: hasteExplosionFromChat,
   };
   Object.assign(spellActions, deathSpellActions, { curseBreak: curseBreakFromChat, curseRedirect: curseRedirectFromChat });
   Object.assign(spellActions, { lightChain: chainFromChat, lightJourney: lightJourneyFromChat, lightLift: liftCurseFromChat });
@@ -915,6 +922,8 @@ Hooks.once('ready', async function () {
 
   Hooks.on('combatTurnChange', (combat, prior, current) => {
     if (!game.user.isGM) return;
+    // The order changed around the creature whose turn it is (Verändere den Zeitpunkt): no new turn.
+    if (prior.combatantId === current.combatantId && prior.round === current.round) return;
     const outgoingActor = combat.combatants.get(prior.combatantId)?.actor;
     if (outgoingActor) handleCombatTurnEnd(outgoingActor);
 

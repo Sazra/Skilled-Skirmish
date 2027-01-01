@@ -4,6 +4,7 @@
  * the duration runs out. The links are stored on the creature (flag sksk.spellLinks).
  */
 import { getStatusStacks, setStatusStacks } from './statusEffects.mjs';
+import { noteMomentBreak } from './timeSpells.mjs';
 import { releaseConcentrationSoon } from './concentration.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
 import { getActorsInPlay } from './ongoing.mjs';
@@ -162,6 +163,7 @@ export async function endCharmLinks(attacker, defender) {
  */
 export async function noteBreak(actor, kind, ap = 0, key = '') {
   if (!actor?.isOwner) return false;
+  await noteMomentBreak(actor, kind);
   let holds = false;
   for (const link of getSpellLinks(actor)) {
     const { counts, left } = noteBreakOnLink(link, kind, ap);

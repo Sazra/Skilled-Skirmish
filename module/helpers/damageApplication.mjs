@@ -1,3 +1,4 @@
+import { applyTimeEffect, timeImmuneLine, timeEffectButtons, queueForCage, isTimeImmune } from './timeSpells.mjs';
 import { cauterize, cauterWounds, shieldSwallows, noteFireTaken } from './fireSpells.mjs';
 import { addEffectChanges } from './waterRules.mjs';
 import { wallBetween } from './walls.mjs';
@@ -321,6 +322,11 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     || (rules.immuneElement && isElementImmune(defender, rules.immuneElement))) {
     return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectImmune', { name: item.name, target: defender.name })}</div>`;
   }
+  // Zeitmagie: an immune creature, and one in a Zeitkäfig, where everything waits (helpers/timeSpells.mjs).
+  const untouched = timeImmuneLine(item, defender);
+  if (untouched) return untouched;
+  const kept = await queueForCage(defender, { kind: 'spell', args: [itemUuid, group, savingThrowIndex, extraCostTier, extraCostCounts, element, variants, { casterUuid, song }] });
+  if (kept) return kept;
   // What the spell put on the creature, to take it back later (helpers/spellLinks.mjs).
   const linked = { effects: [], statuses: [], casterUuid };
   for (const [index, entry] of (item.system.statusEffects ?? []).entries()) {
@@ -497,8 +503,17 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
     if (rules.napMinutes > 0) {
       foundry.utils.setProperty(effectData, 'flags.sksk.nap', { itemUuid: item.uuid, name: item.name, at: game.time.worldTime, minutes: rules.napMinutes, uses: rules.napUses });
     }
+    // Haste and slow end or exclude each other and may wait for the next turn.
+    if (effectData.flags?.sksk?.time) {
+      const speed = await applyTimeEffect(item, defender, effectData);
+      lines.push(...speed.lines);
+      if (!speed.create) continue;
+    }
     const created = await defender.createEmbeddedDocuments('ActiveEffect', [effectData]);
-    if (created?.length) linked.effects.push(...created.map(effect => effect.id));
+    if (created?.length) {
+      linked.effects.push(...created.map(effect => effect.id));
+      lines.push(timeEffectButtons(defender, effectData));
+    }
     if (!created?.length) {
       lines.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.EffectImmune', { name: entry.name || item.name, target: defender.name })}</div>`);
       continue;
@@ -679,6 +694,10 @@ function nearEntry(entry, defender) {
 }
 
 export async function applyResolvedDamageEntries(defender, attacker, entries, killSkillKey, techniqueItemUuid = null, wounds = 0, options = {}) {
+  // Temporalimmunität: nothing of time magic. Zeitkäfig: what would happen waits (helpers/timeSpells.mjs).
+  if (isTimeImmune(defender)) entries = entries.filter(entry => entry.school !== 'time');
+  const kept = await queueForCage(defender, { kind: 'damage', attackerUuid: attacker?.uuid ?? null, entries, killSkillKey, technique: techniqueItemUuid, wounds, options });
+  if (kept) return { lines: [kept], damageDealt: 0 };
   // Dualfokus: nobody else can heal the creature - what would heal or refill it from outside is dropped.
   const outsideHealShut = (Number(defender.system.selfHealOnly) || 0) > 0 && !!attacker && attacker !== defender;
   if (outsideHealShut) entries = entries.filter(entry => !['negativeLife', 'hitDice'].includes(entry.damageType));

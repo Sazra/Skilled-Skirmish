@@ -25,6 +25,7 @@ import { parseChangeLines } from './spellRules.mjs';
 import { saveScore, recommendSaveMode, automaticRollMode } from './rollRecommendation.mjs';
 import { registerPendingSaveKind, offerPendingSave } from './pendingSaves.mjs';
 import { isPainImmune, curseButtons, applyDecay, breakBlockedConcentration } from './curses.mjs';
+import { isTimeImmune, isTimeless } from './timeSpells.mjs';
 import { isSpellImmune } from './spellLinks.mjs';
 import { cauterize, renderDouseButton } from './fireSpells.mjs';
 import { sendSpellEvent } from './spellEvents.mjs';
@@ -169,6 +170,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
           value: change.value.replace(/\{([^}]+)\}/g, (match, formula) => String(actor ? evaluateResourceFormula(formula, actor, values) : 0)),
         })),
         ...(curse ? { curse } : {}), ...(rules.pain ? { pain: true } : {}), ...(choice ? { attribute: choice } : {}),
+        ...(system.magicSchool === 'time' ? { timeMagic: true } : {}), ...(rules.ageYears > 0 ? { ageYears: rules.ageYears } : {}),
         // Dunkle Magie (helpers/darkSpells.mjs): a bond, ticks only for characters outside Combat, washing it off.
         ...(rules.bond ? { bond: true } : {}), ...(entry.outsideCharactersOnly ? { outsideCharactersOnly: true } : {}),
         ...(entry.washApCost > 0 ? { wash: washData(system, actor, entry, dcBonus, overcharge), overcharge } : {}),
@@ -216,6 +218,9 @@ export async function applyOngoing(defender, data) {
   }
   const name = data.label ? `${data.name}: ${data.label}` : data.name;
   if (data.mental && defender.system.mentalImmunity) return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
+  if ((data.timeMagic && isTimeImmune(defender)) || (data.ageYears && isTimeless(defender))) {
+    return line(format('Immune', { name: escape(name), target: escape(defender.name) }));
+  }
   if ((data.pain && isPainImmune(defender)) || (data.curse && isSpellImmune(defender, data.name))
     || (data.immuneElement && isElementImmune(defender, data.immuneElement))) {
     return line(format('Immune', { name: escape(name), target: escape(defender.name) }));

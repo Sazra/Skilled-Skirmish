@@ -1,4 +1,5 @@
 import { applyDazedMovementReduction } from './statusEffects.mjs';
+import { speedWithBonus } from './timeRules.mjs';
 import { getShape } from './shapeRules.mjs';
 import { getActorSkillLevel } from './skills.mjs';
 import { computeBloodlineMovementBonus, hasEffect as hasBloodlineEffect, bloodlineMovementCategoryMatches, applyBloodlineMovementRules, movementEntryActive } from './bloodlines.mjs';
@@ -209,6 +210,9 @@ export function computeMovementSpeeds(actor) {
 function applySpellSpeeds(actor, speeds) {
   const flight = Number(actor.system.flightSpeedMin) || 0;
   if (flight > 0) speeds.flying = Math.max(speeds.flying ?? 0, flight);
+  // Zeitmagie: faster or slower in every way of movement one has.
+  const own = Number(actor.system.movementBonusOwn) || 0;
+  if (own) for (const key of Object.keys(speeds)) speeds[key] = speedWithBonus(speeds[key], own);
   const factor = Number(actor.system.movementFactor ?? 1);
   for (const key of Object.keys(speeds)) {
     const total = factor * Number(actor.system.movementTypeFactor?.[key] ?? 1);

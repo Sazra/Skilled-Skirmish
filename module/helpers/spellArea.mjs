@@ -179,7 +179,7 @@ export async function pickArea(name, indicator, distance, width = null, casterUu
 }
 
 /** Create the area (the GM does it for a player). */
-async function sendArea(data) {
+export async function sendArea(data) {
   if (game.user.isGM) return createArea(data);
   if (!requestGmAction('createSpellArea', data)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
@@ -277,7 +277,7 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     follow: area?.follow ?? 0, drains: !!area?.drains, blast: area?.blast ?? null,
     ...(area?.sustainBound ? { sustainBound: true } : {}), ...(area?.centre ? { centre: area.centre } : {}), ...(area?.storm ? { storm: area.storm } : {}),
     ...(area?.wall ? { wall: true } : {}), ...(area?.carries ? { carries: true } : {}), ...(area?.stops ? { stops: true } : {}),
-    ...(area?.malus > 0 ? { malus: area.malus } : {}), ...(area?.warp ? { warp: area.warp } : {}), ...(area?.antimagic ? { antimagic: true } : {}),
+    ...(area?.malus > 0 ? { malus: area.malus } : {}), ...(area?.warp ? { warp: area.warp } : {}), ...(area?.antimagic ? { antimagic: true } : {}), ...(area?.timeShield ? { timeShield: true } : {}),
     ...(area?.turnActions ? { turnActions: area.turnActions } : {}), ...(area?.totem ? { totem: area.totem } : {}), ...(area?.vortex ? { vortex: area.vortex } : {}),
   };
   // With modes the entries' labels name one mode each (Kontrolliere die Winde): the area keeps the spell's name.

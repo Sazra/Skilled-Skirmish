@@ -1018,6 +1018,11 @@ export default class SKSKSpell extends SKSKItemBase {
       reaction: text(),
       // The target chooses whether it resists at all.
       voluntarySave: flag(),
+      // Zeitmagie (helpers/timeSpells.mjs). Death of old age: "target" or "radius:50" around the caster, and whether an
+      // interrupted ritual takes the caster instead; the Pause of Zeitige Rast; "width:3, depth:1, distance:2, rounds:5"
+      // of a Zeitschild; the stopped time of Momentstop; Mana per level of the target; years an after-effect ages.
+      timeKill: text(), timeBackfire: flag(), timeRest: flag(), timeShield: text(), momentStop: flag(),
+      targetLevelMana: number(), ageYears: number(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

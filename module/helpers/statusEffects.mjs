@@ -1,3 +1,4 @@
+import { handleTimeTurnStart, queueForCage } from './timeSpells.mjs';
 import { offerChainSaves, handleDetectionTurnStart } from './lightSpells.mjs';
 import { adjustHealing, gainedMana, manaCostWith, isManaBlocked } from './deathRules.mjs';
 import { postActionChatCard } from './actions.mjs';
@@ -326,6 +327,8 @@ function clampResourceChange(value, max, delta) {
  */
 export async function applyLifeChange(actor, delta, { cost = false, lifeSaveOffered = false, noBond = false } = {}) {
   if (!delta) return { lifeDelta: 0, negativeLifeDelta: 0 };
+  // Zeitkäfig: what happens to the creature waits.
+  if (!cost && await queueForCage(actor, { kind: 'life', delta })) return { lifeDelta: 0, negativeLifeDelta: 0 };
   if (!cost && isCycleInverted(actor)) delta = -delta;
   // Heilungsreduzierung and Verfall (helpers/deathRules.mjs): every healing passes here.
   if (!cost && delta > 0) {
@@ -640,6 +643,7 @@ export async function setStatusStacks(actor, id, stacks) {
   const durationMinutes = Math.max(0, Number(limits?.durationMinutes) || 0);
   const effect = getStatusEffect(actor, id);
   const before = getStatusStacks(actor, id);
+  if (clamped > before && await queueForCage(actor, { kind: 'status', id, stacks: clamped - before })) return;
 
   if (clamped <= 0) {
     if (effect) await effect.delete();
@@ -1358,10 +1362,19 @@ async function handleDazedTurnStart(actor) {
   if (stacks <= 0) return [];
 
   const ap = actor.system.actionPoints.value;
-  const deduct = Math.min(stacks, Math.max(0, ap - 2));
+  // A slow (Zeitmagie) that leaves 2 Action Points lets Dazed take one of them; one that leaves a single one ends the
+  // turn and all the stacks with it.
+  const slowed = (actor.system.actionPointLoss ?? 0) > 0;
+  const max = actor.system.actionPoints.max;
+  if (slowed && max <= 1) {
+    await actor.update({ 'system.actionPoints.value': 0 }, { skskNoUse: true });
+    await setStatusStacks(actor, 'dazed', 0);
+    return [game.i18n.localize('SKSK.Time.DazedEndsTurn')];
+  }
+  const deduct = Math.min(stacks, Math.max(0, ap - (slowed && max <= 2 ? 1 : 2)));
   if (deduct <= 0) return [];
 
-  await actor.update({ 'system.actionPoints.value': ap - deduct });
+  await actor.update({ 'system.actionPoints.value': ap - deduct }, { skskNoUse: true });
   await setStatusStacks(actor, 'dazed', stacks - deduct);
 
   return [game.i18n.format('SKSK.StatusEffect.DazedApDrained', { amount: deduct })];
@@ -2321,6 +2334,12 @@ export async function handleCombatTurnStart(actor, round) {
   if ((actor.system.momentum ?? 0) > 0) await actor.update({ 'system.momentum': 0 });
   // Wiedergeburt des Phönix: a dead one comes back before its turn goes on.
   await reviveDead(actor);
+  // Zeitmagie (helpers/timeSpells.mjs): what waited for this turn starts; in stopped time nothing else happens.
+  const time = await handleTimeTurnStart(actor);
+  if (time.frozen) {
+    await postCombatTurnStartCard(actor, [], time.lines);
+    return;
+  }
   const { descriptionLines: dazedLines, sections: zoneSections } = await handleActionPointsTurnStart(actor);
   const devoured = await handleDevouredTurnStart(actor);
   const unstableSections = await handleUnstableTurnStart(actor);
@@ -2358,10 +2377,20 @@ export async function handleCombatTurnStart(actor, round) {
     ...poison.extraSections, ...frostbite.extraSections, ...wound.extraSections, ...custom.extraSections,
     ...restrainedSections, ...unstableSections, ...zoneSections, ...devoured.sections,
   ];
+  extraSections.push(...time.lines);
+  const lifeLeft = () => actor.system.life.value + actor.system.negativeLife.value;
+  const beforeAreas = lifeLeft();
   // After-effects of spells and the areas the creature starts its turn in (helpers/ongoing.mjs, spellArea.mjs).
   extraSections.push(...await handleAreaRounds(actor), ...await handleOngoingTurn(actor, 'turnStart'), ...await handleAreaTurn(actor, 'turnStart'));
   // Raummagie: back from the other plane, and the crushing of an obstacle one is stuck in.
   extraSections.push(...await handlePlaneTurn(actor, 'turnStart'), ...await handleEmbeddedTurnStart(actor));
+  // Über-Beschleunigung: what hurts at a turn start hurts twice.
+  const times = actor.system.turnDamageMultiplier ?? 0;
+  const hurt = totalDamage + Math.max(0, beforeAreas - lifeLeft());
+  if (times > 1 && hurt > 0) {
+    await applyLifeChange(actor, -hurt * (times - 1));
+    extraSections.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Time.DoubleDamage', { amount: hurt * (times - 1) })}</div>`);
+  }
   const reminder = handleActiveEffectReminder(actor);
   if (reminder) extraSections.push(reminder);
   // Auras: the creature's own widened ones end, the ones it stands in ask for their saving throw.
@@ -2372,6 +2401,25 @@ export async function handleCombatTurnStart(actor, round) {
   await checkConcentration(actor, totalDamage);
   await handleStealthTurnStart(actor);
   await handleTenacityTurnStart(actor);
+}
+
+/**
+ * A further turn in the time a Momentstop holds: the points are back and the creature's own statuses act, nothing of
+ * the surroundings does.
+ * @param {Actor} actor
+ * @param {string} title   The line over the card.
+ * @param {string} tail    What follows (the button of the next turn).
+ */
+export async function handleFrozenSelfTurn(actor, title, tail = '') {
+  const { descriptionLines: dazedLines, sections } = await handleActionPointsTurnStart(actor);
+  const round = game.combat?.round ?? 0;
+  const poison = await handlePoisonTurnStart(actor, round);
+  const frostbite = await handleFrostbiteTurnStart(actor);
+  const wound = await handleWoundTurnStart(actor);
+  const custom = await handleCustomTurnStart(actor);
+  const ticks = [poison, frostbite, wound, custom];
+  await postCombatTurnStartCard(actor, [title, ...dazedLines, ...ticks.flatMap(tick => tick.descriptionLines)],
+    [...ticks.flatMap(tick => tick.extraSections), ...sections, tail]);
 }
 
 /**
