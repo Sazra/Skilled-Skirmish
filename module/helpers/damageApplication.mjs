@@ -329,6 +329,8 @@ export async function applySpellEffectGroup(itemUuid, group, savingThrowIndex, d
   const untouched = timeImmuneLine(item, defender);
   if (untouched) return untouched;
   if (rules.needsBlood && isBloodless(defender)) {
+    // Only where this group had something to put on - the ongoing effects say it themselves (helpers/ongoing.mjs).
+    if (![...(item.system.statusEffects ?? []), ...(item.system.foundryEffects ?? [])].some(matches)) return '';
     return `<div class="sksk-roll-line">${game.i18n.format('SKSK.Blood.NoEffect', { name: foundry.utils.escapeHTML(defender.name) })}</div>`;
   }
   const lifeMaxBefore = defender.system.life?.max ?? 0;
