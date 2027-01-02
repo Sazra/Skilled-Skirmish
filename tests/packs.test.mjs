@@ -36,7 +36,7 @@ for (const pack of packs) {
 
 test('an Item loses what belongs to one world or character', () => {
   const item = cleanItem({
-    _id: 'a'.repeat(16), name: 'x', type: 'spell', img: 'i', folder: null, flags: { core: { sourceId: 'x' } }, ownership: { default: 3 },
+    _id: 'a'.repeat(16), name: 'x', type: 'spell', img: 'i', folder: null, flags: { core: { sourceId: 'x' }, sksk: { stormCast: 'x' } }, ownership: { default: 3 },
     system: { mastered: true, favorite: true, manaCost: 4 }, effects: [{ _id: 'b'.repeat(16), origin: 'Item.x', _stats: {}, name: 'e' }],
   }, {});
   assert.deepEqual(item.system, { manaCost: 4 });

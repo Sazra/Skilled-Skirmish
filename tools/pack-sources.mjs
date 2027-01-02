@@ -28,7 +28,8 @@ export function cleanItem(item, stats) {
   });
   return {
     _id: item._id, _key: `!items!${item._id}`, _stats: stats, name: item.name, type: item.type, img: item.img,
-    folder: item.folder ?? null, sort: item.sort ?? 0, flags: item.flags?.sksk ? { sksk: item.flags.sksk } : {}, system, effects,
+    folder: item.folder ?? null, sort: item.sort ?? 0, // The flags of a world Item only note what happened in play (stormCast, actionCast).
+    flags: {}, system, effects,
   };
 }
 
