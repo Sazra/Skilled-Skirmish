@@ -144,7 +144,7 @@ export async function useTemporaryAction(actor, effectId, index) {
   if (['lower', 'explode', 'reinforce', 'cast'].includes(action.kind)) {
     if (!canPay(actor, action)) return;
     // "cast": another spell of the caster for free (Investitur: Hitzestrahl).
-    const spell = action.kind === 'cast' ? castableSpell(actor, action) : null;
+    const spell = action.kind === 'cast' ? castableSpell(actor, action, item) : null;
     if (action.kind === 'cast' && !spell) return ui.notifications.warn(L('SpellMissing', { name: action.spell }));
     const paid = await payAction(actor, action);
     if (paid === null) return;
@@ -175,17 +175,21 @@ export async function useTemporaryAction(actor, effectId, index) {
 
 /**
  * The spell an action casts: the caster's own, otherwise the world's (Blitzhagel casts what its caster need not know);
- * with the dice of the action instead of its own.
+ * with the dice of the action instead of its own. An action with a saving throw gives its DC to the saves of the cast
+ * spell (Blitzhagel: 16).
  */
-function castableSpell(actor, action) {
+function castableSpell(actor, action, caller) {
   const named = other => other.type === 'spell' && other.name === action.spell;
   const own = actor.items.find(named);
   const source = own ?? game.items.find(named);
-  if (!source || (own && !action.formula)) return source ?? null;
+  const save = caller.system.savingThrows?.[action.savingThrowIndex ?? -1];
+  const dc = save ? save.baseValue + (castOf(caller).dcBonus?.[action.savingThrowIndex] ?? 0) : 0;
+  if (!source || (own && !action.formula && !dc)) return source ?? null;
   let system = source.system;
-  if (action.formula) {
+  if (action.formula || dc) {
     const data = source.system.toObject();
-    for (const damage of data.damages) damage.formula = action.formula;
+    if (action.formula) for (const damage of data.damages) damage.formula = action.formula;
+    if (dc) data.rules.castDc = dc;
     system = new source.system.constructor(data, { parent: source });
   }
   return new Proxy(source, {

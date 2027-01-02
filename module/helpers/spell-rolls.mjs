@@ -1109,6 +1109,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // Wahrsagung: what was chosen at the cast (familiarity, questions) raises the DC of the saves.
   const chosen = item.getFlag?.('sksk', 'cast');
   if (chosen?.dc) (system.savingThrows ?? []).forEach((save, i) => { castFx.dcBonus[i] = (castFx.dcBonus[i] ?? 0) + chosen.dc; });
+  // Cast through another spell with a DC of its own (Blitzhagel).
+  if (rules.castDc > 0) (system.savingThrows ?? []).forEach((save, i) => { castFx.dcBonus[i] = (castFx.dcBonus[i] ?? 0) + rules.castDc - (save.baseValue ?? 0); });
   // Damage entries only for casters with the skills (Testende Treffer).
   if (actor) damages = damages.filter(damage => !damage.requiresSkills || !missingRequirements(damage.requiresSkills, key => getActorSkillLevel(actor, key)).length);
   // Lebendreich: its attacks are those of its action, the cast itself makes none.

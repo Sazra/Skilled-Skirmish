@@ -1113,6 +1113,8 @@ export default class SKSKSpell extends SKSKItemBase {
       blinkHeat: text(), groundedDc: number(), blastRadius: number(),
       // Ionisierender Strom, Ladung: AP given back when the cast hits (not for casts by an enchantment or ability).
       hitApRefund: number(),
+      // Never stored: the saving-throw DC a "cast" action of another spell gives this one (helpers/spellActions.mjs).
+      castDc: number(),
       // Longinuus: ignores resistances and never heals; immune to one of its types: the others deal "one", to two: "two".
       unresisted: flag(), immuneSwap: text(),
       // Ladung: damage without scaling of its own scales like a spell of its school.
