@@ -69,7 +69,7 @@ import { buildOngoingPayloads, ongoingAttribute, applyOngoingGroup } from './ong
 import { entriesForSave, AREA_INDICATORS } from './ongoingRules.mjs';
 import { evaluateResourceFormula } from './resourceDefinitions.mjs';
 import { castSong, renderAudienceButton, spellNeedsConcentration } from './songs.mjs';
-import { castStormShield, markStormCast } from './stormShield.mjs';
+import { castStormShield, markStormCast, stormSaveKey } from './stormShield.mjs';
 import { castTags } from './targetTraits.mjs';
 import { castBall, renderBlinkButtons, renderStrikeButton, runChain, siegeAfterAttack } from './stormSpells.mjs';
 import { chainDice } from './stormRules.mjs';
@@ -1883,7 +1883,7 @@ function renderStatusSave(item, status, defender, dcBonus = 0) {
   if (!save) return '';
   const attribute = Object.keys(save.testAttributes ?? {}).find(key => save.testAttributes[key]) ?? 'con';
   return renderOnHitSaveHTML(item.actor, {
-    name: item.name, attribute, dc: computeSavingThrowValue(save, item.actor, 0, dcBonus, item.system), status: status.statusId, stacks: status.stacks || 1,
+    name: item.name, attribute, dc: computeSavingThrowValue(save, item.actor, 0, dcBonus, item.system), status: status.statusId, stacks: status.stacks || 1, stormKey: stormSaveKey(item),
   }, defender.uuid, 'SKSK.Storm.SaveAgainst');
 }
 

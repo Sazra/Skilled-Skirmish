@@ -2,7 +2,7 @@
  * Sturmschild: armour class and magic resistance, lightning back at who attacks in melee, and it swallows what fire,
  * air and storm spells do to its wearer - each cast makes it one level stronger once, however often that cast strikes.
  */
-import { STORM_SHIELD_SCHOOLS, stormShieldValues } from './stormRules.mjs';
+import { STORM_SHIELD_SCHOOLS, stormShieldValues, isHarmfulSpell } from './stormRules.mjs';
 import { getSpellSchool } from './spells.mjs';
 import { resolveClickDefender } from './damageApplication.mjs';
 import { requestGmAction, registerGmRelayAction } from './gmRelay.mjs';
@@ -19,6 +19,9 @@ export function stormKeyOf(item) {
   const school = getSpellSchool(item.system);
   return STORM_SHIELD_SCHOOLS.includes(school) ? `${school}|${item.uuid}|${item.getFlag?.('sksk', 'stormCast') ?? ''}` : null;
 }
+
+/** The mark for a save button against a status of this cast, if the shield would take that. */
+export const stormSaveKey = item => (isHarmfulSpell(item.system) ? stormKeyOf(item) : null);
 
 /** Note a new cast, so that the shield counts it once. */
 export async function markStormCast(item) {

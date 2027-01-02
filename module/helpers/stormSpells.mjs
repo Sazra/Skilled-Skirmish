@@ -22,6 +22,7 @@ import { metresPerUnit } from './ongoingRules.mjs';
 import { tokenCentre } from './walls.mjs';
 import { buildTraits, castTags, heatArmor, isWellGrounded, wearsMetal } from './targetTraits.mjs';
 import { nextJump, segmentDistance, parseSpec } from './stormRules.mjs';
+import { stormSaveKey } from './stormShield.mjs';
 
 const L = (key, data) => (data ? game.i18n.format(`SKSK.Storm.${key}`, data) : game.i18n.localize(`SKSK.Storm.${key}`));
 const escape = text => foundry.utils.escapeHTML(String(text ?? ''));
@@ -87,7 +88,7 @@ function statusSave(item, index, defender, status, stacks, cast = {}) {
   const save = item.system.savingThrows?.[index];
   if (!save) return '';
   const attribute = Object.keys(save.testAttributes ?? {}).find(key => save.testAttributes[key]) ?? 'con';
-  return renderOnHitSaveHTML(item.actor, { name: item.name, attribute, dc: dcOf(item, index, cast), status, stacks }, defender.uuid, 'SKSK.Storm.SaveAgainst');
+  return renderOnHitSaveHTML(item.actor, { name: item.name, attribute, dc: dcOf(item, index, cast), status, stacks, stormKey: stormSaveKey(item) }, defender.uuid, 'SKSK.Storm.SaveAgainst');
 }
 
 /** A d20 against a DC for an attribute. Returns null if closed. */

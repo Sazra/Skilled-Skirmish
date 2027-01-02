@@ -9,6 +9,7 @@ import { applyD20Malus, increaseStatusStacks, getStatusEffectName } from './stat
 import { applyHolyAura } from './holyAura.mjs';
 import { formatRollCardHeading } from './rollCard.mjs';
 import { resolveSaveEffect } from './bloodAbilities.mjs';
+import { stormShieldTakes } from './stormShield.mjs';
 
 /**
  * Helpers of the weapon attack abilities (data/weaponAttack.mjs): which weapons may be used, the
@@ -163,6 +164,7 @@ export function renderOnHitSaveHTML(attacker, onHit, rollerUuid = null, infoKey 
   const payload = encodeURIComponent(JSON.stringify({
     attackerUuid: attacker?.uuid ?? null, rollerUuid, name: onHit.name, attribute: onHit.attribute, dc: onHit.dc,
     failStatus: onHit.status,
+    ...(onHit.stormKey ? { stormKey: onHit.stormKey } : {}),
     saveEffect: { status: onHit.status, stacks: onHit.stacks, successStacks: 0, damage: 0, damageType: '', successHalf: false, rounds: onHit.rounds ?? 0, hours: 0, tickStatus: onHit.tickStatus ?? '' },
   }));
   const info = game.i18n.format(infoKey, {
@@ -190,6 +192,11 @@ export async function rollWeaponSaveFromChat(button) {
   if (!roller) return ui.notifications.warn(game.i18n.localize('SKSK.Spell.Roll.NoCharacter'));
   if (data.rollerUuid && !roller.isOwner) return ui.notifications.warn(game.i18n.format('SKSK.TurnAura.NotYours', { name: roller.name }));
   const attacker = data.attackerUuid ? await fromUuid(data.attackerUuid) : null;
+  // Sturmschild: what a fire, air or storm spell does to its wearer needs no save.
+  if (data.stormKey) {
+    const taken = await stormShieldTakes(roller, data.stormKey);
+    if (taken.swallowed) return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: roller }), content: `<div class="sksk-chat-card sksk-action-card">${taken.line}</div>` });
+  }
 
   const mode = await chooseGenericRollMode(recommendSaveMode(roller, {
     testAttributes: { [data.attribute]: true }, modField: 'mod', getSkillLevel: () => 0,
