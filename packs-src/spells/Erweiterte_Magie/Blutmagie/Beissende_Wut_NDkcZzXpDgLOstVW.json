@@ -4,7 +4,7 @@
   "_stats": {
     "coreVersion": "14.371",
     "systemId": "sksk",
-    "systemVersion": "1.91.0"
+    "systemVersion": "1.93.1"
   },
   "effects": [
     {
@@ -35,154 +35,154 @@
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "100"
+            "value": 100
           },
           {
             "key": "system.damagePercent.fire",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.water",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.earth",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.air",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.light",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.dark",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.life",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.death",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.mental",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.nature",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.cold",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.heat",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.blunt",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.sharp",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.piercing",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.poison",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.acid",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.electricity",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.ice",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.disease",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           },
           {
             "key": "system.damagePercent.aether",
             "phase": "initial",
             "priority": 20,
             "type": "add",
-            "value": "-20"
+            "value": -20
           }
         ]
       },
@@ -324,6 +324,7 @@
       "antimagic": false,
       "apCutFinal": 0,
       "apFloor": 0,
+      "arcDistance": 0,
       "areaCarries": false,
       "areaDrainsNearEnemies": false,
       "areaFollow": 0,
@@ -339,11 +340,18 @@
       "attackAttribute": "",
       "audience": "",
       "auraRadius": 0,
+      "ballBecomes": "",
+      "ballLightning": false,
+      "ballRounds": 0,
       "berries": false,
       "bindMana": false,
       "blastDice": "",
       "blastMax": 0,
+      "blastRadius": 0,
       "blindSave": 0,
+      "blinkHeat": "",
+      "blinkLine": false,
+      "blinkPass": false,
       "blockDamage": false,
       "bloodBinding": false,
       "bloodExchange": "",
@@ -363,6 +371,9 @@
       "castTimeSkill": "",
       "cauterWounds": "",
       "centreRadius": 0,
+      "chainDice": "",
+      "chainJumps": 0,
+      "chainMetalOnly": false,
       "chainSeal": false,
       "champion": false,
       "checkAttribute": "",
@@ -434,6 +445,7 @@
       "enchantOverchargeMinutes": 0,
       "enchantRangeMin": 0,
       "enchantRangePercent": 0,
+      "enchantSave": false,
       "enchantSelf": false,
       "endsEffects": "",
       "endsOnDamage": false,
@@ -450,6 +462,8 @@
       "forcedTeleport": "",
       "freeConcentrationWith": "Rasende Wut",
       "gmAnswers": "",
+      "groundedDc": 0,
+      "groundedTarget": "",
       "growLength": 0,
       "growWidth": 0,
       "halveManaElement": "",
@@ -462,7 +476,9 @@
       "heatedTreatment": false,
       "heavyArmorBonus": "",
       "hex": false,
+      "hitApRefund": 0,
       "immuneElement": "",
+      "immuneSwap": "",
       "immunityMinutes": 0,
       "investiture": false,
       "judgement": "",
@@ -492,6 +508,7 @@
       "massKill": "",
       "memory": false,
       "messageCost": "",
+      "metalTarget": "",
       "mineCount": "",
       "mirrorBonus": 0,
       "mirrorCount": 0,
@@ -501,9 +518,12 @@
       "napUses": 1,
       "nearBonus": 0,
       "nearRange": 0,
+      "nearestTargets": 0,
       "needsBlood": true,
       "negativeLifeOnFail": false,
+      "noCastAttack": false,
       "noDamageBonus": false,
+      "noHalfOnMiss": false,
       "oneActive": false,
       "onlyCategories": "",
       "overchargeChanges": "",
@@ -522,6 +542,7 @@
       "recurseRp": 0,
       "redCloud": "",
       "redCloudType": "death",
+      "regularScaling": false,
       "repeatCostKey": "",
       "repeatCostStep": 0,
       "requiresSkills": "",
@@ -544,8 +565,12 @@
       "selfEffects": true,
       "selfMana": 0,
       "sensor": "",
+      "shieldDefense": 0,
       "shieldGroup": "",
       "sideBand": 0,
+      "sideGrounded": "",
+      "sideMetal": "",
+      "siegeBolt": false,
       "simulacrum": false,
       "simulacrumManaRegen": false,
       "siphon": false,
@@ -561,6 +586,7 @@
       "splashType": "dark",
       "splitTargets": false,
       "statusBonus": "",
+      "stormShield": 0,
       "strike": false,
       "strikeAddon": false,
       "strikeArea": 0,
@@ -583,6 +609,7 @@
         "min": 0
       },
       "teleport": "",
+      "thunderstorm": false,
       "tierSkill": "",
       "timeBackfire": false,
       "timeKill": "",
@@ -596,6 +623,7 @@
       "unitLabel": "",
       "unitMana": 0,
       "unitMax": 0,
+      "unresisted": false,
       "upgradeImmunity": false,
       "upkeepFormula": "",
       "upkeepLife": false,
@@ -605,7 +633,8 @@
       "wallStops": false,
       "warpsSpace": "",
       "weakenNext": false,
-      "weaknessPerStack": 0
+      "weaknessPerStack": 0,
+      "weaponJumps": false
     },
     "sacrificeDescription": "",
     "savingThrows": [],

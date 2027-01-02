@@ -1,0 +1,16 @@
+{
+  "_id": "NiZWsJ5DzcHL9rv3",
+  "_key": "!folders!NiZWsJ5DzcHL9rv3",
+  "_stats": {
+    "coreVersion": "14.371",
+    "systemId": "sksk",
+    "systemVersion": "1.93.1"
+  },
+  "color": "#c0c0c0",
+  "flags": {},
+  "folder": null,
+  "name": "Kombinierte Magie",
+  "sort": 300000,
+  "sorting": "a",
+  "type": "Item"
+}
