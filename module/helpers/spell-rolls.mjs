@@ -60,7 +60,9 @@ import { renderChargeReturnButtons } from './chargeReturn.mjs';
 import { renderApplyDamageButton, resolveClickDefender, resolveClickRoller, applySpellEffectGroup, actorDistance, getRecordedHitEvaluation } from './damageApplication.mjs';
 import { addSpellImmunity, noteBreak } from './spellLinks.mjs';
 import { getMirror, noteMemory, renderConjureButton, renderSimulacrumButtons, renderNapButton, renderSplashButton } from './spellSpecials.mjs';
-import { extraTargets, lineCount } from './spellLinkRules.mjs';
+import { extraTargets, lineCount, COMBINED_SCHOOL_RULES } from './spellLinkRules.mjs';
+import { demonWarnings, planSoulCost, chooseDomainRank, startInsight, startExtraTurn, renderDemonButtons } from './demonSpells.mjs';
+import { sendSpellEvent } from './spellEvents.mjs';
 import { tierFormula } from './spellRules.mjs';
 import {
   chooseCastTier, rollElementCheck, rollRayCount, wildMagicLine, checkInterference, renderCageButton, chooseSummon, chooseImitation,
@@ -320,7 +322,7 @@ export async function chooseSpellCastOptions(actor, item) {
   // A "?" Mana cost: ask for the base amount right here too (otherwise
   // rollSpellItem asks on its own).
   const isVariable = !!item.system.manaCostVariable && !item.system.manaFormula
-    && !item.system.rules?.revenge && !item.system.rules?.cursedCast && !needsSpacePlan(item.system.rules);
+    && !item.system.rules?.revenge && !item.system.rules?.cursedCast && !item.system.rules?.targetTiers && !needsSpacePlan(item.system.rules);
   const variableDefault = Math.max(1, item.system.variableManaPaid || 1);
   const variableFieldHTML = isVariable
     ? `<div class="form-group">
@@ -613,7 +615,8 @@ async function promptVariableUpkeep(item) {
 export async function setSpellSustaining(item, sustaining = !item.system.sustaining) {
   const update = { 'system.sustaining': sustaining };
   // An Unterhalt worked out at cast time (rules.upkeepFormula) is not asked again.
-  if (sustaining && item.system.upkeepVariable && !item.system.rules?.upkeepFormula && !(item.system.rules?.climate > 0)) {
+  const computed = item.system.rules?.upkeepFormula || item.system.rules?.climate > 0 || item.system.rules?.upkeepTiers || item.system.rules?.domain;
+  if (sustaining && item.system.upkeepVariable && !computed) {
     const amount = await promptVariableUpkeep(item);
     if (amount === null) return false;
     update['system.variableUpkeepPaid'] = amount;
@@ -914,7 +917,15 @@ function renderWeaponSpellButton(item, actor, damages, { overchargeCount, scaled
     onHit: (system.statusEffects ?? []).some(entry => entry.trigger === 'save' && entry.statusId === 'cauterization'),
     hitBonus: rules.enchantHit ? Math.max(0, Math.floor(evaluateResourceFormula(rules.enchantHit, actor))) : 0,
     firstStrike: !!rules.enchantFirstStrike,
+    ...maxLifeCurseOf(item),
   });
+}
+
+/** Dämonische Waffe ("dark:100:60"): what of the damage also takes maximum Life as a curse. */
+function maxLifeCurseOf(item) {
+  const [damageType, breakMana, redirectMana] = String(item.system.rules?.maxLifeCurse ?? '').split(':');
+  if (!damageType) return {};
+  return { maxLifeCurse: { damageType, breakMana: Number(breakMana) || 0, redirectMana: Number(redirectMana) || 0, spellUuid: item.uuid, name: item.name, img: item.img } };
 }
 
 /**
@@ -1196,6 +1207,11 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (token.actor) woundedAtCast[woundValue(token.actor) > 0 ? 'wounded' : 'unwounded'].push(token.actor.uuid);
   }
   const rollDamageWithTechnique = async (damage) => {
+    // "@steps": dice that grow with every paid extra-cost step (Höllische Zurückweisung).
+    if (String(damage.formula).includes('@steps')) {
+      const steps = normalizeExtraCostCounts(system, extraCostCounts).slice(0, extraCostTier).reduce((sum, times) => sum + times, 0);
+      damage = { ...damage, formula: damage.formula.replaceAll('@steps', String(steps)) };
+    }
     // A Barrier entry is no damage: no technique bonus, no extra damage, and
     // it does not count as "an attack/damage was rolled" for "Bis Nutzung".
     if (damage.damageType === SPELL_BARRIER) {
@@ -1223,6 +1239,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (damage.onlyWounded) entry.onlyWounded = woundedAtCast;
     if (damage.woundSteps > 0) entry.woundSteps = damage.woundSteps;
     if (rules.inorganicFactor > 1) entry.inorganicFactor = rules.inorganicFactor;
+    if (rules.sharedResistance) entry.resistTypes = [...new Set((system.damages ?? []).map(row => row.damageType))];
     if (rules.consumeSpell && rules.consumeBonus) {
       entry.consume = { spell: rules.consumeSpell, dice: rules.consumeBonus, heal: rules.consumeHeal ? evaluateResourceFormula(rules.consumeHeal, actor) : 0 };
     }
@@ -1809,6 +1826,10 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (rules.thunderstorm) parts.push(renderStrikeButton(item, stormCast));
     if (rules.sustainOnCast && !system.sustaining) await setSpellSustaining(item, true);
     if (rules.detect) await startDetection(item);
+    // Dämonische Magie: the insight runs from here, the extra turn starts, the buttons of the soul spells.
+    if (rules.insightDcs) await startInsight(item);
+    if (rules.extraTurnMana > 0) parts.push(await startExtraTurn(item));
+    parts.push(renderDemonButtons(item, { mana: system.manaCost ?? 0 }));
     parts.push(await divinationCastParts(item, { tier: extraCostTier }));
     if (rules.bindMana) parts.push(await bindMana(item, system.manaCost ?? 0));
     if (rules.vapourHeat) parts.push(await vapourCast(item));
@@ -2137,6 +2158,13 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     variableMana = build.mana;
     await item.update({ 'system.variableManaPaid': build.mana });
     await item.setFlag('sksk', 'build', build);
+  } else if (actor && !abilityOptions && system.rules?.targetTiers) {
+    // Seelenfalle, Seelensklave: the level and the Aura or Willpower of the target set the price.
+    const soul = planSoulCost(actor, item);
+    if (!soul) return;
+    variableMana = soul.mana;
+    costLines = [soul.html];
+    await item.update({ 'system.variableManaPaid': soul.mana, ...(system.rules.upkeepTiers ? { 'system.variableUpkeepPaid': soul.upkeep } : {}) });
   } else if (actor && !abilityOptions && system.manaCostVariable) {
     const healing = ['woundDamage', 'cauterization'].includes(system.treatment?.kind);
     const cap = healing ? treatmentCap(item, actor, overchargeCount) : null;
@@ -2184,6 +2212,13 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
     if (variableMana !== system.variableManaPaid) await item.update({ 'system.variableManaPaid': variableMana });
   } else {
     variableMana = null;
+  }
+
+  // Dämonische Domäne: the rank decides radius, Unterhalt and effects.
+  if (actor && !abilityOptions && system.rules?.domain) {
+    const rank = await chooseDomainRank(item);
+    if (!rank) return;
+    costLines = [...costLines, rank.html];
   }
 
   // The Unterhalt of the paid extra-cost steps is remembered on the spell:
@@ -2336,6 +2371,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       }
       totalMana += paid.manaCost;
       await noteBreak(actor, 'spell');
+      if (actor) await sendSpellEvent('spellCast', { actor, item, manaCost: paid.manaCost ?? 0, schools: getSpellSchoolKeys(castItem.system) });
       const markerHTML = await consumeVariantMarkers(actor, found.markerIds);
       const vortex = await passVortex(actor, item, found.indexes, paid.manaCost);
       if (vortex.halved) castItem = vortex.halved;
@@ -2379,6 +2415,8 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // An invisibility may end with this spell.
   if (actor && !abilityOptions) await noteBreak(actor, 'spell');
   parts.push(...costLines, ...paid.parts);
+  // Demonic corruption near a dark or demonic spell (helpers/demonSpells.mjs).
+  if (actor && !abilityOptions) await sendSpellEvent('spellCast', { actor, item, manaCost: paid.manaCost ?? 0, schools: getSpellSchoolKeys(castItem.system) });
   // Dualfokus: as much Life as Mana, past every defense.
   if (actor && !abilityOptions && castItem.system.rules?.upkeepLife && (paid.manaCost ?? 0) > 0) {
     await applyLifeChange(actor, -paid.manaCost, { cost: true });
@@ -2427,6 +2465,10 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (abilityOptions?.descriptionHTML) parts.push(abilityOptions.descriptionHTML);
   parts.push(...(await renderSpellInfoParts(castItem, ctx, !!abilityOptions)));
   if (actor) parts.push(effectChoice.line, renderMartialLines(actor, castItem));
+  // Dämonische Magie: missing blood, worship, pact or language (warnings only).
+  if (actor && !abilityOptions && castItem.system.spellType === 'combined') {
+    parts.push(demonWarnings(actor, castItem, COMBINED_SCHOOL_RULES[castItem.system.combinedSchool]));
+  }
   // Chaotischer Strom: a failed save loses the spell (the costs are paid).
   const stream = actor && !abilityOptions ? await checkInterference(actor) : { replaced: false, html: '' };
   parts.push(stream.html);
@@ -3244,6 +3286,7 @@ export async function rollSavingThrowFromChat(itemUuid, saveIndex, overchargeCou
 
   const r = await resolveAndRollSavingThrow(actor, item, save, saveIndex, overchargeCount, mode, ignoreSpecial, contestTotal, dcBonus);
   const negatedHTML = await recordNegatedSpell(actor, item, messageId, saveIndex, r.success);
+  await sendSpellEvent('spellSave', { item: realItem, saver: actor, success: r.success });
   let bloodHTML = '';
   if (item.system.rules?.siphon && item.actor) bloodHTML += await siphonMana(item, actor, r.success);
   if (item.system.rules?.powerChain && r.success && item.actor) bloodHTML += await chainRecoil(item);
@@ -3360,6 +3403,7 @@ export async function rollSpellEffectSaveFromChat(itemUuid, saveIndex, overcharg
 
   const r = await resolveAndRollSavingThrow(actor, item, save, saveIndex, overchargeCount, mode, ignoreSpecial, contestTotal, dcBonus);
   const negatedHTML = await recordNegatedSpell(actor, item, messageId, saveIndex, r.success);
+  await sendSpellEvent('spellSave', { item: realItem, saver: actor, success: r.success });
   let appliedHTML = negatedHTML;
   if (!r.success) {
     await noteAnalysisFailed(item, actor);

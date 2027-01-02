@@ -6,6 +6,7 @@
  * for a second circle around it, sksk.areaMode for the chosen mode) - Foundry puts them on and takes them off itself.
  * The caster of an area with temporary actions gets an effect that lists them in the Actions window.
  */
+import { domainOffer } from './demonSpells.mjs';
 import { areaShape, metresPerUnit, planElapsed } from './ongoingRules.mjs';
 import { inAntimagic } from './spaceSpells.mjs';
 import { tickAreaPayload, ongoingAttribute, parseOngoingAttribute, releaseHeld, getActorsInPlay } from './ongoing.mjs';
@@ -250,11 +251,13 @@ export async function placeSelfAura(item, payloads, radius) {
   const data = {
     sceneId: scene.id, region: { shapes: [{ type: 'circle', x, y, radius: size }], color: '#ff6a00' }, attachment: token.id,
     payloads: payloads.map(payload => payload.data), area: null, selfAura: true, itemUuid: item.uuid,
+    // Beißender Nebel: the cloud grows every round.
+    extra: item.system.rules?.auraGrowth > 0 ? { growth: item.system.rules.auraGrowth } : {},
   };
   return sendArea(data);
 }
 
-async function createArea({ sceneId, region, payloads, area = null, placement = null, grantId = null, mode = null, remaining = undefined, heat = [], attachment = null, selfAura = false, itemUuid = null, group: kept = null }) {
+async function createArea({ sceneId, region, payloads, area = null, placement = null, grantId = null, mode = null, remaining = undefined, heat = [], attachment = null, selfAura = false, itemUuid = null, group: kept = null, extra = {} }) {
   const scene = game.scenes.get(sceneId);
   if (!scene) return;
   delete region._id;
@@ -288,6 +291,9 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     ...(area?.drift ? { drift: true } : {}), ...(area?.wave ? { wave: area.wave } : {}),
     ...(area?.malus > 0 ? { malus: area.malus } : {}), ...(area?.warp ? { warp: area.warp } : {}), ...(area?.antimagic ? { antimagic: true } : {}), ...(area?.timeShield ? { timeShield: true } : {}),
     ...(area?.turnActions ? { turnActions: area.turnActions } : {}), ...(area?.totem ? { totem: area.totem } : {}), ...(area?.vortex ? { vortex: area.vortex } : {}),
+    ...(area?.growth > 0 ? { growth: area.growth } : {}),
+    // Dämonische Domäne: who stays out, what freeing oneself takes.
+    ...extra,
   };
   // With modes the entries' labels name one mode each (Kontrolliere die Winde): the area keeps the spell's name.
   const labelled = first?.label && !area?.modeList?.length;
@@ -529,6 +535,9 @@ async function tickToken(region, token, data, moment, stop = null) {
   const area = areaOf(region);
   // Antimagiefeld: spell areas do nothing to who stands in it.
   if (inAntimagic(token.actor)) return '';
+  // Dämonische Domäne: left out by the caster, or kept off for this round.
+  if (area.excluded?.includes(token.actor.uuid)) return '';
+  if (combat && (area.freed?.[token.id] ?? 0) >= combat.round) return '';
   if (data.centreOnly && !inCentre(region, token)) return '';
   if (data.outerOnly && inCentre(region, token)) return '';
   // The well grounded are no target of it.
@@ -537,7 +546,7 @@ async function tickToken(region, token, data, moment, stop = null) {
   if (combat && area.lowered === combat.round) return '';
   if (area.selfAura && token.actor.uuid === area.casterUuid) return '';
   // Burning areas (and mists) of one kind together hit a creature only once a round.
-  if (['burn', 'mist'].includes(data.group) && combat) {
+  if (/^(burn|mist)/.test(data.group ?? '') && combat) {
     const flag = `${data.group}Round`;
     const hit = token.actor.getFlag('sksk', flag);
     if (hit?.combat === combat.id && hit.round === combat.round) return '';
@@ -594,6 +603,14 @@ export async function handleAreaTurn(actor, phase) {
   const strength = data => data.entries.reduce((sum, entry) => sum + averageOf(entry.formula) * (entry.factor ?? 1), 0);
   due.sort((a, b) => (a.data.group === 'burn' && b.data.group === 'burn' ? strength(b.data) - strength(a.data) : 0));
   for (const { region, data } of due) sections.push(await tickToken(region, token, data, phase));
+  // Dämonische Domäne: at the end of the turn the creature may keep it off.
+  if (phase === 'turnEnd') {
+    for (const region of scene.regions.filter(region => areaOf(region)?.domain)) {
+      const area = areaOf(region);
+      if (!token.testInsideRegion(region) || area.casterUuid === actor.uuid || area.excluded?.includes(actor.uuid)) continue;
+      sections.push(await domainOffer(actor, { sceneId: scene.id, regionId: region.id, group: area.group, dc: area.domain.dc, name: region.name }));
+    }
+  }
   if (phase === 'turnStart') {
     for (const region of scene.regions.filter(region => areaOf(region)?.totem)) {
       if (token.testInsideRegion(region)) sections.push(totemOffer(region, token));
@@ -644,6 +661,11 @@ export async function handleAreaRounds(actor) {
     if (!area.ring && area.payloads.some(data => data.group === 'burn') && burnIsCold(region)) {
       await region.delete();
       continue;
+    }
+    if (area.growth > 0 && !area.ring) {
+      const scene = region.parent;
+      const step = area.growth * scene.grid.size / (scene.grid.distance * metresPerUnit(scene.grid.units));
+      await region.update({ shapes: region.toObject().shapes.map(shape => ({ ...shape, radius: shape.radius + step })) });
     }
     // Verzögerte Explosion gathers strength with every round it is held.
     if (area.blast) await region.setFlag('sksk', 'area.blast.rounds', Math.min(area.blast.max, (area.blast.rounds ?? 0) + 1));

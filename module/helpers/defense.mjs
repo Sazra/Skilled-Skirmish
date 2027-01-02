@@ -524,7 +524,7 @@ export function computeHitBonusAgainst(defender, damageTypes) {
  *   instead of the real amount so players can't reverse-engineer an NPC's
  *   exact Resistance/Weakness/Life total from it.
  */
-export function applyElementalDefense(actor, damageType, amount, attacker = null, { nonMagical = false, reductionBudget = null, weaknessPerStack = 1, unresisted = false } = {}) {
+export function applyElementalDefense(actor, damageType, amount, attacker = null, { nonMagical = false, reductionBudget = null, weaknessPerStack = 1, unresisted = false, ignoreImmunity = false, resistTypes = null } = {}) {
   if (amount <= 0) return { amount: 0, healing: false, outcome: 'normal' };
   // Damage of this type heals the actor instead (Pestilenzdoktor Geißel der Plage: Krankheitsschaden).
   if ((Number(actor.system.damageHealed?.[damageType]) || 0) > 0) return { amount, healing: true, outcome: 'absorbed' };
@@ -540,8 +540,8 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
   if (lifeOverride !== 'deny' && isActorSkillUnlocked(actor, `${damageType}Absorption`)) return { amount, healing: true, outcome: 'absorbed' };
   // Untoter (Körperlos): Immunity against NON-magical attacks only. Tempelritter (Schild des Glaubens): immune to the
   // elements of the own Patrons.
-  const immune = isActorSkillUnlocked(actor, `${damageType}Immunity`) || (nonMagical && !!actor.system.nonMagicalImmunity?.[damageType])
-    || ((actor.system.patronElementImmunity ?? 0) > 0 && getPatronElements(actor).includes(damageType));
+  const immune = !ignoreImmunity && (isActorSkillUnlocked(actor, `${damageType}Immunity`) || (nonMagical && !!actor.system.nonMagicalImmunity?.[damageType])
+    || ((actor.system.patronElementImmunity ?? 0) > 0 && getPatronElements(actor).includes(damageType)));
   if (immune) {
     if (!immunityLevel) return { amount: 0, healing: false, outcome: 'immune' };
     immunityDowngraded = true;
@@ -562,7 +562,9 @@ export function applyElementalDefense(actor, damageType, amount, attacker = null
       + computeHolyAuraResistance(actor, attacker);
   const resistanceLevel = immunityDowngraded
     ? immunityLevel
-    : Math.max(0, getActorSkillLevel(actor, `${damageType}Resistance`) + (nonMagical ? (Number(actor.system.nonMagicalResistance?.[damageType]) || 0) : 0) + enemyResistance - penetration);
+    // Dämonischer Feuerball: the weakest of the Resistances against its elements counts for each of them.
+    : Math.max(0, Math.min(...(resistTypes?.length ? resistTypes : [damageType]).map(type => getActorSkillLevel(actor, `${type}Resistance`)
+      + (nonMagical ? (Number(actor.system.nonMagicalResistance?.[type]) || 0) : 0))) + enemyResistance - penetration);
   // "Ignoriert Resistenzen" (Longinuus): immunities and weaknesses still count.
   const resistancePercent = unresisted ? 0 : Math.min(99, resistanceLevel * 10);
   const weaknessStacks = actor.system.ignoreWeaknesses || (actor.system.weaknessIgnored?.[damageType] ?? 0) > 0 ? 0 : getSkillStacks(actor, `${damageType}Weakness`);

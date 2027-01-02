@@ -32,6 +32,7 @@ import { cruelHandFromChat, burnShrinkFromChat, douseFlamesFromChat } from './he
 import { coolArmorFromChat } from './helpers/targetTraits.mjs';
 import { stormFromChat } from './helpers/stormSpells.mjs';
 import { cageFromChat, registerChaosHooks } from './helpers/chaosSpells.mjs';
+import { demonFromChat, registerDemonHooks } from './helpers/demonSpells.mjs';
 import { placeConstructFromChat, manaResonanceFromChat, registerEarthHooks } from './helpers/earthSpells.mjs';
 import { registerTemperatureHooks } from './helpers/temperature.mjs';
 import { endConcentrationLinks, sustainFromChat, registerSpellLinkHooks, transferFromChat } from './helpers/spellLinks.mjs';
@@ -273,6 +274,7 @@ Hooks.once('ready', async function () {
   // "once" abilities use - see helpers/abilityCharges.mjs/abilitySpell.mjs.
   registerAbilityChargeHooks();
   registerChaosHooks();
+  registerDemonHooks();
   registerManaBoostHooks();
   registerTimedMarkerHooks();
   registerTokenSizeHooks();
@@ -644,7 +646,7 @@ Hooks.once('ready', async function () {
     totemHeal: totemHealFromChat,
   });
   Object.assign(spellActions, bloodSpellActions);
-  Object.assign(spellActions, { coolArmor: coolArmorFromChat, storm: stormFromChat, chaosCage: cageFromChat });
+  Object.assign(spellActions, { coolArmor: coolArmorFromChat, storm: stormFromChat, chaosCage: cageFromChat, demon: demonFromChat });
   Object.assign(spellActions, { divineReveal: revealFromChat, divineAnswer: answerFromChat, divineLearn: learnFromChat, divineLocate: locateFromChat, divineSensor: sensorFromChat });
   document.addEventListener('click', (event) => {
     const button = event.target.closest(Object.keys(spellActions).map(action => `[data-action="${action}"]`).join(', '));

@@ -24,7 +24,8 @@ import { resetDailySpellState } from './spellTreatment.mjs';
 import { restFpTransfer } from './fpTransfer.mjs';
 import { applyElapsedRegen } from './passiveRegen.mjs';
 import { grantBarrierOnRest } from './livingBarrier.mjs';
-import { recoverResources, applyHalfLifeDecay } from './resourceDefinitions.mjs';
+import { grantBarrier } from './barrier.mjs';
+import { evaluateResourceFormula, recoverResources, applyHalfLifeDecay } from './resourceDefinitions.mjs';
 import { offerResourceExchange } from './resourceExchange.mjs';
 import { computeChargeRestore } from './chargeRestore.mjs';
 import {
@@ -703,6 +704,8 @@ export async function applyRest(actor, options) {
   lines.push(...await clearInfusionsOnRest(actor, tier, actor.system.resources?.level?.value ?? 1));
   // Krieger der Natur: Lebende Rüstung gives its Barrier after a Pause.
   lines.push(...await grantBarrierOnRest(actor, tier));
+  // Dämonische Magie: what a Pause gives back, and the Barrier of the Fluch der falschen Tapferkeit.
+  if (tier) lines.push(...await restDemonEffects(actor, { segments, tier }));
   // A long rest: resources that can be exchanged for FP (helpers/resourceExchange.mjs).
   if (tier === 'anpassung' || tier === 'genesung') lines.push(...await offerResourceExchange(actor));
 
@@ -730,4 +733,39 @@ export async function applyRest(actor, options) {
     : game.i18n.format('SKSK.Rest.DescriptionPlain', { name: actor.name, hours });
   const extraHTML = `<div class="sksk-roll-description">${[opening, ...lines].join(' ')}</div>`;
   return postActionChatCard(actor, title, healingRoll, 0, extraHTML);
+}
+
+/**
+ * Effects that fade with Pauses (flags.sksk.restRecovery: {step, tier} per such Pause, or {perHour}), and an after-effect
+ * that gives a Barrier after a long enough one (ongoing data restBarrier "@level:8": formula, Abschnitte).
+ */
+async function restDemonEffects(actor, { segments, tier }) {
+  const lines = [];
+  for (const effect of [...actor.effects]) {
+    const recovery = effect.flags?.sksk?.restRecovery;
+    if (recovery) {
+      const step = recovery.perHour ? recovery.perHour * Math.floor(segments * SEGMENT_MINUTES / 60)
+        : (!recovery.tier || recovery.tier === tier ? recovery.step ?? 1 : 0);
+      if (!(step > 0)) continue;
+      const changes = (effect.system?.changes ?? effect.changes).map(change => {
+        const value = Number(change.value) || 0;
+        return { ...change, value: String(value < 0 ? Math.min(0, value + step) : Math.max(0, value - step)) };
+      });
+      const over = changes.every(change => Number(change.value) === 0);
+      const name = foundry.utils.escapeHTML(effect.name);
+      if (over) await effect.delete();
+      else await effect.update({ 'system.changes': changes });
+      lines.push(game.i18n.format(over ? 'SKSK.Demon.Recovered' : 'SKSK.Demon.Recovering', { name, step }));
+      continue;
+    }
+    const barrier = effect.flags?.sksk?.ongoing?.restBarrier;
+    if (!barrier) continue;
+    const [formula, needed] = String(barrier).split(':');
+    if (segments < (Number(needed) || 0)) continue;
+    const amount = Math.max(0, Math.floor(evaluateResourceFormula(formula, actor)));
+    if (!amount) continue;
+    await grantBarrier(actor, { amount, name: effect.name });
+    lines.push(game.i18n.format('SKSK.Demon.Barrier', { name: foundry.utils.escapeHTML(actor.name), amount }));
+  }
+  return lines;
 }

@@ -109,7 +109,7 @@ async function sendEnchant(request) {
   if (!requestGmAction('enchantWeapon', request)) ui.notifications.warn(game.i18n.localize('SKSK.AttackRoll.NoPermissionToApply'));
 }
 
-export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false, coat = null, attribute = '', manaPerHit = 0, woundBonus = null, hitSave = null, arc = 0 }) {
+export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, formula, damageType, minutes, rounds = 0, rangePercent, rangeMin, bodyPercent, drainPercent = 0, healCut = 0, onHit = false, heavyBonus = 0, hitBonus = 0, firstStrike = false, inflicts = '', locks = false, coat = null, attribute = '', manaPerHit = 0, woundBonus = null, hitSave = null, arc = 0, maxLifeCurse = null }) {
   const target = await fromUuid(targetUuid);
   if (!target) return;
   const weapon = weaponId ? target.items.get(weaponId) : null;
@@ -121,7 +121,7 @@ export async function putEnchant({ targetUuid, weaponId, itemUuid, name, img, fo
     name: `${name} (${where})`, img, origin: itemUuid, duration: rounds ? { value: rounds, units: 'rounds' } : { value: minutes, units: 'minutes' },
     // A coating of poison does not make the weapon magical.
     system: { changes: coat ? [] : [{ key: 'system.magicalAttacks', type: 'add', value: 'true', phase: 'initial', priority: 20 }] },
-    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId), ...(coat ? { coat } : {}), ...(attribute ? { attribute } : {}), ...(manaPerHit > 0 ? { manaPerHit } : {}), ...(woundBonus ? { woundBonus } : {}), ...(hitSave ? { hitSave } : {}), ...(arc > 0 ? { arc } : {}) } } },
+    flags: { sksk: { enchant: { spell: name, weaponId, formula, damageType, percent: weaponId ? 100 : bodyPercent, rangePercent, rangeMin, drainPercent, healCut, onHit, heavyBonus, hitBonus, firstStrike, inflicts, locks: !!(locks && weaponId), ...(coat ? { coat } : {}), ...(attribute ? { attribute } : {}), ...(manaPerHit > 0 ? { manaPerHit } : {}), ...(woundBonus ? { woundBonus } : {}), ...(hitSave ? { hitSave } : {}), ...(arc > 0 ? { arc } : {}), ...(maxLifeCurse ? { maxLifeCurse } : {}) } } },
   }]);
   const range = weaponId ? '' : (rangeMin > 0 ? ` ${L('BodyRange', { metres: rangeMin })}` : '');
   await ChatMessage.create({
@@ -176,6 +176,7 @@ export async function rollEnchantDamage(actor, weaponId, { entryFlags = {}, maxi
         ...(woundBonus && amount > 0 ? { woundBonus: { ...woundBonus, base: total, percent: enchant.percent ?? 100 } } : {}),
         // Ursprüngliche Waffe: a hit that gets through gives its wielder Mana back.
         ...(manaPerHit && amount > 0 ? { manaGain: { actorUuid: actor.uuid, amount: manaPerHit } } : {}),
+        ...(enchant.maxLifeCurse?.damageType === damageType && amount > 0 ? { maxLifeCurse: enchant.maxLifeCurse } : {}),
       });
       if (amount > 0) manaPerHit = 0;
       if (amount > 0) inflicts = '';

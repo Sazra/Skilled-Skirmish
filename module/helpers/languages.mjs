@@ -33,6 +33,14 @@ export function collectActorLanguages(actor) {
       if (!found.get(id).sources.includes(item.name)) found.get(id).sources.push(item.name);
     }
   }
+  // Languages lent by an effect (Dämonische Einsicht: flags.sksk.languages).
+  for (const effect of actor.effects ?? []) {
+    if (effect.disabled) continue;
+    for (const id of effect.flags?.sksk?.languages ?? []) {
+      if (!found.has(id)) found.set(id, { id, name: getLanguageName(id), sources: [] });
+      if (!found.get(id).sources.includes(effect.name)) found.get(id).sources.push(effect.name);
+    }
+  }
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
 }
 

@@ -27,8 +27,11 @@ export async function chooseCastTier(actor, item) {
   const reached = reachedTiers(parseCastTiers(rules.castTiers), combinedCastLevel(item.system, actor));
   if (reached.length <= 1) return reached.length ? 0 : -1;
   const rays = rules.castTierKind === 'rays';
-  const options = reached.map((tier, index) => `<option value="${index}" ${index === reached.length - 1 ? 'selected' : ''}>${escape(
-    L(rays ? 'TierRays' : 'TierDice', { value: tier.value, mana: tier.mana }))}</option>`).join('');
+  // Dämonische Infusion: tiers that are only a price; the cheapest is preselected.
+  const mana = rules.castTierKind === 'mana';
+  const selected = mana ? 0 : reached.length - 1;
+  const options = reached.map((tier, index) => `<option value="${index}" ${index === selected ? 'selected' : ''}>${escape(
+    mana ? `${tier.mana} Mana` : L(rays ? 'TierRays' : 'TierDice', { value: tier.value, mana: tier.mana }))}</option>`).join('');
   const picked = await foundry.applications.api.DialogV2.prompt({
     window: { title: item.name },
     content: `<div class="form-group"><label>${L('Tier')}</label><select name="tier" autofocus>${options}</select></div>`,

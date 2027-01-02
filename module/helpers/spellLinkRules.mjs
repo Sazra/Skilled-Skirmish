@@ -18,7 +18,31 @@ export const COMBINED_SCHOOL_RULES = Object.freeze({
   stormancy: { elements: ['electricity'] },
   // No skills asked for count; damage other than Aether adds the school of its element, and Gunst follows the element.
   chaomancy: { elements: null, addSkills: false, elementSchools: true },
+  // One damage type: the skills asked for count. Several: each takes the school of its element. Aether takes neither.
+  // "kin": the spells ask for that blood, worship or pact (a warning only, helpers/demonSpells.mjs).
+  demomancy: { elements: null, splitByType: true, elementSchools: true, kin: 'demon' },
 });
+
+/**
+ * How a damage entry of a combined spell scales: "skills" (the levels of the skills asked for), "element" (the school of
+ * its damage type), "both" or "none".
+ * @param {object|undefined} rule   The entry of COMBINED_SCHOOL_RULES.
+ * @param {Array<{damageType: string}>} damages   All damage entries of the spell.
+ * @param {{damageType: string, skillBonuses?: Array<{skill: string}>}} damage
+ */
+export function combinedShare(rule, damages, damage) {
+  if (!rule) return 'none';
+  if (!rule.splitByType) {
+    if (rule.elementSchools) return rule.addSkills === false ? 'element' : 'both';
+    return rule.addSkills === false ? 'none' : 'skills';
+  }
+  const real = type => !!type && !type.startsWith('@') && type !== 'aether';
+  const types = new Set((damages ?? []).map(entry => entry.damageType).filter(real));
+  if (!real(damage.damageType)) return 'none';
+  if (types.size <= 1) return 'skills';
+  // Peitsche: what only scales with an attribute of its own does not take a school.
+  return (damage.skillBonuses ?? []).some(entry => entry.skill === 'magicControl') ? 'element' : 'none';
+}
 
 /** The D20 result from which an attack goes to a duplicate, by the number of duplicates left (Spiegelbild). */
 export function mirrorThreshold(count) {

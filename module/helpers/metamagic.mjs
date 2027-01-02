@@ -506,8 +506,9 @@ export function applyMetamagic(data, codes, actor, env = {}) {
         if (!tier) break;
         data.manaCost = tier.mana;
         if (data.rules.castTierKind === 'rays') data.rules.rayCount = Number(tier.value) || 1;
-        else if (data.damages?.[0]) data.damages[0].formula = tier.value;
-        note(type, data.rules.castTierKind === 'rays' ? 'Rays' : 'Dice', { value: tier.value, mana: tier.mana });
+        else if (data.rules.castTierKind !== 'mana' && data.damages?.[0]) data.damages[0].formula = tier.value;
+        // Dämonische Infusion: only the Mana chosen.
+        note(type, { rays: 'Rays', mana: 'Tier' }[data.rules.castTierKind] ?? 'Dice', { value: tier.value, mana: tier.mana });
         break;
       }
       case 'summonLevel': {

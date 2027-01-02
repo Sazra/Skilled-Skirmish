@@ -577,7 +577,7 @@ export default class SKSKSpell extends SKSKItemBase {
     schema.ongoing = new fields.ArrayField(new fields.SchemaField({
       label: new fields.StringField({ required: true, blank: true, initial: "" }),
       trigger: new fields.StringField({
-        required: true, blank: false, initial: "save", choices: ["attack", "save", "unconditional", "area"]
+        required: true, blank: false, initial: "save", choices: ["attack", "save", "unconditional", "area", "follow"]
       }),
       savingThrowIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       extraCostIndex: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
@@ -653,6 +653,16 @@ export default class SKSKSpell extends SKSKItemBase {
       outsideCharactersOnly: new fields.BooleanField({ initial: false }),
       // Säuredusche: freeing a sprayed creature costs so many AP (0 = it cannot), with the save "repeatSaveIndex".
       washApCost: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
+      // Wurm: the damage also takes maximum Life as a curse ("640:320": Mana to break, to redirect); it ends once the
+      // status is gone; with this status the second save ("followSaveIndex") is due after every tick, and a failed one
+      // removes "followCure" and puts the entry "followOngoing" (trigger "follow") in the place of this one.
+      maxLifeCurse: new fields.StringField({ required: true, blank: true, initial: "" }),
+      whileStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
+      followWhenStatus: new fields.StringField({ required: true, blank: true, initial: "" }),
+      followOngoing: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      followCure: new fields.StringField({ required: true, blank: true, initial: "" }),
+      // Höllengreifer: at the end of every turn the creature is pulled so many metres down.
+      sink: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
     }));
 
     // Actions a spell grants (helpers/spellActions.mjs): a button on its card ("card") or an entry in the Actions
@@ -1142,6 +1152,29 @@ export default class SKSKSpell extends SKSKItemBase {
       regularScaling: flag(),
       // The other storm spells with rules of their own (helpers/stormSpells.mjs).
       blinkLine: flag(), blinkPass: flag(), thunderstorm: flag(), siegeBolt: flag(), ballLightning: flag(),
+      // Dämonische Magie (helpers/demonSpells.mjs): a language the caster has to speak (a warning only).
+      needsLanguage: text(),
+      // Seelenfalle, Seelensklave: Mana and Unterhalt = level of the target times the factor of its tier
+      // ("aur:1:10,10:20,20:40,30:80": attribute, then "from:factor"). "needsSoulTrap": the target should carry one.
+      targetTiers: text(), upkeepTiers: text(), needsSoulTrap: flag(),
+      // Dämonischer Feuerball: every damage type of the spell meets the weakest of the Resistances against them.
+      sharedResistance: flag(),
+      // Dämonische Waffe: damage of this type also takes maximum Life as a curse ("dark:100:60": type, then the Mana
+      // to break and to redirect it). The second halving: a deity with this in its name.
+      maxLifeCurse: text(), halveManaDeity: text(),
+      // Demonic corruption: started by the after-effect itself, or by using the spell so often on one creature
+      // ("5:14": times, days).
+      startsCorruption: flag(), repeatCorrupts: text(),
+      // Dämonische Einsicht: the save after it ends, its DC by the minutes it ran ("1:10,60:12,*:30").
+      insightDcs: text(),
+      // Fluch der falschen Tapferkeit: Barrier after a Pause ("@level:8": formula, Abschnitte it takes at least).
+      restBarrier: text(),
+      // Beißender Nebel: double damage to the undead, past Resistance and Immunity; metres the aura grows per round.
+      doubleUndead: flag(), auraGrowth: number(),
+      // Dämonisches Adrenalin: an extra turn, paid afterwards with an Adrenalin point and this Mana per AP used.
+      extraTurnMana: number(),
+      // Seelenbrecher, the order of a Seelensklave, the ranks of the Dämonische Domäne, the Infusion.
+      soulCrush: flag(), soulCommand: flag(), domain: flag(), infusion: flag(),
     });
 
     // Changes of temperature the spell brings (helpers/temperature.mjs): where (the template of the cast, a circle

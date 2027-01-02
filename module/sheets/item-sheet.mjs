@@ -1059,7 +1059,7 @@ export class SKSKItemSheet extends HandlebarsApplicationMixin(DocumentSheetV2) {
       context.ongoingChoices = (item.system.ongoing ?? []).map((entry, index) => ({
         value: index, label: `${index + 1}: ${entry.label || game.i18n.localize('SKSK.Ongoing.Section')}`,
       }));
-      context.ongoingTriggerChoices = { ...CONFIG.SKSK.spellTriggers, area: 'SKSK.Ongoing.Trigger.Area' };
+      context.ongoingTriggerChoices = { ...CONFIG.SKSK.spellTriggers, area: 'SKSK.Ongoing.Trigger.Area', follow: 'SKSK.Ongoing.Trigger.Follow' };
       context.ongoingTimingChoices = {
         turnStart: 'SKSK.Ongoing.Timing.TurnStart', turnEnd: 'SKSK.Ongoing.Timing.TurnEnd',
         casterTurnStart: 'SKSK.Ongoing.Timing.CasterTurnStart',

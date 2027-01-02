@@ -8,7 +8,7 @@ import { chantlessPossible, chantlessSavedAp, chantlessSurchargePercent, isChant
 import { findQuickCast } from './fateRules.mjs';
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
-import { COMBINED_SCHOOL_RULES, SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
+import { COMBINED_SCHOOL_RULES, combinedShare, SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
 import { bestDualPair, ELEMENT_SCHOOLS, tableOrder } from './chaosRules.mjs';
 import { combinedScaling } from './stormRules.mjs';
 import { parseRangeGrowth } from './earthRules.mjs';
@@ -174,7 +174,7 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
     ? Math.floor((sumBonuses([], damage.skillBonuses, actor) + patronBonus) * share / 100) - sumBonuses([], damage.skillBonuses, actor) - patronBonus
     : 0;
   return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor) + skills + lehrenBonus + damageTypeBonus + patronBonus + allSpellsDamageBonus + schoolDamageBonus + fireChargeBonus
-    + (actor && isScaled(damage) ? computeCombinedSchoolScaling(spellSystem, actor) + computeElementSchoolBonus(spellSystem, actor, damage) : 0);
+    + (actor && isScaled(damage) ? computeCombinedShareBonus(spellSystem, actor, damage) : 0);
 }
 
 /**
@@ -190,11 +190,14 @@ export function computeCombinedSchoolScaling(spellSystem, actor) {
   return combinedScaling((spellSystem.combinedSkills ?? []).map(entry => fixed || getActorSkillLevel(actor, entry.skill)));
 }
 
-/** Chaos magic: a damage type with a school of its own adds that school's level. */
-function computeElementSchoolBonus(spellSystem, actor, damage) {
-  if (spellSystem?.spellType !== 'combined' || !COMBINED_SCHOOL_RULES[spellSystem.combinedSchool]?.elementSchools) return 0;
+/** What the schools of a combined spell add to one of its scaled damage entries (helpers/spellLinkRules.mjs#combinedShare). */
+function computeCombinedShareBonus(spellSystem, actor, damage) {
+  if (spellSystem?.spellType !== 'combined') return 0;
+  const share = combinedShare(COMBINED_SCHOOL_RULES[spellSystem.combinedSchool], spellSystem.damages, damage);
   const school = ELEMENT_SCHOOLS[damage.damageType];
-  return school ? (spellSystem.rules?.schoolLevelOverride || getActorSkillLevel(actor, school)) : 0;
+  const element = (share === 'element' || share === 'both') && school
+    ? (spellSystem.rules?.schoolLevelOverride || getActorSkillLevel(actor, school)) : 0;
+  return element + (share === 'skills' || share === 'both' ? computeCombinedSchoolScaling(spellSystem, actor) : 0);
 }
 
 /**
@@ -1162,6 +1165,8 @@ export function computeSpellManaCost(spellSystem, actor, overchargeCount = 0, ex
   cost *= halvingFactor(
     !!halving.halveManaSkill && !!actor && getActorSkillLevel(actor, halving.halveManaSkill) >= 1,
     (!!halving.halveManaElement && !!actor && getPatronElements(actor).includes(halving.halveManaElement))
+      // Dämonische Waffe: the worship of a deity with this in its name (a Dämonenkönig).
+      || (!!halving.halveManaDeity && !!actor && getFaithDeities(actor).some(deity => deity.name?.includes(halving.halveManaDeity)))
       // Blutreißerwaffe: a Patron with this Patronsfertigkeit.
       || (!!halving.halveManaPatronSkill && !!actor && getFaithDeities(actor).some(deity => deity.skills?.includes(halving.halveManaPatronSkill))),
   );

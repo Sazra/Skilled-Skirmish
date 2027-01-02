@@ -623,6 +623,7 @@
       "FreeWish": "Free wish (the GM decides)",
       "Imitates": "{name} imitates {spell}."
     },
+    "Demon": {"NoKinship": "{name} has no demon blood, worships no demon and has no pact with one.", "NoLanguage": "{name} does not speak {language}.", "Corruption": "Demonic corruption: stage {stage} ({points} points)", "CorruptionImmune": "{name} is immune to demonic corruption.", "CorruptionStarts": "Demonic corruption starts on {name} ({source}).", "CorruptionGain": "{name}: +{points} corruption points ({total}), stage {stage}.", "Reborn": "{name} is reborn as a demon (the GM changes the species).", "MaxLifeTaken": "{name} loses {amount} maximum Life ({total} in all).", "MaxLifeLabel": "Maximum Life lost", "SoulCost": "Soul of {target}: {mana} Mana.", "SoulCostUpkeep": "Soul of {target}: {mana} Mana, upkeep {upkeep}.", "NoSoulTrap": "{target} is under no soul trap and you carry no soul stone with that soul.", "SoulSave": "Save against the soul trap (Aura, DC {dc})", "BodyLost": "{name} loses the body: {spell} reaches for the soul.", "SoulFree": "The soul of {name} escapes.", "SoulTrapped": "The soul of {name} is caught in a soul stone.", "SoulStone": "Soul stone ({name})", "NoSlave": "Target an enslaved soul.", "OrderSave": "Resist the order (Willpower, DC {dc})", "Ordered": "{name} is given an order.", "OrderResisted": "{name} resists and is free, of the soul trap too.", "OrderFollowed": "{name} has to carry out the order.", "SoulImmune": "The soul of {name} is immune to the soul breaker.", "SoulHolds": "The soul of {name} holds.", "SoulShattered": "The soul of {name} is shattered, the body destroyed: reformed in {days} days (body: {double} days).", "SoulDemon": "The soul of {name} breaks: maximum Life is halved (1 per hour of Pause back).", "SoulDestroyed": "The soul of {name} breaks: catatonic.", "HalfLife": "halved maximum Life", "Catatonic": "Catatonic", "InsightSave": "Save against the insight (Willpower, DC {dc})", "InsightEnds": "The demonic insight of {name} ends after {minutes} minutes.", "InsightSafe": "{name} copes with the knowledge.", "WilLoss": "-{amount} Willpower", "WilLost": "{name} loses {amount} Willpower (1 back per recovery Pause).", "InsightDeath": "{name} has no Willpower left and dies.", "EndInsight": "End insight", "NoInsight": "No insight running.", "Darkvision": "{name} sees {metres} m in the dark.", "Barrier": "{name} gains a Barrier of {amount}.", "WillingPrompt": "Does {name} accept the infusion willingly?", "Willing": "Willing", "Unwilling": "Unwilling", "InfusionSave": "Save against the infusion (Aura, DC {dc})", "Infusion": "Demonic Infusion", "InfuseButton": "Infuse ({mana} Mana)", "ExtraTurn": "{name} takes an extra turn at once with {ap} AP.", "EndExtraTurn": "End the extra turn", "NoExtraTurn": "No extra turn open.", "ExtraTurnPaid": "{name}: {points} AdP, {mana} Mana, {life} maximum Life.", "ExtraTurnShort": "Only {points} AdP were available.", "Delay": "{label}: +{days} days", "Countdown": "{effect}: {name} has {days} days.", "CountdownOver": "The countdown is no longer running.", "Delayed": "{effect}: delayed by {days} days, {left} days left.", "CountdownDone": "{effect}: the time of {name} is up.", "OrderButton": "Order", "CrushButton": "Break the soul", "Burrowed": "The worm burrows into {name}.", "Sunk": "{name} is pulled deeper ({metres} m below the surface).", "Recovered": "{name}: fully recovered.", "Recovering": "{name}: {step} regained.", "Rank": {"lesser": "Lesser demon", "middle": "Middle demon", "greater": "Greater demon", "noble": "Demon nobility"}, "DomainRank": "Rank of the domain", "DomainCast": "Domain ({rank}): {radius} m, upkeep {upkeep}.", "DomainButton": "Spread the domain (target creatures left out)", "NoToken": "The caster has no token on this scene.", "DomainStands": "The domain of {name} rises ({rank}, {radius} m).", "DomainExcluded": "Left out ({max} at most): {names}.", "DomainSave": "Resist the domain (DC {dc})", "DomainPay": "Pay {mana} Mana", "DomainPaid": "{name} pays {mana} Mana.", "NoMana": "Not enough Mana.", "DomainFreed": "{name} is free of the domain for a round.", "Reflect": "Throw back", "Reflected": "The domain throws the attack back at {name} ({amount} Aether damage)."},
     "Storm": {
       "ShieldUp": "Storm shield on {name}: Armor Class and Magic Resistance +4, melee attackers take {formula} electricity.",
       "ShieldRequested": "The GM places the storm shield.",
@@ -723,7 +724,8 @@
       "Hint": "What the spell keeps doing after the cast. Its damage and statuses get the trigger \"After-effect (per tick)\".",
       "Trigger": {
         "Tick": "After-effect (per tick)",
-        "Area": "Area (template)"
+        "Area": "Area (template)",
+        "Follow": "After-effect (after a failure)"
       },
       "Timing": {
         "TurnStart": "at the start of the turn",
@@ -4621,7 +4623,7 @@
       },
       "Note": {
         "vortex": { "Applied": "The damage is halved." },
-        "castTier": { "Rays": "Rays: {value} ({mana} Mana).", "Dice": "{value} damage for {mana} Mana." },
+        "castTier": { "Rays": "Rays: {value} ({mana} Mana).", "Dice": "{value} damage for {mana} Mana.", "Tier": "Chosen: {mana} Mana." },
         "summonLevel": { "Applied": "Void spawn of level {level}." },
         "apCost": { "Applied": "Casting time {ap} AP." },
         "targets": {

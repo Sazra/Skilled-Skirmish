@@ -64,7 +64,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
   const system = item.system;
   const actor = item.actor;
   // "@steps": how often the repeatable extra cost step was paid.
-  const rollData = { ...(actor?.getRollData() ?? {}), rolled, steps: extraCostTier > 0 ? extraCostCounts[0] ?? 1 : 0 };
+  const rollData = { ...(actor?.getRollData() ?? {}), rolled, overcharge, steps: extraCostTier > 0 ? extraCostCounts[0] ?? 1 : 0 };
   const overchargeFactor = overcharge > 0 ? (100 + overchargePercent * overcharge) / 100 : 1;
   const school = system.spellType === 'systemless' ? null : getSpellSchool(system);
   const rules = system.rules ?? {};
@@ -93,6 +93,7 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         ...(system.ignoresBarrier ? { ignoresBarrier: true } : {}), ...(school ? { school } : {}),
         ...(rules.undeadHeal ? { undeadHeal: rules.undeadHeal } : {}), ...(rules.pain ? { pain: true } : {}),
         ...(rules.livingOnly ? { livingOnly: true } : {}),
+        ...(rules.doubleUndead && !special ? { undeadDouble: true } : {}),
         ...(special || damage.damageType === 'life' ? {} : tags),
         ...(damage.damageType === SPELL_BARRIER ? {
           barrier: { stackable: !!damage.barrierStackable, value: damage.barrierDuration ?? 0, units: damage.barrierDurationUnit ?? 'rounds', name: item.name, origin: item.uuid, profile: buildDefenseProfile(item.actor) },
@@ -197,10 +198,33 @@ export function buildOngoingPayloads(item, { damages, overcharge = 0, overcharge
         ...(entry.washApCost > 0 ? { wash: washData(system, actor, entry, dcBonus, overcharge), overcharge } : {}),
         ...(rules.immuneElement ? { immuneElement: rules.immuneElement } : {}),
         ...(rules.decayDays > 0 ? { decay: { days: rules.decayDays, min: rules.decayMin ?? 0, reduction: 0, since: null } } : {}),
+        // Dämonische Magie (helpers/demonSpells.mjs).
+        ...(rules.startsCorruption ? { startsCorruption: true } : {}), ...(rules.restBarrier ? { restBarrier: rules.restBarrier } : {}),
+        ...(entry.whileStatus ? { whileStatus: entry.whileStatus } : {}), ...(entry.sink > 0 ? { sink: entry.sink } : {}),
+        ...maxLifeData(entry),
       },
     });
+    // Wurm: with this status the second save is due after every tick; failed, another entry takes the place of this one.
+    if (entry.followWhenStatus && followEntry) {
+      const { data } = payloads.at(-1);
+      data.burrow = { save: data.follow.save, whenStatus: entry.followWhenStatus, cure: entry.followCure, next: entry.followOngoing };
+      delete data.follow;
+    }
+  }
+  for (const { data } of payloads) {
+    if (data.burrow && typeof data.burrow.next !== 'object') data.burrow.next = payloads.find(other => other.index === data.burrow.next)?.data ?? null;
   }
   return payloads;
+}
+
+/** Damage that also takes maximum Life ("640:320": the Mana to break and to redirect the curse). */
+function maxLifeData(entry) {
+  if (!entry.maxLifeCurse) return {};
+  const [breakMana, redirectMana] = String(entry.maxLifeCurse).split(':').map(Number);
+  return {
+    maxLifeDrain: true,
+    curse: { breakMana: breakMana || 0, redirectMana: redirectMana || 0, dc: 0, testAttributes: {}, testSkills: [], immunityMinutes: 0, noRepeat: true },
+  };
 }
 
 /** What freeing a creature from a spray costs and the save of the one who does it (Säuredusche). */
@@ -379,7 +403,7 @@ async function rollTick(data, success, outside = false) {
     // Pein: weaker with every period that passed, never below its minimum.
     if (data.decay?.reduction && amount > 0) amount = Math.max(data.decay.min, amount - data.decay.reduction);
     if (amount <= 0) continue;
-    const { damageType, ignoresBarrier, school, negativeLifeShare, manaShare, barrier, undeadHeal, pain, livingOnly, pureHeal } = entry;
+    const { damageType, ignoresBarrier, school, negativeLifeShare, manaShare, barrier, undeadHeal, pain, livingOnly, pureHeal, undeadDouble } = entry;
     const type = damageType === SPELL_BARRIER ? 'barrier' : damageType === SPELL_MANA_RESTORE ? 'manaRestore'
       : damageType === SPELL_MANA_LOSS ? 'manaLoss' : damageType;
     const healDie = (type === 'life' || pureHeal) ? roll.dice[0]?.faces : null;
@@ -389,7 +413,7 @@ async function rollTick(data, success, outside = false) {
       ...(negativeLifeShare ? { negativeLifeShare } : {}), ...(manaShare ? { manaShare } : {}),
       ...(data.drainToCaster ? { drainPercent: 100, drainMana: true } : {}),
       ...(undeadHeal ? { undeadHeal } : {}), ...(pain ? { pain } : {}), ...(livingOnly ? { livingOnly } : {}),
-      ...(pureHeal ? { pureHeal } : {}),
+      ...(pureHeal ? { pureHeal } : {}), ...(undeadDouble ? { undeadDouble } : {}),
     });
   }
   return { entries, rolls };
@@ -449,6 +473,7 @@ const isDown = actor => (actor.system.life?.value ?? 0) <= 0 || actor.statuses.h
  */
 export async function endOngoing(actor, effect, data, { expired = false } = {}) {
   await effect.delete();
+  if (data.sunk > 0) await moveDown(actor, -data.sunk);
   if (data.saveMana) await endCasterEffects(data);
   const lines = expired && data.expireStatusId ? await giveStatuses(actor, { statuses: [{ statusId: data.expireStatusId, stacks: 1 }] }, 1) : [];
   // Heated armour: the next, weaker phase.
@@ -479,7 +504,8 @@ async function dealTick(actor, data, success) {
   })).filter(entry => entry.amount > 0);
   const lines = [];
   for (const roll of rolls) lines.push(await roll.render());
-  lines.push(...await applyEntries(actor, data, reduceByMagic(actor, entries)));
+  if (data.maxLifeDrain) lines.push(...await drainMaxLife(actor, data, reduceByMagic(actor, entries)));
+  else lines.push(...await applyEntries(actor, data, reduceByMagic(actor, entries)));
   if (success !== true) {
     lines.push(...await holdingStatuses(actor, data, key));
     lines.push(...await failedSave(actor, data, success));
@@ -489,8 +515,45 @@ async function dealTick(actor, data, success) {
   if (data.follow && success === false) {
     lines.push(await offerPendingSave(actor, 'followSave', { name: data.name, data }, { label: saveButtonLabel({ ...data, save: data.follow.save }) }));
   }
+  if (data.burrow && getStatusStacks(actor, data.burrow.whenStatus) > 0) {
+    lines.push(await offerPendingSave(actor, 'burrow', { name: data.name, data }, { label: saveButtonLabel({ ...data, save: data.burrow.save }) }));
+  }
   return lines;
 }
+
+/** Damage that also takes maximum Life: it adds up on the curse it comes from. */
+async function drainMaxLife(actor, data, entries) {
+  if (!entries.length) return [];
+  const caster = data.casterUuid ? await fromUuid(data.casterUuid) : null;
+  const { lines, damageDealt } = await applyResolvedDamageEntries(actor, caster, entries, null, null, 0, { noSpecials: true, noMitigation: true, attackKind: 'spell' });
+  const result = lines.filter(Boolean);
+  const effect = actor.effects.find(other => getOngoing(other)?.maxLifeDrain && getOngoing(other).spellUuid === data.spellUuid);
+  if (!effect || !(damageDealt > 0)) return result;
+  const total = (getOngoing(effect).maxLifeTaken ?? 0) + damageDealt;
+  const changes = [{ key: 'system.life.bonus', value: String(-total) }];
+  await effect.update({ 'flags.sksk.ongoing.maxLifeTaken': total, 'flags.sksk.ongoing.changes': changes, 'system.changes': changes.map(change => ({ ...change, type: 'add', phase: 'initial', priority: 20 })) });
+  result.push(line(game.i18n.format('SKSK.Demon.MaxLifeTaken', { name: escape(actor.name), amount: damageDealt, total })));
+  if ((actor.system.life?.max ?? 1) <= 0) result.push(line(`<strong>${game.i18n.format('SKSK.Demon.Reborn', { name: escape(actor.name) })}</strong>`));
+  return result;
+}
+
+// Wurm: the projection works its way into the severely poisoned creature.
+registerPendingSaveKind('burrow', {
+  suggest: (actor, { data }) => recommendSaveMode(actor, saveOptions(actor, { ...data, save: data.burrow.save })),
+  resolve: async (actor, { name, data }, mode) => {
+    const save = await rollRepeatSave(actor, { ...data, save: data.burrow.save }, mode);
+    const lines = [tickHeading(name, actor), save.html];
+    const effects = actor.effects.filter(effect => getOngoing(effect)?.spellUuid === data.spellUuid && getOngoing(effect).burrow);
+    if (!save.success && effects.length) {
+      if (data.burrow.cure) await setStatusStacks(actor, data.burrow.cure, 0);
+      for (const effect of effects) await effect.delete();
+      if (data.whileStatus) await setStatusStacks(actor, data.whileStatus, 0);
+      lines.push(line(game.i18n.format('SKSK.Demon.Burrowed', { name: escape(actor.name) })));
+      if (data.burrow.next) lines.push(await applyOngoing(actor, data.burrow.next));
+    }
+    return { html: lines.join(''), done: true };
+  },
+});
 
 // The second save after a failed one: its failure stacks statuses and brings the damage back at the next turn.
 registerPendingSaveKind('followSave', {
@@ -530,7 +593,8 @@ async function holdingStatuses(actor, data, key) {
 
 /** A failed save: the spell's item effect on the creature (Wasserwand: slowed) and its note. */
 async function failedSave(actor, data, success) {
-  if (success !== false) return [];
+  // A holding area without a save of its own puts its effect on everyone in it (Dämonische Domäne).
+  if (success !== false && !(data.hold && !data.save)) return [];
   const lines = data.failNote ? [line(escape(data.failNote))] : [];
   if (!data.failEffectId) return lines;
   const spell = await fromUuid(data.spellUuid);
@@ -636,6 +700,12 @@ export async function concludeEndSave(actor, effect, data, success) {
   return { ended: counted.result !== 'open', lines };
 }
 
+/** Höllengreifer: lower the creature's token by so many metres (negative: back up). */
+async function moveDown(actor, metres) {
+  const token = canvas.scene?.tokens.find(other => other.actor?.uuid === actor.uuid);
+  if (token?.isOwner) await token.update({ elevation: (token.elevation ?? 0) - metres });
+}
+
 /**
  * One after-effect at one moment of a turn; returns the lines of the turn card (empty: nothing happened). A save due at
  * the start of the own turn (or bought with AP) is offered as a button, every other one is rolled here.
@@ -651,6 +721,18 @@ async function tickEffect(actor, effect, phase) {
     })] : [];
   const bought = data.saveTiming === 'ap';
   const endSaveNow = data.repeatSave === 'end' && (bought ? ownTurnStart : (data.saveTiming || data.timing) === phase);
+  // Wurm: nothing more once the creature got free.
+  if (data.whileStatus && (damageNow || endSaveNow) && !(getStatusStacks(actor, data.whileStatus) > 0)) {
+    await endOngoing(actor, effect, data);
+    return [endedLine(effect.name, actor)];
+  }
+  // Höllengreifer: pulled further down at the end of every turn.
+  if (phase === 'turnEnd' && data.sink > 0) {
+    const sunk = (data.sunk ?? 0) + data.sink;
+    await moveDown(actor, data.sink);
+    await effect.update({ 'flags.sksk.ongoing.sunk': sunk });
+    return [line(game.i18n.format('SKSK.Demon.Sunk', { name: escape(actor.name), metres: sunk }))];
+  }
   if (!damageNow && !endSaveNow) return washable;
   const decayed = ownTurnStart ? await applyDecay(actor, effect, data) : [];
   // A curse that only changes values does nothing at a turn.

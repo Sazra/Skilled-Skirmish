@@ -159,7 +159,9 @@ export function mergeDamageEntries(entries) {
       // Longinuus (rules.immuneSwap).
       'immuneSwap',
       // Zerspringen: more against inorganic creatures.
-      'inorganicFactor']
+      'inorganicFactor',
+      // Dämonische Magie: maximum Life taken with the damage, the weakest of several Resistances, double against undead.
+      'maxLifeCurse', 'resistTypes', 'undeadDouble']
       .filter(name => entry[name]).map(name => [name, entry[name]]));
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
@@ -932,6 +934,8 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
   let healTotal = 0;
   let drained = 0;
   let lifeDamage = 0;
+  // Damage that also takes maximum Life (helpers/demonSpells.mjs), noted until the Life is written.
+  const lifeCurses = [];
   const lines = [...pacifiedLines, ...protectionLines, ...deathLines, ...hitDiceLines, ...burnLines, ...mitigationLines];
   const barrierGrants = entries.filter(entry => entry.damageType === 'barrier');
   const manaRestores = entries.filter(entry => entry.damageType === 'manaRestore');
@@ -1135,9 +1139,12 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
         continue;
       }
     }
+    // Beißender Nebel: the undead take it twice, whatever they resist or are immune to.
+    const pierces = !!entry.undeadDouble && getActorCreatureCategories(defender).has('undead');
+    if (pierces) amount *= 2;
     const defended = weakness > 0
       ? { amount: Math.floor(amount * (1 + weakness)), healing: false, outcome: 'weakened' }
-      : applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: budget, weaknessPerStack: entry.weaknessPerStack, unresisted: !!entry.unresisted });
+      : applyElementalDefense(defender, damageType, amount, attacker, { nonMagical, reductionBudget: budget, weaknessPerStack: entry.weaknessPerStack, unresisted: !!entry.unresisted || pierces, ignoreImmunity: pierces, resistTypes: entry.resistTypes });
     // Longinuus: what would heal the creature does nothing.
     if (defended.healing && entry.noHeal) Object.assign(defended, { amount: 0, healing: false, outcome: 'immune' });
     if (weakness > 0) heresyNotes.add(game.i18n.localize('SKSK.Patron.WeaknessToAether'));
@@ -1148,6 +1155,7 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
     if (entry.fireKey) fireTaken.set(entry.fireKey, (fireTaken.get(entry.fireKey) ?? 0) + (healing ? 0 : adjusted));
     const dealt = soakedDamage + (healing ? 0 : adjusted);
     if (dealt > 0) countDamage(dealt);
+    if (entry.maxLifeCurse && !healing && adjusted > 0) lifeCurses.push({ curse: entry.maxLifeCurse, amount: adjusted });
     if (healing) healTotal += adjusted;
     else lifeDamage += adjusted;
     const reached = lifeDamage - lifeBefore;
@@ -1458,6 +1466,9 @@ export async function applyResolvedDamageEntries(defender, attacker, entries, ki
 
   // Heated armour and Benommenheit of metal come with the damage.
   lines.push(...await traits.after());
+  for (const { curse, amount } of lifeCurses) await sendSpellEvent('maxLifeTaken', { defender, curse, amount, lines });
+  // Dämonische Domäne: what hurt its creator comes back.
+  if (attacker && attacker !== defender && damageDealt > 0) await sendSpellEvent('damaged', { defender, attacker, amount: damageDealt, lines });
   return { lines, damageDealt };
 }
 

@@ -3,10 +3,10 @@
  * without forming a circle.
  */
 
-const listeners = { lifeChanged: [], ongoingApplied: [], killed: [] };
+const listeners = { lifeChanged: [], ongoingApplied: [], killed: [], spellCast: [], spellSave: [], damaged: [], maxLifeTaken: [] };
 
 /**
- * @param {"lifeChanged"|"ongoingApplied"|"killed"} event
+ * @param {"lifeChanged"|"ongoingApplied"|"killed"|"spellCast"|"spellSave"|"damaged"|"maxLifeTaken"} event
  * @param {(payload: object) => (void|Promise<void>)} listener
  */
 export function onSpellEvent(event, listener) {
