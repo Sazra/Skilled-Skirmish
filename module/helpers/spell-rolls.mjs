@@ -2599,7 +2599,9 @@ async function paySpellCast(item, ctx) {
         })}</div>`);
       }
       // Rounds only pass in Combat: outside of it a ritual of minutes takes effect at once, like one of hours.
-      if (system.apCostUnit === 'minutes' && isCombatActive()) {
+      // Wiederbelebung, Reinkarnation: the time grows with the level of the target, the line of the cost says how long.
+      const perLevel = system.castHoursPerLevel > 0;
+      if (system.apCostUnit === 'minutes' && isCombatActive() && !perLevel) {
         if (actor.system.concentrationBlocked) {
           ui.notifications.warn(game.i18n.format('SKSK.StatusEffect.ConcentrationBlocked', { name: actor.name }));
           return { aborted: true, parts: [], deferred: false, manaCost: 0 };
@@ -2609,7 +2611,7 @@ async function paySpellCast(item, ctx) {
         await setStatusStacks(actor, 'concentration', 1);
         parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.RitualMinutesStarted', { minutes: Math.ceil(totalRounds / ROUNDS_PER_MINUTE), rounds: totalRounds })}</div>`);
         deferred = true;
-      } else {
+      } else if (!perLevel) {
         const unitLabel = game.i18n.localize(CONFIG.SKSK.apCostUnits[system.apCostUnit]);
         parts.push(`<div class="sksk-roll-line">${game.i18n.format('SKSK.Spell.Roll.RitualDowntime', { value: system.apCost, unit: unitLabel })}</div>`);
       }

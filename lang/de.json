@@ -588,7 +588,7 @@
     "Chaos": {
       "DualSchools": "Zwei duale Magieschulen auf Stufe {level}",
       "Tier": "Stufe",
-      "TierRays": "{value} Strahlen ({mana} Mana)",
+      "TierRays": "Strahlen: {value} ({mana} Mana)",
       "TierDice": "{value} Schaden ({mana} Mana)",
       "ElementFree": "{skill} ab Stufe {level}: Der Schadenstyp ist frei wählbar.",
       "ElementPassed": "{attribute}-Wurf gegen {dc} geschafft: Der Schadenstyp ist wählbar.",
@@ -4621,7 +4621,7 @@
             },
             "Note": {
               "vortex": { "Applied": "Der Schaden ist halbiert." },
-              "castTier": { "Rays": "{value} Strahlen für {mana} Mana.", "Dice": "{value} Schaden für {mana} Mana." },
+              "castTier": { "Rays": "Strahlen: {value} ({mana} Mana).", "Dice": "{value} Schaden für {mana} Mana." },
               "summonLevel": { "Applied": "Leerenspawn Level {level}." },
               "apCost": { "Applied": "Wirkzeit {ap} AP." },
                 "targets": {

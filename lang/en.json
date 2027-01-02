@@ -588,7 +588,7 @@
     "Chaos": {
       "DualSchools": "Two opposed schools of magic at level {level}",
       "Tier": "Tier",
-      "TierRays": "{value} rays ({mana} Mana)",
+      "TierRays": "Rays: {value} ({mana} Mana)",
       "TierDice": "{value} damage ({mana} Mana)",
       "ElementFree": "{skill} from level {level}: the damage type can be chosen freely.",
       "ElementPassed": "{attribute} roll against {dc} passed: the damage type can be chosen.",
@@ -4621,7 +4621,7 @@
       },
       "Note": {
         "vortex": { "Applied": "The damage is halved." },
-        "castTier": { "Rays": "{value} rays for {mana} Mana.", "Dice": "{value} damage for {mana} Mana." },
+        "castTier": { "Rays": "Rays: {value} ({mana} Mana).", "Dice": "{value} damage for {mana} Mana." },
         "summonLevel": { "Applied": "Void spawn of level {level}." },
         "apCost": { "Applied": "Casting time {ap} AP." },
         "targets": {

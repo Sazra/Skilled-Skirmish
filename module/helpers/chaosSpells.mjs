@@ -256,9 +256,10 @@ function imitation(actor, source, wish) {
   data.rules.schoolLevelOverride = IMITATED_LEVEL;
   data.rules.patronSchool = wish.system.combinedSchool;
   const system = new source.system.constructor(data, { parent: source });
-  // The save DCs on the card's buttons are worked out from the real spell: the difference travels with the cast.
+  // The save DCs are worked out from the real spell (so are the card's buttons): the difference travels with the cast.
   data.rules.dcShift = (system.savingThrows ?? []).map((save, index) => `${index}:${Math.max(0,
     computeSavingThrowValue(save, actor, 0, 0, system) - computeSavingThrowValue(source.system.savingThrows[index], actor, 0, 0, source.system))}`).join(',');
+  data.savingThrows = source.system.toObject().savingThrows;
   const shifted = new source.system.constructor(data, { parent: source });
   return new Proxy(source, {
     get(target, prop) {

@@ -157,7 +157,9 @@ export function mergeDamageEntries(entries) {
       // Blutmagie (helpers/bloodSpells.mjs#bloodDamage).
       'needsBlood', 'onlyWounded', 'woundSteps', 'woundBonus',
       // Longinuus (rules.immuneSwap).
-      'immuneSwap']
+      'immuneSwap',
+      // Zerspringen: more against inorganic creatures.
+      'inorganicFactor']
       .filter(name => entry[name]).map(name => [name, entry[name]]));
     if (!(amount > 0)) continue;
     // Weapon property flags (see helpers/weaponProperties.mjs) only merge with
