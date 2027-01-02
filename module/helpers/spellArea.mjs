@@ -21,6 +21,7 @@ import { lastPointOutside, doubleDice } from './natureRules.mjs';
 import { burnIsCold, renderShrinkButton } from './fireSpells.mjs';
 import { postBlastCard } from './spell-rolls.mjs';
 import { constructTurn } from './earthSpells.mjs';
+import { runWaveStep } from './chaosAreas.mjs';
 import { computeDamageBonus, computeSavingThrowBonusSum } from './spells.mjs';
 import { totemOffer } from './natureSpells.mjs';
 
@@ -75,6 +76,11 @@ function areaSettings(item, cast = {}) {
     ...(rules.warpsSpace ? { warp: rules.warpsSpace } : {}), ...(rules.antimagic ? { antimagic: true } : {}),
     // Dornenwand: a failed save ends the movement at the wall.
     ...(rules.wallStops ? { stops: true } : {}),
+    // Chaotischer Strom: casting inside saves (helpers/chaosSpells.mjs).
+    ...(rules.castInterference ? { interference: rules.castInterference } : {}),
+    // Chaossturm, Chaoswelle (helpers/chaosAreas.mjs).
+    ...(rules.drift ? { drift: true } : {}),
+    ...(rules.waveMetres > 0 ? { wave: { metres: rules.waveMetres, overcharge: cast.overcharge ?? 0, step: 0 } } : {}),
     // Lebendreich: actions offered at every turn of the caster.
     ...turnActions(item, cast),
     ...(rules.totemCharges && item.actor ? { totem: totemData(item, cast) } : {}),
@@ -278,6 +284,8 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     follow: area?.follow ?? 0, drains: !!area?.drains, blast: area?.blast ?? null,
     ...(area?.sustainBound ? { sustainBound: true } : {}), ...(area?.centre ? { centre: area.centre } : {}), ...(area?.storm ? { storm: area.storm } : {}),
     ...(area?.wall ? { wall: true } : {}), ...(area?.carries ? { carries: true } : {}), ...(area?.stops ? { stops: true } : {}),
+    ...(area?.interference ? { interference: area.interference } : {}),
+    ...(area?.drift ? { drift: true } : {}), ...(area?.wave ? { wave: area.wave } : {}),
     ...(area?.malus > 0 ? { malus: area.malus } : {}), ...(area?.warp ? { warp: area.warp } : {}), ...(area?.antimagic ? { antimagic: true } : {}), ...(area?.timeShield ? { timeShield: true } : {}),
     ...(area?.turnActions ? { turnActions: area.turnActions } : {}), ...(area?.totem ? { totem: area.totem } : {}), ...(area?.vortex ? { vortex: area.vortex } : {}),
   };
@@ -320,6 +328,8 @@ async function createArea({ sceneId, region, payloads, area = null, placement = 
     if (trapped.length) await created[0].setFlag('sksk', 'area.trapped', trapped);
   }
   await createHeatZones(sceneId, zones);
+  // The wave starts as soon as it stands (not again when an area is put anew).
+  if (area?.wave && !grantId) await runWaveStep(created[0]);
   if (area?.glow || area?.darkness) await setAreaLight(scene, group, region.shapes[0], area.darkness);
   if (area?.grant) await grantAreaActions(area, scene, created, { placement, payloads, grantId, mode: chosen, heat });
   if (!grantId) {
@@ -618,6 +628,11 @@ export async function handleAreaRounds(actor) {
     if (area.sustainBound && !(await isSustained(area))) {
       await region.delete();
       continue;
+    }
+    // Chaoswelle: the next band; it ends with its reach.
+    if (area.wave) {
+      await runWaveStep(region);
+      if (!canvas.scene.regions.has(region.id)) continue;
     }
     // The columns act at their creator's turn.
     if (area.construct) sections.push(await constructTurn(region, actor));

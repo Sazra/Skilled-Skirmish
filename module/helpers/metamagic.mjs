@@ -33,6 +33,7 @@ import { getLehrenDefinitions, getInvestedLehreLevel } from './lehren.mjs';
 import { computeMaxOverchargeCount, getSpellSchool } from './spells.mjs';
 import { isChantlessFree, chantlessSavedAp, chantlessSurchargePercent } from './chantlessRules.mjs';
 import { EXTRA_DAMAGE_USE_EVENT } from './extraDamage.mjs';
+import { parseCastTiers, summonCastTime } from './chaosRules.mjs';
 
 /** The rules a spell's "Metamagie" option can name (order = code order). */
 export const METAMAGIC_TYPES = [
@@ -47,6 +48,12 @@ export const METAMAGIC_TYPES = [
   'targets',
   // Energiestrudel: a passed contest against the vortex still halves the damage of the spell.
   'vortex',
+  // The tier chosen at the cast (data/spell.mjs#rules.castTiers): param = its index.
+  'castTier',
+  // Chaosbeschwörung: the level of the summoned creature decides the casting time.
+  'summonLevel',
+  // The AP rolled for a cast (param = the AP).
+  'apCost',
 ];
 
 const CODE_BASE = 100000;
@@ -220,7 +227,7 @@ export function applyMetamagic(data, codes, actor, env = {}) {
 
   // The order matters: level/element/DC first, then the dice, then the
   // multiplications, then the costs of the parts that were saved.
-  const ORDER = ['raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'quick', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'targets', 'noSave', 'vortex'];
+  const ORDER = ['castTier', 'summonLevel', 'apCost', 'raise', 'element', 'hinder', 'strengthen', 'maximize', 'hateful', 'transcend', 'extend', 'distance', 'silent', 'quick', 'chantless', 'immobile', 'secure', 'double', 'overcharge', 'targets', 'noSave', 'vortex'];
   const sorted = [...rules].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
 
   for (const { type, param } of sorted) {
@@ -492,6 +499,27 @@ export function applyMetamagic(data, codes, actor, env = {}) {
         data.manaCost = (data.manaCost ?? 0) + mana;
         data.apCost = (data.apCost ?? 0) + ap;
         note(type, ap ? 'AppliedAp' : 'Applied', { count: param, mana, ap });
+        break;
+      }
+      case 'castTier': {
+        const tier = parseCastTiers(data.rules?.castTiers)[param];
+        if (!tier) break;
+        data.manaCost = tier.mana;
+        if (data.rules.castTierKind === 'rays') data.rules.rayCount = Number(tier.value) || 1;
+        else if (data.damages?.[0]) data.damages[0].formula = tier.value;
+        note(type, data.rules.castTierKind === 'rays' ? 'Rays' : 'Dice', { value: tier.value, mana: tier.mana });
+        break;
+      }
+      case 'summonLevel': {
+        Object.assign(data, summonCastTime(param));
+        data.apCostFixed = true;
+        note(type, 'Applied', { level: param });
+        break;
+      }
+      case 'apCost': {
+        data.apCost = param;
+        data.apCostFixed = true;
+        note(type, 'Applied', { ap: param });
         break;
       }
       case 'vortex':

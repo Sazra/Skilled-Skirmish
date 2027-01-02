@@ -532,6 +532,8 @@ export class SKSKEffectKeyReference extends HandlebarsApplicationMixin(Applicati
           { label: 'Zauber ignorieren so viel Magieresistenz der Ziele', key: 'system.spellMagicResistanceIgnore' },
           { label: 'Zauber ohne Angriffswurf, deren Schaden ein Rettungswurf bestimmt: Malus auf den Wurf des Ziels', key: 'system.spellDamageSaveMalus' },
           { label: 'Wilde Magie: Zauber bis zur Magiekontrolle-Stufe ohne Mehrkosten trotz zu niedriger Schulstufe (Zahl über 0 = an)', key: 'system.wildMagicFreeByMagicControl' },
+          { label: 'Fluch der Wildmagie: nach jedem Zauber wird aus der Tabelle „Wildmagie“ gezogen (Zahl über 0 = an)', key: 'system.wildMagicOnCast' },
+          { label: 'Anorganisches Material (Stein, Kristall, Metall): doppelter Schaden durch Zerspringen (Zahl über 0 = an)', key: 'system.inorganic' },
           { label: 'Zauber der Stufe 1 kosten höchstens so viele AP (außer Eldritsch-Strahl, Raum, Zeit; 0 = aus)', key: 'system.levelOneSpellApCost' },
           { label: 'Meditationswürfel, die eine Pause zurückgibt: Faktor (Überschreiben, z.B. 2)', key: 'system.meditationRestoreMultiplier' },
           { label: 'Waffen-Schadensreduzierung durch Rüstung: flach (Bonus/Malus)', key: 'system.weaponDamageReductionFlat' },

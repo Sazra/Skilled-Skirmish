@@ -235,6 +235,8 @@ function withLock(actor, task) {
  * @return {Promise<string[]>}   Description lines.
  */
 export function settleSurvivalDays(actor, days) {
+  // Chaos-Käfig: no food or water is needed in there.
+  if (actor.effects?.some(effect => effect.flags?.sksk?.chaosCage)) return skipSurvivalDays(actor, days).then(() => []);
   return withLock(actor, async () => {
     const state = actor.system.survival;
     let { np, dry, day } = state;

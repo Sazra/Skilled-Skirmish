@@ -303,6 +303,8 @@ async function createColumns(scene, region, construct, caster, points) {
   });
   const changes = (isVine ? [] : ['life', 'earth', 'death', 'electricity'])
     .map(element => ({ key: `system.skillLevelBonus.${element}Immunity`, type: 'add', value: '1', phase: 'initial', priority: 20 }));
+  // Stone columns are inorganic (Zerspringen).
+  if (!isVine) changes.push({ key: 'system.inorganic', type: 'add', value: '1', phase: 'initial', priority: 20 });
   changes.push({ key: 'system.life.bonus', type: 'add', value: String(construct.life - actor.system.life.max), phase: 'initial', priority: 20 });
   await actor.createEmbeddedDocuments('ActiveEffect', [{ name: construct.name, img: construct.img, system: { changes } }]);
   await actor.update({

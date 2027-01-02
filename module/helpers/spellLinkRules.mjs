@@ -16,6 +16,8 @@ export const SCHOOL_ELEMENTS = Object.freeze({
  */
 export const COMBINED_SCHOOL_RULES = Object.freeze({
   stormancy: { elements: ['electricity'] },
+  // No skills asked for count; damage other than Aether adds the school of its element, and Gunst follows the element.
+  chaomancy: { elements: null, addSkills: false, elementSchools: true },
 });
 
 /** The D20 result from which an attack goes to a duplicate, by the number of duplicates left (Spiegelbild). */

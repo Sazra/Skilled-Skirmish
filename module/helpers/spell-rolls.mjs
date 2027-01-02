@@ -62,6 +62,10 @@ import { addSpellImmunity, noteBreak } from './spellLinks.mjs';
 import { getMirror, noteMemory, renderConjureButton, renderSimulacrumButtons, renderNapButton, renderSplashButton } from './spellSpecials.mjs';
 import { extraTargets, lineCount } from './spellLinkRules.mjs';
 import { tierFormula } from './spellRules.mjs';
+import {
+  chooseCastTier, rollElementCheck, rollRayCount, wildMagicLine, checkInterference, renderCageButton, chooseSummon, chooseImitation,
+} from './chaosSpells.mjs';
+import { bestDualPair } from './chaosRules.mjs';
 import { parseSizeFactors, failedBy } from './darkRules.mjs';
 import { noteRepeatCast } from './darkSpells.mjs';
 import { isAreaSpell as hasAreaShape } from './reactions.mjs';
@@ -939,12 +943,21 @@ export async function postSpellActionCard(realItem, index, cast = {}, paid = '')
   const rows = resolveSpellDamages(system.damages, element, system).filter(damage => damage.trigger === 'action' && (damage.actionIndex ?? 0) === index)
     .map(damage => ({ ...damage, formula: String(damage.formula ?? '').replaceAll('@moved', String(cast.moved ?? 0)) }));
   const entries = [];
-  for (const damage of rows) {
-    const { html, entry } = await renderDamageRoll(damage, actor, overcharge, system, null, {
-      name: item.name, uuid: item.uuid, mana: variableMana ?? system.manaCost ?? 0,
-    }, oc);
-    parts.push(html);
-    entries.push({ ...entry, ...flags, onSave: damage.onSave ?? 'none' });
+  // Eldritch-Hagel: every ray of the volley is rolled and applied on its own.
+  const rays = rows.length ? await rollRayCount(system, { extraCostTier, extraCostCounts }) : null;
+  if (rays) parts.push(rays.html);
+  for (let ray = 1; ray <= (rays ? rays.count : 1); ray++) {
+    const own = [];
+    if (rays) parts.push(`<div class="sksk-multicast-heading">${game.i18n.format('SKSK.Chaos.Ray', { number: ray })}</div>`);
+    for (const damage of rows) {
+      const { html, entry } = await renderDamageRoll(damage, actor, overcharge, system, null, {
+        name: item.name, uuid: item.uuid, mana: variableMana ?? system.manaCost ?? 0,
+      }, oc);
+      parts.push(html);
+      own.push({ ...entry, ...flags, onSave: damage.onSave ?? 'none' });
+    }
+    if (rays) parts.push(renderApplyDamageButton(actor, own.map(({ onSave, ...entry }) => entry), null, null));
+    else entries.push(...own);
   }
   const saveIndex = action.savingThrowIndex;
   if (saveIndex !== null && saveIndex !== undefined && system.savingThrows?.[saveIndex]) {
@@ -1109,6 +1122,15 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   // Wahrsagung: what was chosen at the cast (familiarity, questions) raises the DC of the saves.
   const chosen = item.getFlag?.('sksk', 'cast');
   if (chosen?.dc) (system.savingThrows ?? []).forEach((save, i) => { castFx.dcBonus[i] = (castFx.dcBonus[i] ?? 0) + chosen.dc; });
+  // Wunsch: what the imitated school level adds to the DCs (the buttons work them out from the real spell).
+  for (const [i, shift] of String(rules.dcShift ?? '').split(',').filter(Boolean).map(part => part.split(':').map(Number))) {
+    if (shift > 0) castFx.dcBonus[i] = (castFx.dcBonus[i] ?? 0) + shift;
+  }
+  // Chaosfluch: the level of the best pair of opposed schools raises the DC.
+  if (rules.dcDualSchool && actor) {
+    const { level } = bestDualPair(skill => getActorSkillLevel(actor, skill));
+    (system.savingThrows ?? []).forEach((save, i) => { castFx.dcBonus[i] = (castFx.dcBonus[i] ?? 0) + level; });
+  }
   // Cast through another spell with a DC of its own (Blitzhagel).
   if (rules.castDc > 0) (system.savingThrows ?? []).forEach((save, i) => { castFx.dcBonus[i] = (castFx.dcBonus[i] ?? 0) + rules.castDc - (save.baseValue ?? 0); });
   // Damage entries only for casters with the skills (Testende Treffer).
@@ -1200,6 +1222,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (rules.needsBlood) entry.needsBlood = true;
     if (damage.onlyWounded) entry.onlyWounded = woundedAtCast;
     if (damage.woundSteps > 0) entry.woundSteps = damage.woundSteps;
+    if (rules.inorganicFactor > 1) entry.inorganicFactor = rules.inorganicFactor;
     if (rules.consumeSpell && rules.consumeBonus) {
       entry.consume = { spell: rules.consumeSpell, dice: rules.consumeBonus, heal: rules.consumeHeal ? evaluateResourceFormula(rules.consumeHeal, actor) : 0 };
     }
@@ -1514,7 +1537,24 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
   }
 
   const unconditionalDamageEntries = [];
-  for (const damage of damages.filter(d => !attackOnly && d.trigger === 'unconditional')) {
+  // Chaoswelle: its damage and save come with each of its waves (helpers/chaosAreas.mjs).
+  const unconditional = damages.filter(d => !attackOnly && !rules.waveMetres && d.trigger === 'unconditional');
+  // Eldritch: every ray is rolled and applied on its own.
+  const rays = unconditional.length && !attackOnly ? await rollRayCount(system, { extraCostTier, extraCostCounts, overcharge: overchargeCount }) : null;
+  if (rays) {
+    parts.push(rays.html);
+    for (let ray = 1; ray <= rays.count; ray++) {
+      const entries = [];
+      parts.push(`<div class="sksk-multicast-heading">${game.i18n.format('SKSK.Chaos.Ray', { number: ray })}</div>`);
+      for (const damage of unconditional) {
+        const { html, entry, extras } = await rollDamageWithTechnique(damage);
+        parts.push(html);
+        entries.push(entry, ...extras);
+      }
+      parts.push(renderApplyDamageButton(actor, entries, null, takeTechniqueEffect()));
+    }
+  }
+  for (const damage of rays ? [] : unconditional) {
     const { html, entry, extras } = await rollDamageWithTechnique(damage);
     parts.push(html);
     unconditionalDamageEntries.push(entry, ...extras);
@@ -1624,7 +1664,7 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     .some(row => row.trigger === 'save' && (row.savingThrowIndex ?? 0) === idx));
   for (const [idx, save] of (system.savingThrows ?? []).entries()) {
     // A coating is saved against with the hit, a vortex by whoever casts in it - not with the cast.
-    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.bloodExchange || rules.coat || rules.vortex || rules.ballLightning || rules.blinkLine || rules.thunderstorm || rules.siegeBolt
+    if (rules.scythe || rules.revenge || rules.cruelHand || rules.chainSeal || rules.d20Charges || rules.bloodExchange || rules.coat || rules.vortex || rules.ballLightning || rules.blinkLine || rules.thunderstorm || rules.siegeBolt || rules.waveMetres
       || held || triggered || chosen?.self) break;
     if (attackCount > 1 && projectileSaves.includes(idx)) continue;
     if (saveIndexes.has(idx) || repeatSaves.has(idx) || actionSaves.has(idx) || !isSavingThrowActive(system, idx, extraCostTier)) continue;
@@ -1662,6 +1702,8 @@ async function renderSpellEffectParts(item, overchargeCount = 0, extraCostTier =
     if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old);
     await actor.createEmbeddedDocuments('ActiveEffect', [{ name: item.name, img: item.img, origin: item.uuid, flags: { sksk: { doubleDice: { extra: effectiveOvercharge } } } }]);
   }
+  // Chaos-Käfig: how long it holds, and who goes in.
+  if (actor && rules.cage) parts.push(await renderCageButton(item, { chosen: extraCostTier > 0 && rules.durationChoiceAp > 0 }));
   // Zweigling erschaffen: what comes and how many (no token yet).
   if (rules.summonName) {
     const plan = summonPlan(rules.summonSteps, overchargeCount, rules.summonSize);
@@ -1974,6 +2016,13 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // Melodie des Friedens: nothing that attacks or harms; healing and protection still work.
   if (actor && isOffensiveSpell(system) && isAttackForbidden(actor)) return;
 
+  // Wunsch: cast another spell of the sheet in its place, or speak a free wish.
+  if (actor && !abilityOptions && system.rules?.imitate) {
+    const picked = await chooseImitation(actor, item);
+    if (picked === null) return;
+    if (picked) return castImitated(actor, item, picked);
+  }
+
   // Prone/Restrained block any spell whose casting method is Movement -
   // see helpers/statusEffects.mjs#canCastMovementSpell.
   if (actor && !abilityOptions && system.castingMethods?.movement && !canCastMovementSpell(actor)) {
@@ -2053,6 +2102,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   }
 
   let costLines = [];
+  let summonLevel = 0;
   let built = null;
   // Raummagie: destination, target or message decide the cost (helpers/spaceSpells.mjs).
   let space = null;
@@ -2112,6 +2162,13 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
         const held = system.rules?.simulacrum && system.sustaining ? system.variableUpkeepPaid ?? 0 : 0;
         await item.update({ 'system.variableUpkeepPaid': held + computed.upkeep });
       }
+    } else if (system.rules?.summonChoices) {
+      // Chaosbeschwörung: which creature of which level sets the price.
+      const summon = await chooseSummon(actor, item);
+      if (!summon) return;
+      variableMana = summon.mana;
+      summonLevel = summon.level;
+      costLines = [summon.html];
     } else if (variableMana === null || variableMana === undefined) {
       if (healing) {
         const amount = await promptHealAmount(item, actor, cap);
@@ -2158,8 +2215,13 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   // which element once (closing the prompt aborts the cast); each cast then
   // resolves it - a "random" pick (or mode "random") is rolled per cast.
   let elementPick = null;
+  let elementCheckHTML = '';
   if (actor && system.elementChoice?.mode === 'choice' && getSpellElementOptions(system).length) {
-    elementPick = await promptSpellElement(item);
+    // Chaosbolzen: only a passed check lets the caster pick, otherwise the table is rolled.
+    const check = system.rules?.elementCheck ? await rollElementCheck(actor, item) : null;
+    if (system.rules?.elementCheck && !check) return;
+    elementCheckHTML = check?.html ?? '';
+    elementPick = check && !check.passed ? 'random' : await promptSpellElement(item);
     if (elementPick === null) return;
   }
 
@@ -2169,6 +2231,20 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   if (actor && getChoiceVariants(item).length) {
     chosenVariant = await promptVariantChoice(item);
     if (chosenVariant === null || chosenVariant === undefined) return;
+  }
+
+  // Chaos-Käfig: its AP are rolled; choosing the duration costs a fixed amount instead.
+  let castAp = 0;
+  if (actor && !abilityOptions && system.rules?.apCostFormula) {
+    castAp = extraCostTier > 0 && system.rules.durationChoiceAp > 0 ? system.rules.durationChoiceAp
+      : (await new Roll(system.rules.apCostFormula).evaluate()).total;
+  }
+
+  // Zerspringen, Eldritch-Strahl: the tier the caster's level reaches, or a cheaper one.
+  let castTier = -1;
+  if (actor && !abilityOptions && system.rules?.castTiers) {
+    castTier = await chooseCastTier(actor, item);
+    if (castTier === null) return;
   }
 
   // Kampfkunst: which effects the cast puts on, and the attack it is made with.
@@ -2192,6 +2268,7 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   castCount = !abilityOptions && !freeCast && !strike && canCastSpellMultiple(item)
     ? Math.max(1, Math.min(MAX_MULTI_CAST, Math.floor(Number(castCount)) || 1))
     : 1;
+  if (system.rules?.noAltResource) altResourceIndex = -1;
   const ctx = { overchargeCount, extraCostTier, extraCostCounts, variableMana, variableAp, altResourceIndex, element: null, variants: [], freeMana: !!freeCast, ritual: ritualCast, apFree,
     extraMana: effectChoice.extraMana + (strike?.extraMana ?? 0), noDeferral: !!strike,
     manaFactor: bloodAsk?.manaFactor ?? 1, manaShare: bloodAsk?.manaShare ?? 0, shareTargetUuid: bloodAsk?.targetUuid ?? '',
@@ -2210,6 +2287,9 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
 
   // Further targets paid with extra Mana (rules.targets): counted from the current targets.
   const addTargets = (indexes) => {
+    if (castTier >= 0) indexes.push(encodeMetamagic('castTier', castTier));
+    if (summonLevel > 0) indexes.push(encodeMetamagic('summonLevel', summonLevel));
+    if (castAp > 0) indexes.push(encodeMetamagic('apCost', castAp));
     if (!actor || abilityOptions) return;
     const rule = createVariantItem(item, indexes).system.rules?.targets;
     const chosen = [...(game.user.targets ?? [])].filter(token => token.actor && token.actor !== actor).length;
@@ -2260,13 +2340,16 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       const vortex = await passVortex(actor, item, found.indexes, paid.manaCost);
       if (vortex.halved) castItem = vortex.halved;
       const entry = [`<div class="sksk-multicast-heading">${game.i18n.format('SKSK.Spell.Roll.MultiCastNumber', { number, total: castCount })}</div>`, renderVariantLines(item, found.indexes), markerHTML, cast.html, ...paid.parts, vortex.html];
-      if (!paid.deferred && !vortex.negated) {
+      const stream = actor && !abilityOptions ? await checkInterference(actor) : { replaced: false, html: '' };
+      entry.push(elementCheckHTML, stream.html);
+      if (!paid.deferred && !vortex.negated && !stream.replaced) {
         entry.push(...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost, null, ritualCast)));
         if (castItem.system.metaDouble) {
           entry.push(`<div class="sksk-multicast-heading">${game.i18n.localize('SKSK.Metamagic.SecondTarget')}</div>`,
             ...(await renderSpellEffectParts(castItem, castOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost, null, ritualCast)));
         }
       }
+      if ((actor?.system.wildMagicOnCast ?? 0) > 0) entry.push(await wildMagicLine(actor));
       parts.push(`<div class="sksk-multicast-entry">${entry.join('')}</div>`);
     }
     if (actor && totalMana > 0) {
@@ -2339,11 +2422,19 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
   const effectOvercharge = overchargeCount + freeLevels;
   if (metaChoice !== null) parts.push(await placeMetamagicMarker(actor, item, metaChoice));
   parts.push(renderVariantLines(item, found.indexes), await consumeVariantMarkers(actor, found.markerIds));
+  parts.push(elementCheckHTML);
   if (cast.html) parts.push(cast.html);
   if (abilityOptions?.descriptionHTML) parts.push(abilityOptions.descriptionHTML);
   parts.push(...(await renderSpellInfoParts(castItem, ctx, !!abilityOptions)));
   if (actor) parts.push(effectChoice.line, renderMartialLines(actor, castItem));
-  if (!paid.deferred) {
+  // Chaotischer Strom: a failed save loses the spell (the costs are paid).
+  const stream = actor && !abilityOptions ? await checkInterference(actor) : { replaced: false, html: '' };
+  parts.push(stream.html);
+  if (stream.replaced && paid.deferred) {
+    await actor.update({ 'system.pendingSpell': { itemId: '', apCost: 0, roundsRemaining: 0 } });
+    await releaseConcentration(actor);
+  }
+  if (!paid.deferred && !stream.replaced) {
     const effectParts = await renderSpellEffectParts(castItem, effectOvercharge, extraCostTier, extraCostCounts, variableMana, cast.element, paid.manaCost ?? 0, overchargeCount, ritualCast);
     parts.push(...effectParts);
     // Ionisierender Strom, Ladung: AP back for a marked target.
@@ -2363,6 +2454,9 @@ export async function rollSpellItem(item, overchargeCount = 0, extraCostTier = 0
       parts.push(renderInvestRecast(castItem, { overcharge: effectOvercharge, extraCostTier, extraCostCounts, variableMana, element: cast.element, ritualCast }));
     }
   }
+
+  // Chaosfluch: the table after every spell.
+  if (actor && !abilityOptions && (actor.system.wildMagicOnCast ?? 0) > 0) parts.push(await wildMagicLine(actor));
 
   // Bannbrecher: a charge back once Zauberkontrolle / Hebe Fluch auf had their effect.
   if (actor && !abilityOptions) parts.push(renderChargeReturnButtons(actor, item.name));
@@ -3516,6 +3610,26 @@ export async function retriggerSpellFromChat(itemUuid, params, variants = []) {
   parts.push(...(await renderSpellEffectParts(item, overcharge, extraCostTier, extraCostCounts, variableMana, element, 0, null, ritualCast)));
   parts.push(renderRetriggerButton(item, params));
   return postSpellChatCard(item, parts);
+}
+
+/** The imitated spell of a Wunsch, with its own cast options (its roll() has to stay with the imitation). */
+async function castImitated(actor, wish, picked) {
+  const imitated = new Proxy(picked, {
+    get(target, prop) {
+      if (prop === 'roll') {
+        return (overcharge, tier, alt, counts, mana, count, free, ritual, chant, quick, situational) => rollSpellItem(
+          imitated, overcharge, tier, alt, counts, mana, count, null, null, free, ritual, chant, false, quick, situational);
+      }
+      return Reflect.get(target, prop);
+    },
+  });
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="sksk-chat-card sksk-action-card"><div class="sksk-roll-line">${game.i18n.format('SKSK.Chaos.Imitates', {
+      name: foundry.utils.escapeHTML(wish.name), spell: foundry.utils.escapeHTML(picked.name),
+    })}</div></div>`,
+  });
+  return castSpellFromSheet(actor, imitated, true);
 }
 
 export async function castSpellFromSheet(actor, item, shiftKey = false) {

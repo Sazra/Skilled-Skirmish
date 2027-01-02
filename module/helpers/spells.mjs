@@ -9,6 +9,7 @@ import { findQuickCast } from './fateRules.mjs';
 import { holdsAbilityList, isAbilityAvailable } from './abilityChoice.mjs';
 import { hasEffect as hasBloodlineEffect } from './bloodlines.mjs';
 import { COMBINED_SCHOOL_RULES, SCHOOL_ELEMENTS } from './spellLinkRules.mjs';
+import { bestDualPair, ELEMENT_SCHOOLS, tableOrder } from './chaosRules.mjs';
 import { combinedScaling } from './stormRules.mjs';
 import { parseRangeGrowth } from './earthRules.mjs';
 import { halvingFactor } from './spellActionRules.mjs';
@@ -173,7 +174,7 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
     ? Math.floor((sumBonuses([], damage.skillBonuses, actor) + patronBonus) * share / 100) - sumBonuses([], damage.skillBonuses, actor) - patronBonus
     : 0;
   return sumBonuses(damage.attributeBonuses, damage.skillBonuses, actor) + skills + lehrenBonus + damageTypeBonus + patronBonus + allSpellsDamageBonus + schoolDamageBonus + fireChargeBonus
-    + (actor && isScaled(damage) ? computeCombinedSchoolScaling(spellSystem, actor) : 0);
+    + (actor && isScaled(damage) ? computeCombinedSchoolScaling(spellSystem, actor) + computeElementSchoolBonus(spellSystem, actor, damage) : 0);
 }
 
 /**
@@ -183,8 +184,33 @@ export function computeDamageBonus(damage, actor, spellSystem = null) {
  * @return {number}
  */
 export function computeCombinedSchoolScaling(spellSystem, actor) {
-  if (spellSystem?.spellType !== 'combined' || !COMBINED_SCHOOL_RULES[spellSystem.combinedSchool]) return 0;
-  return combinedScaling((spellSystem.combinedSkills ?? []).map(entry => getActorSkillLevel(actor, entry.skill)));
+  const rule = spellSystem?.spellType === 'combined' ? COMBINED_SCHOOL_RULES[spellSystem.combinedSchool] : null;
+  if (!rule || rule.addSkills === false) return 0;
+  const fixed = spellSystem.rules?.schoolLevelOverride || 0;
+  return combinedScaling((spellSystem.combinedSkills ?? []).map(entry => fixed || getActorSkillLevel(actor, entry.skill)));
+}
+
+/** Chaos magic: a damage type with a school of its own adds that school's level. */
+function computeElementSchoolBonus(spellSystem, actor, damage) {
+  if (spellSystem?.spellType !== 'combined' || !COMBINED_SCHOOL_RULES[spellSystem.combinedSchool]?.elementSchools) return 0;
+  const school = ELEMENT_SCHOOLS[damage.damageType];
+  return school ? (spellSystem.rules?.schoolLevelOverride || getActorSkillLevel(actor, school)) : 0;
+}
+
+/**
+ * The level a caster has in a combined spell, for its tiers: the best pair of opposed schools, else the weakest skill it
+ * asks for - or what something else grants the school up to, if that is higher.
+ * @param {object} spellSystem
+ * @param {Actor} actor
+ * @return {number}
+ */
+export function combinedCastLevel(spellSystem, actor) {
+  if (!actor) return 0;
+  const own = spellSystem.rules?.dualSchools > 0
+    ? bestDualPair(skill => getActorSkillLevel(actor, skill)).level
+    : Math.min(...(spellSystem.combinedSkills ?? []).map(entry => getActorSkillLevel(actor, entry.skill)), Infinity);
+  const granted = getCombinedSchoolOverrideLevel(actor, spellSystem.combinedSchool) ?? 0;
+  return Math.max(Number.isFinite(own) ? own : 0, granted);
 }
 
 /**
@@ -203,8 +229,10 @@ export function computeCombinedSchoolScaling(spellSystem, actor) {
  * @return {number}
  */
 function computeSpellPatronDamageBonus(spellSystem, actor, damage) {
+  // Wunsch: only a Patron of Chaos magic itself.
+  if (spellSystem.rules?.patronSchool) return computePatronCombinedBonus(actor, spellSystem.rules.patronSchool, []);
   const combined = spellSystem.spellType === 'combined' ? COMBINED_SCHOOL_RULES[spellSystem.combinedSchool] : null;
-  if (combined) return computePatronCombinedBonus(actor, spellSystem.combinedSchool, combined.elements);
+  if (combined) return computePatronCombinedBonus(actor, spellSystem.combinedSchool, combined.elements ?? [damage.damageType]);
   const own = computeSpellPatronSkillBonus(spellSystem, actor, damage.damageType);
   const school = spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced' ? spellSystem.magicSchool : null;
   if (!school || !isScaled(damage)) return own;
@@ -396,6 +424,10 @@ export function computeCombinedSpellFpTargets(spellSystem, actor, totalAmount) {
   if (overrideTarget) return [{ skill: overrideTarget, amount: totalAmount }];
 
   const skills = (spellSystem.combinedSkills ?? []).map(entry => entry.skill).filter(Boolean);
+  if (spellSystem.rules?.dualSchools > 0) {
+    const { pair } = bestDualPair(skill => getActorSkillLevel(actor, skill));
+    skills.push(...pair.filter(skill => !skills.includes(skill)));
+  }
   if (!skills.length) return [];
   return splitAmountAcrossLowestSkills(actor, skills, totalAmount);
 }
@@ -424,10 +456,12 @@ export function checkCombinedSpellPrerequisite(spellSystem, actor) {
   const missing = (spellSystem.combinedSkills ?? []).filter(
     entry => getActorSkillLevel(actor, entry.skill) < entry.level
   );
-  const missingLabel = missing
-    .map(entry => `${game.i18n.localize(getSkillLabel(entry.skill))} ${entry.level}`)
-    .join(', ');
-  return { castable: missing.length === 0, overrideLevel, missingLabel };
+  const labels = missing.map(entry => `${game.i18n.localize(getSkillLabel(entry.skill))} ${entry.level}`);
+  const dual = spellSystem.rules?.dualSchools ?? 0;
+  if (dual > 0 && bestDualPair(skill => getActorSkillLevel(actor, skill)).level < dual) {
+    labels.unshift(game.i18n.format('SKSK.Chaos.DualSchools', { level: dual }));
+  }
+  return { castable: labels.length === 0, overrideLevel, missingLabel: labels.join(', ') };
 }
 
 /**
@@ -1390,7 +1424,9 @@ export const SPELL_MANA_LOSS = '@manaLoss';
 export function getSpellElementOptions(spellSystem) {
   const choice = spellSystem.elementChoice;
   if (!choice || choice.mode === 'none') return [];
-  return Object.keys(CONFIG.SKSK.damageTypes).filter(key => choice.allowed?.[key] !== false);
+  const options = Object.keys(CONFIG.SKSK.damageTypes).filter(key => choice.allowed?.[key] !== false);
+  // Chaosbolzen: in the order of its D20 table.
+  return spellSystem.rules?.elementCheck ? tableOrder(options) : options;
 }
 
 /**

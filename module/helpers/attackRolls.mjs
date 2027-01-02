@@ -174,7 +174,8 @@ export function computeSpellAttackBonus(spellSystem, actor) {
   const allSpellsBonus = actor.system.spellAttackBonusAll ?? 0;
 
   if (spellSystem.spellType === 'simple' || spellSystem.spellType === 'advanced') {
-    const schoolLevel = getActorSkillLevel(actor, spellSystem.magicSchool);
+    // Wunsch counts the school of the spell it imitates as a fixed level.
+    const schoolLevel = spellSystem.rules?.schoolLevelOverride || getActorSkillLevel(actor, spellSystem.magicSchool);
     const schoolBonus = actor.system.magicSchoolAttackBonus?.[spellSystem.magicSchool] ?? 0;
     const lehrenBonus = computeLehrenTargetBonus(actor, 'attackBonus', { skillKey: spellSystem.magicSchool, kind: 'spell' });
     const patronBonus = computePatronRollBonus(actor, spellSystem.magicSchool);

@@ -1044,6 +1044,27 @@ export default class SKSKSpell extends SKSKItemBase {
       targetLevelMana: number(), ageYears: number(),
       // No bonus damage of the caster (Zeitfraktur).
       noDamageBonus: flag(),
+      // Chaos magic (helpers/chaosSpells.mjs, chaosRules.mjs). Both schools of one opposed pair at this level are needed;
+      // dcDualSchool adds the level of that pair to the saving throws.
+      dualSchools: number(), dcDualSchool: flag(),
+      // Tiers by the caster's level ("0:10:1, 3:15:2" = level:Mana:value) for the "dice" or the "rays" of the spell; the
+      // rays are so many separate damage rolls (a formula, "@steps" = paid extra-cost steps).
+      castTiers: text(), castTierKind: text(), rays: text(), rayCount: number(),
+      // Damage against creatures of inorganic material (actor key system.inorganic) is multiplied by this.
+      inorganicFactor: number(),
+      // "wil:15:magicControl:5": this check lets the caster pick the element, from that skill level on without it.
+      elementCheck: text(),
+      // "wil:18:Wildmagie": whoever casts inside the area saves; either way the table is drawn, a failure loses the spell.
+      castInterference: text(),
+      // Casting time rolled at the cast ("5d4"); with a paid extra-cost step so many AP instead (and a chosen duration).
+      apCostFormula: text(), durationChoiceAp: number(),
+      // Chaos-Käfig, the drifting Chaossturm, the Chaoswelle (metres per turn), the summoning (creatures and Mana by
+      // level) and Wunsch, which casts another spell of the caster.
+      cage: flag(), drift: flag(), waveMetres: number(), summonChoices: text(), summonMana: text(), imitate: flag(),
+      // No other resource and no Life pays for the Mana.
+      noAltResource: flag(),
+      // Set by Wunsch on the imitated spell: school levels count so high, Gunst only from a Patron of this school.
+      schoolLevelOverride: number(), patronSchool: text(), dcShift: text(),
       // Wahrsagung (helpers/divinationSpells.mjs).
       // The DC comes from the sum of the dcAttributeValue values ("per,wil") times this, rounded up (0 = 1).
       dcFactor: number(),

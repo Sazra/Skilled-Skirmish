@@ -35,6 +35,7 @@ import { handleZoneTurnStart } from './zones.mjs';
 import { handleOngoingTurn } from './ongoing.mjs';
 import { handleAreaTurn, handleAreaRounds } from './spellArea.mjs';
 import { handleBallTurns } from './stormSpells.mjs';
+import { handleDriftingAreas } from './chaosAreas.mjs';
 import { handlePlaneTurn, handleEmbeddedTurnStart } from './spaceSpells.mjs';
 import { offerLifeSaveAbility } from './lifeSave.mjs';
 import { computeRollAuraMalus } from './rollAura.mjs';
@@ -2481,6 +2482,8 @@ export async function handleCombatTurnEnd(actor) {
   extraSections.push(...await handleRestrainedTurnEnd(actor));
   extraSections.push(...await handleTechniqueTurnEnd(actor));
   extraSections.push(...await handleOngoingTurn(actor, 'turnEnd'), ...await handleAreaTurn(actor, 'turnEnd'));
+  // Chaossturm: it drifts after its caster's turn.
+  extraSections.push(...await handleDriftingAreas(actor));
   extraSections.push(...await handlePlaneTurn(actor, 'turnEnd'));
   // Resources (Ressourcen-Definitionen) with a "turn end" recovery rule (Blutdurst falls to 0).
   const resourceLines = await recoverResources(actor, { mode: 'turnEnd' });

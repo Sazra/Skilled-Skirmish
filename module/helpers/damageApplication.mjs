@@ -701,8 +701,10 @@ export function actorDistance(actorA, actorB) {
 
 /** An entry with what depends on the target worked out: close to the caster, its Armor Class, a status it has. */
 function nearEntry(entry, defender) {
-  const { near, targetAcShare, statusBonus, sizeFactors, ...rest } = entry;
-  if (!near && !targetAcShare && !statusBonus && !sizeFactors) return entry;
+  const { near, targetAcShare, statusBonus, sizeFactors, inorganicFactor, ...rest } = entry;
+  if (!near && !targetAcShare && !statusBonus && !sizeFactors && !inorganicFactor) return entry;
+  // Zerspringen: stone, crystal and metal are hurt more.
+  if (inorganicFactor && (defender.system.inorganic ?? 0) > 0) rest.amount = Math.floor(rest.amount * inorganicFactor);
   // Dunkelspeerregen, Drachenbrecher: large targets are hit more than once.
   const size = sizeFactors?.[getActorSizeCategory(defender)];
   if (size) rest.amount = Math.floor(rest.amount * size);

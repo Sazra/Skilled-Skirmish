@@ -1342,6 +1342,10 @@ export default class SKSKActorBase extends foundry.abstract.TypeDataModel {
     schema.spellMagicResistanceIgnore = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.spellDamageSaveMalus = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.wildMagicFreeByMagicControl = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Chaosfluch: above 0 the Wildmagie table is drawn after every spell of this creature.
+    schema.wildMagicOnCast = new fields.NumberField({ ...requiredInteger, initial: 0 });
+    // Above 0 the creature is of inorganic material (stone, crystal, metal): Zerspringen hurts it twice as much.
+    schema.inorganic = new fields.NumberField({ ...requiredInteger, initial: 0 });
     schema.levelOneSpellApCost = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
     schema.meditationRestoreMultiplier = new fields.NumberField({ required: true, nullable: false, initial: 1, min: 1 });
     schema.weaponDamageReductionFlat = new fields.NumberField({ ...requiredInteger, initial: 0 });
